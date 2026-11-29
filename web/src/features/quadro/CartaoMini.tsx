@@ -6,14 +6,14 @@
  * direito do navegador oferece "Copiar endereco do link".
  */
 
-import { useDraggable } from '@dnd-kit/core'
+import { useDraggable, useDroppable } from '@dnd-kit/core'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { useHref } from 'react-router-dom'
 
 import { useNagare } from '../../app/contexto'
-import type { Cartao } from '../../api/tipos'
+import type { Cartao, ClasseServico, MarcaDaClasse } from '../../api/tipos'
 import { useT } from '../../i18n'
-import { providenciaDo, situacaoDoPrazo } from './regras'
+import { ICONE_DA_CLASSE, providenciaDo, situacaoDoPrazo, type Direcao } from './regras'
 import { BarraDoTempo, SeloDoTempo, useTempoDoCartao } from './TempoDoCartao'
 
 /** Iniciais so com letras: "Admin (demo)" vira "AD", nao "A(". */
@@ -58,8 +58,11 @@ export function CartaoMini({
   hoje,
   podeArrastar,
   compacto = false,
+  marcaDaClasse = null,
+  insercao = null,
   abrir,
   menuMover,
+  reordenar,
 }: {
   cartao: Cartao
   sleDias: number | null
@@ -67,25 +70,44 @@ export function CartaoMini({
   podeArrastar: boolean
   /** Formato compacto (18/10/2026): titulo numa linha; chave, projeto, tarefas e responsavel numa linha so. */
   compacto?: boolean
+  /** A marca da classe (NGK-129): selo ou icone; `null` com raias ligadas ou no Padrao. */
+  marcaDaClasse?: MarcaDaClasse | null
+  /** A linha que mostra onde o cartao arrastado vai cair na coluna (NGK-129). */
+  insercao?: 'antes' | 'depois' | null
   abrir: () => void
   /** Abre o menu de mover pelo teclado (tecla `m`). */
   menuMover: () => void
+  /** Muda a ordem na coluna pelo teclado (Alt+setas, Alt+Home/End; NGK-129). */
+  reordenar?: (direcao: Direcao) => void
 }) {
   const { t, data } = useT()
   const { rotaDoCartao } = useNagare()
   const endereco = useHref(rotaDoCartao(cartao.key))
   const lacrado = cartao.envelope_state === 'sealed'
+  // O lacrado tambem se arrasta, mas so para mudar de lugar na propria coluna (NGK-129).
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: cartao.id,
     data: { cartao },
-    disabled: !podeArrastar || lacrado,
+    disabled: !podeArrastar,
+  })
+  // O cartao tambem e alvo: soltar sobre ele poe o arrastado antes ou depois dele.
+  const { setNodeRef: setAlvo } = useDroppable({
+    id: `cartao:${cartao.id}`,
+    data: { colunaId: cartao.column_id, cartaoId: cartao.id, classe: cartao.service_class },
+    disabled: !podeArrastar,
   })
   const prazo = cartao.service_class === 'fixed_date' ? situacaoDoPrazo(cartao.due_date, hoje) : null
   const tempo = useTempoDoCartao(cartao.age_days, sleDias)
   const providencia = providenciaDo(cartao)
 
   const tecla = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.altKey && reordenar && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+      e.preventDefault()
+      reordenar(({ ArrowUp: 'cima', ArrowDown: 'baixo', Home: 'topo', End: 'fim' } as const)[e.key as 'ArrowUp'])
+      return
+    }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      if (e.altKey) return
       if (focarVizinho(e.currentTarget, e.key)) e.preventDefault()
     } else if (e.key === 'Enter') {
       // Ctrl+Enter (ou Cmd, Shift) segue o link: a pagina do cartao em outra aba ou janela.
@@ -108,10 +130,14 @@ export function CartaoMini({
 
   return (
     <a
-      ref={setNodeRef}
+      ref={(el) => {
+        setNodeRef(el)
+        setAlvo(el)
+      }}
       href={endereco}
       draggable={false}
-      className={`ng-cartao classe-${cartao.service_class}${isDragging ? ' arrastando' : ''}${lacrado ? ' lacrado' : ''}${compacto ? ' compacto' : ''}`}
+      data-cartao={cartao.id}
+      className={`ng-cartao classe-${cartao.service_class}${isDragging ? ' arrastando' : ''}${lacrado ? ' lacrado' : ''}${compacto ? ' compacto' : ''}${insercao ? ` insercao-${insercao}` : ''}`}
       title={compacto && !lacrado ? cartao.title : undefined}
       {...attributes}
       {...listeners}
@@ -129,6 +155,7 @@ export function CartaoMini({
             ✉
           </span>
           <span className="ng-chave">{cartao.key}</span>
+          {marcaDaClasse && <MarcaDaClasseNoCartao classe={cartao.service_class} marca={marcaDaClasse} />}
           {cartao.project_key && (
             <span className="ng-projeto" style={{ borderColor: cartao.project_color ?? undefined }}>
               {cartao.project_key}
@@ -148,6 +175,7 @@ export function CartaoMini({
       ) : compacto ? (
         <div className="ng-cartao-topo">
           <span className="ng-chave">{cartao.key}</span>
+          {marcaDaClasse && <MarcaDaClasseNoCartao classe={cartao.service_class} marca={marcaDaClasse} />}
           {cartao.project_key && (
             <span className="ng-projeto" style={{ borderColor: cartao.project_color ?? undefined }}>
               {cartao.project_key}
@@ -179,6 +207,7 @@ export function CartaoMini({
       ) : (
         <div className="ng-cartao-topo">
           <span className="ng-chave">{cartao.key}</span>
+          {marcaDaClasse && <MarcaDaClasseNoCartao classe={cartao.service_class} marca={marcaDaClasse} />}
           {cartao.is_blocked && (
             <span className="ng-sinal bloqueado" title={t('cartao.bloqueado_desde', { quando: data(cartao.blocked_since) })}>
               ⛔
@@ -220,5 +249,25 @@ export function CartaoMini({
       )}
       {!lacrado && tempo && <BarraDoTempo tempo={tempo.tempo} />}
     </a>
+  )
+}
+
+/** O selo (nome) ou o icone (com dica) da classe de servico (NGK-129); o Padrao nao tem marca. */
+export function MarcaDaClasseNoCartao({ classe, marca }: { classe: ClasseServico; marca: MarcaDaClasse }) {
+  const { t } = useT()
+  const nome = t(`classe.${classe}`)
+  const icone = ICONE_DA_CLASSE[classe]
+  if (!icone) return null
+  if (marca === 'icon') {
+    return (
+      <span className={`ng-marca-classe icone classe-${classe}`} title={t('cartao.classe_dica', { classe: nome })} aria-label={t('cartao.classe_dica', { classe: nome })} role="img">
+        {icone}
+      </span>
+    )
+  }
+  return (
+    <span className={`ng-marca-classe selo classe-${classe}`} title={t('cartao.classe_dica', { classe: nome })}>
+      {nome}
+    </span>
   )
 }

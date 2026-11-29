@@ -47,17 +47,24 @@ import {
 import { TRILHO, bloqueioDoItem } from '../sozinho/trilho'
 import { faseDoCartao } from '../features/projetos/fase'
 import {
+  alvoPelaAltura,
+  aplicarLugar,
+  compararNaColuna,
   contarFiltros,
   destinosAFrente,
   faixasDeGrupo,
   filtrarNaTela,
   FILTROS_VAZIOS,
   gravarFiltros,
+  ICONE_DA_CLASSE,
   lerFiltros,
+  lugarAoSoltar,
+  lugarPeloTeclado,
   ordenarColunas,
   parametrosDaVisao,
   providenciaDo,
   situacaoDoPrazo,
+  temMarcaDaClasse,
   tempoDoCartao,
   validarDestino,
 } from '../features/quadro/regras'
@@ -134,7 +141,69 @@ confere('ordem do fluxo: montante e depois posicao', ordenarColunas(colunas).map
 ])
 confere('para frente pode', validarDestino(cartao(), 'a-fazer', colunas, wip({})), { estado: 'ok' })
 confere('para tras nao', validarDestino(cartao({ column_id: 'fazendo' }), 'entrada', colunas, wip({})).motivo, 'mover.para_tras')
-confere('mesma coluna nao', validarDestino(cartao(), 'entrada', colunas, wip({})).motivo, 'mover.mesma_coluna')
+confere('mesma coluna: muda a ordem (NGK-129)', validarDestino(cartao(), 'entrada', colunas, wip({})), {
+  estado: 'ok',
+  motivo: 'mover.reordenar',
+})
+confere(
+  'lacrado muda de ordem na propria coluna',
+  validarDestino(cartao({ envelope_state: 'sealed' }), 'entrada', colunas, wip({})).estado,
+  'ok',
+)
+
+// Ordem na coluna (NGK-129): sempre pelos vizinhos visiveis.
+{
+  const ids = (...lista: string[]) => lista.map((id) => ({ id }))
+  const abcd = ids('A', 'B', 'C', 'D')
+  confere('Alt+seta para cima: antes do vizinho de cima', lugarPeloTeclado(abcd, 'C', 'cima'), { before_card_id: 'B' })
+  confere('Alt+seta para baixo: depois do vizinho de baixo', lugarPeloTeclado(abcd, 'B', 'baixo'), { after_card_id: 'C' })
+  confere('Alt+Home: antes do primeiro', lugarPeloTeclado(abcd, 'D', 'topo'), { before_card_id: 'A' })
+  confere('Alt+End: depois do ultimo', lugarPeloTeclado(abcd, 'A', 'fim'), { after_card_id: 'D' })
+  confere(
+    'nas pontas o teclado nao faz nada',
+    [lugarPeloTeclado(abcd, 'A', 'cima'), lugarPeloTeclado(abcd, 'A', 'topo'), lugarPeloTeclado(abcd, 'D', 'baixo'), lugarPeloTeclado(abcd, 'D', 'fim')],
+    [null, null, null, null],
+  )
+  confere('com filtro (C escondido), D sobe para antes de B', lugarPeloTeclado(ids('A', 'B', 'D'), 'D', 'cima'), { before_card_id: 'B' })
+  confere('soltar na metade de cima de B', lugarAoSoltar(abcd, 'D', 'B', true), { before_card_id: 'B' })
+  confere('soltar na metade de baixo de B', lugarAoSoltar(abcd, 'A', 'B', false), { after_card_id: 'B' })
+  confere(
+    'soltar onde ja esta nao grava',
+    [lugarAoSoltar(abcd, 'B', 'C', true), lugarAoSoltar(abcd, 'B', 'A', false), lugarAoSoltar(abcd, 'B', 'B', true)],
+    [null, null, null],
+  )
+  confere('soltar no vazio da celula: depois do ultimo', lugarAoSoltar(abcd, 'A', null, true), { after_card_id: 'D' })
+  confere('o ultimo solto no vazio fica onde esta', lugarAoSoltar(abcd, 'D', null, true), null)
+  const meios = [
+    { id: 'A', meio: 100 },
+    { id: 'B', meio: 200 },
+    { id: 'C', meio: 300 },
+  ]
+  confere('no vao entre A e B: antes de B', alvoPelaAltura(meios, 150), { alvoId: 'B', antes: true })
+  confere('acima de todos: antes do primeiro', alvoPelaAltura(meios, 10), { alvoId: 'A', antes: true })
+  confere('no vazio embaixo: depois do ultimo', alvoPelaAltura(meios, 900), { alvoId: 'C', antes: false })
+  confere('celula sem outros cartoes', alvoPelaAltura([], 50), { alvoId: null, antes: true })
+
+  const naColuna = (id: string, position: number, column_id = 'x') => ({ id, key: `K-${id}`, position, column_id })
+  const coluna = [naColuna('A', 0), naColuna('B', 1), naColuna('C', 2), naColuna('Z', 0, 'outra')]
+  const ordem = (lista: ReturnType<typeof naColuna>[]) =>
+    lista.filter((c) => c.column_id === 'x').sort(compararNaColuna).map((c) => c.id)
+  confere('a tela antecipa a ordem nova (antes)', ordem(aplicarLugar(coluna, 'C', { before_card_id: 'A' })), ['C', 'A', 'B'])
+  confere('a tela antecipa a ordem nova (depois)', ordem(aplicarLugar(coluna, 'A', { after_card_id: 'B' })), ['B', 'A', 'C'])
+  confere(
+    'a outra coluna nao muda',
+    aplicarLugar(coluna, 'C', { before_card_id: 'A' }).find((c) => c.id === 'Z')?.position,
+    0,
+  )
+  confere('empate de posicao: a chave decide', [naColuna('B', 0), naColuna('A', 0)].sort(compararNaColuna).map((c) => c.id), ['A', 'B'])
+
+  confere(
+    'marca da classe: so sem raias e nunca no Padrao',
+    [temMarcaDaClasse('expedite', false), temMarcaDaClasse('expedite', true), temMarcaDaClasse('standard', false)],
+    [true, false, false],
+  )
+  confere('icones das classes', ICONE_DA_CLASSE, { expedite: '⚡', fixed_date: '📅', intangible: '◌' })
+}
 confere(
   'lacrado nao se move',
   validarDestino(cartao({ envelope_state: 'sealed' }), 'a-fazer', colunas, wip({})).motivo,

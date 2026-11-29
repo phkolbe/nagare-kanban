@@ -3,6 +3,10 @@
  * por classe de servico (flag `service_classes`). Arrastar mostra onde o cartao pode cair. Uma
  * linha fina marca o ponto de compromisso (entre o montante e a jusante) e a navegacao por
  * minimapa, setas e arrasto do fundo fica em `Navegacao.tsx` (18/10/2026).
+ *
+ * Ordem na coluna (NGK-129, 29/11/2026): soltar na propria coluna poe o cartao antes ou depois
+ * do cartao sob o ponteiro (uma linha mostra onde), e Alt+setas/Home/End fazem o mesmo pelo
+ * teclado. Sempre pelos vizinhos visiveis: com filtro ou raias, os escondidos nao trocam de lugar.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -14,19 +18,42 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type Modifier,
 } from '@dnd-kit/core'
 import { hojeISO } from '@pampufa/ui'
 
-import { CLASSES, type Cartao, type ClasseServico, type Coluna, type Quadro, type VisaoQuadro } from '../../api/tipos'
+import {
+  CLASSES,
+  type Cartao,
+  type ClasseServico,
+  type Coluna,
+  type LugarNaColuna,
+  type MarcaDaClasse,
+  type Quadro,
+  type VisaoQuadro,
+} from '../../api/tipos'
 import { useT } from '../../i18n'
 import { marcarArrasto } from './atualizacao'
 import { CartaoMini } from './CartaoMini'
 import { EditorWip, SeloWip } from './EditorWip'
 import { MiniMapa, SetasDaGrade, useGradeNaTela, usePanoramica } from './Navegacao'
-import { faixasDeGrupo, ordenarColunas, validarDestino, type Destino } from './regras'
+import {
+  alvoPelaAltura,
+  compararNaColuna,
+  faixasDeGrupo,
+  lugarAoSoltar,
+  lugarPeloTeclado,
+  ordenarColunas,
+  temMarcaDaClasse,
+  validarDestino,
+  type Destino,
+  type Direcao,
+} from './regras'
 
 /**
  * O cartao e um link de verdade (24/11/2026). Ao soltar um arrasto o navegador ainda dispara o
@@ -39,10 +66,51 @@ function engolirCliqueDoArrasto(): void {
   window.setTimeout(() => window.removeEventListener('click', engolir, { capture: true }), 0)
 }
 
+/** Sob o ponteiro, o cartao vence a celula: e ele que diz onde o arrastado cai na coluna. */
+const colisao: CollisionDetection = (args) => {
+  const sob = pointerWithin(args)
+  const cartoes = sob.filter((c) => String(c.id).startsWith('cartao:'))
+  return cartoes.length > 0 ? cartoes : sob
+}
+
+/**
+ * A sombra do arrasto fica abaixo e a direita do ponteiro (NGK-129), nao sobre ele: assim a
+ * linha que mostra onde o cartao cai na coluna nao fica escondida.
+ */
+const aoLadoDoPonteiro: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
+  const inicio = activatorEvent as PointerEvent | MouseEvent | null
+  if (!inicio || !draggingNodeRect || typeof inicio.clientX !== 'number') return transform
+  return {
+    ...transform,
+    x: transform.x + inicio.clientX - draggingNodeRect.left + 14,
+    y: transform.y + inicio.clientY - draggingNodeRect.top + 14,
+  }
+}
+
+/** A altura do ponteiro agora (o ponto de partida mais o quanto andou). */
+function alturaDoPonteiro(e: DragMoveEvent | DragEndEvent): number | null {
+  const inicio = e.activatorEvent as PointerEvent | MouseEvent | null
+  return inicio && typeof inicio.clientY === 'number' ? inicio.clientY + e.delta.y : null
+}
+
+/** O meio de cada cartao na tela, na ordem dada, sem o arrastado. */
+function meiosNaTela(lista: readonly Cartao[], arrastadoId: string): { id: string; meio: number }[] {
+  return lista
+    .filter((c) => c.id !== arrastadoId)
+    .flatMap((c) => {
+      const el = document.querySelector<HTMLElement>(`.ng-cartao[data-cartao="${c.id}"]`)
+      if (!el) return []
+      const r = el.getBoundingClientRect()
+      return [{ id: c.id, meio: r.top + r.height / 2 }]
+    })
+}
+
 export interface AcoesDaGrade {
   abrirCartao: (cartao: Cartao) => void
   menuMover: (cartao: Cartao) => void
   mover: (cartao: Cartao, destino: string) => void
+  /** Muda o cartao de lugar na propria coluna (NGK-129). */
+  reordenar: (cartao: Cartao, lugar: LugarNaColuna) => void
   novoCartao: (coluna: Coluna, classe?: ClasseServico) => void
 }
 
@@ -56,6 +124,7 @@ export function Grade({
   recolhidas,
   alternarRecolhida,
   compactos = false,
+  marcaDaClasse = null,
   acoes,
 }: {
   visao: VisaoQuadro
@@ -69,6 +138,8 @@ export function Grade({
   alternarRecolhida: (id: string) => void
   /** Cartoes compactos (18/10/2026): titulo numa linha e o resto numa linha so. */
   compactos?: boolean
+  /** Selo ou icone da classe nos cartoes quando nao ha raias (NGK-129); `null` desliga. */
+  marcaDaClasse?: MarcaDaClasse | null
   acoes: AcoesDaGrade
 }) {
   const { t } = useT()
@@ -76,6 +147,8 @@ export function Grade({
   const todasColunas = useMemo(() => ordenarColunas(quadro.columns ?? visao.columns), [quadro.columns, visao.columns])
   const [arrastado, setArrastado] = useState<Cartao | null>(null)
   const [sobre, setSobre] = useState<string | null>(null)
+  const [insercao, setInsercao] = useState<{ cartaoId: string; lado: 'antes' | 'depois' } | null>(null)
+  const focarDepois = useRef<string | null>(null)
   const acabouDeArrastar = useRef(false)
   const rolagem = useRef<HTMLDivElement>(null)
   const panoramica = usePanoramica(rolagem)
@@ -92,9 +165,40 @@ export function Grade({
   const porColuna = useMemo(() => {
     const mapa = new Map<string, Cartao[]>()
     for (const c of cartoes) mapa.set(c.column_id, [...(mapa.get(c.column_id) ?? []), c])
-    for (const lista of mapa.values()) lista.sort((a, b) => a.position - b.position || a.key.localeCompare(b.key))
+    for (const lista of mapa.values()) lista.sort(compararNaColuna)
     return mapa
   }, [cartoes])
+
+  // Depois de reordenar pelo teclado, o foco volta ao cartao no lugar novo.
+  useEffect(() => {
+    const id = focarDepois.current
+    if (!id) return
+    focarDepois.current = null
+    document.querySelector<HTMLElement>(`.ng-cartao[data-cartao="${id}"]`)?.focus()
+  }, [cartoes])
+
+  /** Os cartoes que a pessoa ve na celula do cartao: a coluna dele, e a raia dele se houver raias. */
+  const visiveisJunto = (cartao: Pick<Cartao, 'column_id' | 'service_class'>) =>
+    (porColuna.get(cartao.column_id) ?? []).filter((c) => !raias || c.service_class === cartao.service_class)
+
+  /**
+   * Onde o arrastado cai se for solto agora na propria coluna: antes ou depois do cartao sob o
+   * ponteiro; no vao entre dois ou no vazio da celula, pela altura (antes do de baixo, ou depois
+   * do ultimo). `null` fora dela; `lugar` nulo quando nada muda.
+   */
+  const lugarDoArrasto = (e: DragMoveEvent | DragEndEvent, cartao: Cartao) => {
+    const dados = e.over?.data.current as { colunaId?: string; cartaoId?: string; classe?: ClasseServico | null } | undefined
+    if (!dados || dados.colunaId !== cartao.column_id) return null
+    if (raias && dados.classe != null && dados.classe !== cartao.service_class) return null
+    const visiveis = visiveisJunto(cartao)
+    const y = alturaDoPonteiro(e)
+    let alvo = dados.cartaoId ?? null
+    let antes = true
+    if (alvo && e.over?.rect && y !== null) antes = y < e.over.rect.top + e.over.rect.height / 2
+    else if (!alvo && y !== null) ({ alvoId: alvo, antes } = alvoPelaAltura(meiosNaTela(visiveis, cartao.id), y))
+    const lugar = lugarAoSoltar(visiveis, cartao.id, alvo, antes)
+    return { lugar, alvo, antes }
+  }
 
   const classesDasRaias: (ClasseServico | null)[] = raias ? CLASSES : [null]
   const gruposPorId = new Map(visao.groups.map((g) => [g.id, g]))
@@ -116,16 +220,32 @@ export function Grade({
     setArrastado((e.active.data.current?.cartao as Cartao) ?? null)
   }
   const passar = (e: DragOverEvent) => setSobre((e.over?.data.current?.colunaId as string) ?? null)
+  const andar = (e: DragMoveEvent) => {
+    const cartao = e.active.data.current?.cartao as Cartao | undefined
+    const r = cartao ? lugarDoArrasto(e, cartao) : null
+    // A linha fica no topo ou na base do vizinho de referencia.
+    const nova: typeof insercao = r?.lugar && r.alvo ? { cartaoId: r.alvo, lado: r.antes ? 'antes' : 'depois' } : null
+    setInsercao((atual) => (atual?.cartaoId === nova?.cartaoId && atual?.lado === nova?.lado ? atual : nova))
+  }
   const soltar = (e: DragEndEvent) => {
     const cartao = e.active.data.current?.cartao as Cartao | undefined
     const colunaId = e.over?.data.current?.colunaId as string | undefined
+    const reordem = cartao ? lugarDoArrasto(e, cartao) : null
     setArrastado(null)
     setSobre(null)
+    setInsercao(null)
     acabouDeArrastar.current = true
     window.setTimeout(() => (acabouDeArrastar.current = false), 0)
     engolirCliqueDoArrasto()
     if (cartao && colunaId && colunaId !== cartao.column_id) acoes.mover(cartao, colunaId)
+    else if (cartao && reordem?.lugar) acoes.reordenar(cartao, reordem.lugar)
     marcarArrasto(false)
+  }
+  const reordenarPeloTeclado = (cartao: Cartao, direcao: Direcao) => {
+    const lugar = lugarPeloTeclado(visiveisJunto(cartao), cartao.id, direcao)
+    if (!lugar) return
+    focarDepois.current = cartao.id
+    acoes.reordenar(cartao, lugar)
   }
   const abrir = (cartao: Cartao) => {
     if (!acabouDeArrastar.current) acoes.abrirCartao(cartao)
@@ -134,13 +254,15 @@ export function Grade({
   return (
     <DndContext
       sensors={sensores}
-      collisionDetection={pointerWithin}
+      collisionDetection={colisao}
       onDragStart={inicio}
       onDragOver={passar}
+      onDragMove={andar}
       onDragEnd={soltar}
       onDragCancel={() => {
         setArrastado(null)
         setSobre(null)
+        setInsercao(null)
         engolirCliqueDoArrasto()
         marcarArrasto(false)
       }}
@@ -245,8 +367,11 @@ export function Grade({
                       hoje={hoje}
                       podeArrastar={podeMover}
                       compacto={compactos}
+                      marcaDaClasse={marcaDaClasse && temMarcaDaClasse(cartao.service_class, raias) ? marcaDaClasse : null}
+                      insercao={insercao?.cartaoId === cartao.id ? insercao.lado : null}
                       abrir={() => abrir(cartao)}
                       menuMover={() => acoes.menuMover(cartao)}
+                      reordenar={podeMover ? (direcao) => reordenarPeloTeclado(cartao, direcao) : undefined}
                     />
                   ))}
                 </Celula>
@@ -257,7 +382,7 @@ export function Grade({
       </div>
       <SetasDaGrade alvo={rolagem} chave={`${colunas.length}-${recolhidas.size}`} />
       </div>
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay dropAnimation={null} modifiers={[aoLadoDoPonteiro]}>
         {arrastado ? (
           <div className="ng-sombra">
             <span className="ng-chave">{arrastado.key}</span> {arrastado.title}
@@ -354,7 +479,7 @@ function Celula({
   children: React.ReactNode
 }) {
   const { t } = useT()
-  const { setNodeRef } = useDroppable({ id: `${coluna.id}:${classe ?? 'todas'}`, data: { colunaId: coluna.id } })
+  const { setNodeRef } = useDroppable({ id: `${coluna.id}:${classe ?? 'todas'}`, data: { colunaId: coluna.id, classe } })
   return (
     <div
       ref={setNodeRef}

@@ -514,6 +514,54 @@ button.ng-pilula {
 .classe-intangible {
   border-left-color: var(--ng-intangible);
 }
+/* Marca da classe no cartao sem raias (NGK-129): selo com o nome ou icone com dica. */
+.ng-marca-classe {
+  --cor-classe: var(--ng-standard);
+  flex: none;
+  line-height: 1.2;
+}
+.ng-marca-classe.classe-expedite {
+  --cor-classe: var(--ng-expedite);
+}
+.ng-marca-classe.classe-fixed_date {
+  --cor-classe: var(--ng-fixed_date);
+}
+.ng-marca-classe.classe-intangible {
+  --cor-classe: var(--ng-intangible);
+}
+.ng-marca-classe.selo {
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--cor-classe) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cor-classe) 12%, var(--card));
+  color: var(--cor-classe);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ng-marca-classe.icone {
+  color: var(--cor-classe);
+  font-size: 12px;
+  cursor: help;
+}
+/* Onde o cartao arrastado cai na coluna (NGK-129): uma linha no topo ou na base do vizinho. */
+.ng-cartao.insercao-antes::before,
+.ng-cartao.insercao-depois::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--navy);
+  pointer-events: none;
+}
+.ng-cartao.insercao-antes::before {
+  top: 0;
+}
+.ng-cartao.insercao-depois::after {
+  bottom: 0;
+}
 .ng-cartao-topo,
 .ng-cartao-pe {
   display: flex;
@@ -658,6 +706,8 @@ button.ng-pilula {
   box-shadow: 0 8px 24px rgba(15, 40, 64, 0.22);
   max-width: var(--ng-coluna);
   font-size: 14px;
+  /* Translucida (NGK-129): a linha que mostra onde o cartao cai aparece por baixo dela. */
+  opacity: 0.78;
 }
 
 /* ------------------------------------------------------------------ WIP */

@@ -14,7 +14,8 @@ import { montarRota, PRODUTO_SOZINHO, useNagare } from '../app/contexto'
 import { chaves, nagare } from '../api/nagare'
 import type { Lista, Quadro } from '../api/tipos'
 import { iniciaisDe } from '../features/quadro/CartaoMini'
-import { useFormatoFerramentas, useLigadoNoNavegador } from '../features/quadro/visualizacao'
+import { SeletorDaMarca } from '../features/quadro/SeletorDaMarca'
+import { useFormatoFerramentas, useLigadoNoNavegador, useMarcaDaClasse } from '../features/quadro/visualizacao'
 import { useT, type Chave } from '../i18n'
 import { AjudaDeAtalhos, useAtalhos } from '../componentes/Atalhos'
 import { SeletorIdioma } from '../componentes/SeletorIdioma'
@@ -50,6 +51,7 @@ export function ShellSozinho() {
   const [ajuda, setAjuda] = useState(false)
   const refMenu = useFecharFora<HTMLDivElement>(menu, () => setMenu(false))
   const [formatoFerramentas, trocarFormatoFerramentas] = useFormatoFerramentas()
+  const [marcaDaClasse, trocarMarcaDaClasse] = useMarcaDaClasse()
   // Menu lateral recolhido so com os icones (19/10/2026), como o da Pampufa; lembrado no navegador.
   const [recolhido, setRecolhido] = useLigadoNoNavegador('nagare.menu.recolhido', false)
   const espaco = useQuery({
@@ -173,6 +175,11 @@ export function ShellSozinho() {
                       ))}
                     </div>
                   </div>
+                  {eu?.flags?.service_classes !== false && (
+                    <div className="ng-menu-preferencia">
+                      <SeletorDaMarca marca={marcaDaClasse} trocar={trocarMarcaDaClasse} />
+                    </div>
+                  )}
                   {capacidades.manage_users && (
                     <button type="button" role="menuitem" onClick={() => navegar(montarRota('sozinho', PRODUTO_SOZINHO, 'admin/usuarios'))}>
                       {t('admin.usuarios')}

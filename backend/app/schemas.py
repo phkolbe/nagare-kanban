@@ -18,6 +18,7 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from .sqltypes import day_of
@@ -806,6 +807,36 @@ class MoveResult(OpenSchema):
     wip: WipStatusOut | None = None
     committed: bool = False
     delivered: bool = False
+
+
+class ReorderRequest(Schema):
+    """``POST /cards/{id}/reorder`` — where the card goes inside its own column (NGK-129).
+
+    Exactly one neighbour, a card of the same column (id or key): the card lands right
+    before or right after it. Naming a visible neighbour is what lets a filtered board or a
+    swimlane reorder without disturbing the cards it hides.
+    """
+
+    before_card_id: str | None = None
+    after_card_id: str | None = None
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> ReorderRequest:
+        if (self.before_card_id is None) == (self.after_card_id is None):
+            raise ValueError("Send exactly one of before_card_id and after_card_id.")
+        return self
+
+
+class ReorderResult(OpenSchema):
+    card: CardOut
+    column_id: str
+    #: 1-based place of the card among the column's cards, before and after
+    from_rank: int
+    to_rank: int
+    #: false when the card was already there (nothing written, no history line)
+    changed: bool = False
+    #: the column's card ids in their new order (archived cards left out)
+    order: list[str] = Field(default_factory=list)
 
 
 class BoardViewOut(Schema):

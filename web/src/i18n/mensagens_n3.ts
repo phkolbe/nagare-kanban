@@ -417,6 +417,17 @@ export const ptN3 = {
   'cartao.tempo_dica_um': '1 dia de {sle} do SLE ({pct}%)',
   'cartao.tempo_sem_sle': '{dias} dias no fluxo (o quadro não tem SLE)',
   'cartao.tempo_sem_sle_um': '1 dia no fluxo (o quadro não tem SLE)',
+  'mover.reordenar': 'Solte entre os cartões desta coluna para mudar a ordem.',
+  'mover.outra_raia': 'Com raias, a ordem muda dentro da raia da classe do cartão.',
+  'quadro.marca_classe': 'Marca da classe',
+  'quadro.marca_classe_dica': 'Como a classe de serviço aparece no cartão quando o quadro está sem raias',
+  'quadro.marca_selo': 'Selo',
+  'quadro.marca_icone': 'Ícone',
+  'cartao.classe_dica': 'Classe de serviço: {classe}',
+  'atalhos.reordenar': 'Subir ou descer o cartão em foco na coluna',
+  'atalhos.reordenar_pontas': 'Levar o cartão em foco ao topo ou ao fim da coluna',
+  'historico.reordenou': 'Mudou de posição em {coluna}: {de}º → {para}º',
+  'historico.reordenou_sem_coluna': 'Mudou de posição na coluna: {de}º → {para}º',
 } as const
 
 export type ChaveN3 = keyof typeof ptN3
@@ -828,4 +839,15 @@ export const enN3: Record<ChaveN3, string> = {
   'cartao.tempo_dica_um': '1 day of the {sle}-day SLE ({pct}%)',
   'cartao.tempo_sem_sle': '{dias} days in the flow (the board has no SLE)',
   'cartao.tempo_sem_sle_um': '1 day in the flow (the board has no SLE)',
+  'mover.reordenar': 'Drop between the cards of this column to change the order.',
+  'mover.outra_raia': 'With lanes, the order changes inside the lane of the card’s class.',
+  'quadro.marca_classe': 'Class mark',
+  'quadro.marca_classe_dica': 'How the class of service shows on the card when the board has no lanes',
+  'quadro.marca_selo': 'Badge',
+  'quadro.marca_icone': 'Icon',
+  'cartao.classe_dica': 'Class of service: {classe}',
+  'atalhos.reordenar': 'Move the focused card up or down its column',
+  'atalhos.reordenar_pontas': 'Send the focused card to the top or the bottom of its column',
+  'historico.reordenou': 'Changed place in {coluna}: #{de} → #{para}',
+  'historico.reordenou_sem_coluna': 'Changed place in its column: #{de} → #{para}',
 }

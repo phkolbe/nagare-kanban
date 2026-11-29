@@ -1,7 +1,7 @@
 /**
  * Como a pessoa ve o quadro (decisao de 18/10/2026): o formato das ferramentas (barra recolhivel
  * ou painel flutuante) e da pessoa, guardado no usuario do Nagare (`preferences.board_toolbar`,
- * vale em qualquer aparelho); a barra aberta ou fechada e os cartoes compactos ficam neste
+ * vale em qualquer aparelho), assim como a marca da classe no cartao (`class_mark`, NGK-129); a barra aberta ou fechada e os cartoes compactos ficam neste
  * navegador; a tela cheia esconde tudo acima do minimapa (tecla `f`, `Esc` volta).
  */
 
@@ -10,21 +10,30 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { useNagare } from '../../app/contexto'
 import { chaves, nagare } from '../../api/nagare'
-import type { Eu, FormatoFerramentas } from '../../api/tipos'
+import type { Eu, FormatoFerramentas, MarcaDaClasse } from '../../api/tipos'
 import { useT } from '../../i18n'
 
-export function useFormatoFerramentas(): [FormatoFerramentas, (novo: FormatoFerramentas) => void] {
+type Preferencias = NonNullable<Eu['preferences']>
+
+/** Uma preferencia da tela que e da pessoa (`PATCH /auth/me`), valendo em qualquer aparelho. */
+function usePreferencia<K extends keyof Preferencias>(
+  chave: K,
+  padrao: NonNullable<Preferencias[K]>,
+): [NonNullable<Preferencias[K]>, (novo: NonNullable<Preferencias[K]>) => void] {
   const { eu } = useT()
   const { produto } = useNagare()
   const queryClient = useQueryClient()
-  const formato = eu?.preferences?.board_toolbar ?? 'bar'
+  const valor = (eu?.preferences?.[chave] ?? padrao) as NonNullable<Preferencias[K]>
   const gravar = useMutation({
-    mutationFn: (novo: FormatoFerramentas) =>
-      nagare<Eu>(produto, '/auth/me', { metodo: 'PATCH', corpo: { preferences: { board_toolbar: novo } } }),
+    mutationFn: (novo: NonNullable<Preferencias[K]>) =>
+      nagare<Eu>(produto, '/auth/me', { metodo: 'PATCH', corpo: { preferences: { [chave]: novo } } }),
     onMutate: (novo) => {
       // Troca na hora; a resposta confirma (ou desfaz, se falhar).
       const antes = queryClient.getQueryData<Eu>(chaves.eu(produto))
-      if (antes) queryClient.setQueryData(chaves.eu(produto), { ...antes, preferences: { ...antes.preferences, board_toolbar: novo } })
+      if (antes) {
+        const preferencias = { board_toolbar: 'bar', ...antes.preferences, [chave]: novo } as Preferencias
+        queryClient.setQueryData(chaves.eu(produto), { ...antes, preferences: preferencias })
+      }
       return { antes }
     },
     onError: (_erro, _novo, contexto) => {
@@ -36,7 +45,16 @@ export function useFormatoFerramentas(): [FormatoFerramentas, (novo: FormatoFerr
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[2] === 'eu' && q.queryKey[1] !== produto })
     },
   })
-  return [formato, (novo) => gravar.mutate(novo)]
+  return [valor, (novo) => gravar.mutate(novo)]
+}
+
+export function useFormatoFerramentas(): [FormatoFerramentas, (novo: FormatoFerramentas) => void] {
+  return usePreferencia('board_toolbar', 'bar')
+}
+
+/** Selo ou icone da classe no cartao sem raias (NGK-129); o padrao e o selo. */
+export function useMarcaDaClasse(): [MarcaDaClasse, (nova: MarcaDaClasse) => void] {
+  return usePreferencia('class_mark', 'badge')
 }
 
 /** Um liga/desliga lembrado neste navegador. */

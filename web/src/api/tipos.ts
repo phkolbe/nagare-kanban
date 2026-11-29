@@ -57,11 +57,14 @@ export interface Eu {
   via: 'pampufa' | 'local'
   product_id: string
   /** Preferencias da tela, da pessoa (18/10/2026). */
-  preferences?: { board_toolbar: FormatoFerramentas }
+  preferences?: { board_toolbar: FormatoFerramentas; class_mark?: MarcaDaClasse }
 }
 
 /** As ferramentas do quadro: barra recolhivel acima dele ou painel flutuante. */
 export type FormatoFerramentas = 'bar' | 'panel'
+
+/** A marca da classe de servico no cartao, sem raias (NGK-129): selo com o nome ou icone. */
+export type MarcaDaClasse = 'badge' | 'icon'
 
 export interface Grupo {
   id: string
@@ -246,6 +249,18 @@ export interface ResultadoMovimento {
   wip: SituacaoWip | null
   committed: boolean
   delivered: boolean
+}
+
+/** Onde o cartao fica na propria coluna (NGK-129): logo antes ou logo depois de um vizinho. */
+export type LugarNaColuna = { before_card_id: string } | { after_card_id: string }
+
+export interface ResultadoReordem {
+  card: Cartao
+  column_id: string
+  from_rank: number
+  to_rank: number
+  changed: boolean
+  order: string[]
 }
 
 export interface Projeto {

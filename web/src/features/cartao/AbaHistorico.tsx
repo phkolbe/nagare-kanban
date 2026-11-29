@@ -32,6 +32,22 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
   if (historico.isPending) return <Carregando texto={t('comum.carregando')} />
   if (historico.isError) return <ErroDeApi erro={historico.error} />
 
+  /** A coluna em que o cartao estava num instante: a do ultimo movimento ate ali. */
+  const colunaEm = (quando: string) =>
+    historico.data.movements.filter((m) => m.moved_at <= quando).sort((a, b) => a.moved_at.localeCompare(b.moved_at)).at(-1)
+      ?.to_column_name ?? null
+  /** NGK-129: mudanca de ordem na coluna ("updated"/"position", lugares contados de 1). */
+  const textoDoEvento = (e: Historico['events'][number]) => {
+    if (e.event_type === 'updated' && e.field === 'position') {
+      const coluna = colunaEm(e.created_at)
+      const lugares = { de: e.old_value ?? '?', para: e.new_value ?? '?' }
+      return coluna ? t('historico.reordenou', { ...lugares, coluna }) : t('historico.reordenou_sem_coluna', lugares)
+    }
+    return EVENTOS.has(e.event_type)
+      ? t(`historico.evento.${e.event_type}` as Chave, { campo: e.field ?? '', valor: e.new_value ?? '' })
+      : e.event_type
+  }
+
   const linhas = [
     ...historico.data.movements.map((m) => ({
       id: `m-${m.id}`,
@@ -48,9 +64,7 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
         id: `e-${e.id}`,
         quando: e.created_at,
         quem: e.actor_name,
-        texto: EVENTOS.has(e.event_type)
-          ? t(`historico.evento.${e.event_type}` as Chave, { campo: e.field ?? '', valor: e.new_value ?? '' })
-          : e.event_type,
+        texto: textoDoEvento(e),
         nota: null as string | null,
       })),
   ].sort((a, b) => b.quando.localeCompare(a.quando))

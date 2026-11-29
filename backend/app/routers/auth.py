@@ -85,10 +85,14 @@ class Preferences(BaseModel):
 
     #: the board tools: a collapsible bar above the board, or a floating panel
     board_toolbar: Literal["bar", "panel"] = "bar"
+    #: the class-of-service mark on cards when the board has no lanes (NGK-129,
+    #: 29/11/2026): a badge with the name, or an icon with a tooltip
+    class_mark: Literal["badge", "icon"] = "badge"
 
 
 class PreferencesPatch(BaseModel):
     board_toolbar: Literal["bar", "panel"] | None = None
+    class_mark: Literal["badge", "icon"] | None = None
 
 
 class MeOut(UserOut):

@@ -23,14 +23,30 @@ import { SEM_CASO, vinculoDoCartao, type VinculoDoCaso } from '../cartao/casos'
 import { GavetaCartao } from '../cartao/GavetaCartao'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
 import { EditorEstrutura } from '../estrutura/EditorEstrutura'
-import { useAlterarQuadro, useCriarQuadroDoProduto, useMover, useQuadro, useQuadros, useVinculo, useVisao } from './consultas'
+import { SeletorDaMarca } from './SeletorDaMarca'
+import {
+  useAlterarQuadro,
+  useCriarQuadroDoProduto,
+  useMover,
+  useQuadro,
+  useQuadros,
+  useReordenar,
+  useVinculo,
+  useVisao,
+} from './consultas'
 import { EditorWip } from './EditorWip'
 import { BotaoDeFiltros, BuscaDeCartoes, SeloDoCaso, SeloFiltrado } from './Filtros'
 import { Grade } from './Grade'
 import { NovoCartao } from './NovoCartao'
 import { SeloAtualizado } from './SeloAtualizado'
 import { destinosAFrente, FILTROS_VAZIOS, filtrarNaTela, gravarFiltros, lerFiltros, ordenarColunas, validarDestino } from './regras'
-import { useFormatoFerramentas, useLigadoNoNavegador, useTeclasDaVisualizacao, useTelaCheia } from './visualizacao'
+import {
+  useFormatoFerramentas,
+  useLigadoNoNavegador,
+  useMarcaDaClasse,
+  useTeclasDaVisualizacao,
+  useTelaCheia,
+} from './visualizacao'
 
 export function TelaQuadro() {
   const { quadroId } = useParams()
@@ -108,6 +124,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const quadro = useQuadro(quadroId)
   const visao = useVisao(quadroId, segmento, filtros)
   const mover = useMover(quadroId)
+  const reordenar = useReordenar(quadroId)
   const alterarQuadro = useAlterarQuadro(quadroId)
 
   const [recolhidas, setRecolhidas] = useState(() => lerRecolhidas(quadroId))
@@ -117,6 +134,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const [estrutura, setEstrutura] = useState(false)
   const [avisoMotivo, setAvisoMotivo] = useState<string | null>(null)
   const [formato, trocarFormato] = useFormatoFerramentas()
+  const [marcaDaClasse, trocarMarcaDaClasse] = useMarcaDaClasse()
   const [barraAberta, setBarraAberta] = useLigadoNoNavegador('nagare.ferramentas.aberta', false)
   const [compactos, setCompactos] = useLigadoNoNavegador('nagare.cartoes.compactos', false)
   const [painelAberto, setPainelAberto] = useState(false)
@@ -169,7 +187,8 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
 
   const pedirMovimento = (cartao: Cartao, destinoId: string) => {
     const destino = todasColunas.find((c) => c.id === destinoId)
-    if (!destino) return
+    // A propria coluna e mudanca de ordem (NGK-129), nao movimento: a grade chama `reordenar`.
+    if (!destino || destinoId === cartao.column_id) return
     const veredito = validarDestino(cartao, destinoId, todasColunas, v.wip)
     // Para tras, lacrado, mesma coluna: a regra e clara, nem vai ao servidor. WIP cheio vai:
     // o servidor tem a contagem atual (outra pessoa pode ter liberado a vaga).
@@ -235,6 +254,9 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
             <input type="checkbox" checked={compactos} onChange={(e) => setCompactos(e.target.checked)} />
             {t('quadro.cartoes_compactos')}
           </label>
+          {flags.service_classes !== false && (
+            <SeletorDaMarca marca={marcaDaClasse} trocar={trocarMarcaDaClasse} />
+          )}
         </>
       }
       filtrar={<BotaoDeFiltros filtros={filtros} cartoes={v.cards} />}
@@ -365,10 +387,12 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
           recolhidas={recolhidas}
           alternarRecolhida={alternarRecolhida}
           compactos={compactos}
+          marcaDaClasse={flags.service_classes !== false ? marcaDaClasse : null}
           acoes={{
             abrirCartao,
             menuMover: setMenu,
             mover: pedirMovimento,
+            reordenar: (cartao, lugar) => reordenar.mutate({ cartao, lugar }),
             novoCartao: (coluna, classe) => setNovo({ coluna, classe }),
           }}
         />

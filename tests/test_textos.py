@@ -310,7 +310,9 @@ def test_board_toolbar_preference_is_the_persons_and_merges(client, auth) -> Non
     """18/10/2026: the board tools (bar or floating panel) follow the person."""
     headers = auth("editor")
     me = client.get("/api/v1/auth/me", headers=headers).json()
-    assert me["preferences"] == {"board_toolbar": "bar"}, "the collapsible bar by default"
+    assert me["preferences"] == {"board_toolbar": "bar", "class_mark": "badge"}, (
+        "the collapsible bar by default"
+    )
     changed = client.patch(
         "/api/v1/auth/me", json={"preferences": {"board_toolbar": "panel"}}, headers=headers
     )
@@ -328,4 +330,28 @@ def test_board_toolbar_preference_is_the_persons_and_merges(client, auth) -> Non
         json={"locale": None, "preferences": {"board_toolbar": None}},
         headers=headers,
     ).json()
-    assert back["preferences"] == {"board_toolbar": "bar"} and back["locale_chosen"] is None
+    assert back["preferences"]["board_toolbar"] == "bar" and back["locale_chosen"] is None
+
+
+def test_class_mark_preference_is_the_persons(client, auth) -> None:
+    """NGK-129 (29/11/2026): the class mark on cards, badge by default or an icon."""
+    headers = auth("editor")
+    assert client.get("/api/v1/auth/me", headers=headers).json()["preferences"]["class_mark"] == (
+        "badge"
+    )
+    icon = client.patch(
+        "/api/v1/auth/me", json={"preferences": {"class_mark": "icon"}}, headers=headers
+    )
+    assert icon.status_code == 200, icon.text
+    assert icon.json()["preferences"]["class_mark"] == "icon"
+    assert icon.json()["preferences"]["board_toolbar"] == "bar", "the other choice is kept"
+    other = client.get("/api/v1/auth/me", headers=auth("administrator")).json()
+    assert other["preferences"]["class_mark"] == "badge", "one person's choice only"
+    wrong = client.patch(
+        "/api/v1/auth/me", json={"preferences": {"class_mark": "flag"}}, headers=headers
+    )
+    assert wrong.status_code == 422
+    back = client.patch(
+        "/api/v1/auth/me", json={"preferences": {"class_mark": None}}, headers=headers
+    ).json()
+    assert back["preferences"]["class_mark"] == "badge"

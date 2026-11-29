@@ -255,7 +255,7 @@ Found by searching every `code=` / `Conflict(...)` / `ApiError(...)` in `backend
 | 409 | `backward_move_blocked` | `movements.py` | Move against the flow without an allowed `force` |
 | 409 | `wip_limit_exceeded` | `cards.assert_wip_room` (moves, new cards, demands, opened envelopes, unarchiving) | Column/group/flow maximum would break (`details.policy`) |
 | 409 | `envelope_sealed` / `envelope_already_opened` / `envelope_column_missing` | `movements.py`, `projects.py` | Envelope state conflicts |
-| 409 | `card_archived` / `card_moved_elsewhere` / `same_column_move` | `movements.py`, `boards.py`, `horas.py` | Move preconditions; hours on an archived card |
+| 409 | `card_archived` / `card_moved_elsewhere` / `same_column_move` / `reorder_neighbor_elsewhere` | `movements.py`, `boards.py`, `horas.py` | Move and reorder preconditions; hours on an archived card |
 | 409 | `card_type_name_taken` / `card_type_last_active` / `card_type_in_use` | `card_types.py` | Card type guardrails (§9.1) |
 | 409 | `board_linked_to_product` / `board_has_link_history` | `boards.py` | Archiving the board that receives a product's providências (link another flow first, §14.4); hard-deleting a board that ever received them (archive it instead) |
 | 409 | `project_managed_elsewhere` | `projects.py` | `PATCH /projects/{id}` touching name, status, dates or `archived` of a project kept by another service (§14.2, GJ-1); `details.url` opens it there |
@@ -375,7 +375,7 @@ master edits a product's settings through the admin routes of §6 with `X-Produt
 | `POST /auth/login` | public | `{email, password}` → `TokenResponse` (§1.1) |
 | `POST /auth/refresh` | local token | Re-mints a **local** token from the database row; refuses `system`; a Pampufa token answers `400 refresh_through_pampufa` (the platform renews its own) |
 | `GET /auth/me` | any valid token | Profile, capability matrix, effective flags, locale, preferences, way in, product |
-| `PATCH /auth/me` | any valid token except `system` (`403 system_has_no_preferences`) | `{locale?: "pt-BR" \| "en" \| null, preferences?: {board_toolbar?: "bar" \| "panel" \| null}}` — only the fields sent change; `locale: null` goes back to the default of the way in, a preference set to `null` goes back to its default. Stored on the user, so it follows the person to every device |
+| `PATCH /auth/me` | any valid token except `system` (`403 system_has_no_preferences`) | `{locale?: "pt-BR" \| "en" \| null, preferences?: {board_toolbar?: "bar" \| "panel" \| null, class_mark?: "badge" \| "icon" \| null}}` — only the fields sent change; `locale: null` goes back to the default of the way in, a preference set to `null` goes back to its default. Stored on the user, so it follows the person to every device |
 | `GET /auth/capabilities` | any valid token | `{capability: bool}` for the caller's role |
 
 `GET /auth/me` (and the `PATCH` answer):
@@ -392,7 +392,7 @@ master edits a product's settings through the admin routes of §6 with `X-Produt
   "expires_in": 43200,
   "locale": "pt-BR",
   "locale_chosen": "pt-BR",
-  "preferences": {"board_toolbar": "bar"},
+  "preferences": {"board_toolbar": "bar", "class_mark": "badge"},
   "via": "local",
   "product_id": "nagare"
 }
@@ -401,7 +401,9 @@ master edits a product's settings through the admin routes of §6 with `X-Produt
 Through the Pampufa, `role` is the role **in the product** of `X-Produto`, `via` is
 `pampufa` and `product_id` that product. `preferences.board_toolbar` is where the board
 tools live: `bar` (a collapsible bar above the board, the default) or `panel` (a floating
-panel).
+panel). `preferences.class_mark` (NGK-129) is how a card shows its class of service when the
+board has no lanes: `badge` (the name, the default) or `icon` (a symbol with a tooltip);
+`standard` cards carry no mark either way.
 
 ### 4.1 Language
 
@@ -690,9 +692,22 @@ in `GET /boards/{id}/version` (§7) and in the Hours and Project status reports 
 | Method & path | Query / body | Flag |
 |---|---|---|
 | `POST /cards/{card_id}/move` | `{to_column_id, note?, force?, source?}` → `MoveResult` | — |
+| `POST /cards/{card_id}/reorder` | `{before_card_id}` or `{after_card_id}` (exactly one, a card of the same column, id or key) → `{card, column_id, from_rank, to_rank, changed, order}` | — |
 | `GET /cards/{card_id}/history` | `?order=asc\|desc` — merged movements + events, `timeline[]` with readable labels, per-column `dwell[]`, `totals` | `card_history` |
 | `GET /cards/{card_id}/movements` | raw movement rows | — |
 | `GET /cards/{card_id}/events` | raw audit events | `card_history` |
+
+**Order inside a column (NGK-129, 29/11/2026).** `POST /cards/{id}/reorder` places the
+card right before or right after a neighbour of its own column; the order (`cards.position`)
+is free and shared by everyone on the board. It is **not a movement**: no `card_movements`
+row, so no metric changes; one `card_events` row `updated`/`position` with the 1-based places
+(`old_value` → `new_value`); the column's non-archived cards are renumbered `0..n-1`. Placing
+against a visible neighbour keeps the cards a filter or a lane hides in their relative order.
+Same write rights as a move (viewers `403`); a sealed envelope may be reordered (it does not
+leave its column). `409 card_archived`, `409 reorder_neighbor_elsewhere` (the neighbour is not
+in the card's column any more), `400 reorder_self`, `422` without exactly one neighbour.
+`changed: false` means the card already sat there and nothing was written. A move to another
+column still lands at the bottom of it.
 
 `source ∈ {ui, api, mcp, seed, simulation}` labels the row (default `ui`, or `api` for
 the `system` role). `MoveResult`:

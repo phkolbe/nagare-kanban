@@ -5,10 +5,12 @@ import { chaves, consulta, nagare } from '../../api/nagare'
 import type {
   Cartao,
   Lista,
+  LugarNaColuna,
   Pessoas,
   Projeto,
   Quadro,
   ResultadoMovimento,
+  ResultadoReordem,
   SegmentoVisao,
   TiposDeCartao,
   Vinculo,
@@ -16,7 +18,7 @@ import type {
 } from '../../api/tipos'
 import { useAvisos } from '../../componentes/Avisos'
 import { mensagemDeErro, useT } from '../../i18n'
-import { parametrosDaVisao, type Filtros } from './regras'
+import { aplicarLugar, parametrosDaVisao, type Filtros } from './regras'
 
 export function useQuadros() {
   const produto = useNagare().produto
@@ -144,6 +146,36 @@ export function useMover(quadroId: string) {
       if (resultado.delivered) avisar(t('mover.entregue', { chave: cartao.key }), 'ok')
       else if (resultado.committed) avisar(t('mover.compromissado', { chave: cartao.key }), 'ok')
       if (resultado.warnings.length > 0) avisar(t('mover.com_aviso'), 'info')
+    },
+    onSettled: (_r, _e, { cartao }) => recarregar(quadroId, cartao.id),
+  })
+}
+
+/**
+ * Muda a ordem de um cartao na propria coluna (NGK-129): a tela ja mostra no lugar novo e
+ * desfaz se o servidor recusar (o vizinho saiu da coluna, leitor...). Nao e movimento: nao ha
+ * aviso de WIP nem de compromisso.
+ */
+export function useReordenar(quadroId: string) {
+  const produto = useNagare().produto
+  const queryClient = useQueryClient()
+  const avisar = useAvisos()
+  const { t } = useT()
+  const recarregar = useRecarregarQuadro()
+  return useMutation({
+    mutationFn: ({ cartao, lugar }: { cartao: Cartao; lugar: LugarNaColuna }) =>
+      nagare<ResultadoReordem>(produto, `/cards/${cartao.id}/reorder`, { metodo: 'POST', corpo: lugar }),
+    onMutate: async ({ cartao, lugar }) => {
+      await queryClient.cancelQueries({ queryKey: chaves.visoes(produto, quadroId) })
+      const antes = queryClient.getQueriesData<VisaoQuadro>({ queryKey: chaves.visoes(produto, quadroId) })
+      queryClient.setQueriesData<VisaoQuadro>({ queryKey: chaves.visoes(produto, quadroId) }, (visao) =>
+        visao ? { ...visao, cards: aplicarLugar(visao.cards, cartao.id, lugar) } : visao,
+      )
+      return { antes }
+    },
+    onError: (erro, _variaveis, contexto) => {
+      for (const [chave, dados] of contexto?.antes ?? []) queryClient.setQueryData(chave, dados)
+      avisar(mensagemDeErro(erro, t), 'erro')
     },
     onSettled: (_r, _e, { cartao }) => recarregar(quadroId, cartao.id),
   })

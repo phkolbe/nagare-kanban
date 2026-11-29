@@ -42,7 +42,14 @@ from ..models import (
     User,
     as_dict,
 )
-from ..schemas import MovementSource, MoveRequest, MoveResult, OpenSchema
+from ..schemas import (
+    MovementSource,
+    MoveRequest,
+    MoveResult,
+    OpenSchema,
+    ReorderRequest,
+    ReorderResult,
+)
 from .cards import (
     assert_wip_room,
     board_columns,
@@ -65,7 +72,7 @@ from .cards import (
 
 router = APIRouter(tags=["movements"])
 
-__all__ = ["MoveBody", "move_card", "router"]
+__all__ = ["MoveBody", "move_card", "reorder_card", "router"]
 
 #: Roles allowed to force a backward move (SPEC §6.2).
 FORCE_ROLES = frozenset({"master", "administrator"})
@@ -430,6 +437,126 @@ async def move(
         note=payload.note,
         force=payload.force,
         source=payload.source,
+    )
+
+
+# ---------------------------------------------------------------------------
+# order inside a column (NGK-129, 29/11/2026)
+# ---------------------------------------------------------------------------
+
+
+async def reorder_card(
+    s: AsyncSession,
+    user: CurrentUser,
+    card_ref: str,
+    *,
+    before: str | None = None,
+    after: str | None = None,
+) -> dict[str, Any]:
+    """Put a card right before (or after) a neighbour of its own column.
+
+    The order is free and shared by everyone on the board (Paulo's decision). It is not a
+    movement: no ``card_movements`` row, so lead time, CFD, aging and the forecasts never
+    see it; only a ``card_events`` line (``updated``/``position``, 1-based places) records
+    it. The column's non-archived cards are renumbered ``0..n-1`` in the new order, which
+    also clears the ties older data may carry. A sealed envelope may be reordered: it does
+    not leave its column, which is all that rule protects.
+    """
+    card = await fetch_card(s, card_ref)
+    board = await require_card_write(s, user, card)
+    if card.get("archived"):
+        raise Conflict(
+            "card_archived",
+            f"{card['key']} is archived; restore it before reordering it.",
+            {"card_id": card["id"]},
+        )
+
+    await lock_board(s, board["id"])
+    fresh = as_dict(await s.get(Card, card["id"], populate_existing=True))
+    if fresh is None:  # pragma: no cover - deleted between the reads
+        raise NotFound("Card", card["id"], code="card_not_found")
+    column_id = fresh["column_id"]
+    rows = (
+        await s.execute(
+            select(Card.id, Card.key, Card.position)
+            .where(Card.column_id == column_id, Card.archived.is_(False))
+            .order_by(Card.position, Card.created_at, Card.id)
+        )
+    ).all()
+    ids = [row.id for row in rows]
+    by_ref = {row.key: row.id for row in rows} | {row.id: row.id for row in rows}
+
+    ref = before if before is not None else after
+    neighbour = by_ref.get(ref or "")
+    if neighbour is None:
+        # Most often someone moved that card away while this person was dragging.
+        raise Conflict(
+            "reorder_neighbor_elsewhere",
+            f"The card to reorder {card['key']} against is not in its column any more.",
+            {"card_id": card["id"], "column_id": column_id, "neighbor": ref},
+        )
+    if neighbour == card["id"]:
+        raise BadRequest(
+            "A card cannot be placed next to itself.",
+            code="reorder_self",
+            details={"card_id": card["id"]},
+        )
+
+    from_rank = ids.index(card["id"])
+    rest = [card_id for card_id in ids if card_id != card["id"]]
+    slot = rest.index(neighbour) + (0 if before is not None else 1)
+    order = [*rest[:slot], card["id"], *rest[slot:]]
+    to_rank = order.index(card["id"])
+    changed = order != ids
+
+    if changed:
+        now = utcnow()
+        current = {row.id: row.position for row in rows}
+        for position, card_id in enumerate(order):
+            if current[card_id] != position:
+                await s.execute(update(Card).where(Card.id == card_id).values(position=position))
+        record_event(
+            s,
+            card,
+            "updated",
+            actor_id=user["id"],
+            field="position",
+            old_value=from_rank + 1,
+            new_value=to_rank + 1,
+            at=now,
+        )
+    await s.commit()
+
+    updated = await fetch_card(s, card["id"])
+    return {
+        "card": card_payload(updated, board=board),
+        "column_id": column_id,
+        "from_rank": from_rank + 1,
+        "to_rank": to_rank + 1,
+        "changed": changed,
+        "order": order,
+    }
+
+
+@router.post(
+    "/cards/{card_id}/reorder",
+    response_model=ReorderResult,
+    summary="Change a card's place inside its own column (not a movement)",
+)
+async def reorder(
+    card_id: str,
+    payload: ReorderRequest,
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Place the card right before or after another card of the same column.
+
+    Free order, shared by the whole board; a history line, never a movement, so no
+    metric changes. ``changed`` is false (and nothing is written) when the card already
+    sits there.
+    """
+    return await reorder_card(
+        s, user, card_id, before=payload.before_card_id, after=payload.after_card_id
     )
 
 

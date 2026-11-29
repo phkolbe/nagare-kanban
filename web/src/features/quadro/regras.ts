@@ -4,7 +4,7 @@
  * recusa o cartao; o `expedite` passa pela coluna cheia com aviso (SPEC §6).
  */
 
-import type { Cartao, ClasseServico, Coluna, SituacaoWip, TipoDemanda } from '../../api/tipos'
+import type { Cartao, ClasseServico, Coluna, LugarNaColuna, SituacaoWip, TipoDemanda } from '../../api/tipos'
 import type { Chave } from '../../i18n/mensagens'
 
 /** Ordem do fluxo: montante antes de jusante, depois a posicao. */
@@ -24,8 +24,9 @@ export function validarDestino(
   colunas: readonly Coluna[],
   wip: SituacaoWip | undefined,
 ): Destino {
+  // A propria coluna recebe o cartao para mudar a ordem (NGK-129), lacrado inclusive: ele nao sai dela.
+  if (destinoId === cartao.column_id) return { estado: 'ok', motivo: 'mover.reordenar' }
   if (cartao.envelope_state === 'sealed') return { estado: 'invalido', motivo: 'mover.lacrado' }
-  if (destinoId === cartao.column_id) return { estado: 'invalido', motivo: 'mover.mesma_coluna' }
   const ordem = ordenarColunas(colunas).map((c) => c.id)
   const de = ordem.indexOf(cartao.column_id)
   const para = ordem.indexOf(destinoId)
@@ -53,6 +54,100 @@ export function destinosAFrente(cartao: Pick<Cartao, 'column_id'>, colunas: read
   const ordem = ordenarColunas(colunas)
   const de = ordem.findIndex((c) => c.id === cartao.column_id)
   return ordem.slice(de + 1)
+}
+
+// ------------------------------------------------------------ ordem na coluna (NGK-129)
+
+/** A ordem dos cartoes numa coluna: a posicao, e a chave desempata (dados antigos). */
+export function compararNaColuna(a: Pick<Cartao, 'position' | 'key'>, b: Pick<Cartao, 'position' | 'key'>): number {
+  return a.position - b.position || a.key.localeCompare(b.key)
+}
+
+export type Direcao = 'cima' | 'baixo' | 'topo' | 'fim'
+
+/**
+ * O lugar novo de um cartao pelo teclado, entre os cartoes que a pessoa ve (`visiveis`, ja na
+ * ordem da tela). Sempre pelo vizinho visivel: com filtro ou raia, os escondidos nao trocam de
+ * lugar entre si (decisao do Paulo, 29/11/2026). `null`: ja esta na ponta.
+ */
+export function lugarPeloTeclado(visiveis: readonly Pick<Cartao, 'id'>[], cartaoId: string, direcao: Direcao): LugarNaColuna | null {
+  const i = visiveis.findIndex((c) => c.id === cartaoId)
+  if (i < 0) return null
+  const ultimo = visiveis.length - 1
+  if ((direcao === 'cima' || direcao === 'topo') && i === 0) return null
+  if ((direcao === 'baixo' || direcao === 'fim') && i === ultimo) return null
+  if (direcao === 'cima') return { before_card_id: visiveis[i - 1]!.id }
+  if (direcao === 'baixo') return { after_card_id: visiveis[i + 1]!.id }
+  if (direcao === 'topo') return { before_card_id: visiveis[0]!.id }
+  return { after_card_id: visiveis[ultimo]!.id }
+}
+
+/**
+ * O lugar novo ao soltar um arrasto na propria coluna: antes ou depois do cartao sob o ponteiro
+ * (`alvoId`) ou, sem cartao sob ele (o vazio da celula), depois do ultimo visivel. `null` quando
+ * o cartao ja esta ali (nada a gravar).
+ */
+export function lugarAoSoltar(
+  visiveis: readonly Pick<Cartao, 'id'>[],
+  cartaoId: string,
+  alvoId: string | null,
+  antesDoAlvo: boolean,
+): LugarNaColuna | null {
+  const ids = visiveis.map((c) => c.id)
+  const de = ids.indexOf(cartaoId)
+  if (de < 0) return null
+  if (alvoId === null) return de === ids.length - 1 ? null : { after_card_id: ids[ids.length - 1]! }
+  const alvo = ids.indexOf(alvoId)
+  if (alvo < 0 || alvoId === cartaoId) return null
+  // Soltar logo acima de quem ja vem depois (ou logo abaixo de quem vem antes) nao muda nada.
+  if (antesDoAlvo && alvo === de + 1) return null
+  if (!antesDoAlvo && alvo === de - 1) return null
+  return antesDoAlvo ? { before_card_id: alvoId } : { after_card_id: alvoId }
+}
+
+/**
+ * Sem cartao sob o ponteiro (o vao entre dois, ou o vazio embaixo), o lugar sai da altura: antes
+ * do primeiro cartao cujo meio esta abaixo do ponteiro; se nenhum, depois do ultimo. `meios` vem
+ * na ordem da tela e sem o cartao arrastado.
+ */
+export function alvoPelaAltura(meios: readonly { id: string; meio: number }[], y: number): { alvoId: string | null; antes: boolean } {
+  const abaixo = meios.find((m) => m.meio > y)
+  if (abaixo) return { alvoId: abaixo.id, antes: true }
+  const ultimo = meios[meios.length - 1]
+  return ultimo ? { alvoId: ultimo.id, antes: false } : { alvoId: null, antes: true }
+}
+
+/** A ordem da coluna depois de reordenar: o que a tela mostra antes de o servidor responder. */
+export function aplicarLugar<T extends Pick<Cartao, 'id' | 'column_id' | 'position' | 'key'>>(
+  cartoes: readonly T[],
+  cartaoId: string,
+  lugar: LugarNaColuna,
+): T[] {
+  const cartao = cartoes.find((c) => c.id === cartaoId)
+  if (!cartao) return [...cartoes]
+  const daColuna = cartoes.filter((c) => c.column_id === cartao.column_id).sort(compararNaColuna)
+  const resto = daColuna.filter((c) => c.id !== cartaoId)
+  const vizinho = 'before_card_id' in lugar ? lugar.before_card_id : lugar.after_card_id
+  const k = resto.findIndex((c) => c.id === vizinho)
+  if (k < 0) return [...cartoes]
+  const casa = 'before_card_id' in lugar ? k : k + 1
+  const ordem = [...resto.slice(0, casa), cartao, ...resto.slice(casa)]
+  const posicao = new Map(ordem.map((c, i) => [c.id, i]))
+  return cartoes.map((c) => (posicao.has(c.id) ? { ...c, position: posicao.get(c.id)! } : c))
+}
+
+// ------------------------------------------------------------ marca da classe (NGK-129)
+
+/** O icone de cada classe (a dica diz o nome); o Padrao nao tem marca (decisao de 29/11/2026). */
+export const ICONE_DA_CLASSE: Partial<Record<ClasseServico, string>> = {
+  expedite: '⚡',
+  fixed_date: '📅',
+  intangible: '◌',
+}
+
+/** A marca aparece sem raias (a raia ja diz a classe) e nunca no Padrao. */
+export function temMarcaDaClasse(classe: ClasseServico, raias: boolean): boolean {
+  return !raias && classe !== 'standard'
 }
 
 /** Trechos contiguos de colunas do mesmo grupo (ou sem grupo), para as faixas de cima. */
