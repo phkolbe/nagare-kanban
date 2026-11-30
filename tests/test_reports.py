@@ -32,6 +32,7 @@ TEMPLATES = (
     "demand_capacity",
     "fixed_dates",
     "kmm_evolution",
+    "homologation_acceptance",
     "people_focus",
 )
 
@@ -113,6 +114,7 @@ def test_every_reader_of_metrics_sees_the_catalogue(client, auth) -> None:
             "REP-15",
             "REP-07",
             "REP-12",
+            "REP-14",
         }
 
 

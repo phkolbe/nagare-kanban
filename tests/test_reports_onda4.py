@@ -705,3 +705,105 @@ def test_rep12_recalculates_the_kmm_month_by_month(client, master, quadro, db) -
     assert figures["level"]["value"] == int(kmm["current_level"].removeprefix("ML"))
     assert figures["level"]["previous"] == int(september["level"].split(" ")[0][2:])
     assert figures["practices"]["previous"] == september["practices"]
+
+
+# ---------------------------------------------------------------------------
+# REP-14 acceptance in homologation
+# ---------------------------------------------------------------------------
+
+
+def test_rep14_accepted_returned_and_waiting(client, master, quadro, db) -> None:
+    def passou(titulo: str, *passos: tuple[str, str]) -> dict[str, Any]:
+        card = cartao(client, master, quadro, titulo)
+        historia(db, quadro, card, [("Backlog", "2026-08-20T00:00:00Z"), *passos])
+        return card
+
+    h1 = passou(
+        "H1",
+        ("In Progress", "2026-10-01T00:00:00Z"),
+        ("Review", "2026-10-05T00:00:00Z"),
+        ("Done", "2026-10-08T00:00:00Z"),
+    )
+    h2 = passou("H2", ("Review", "2026-10-10T00:00:00Z"), ("Done", "2026-10-15T00:00:00Z"))
+    h3 = passou("H3", ("Review", "2026-10-20T00:00:00Z"))
+    h4 = passou("H4", ("Review", "2026-10-25T00:00:00Z"), ("In Progress", "2026-10-27T00:00:00Z"))
+    passou("H5", ("Review", "2026-09-10T00:00:00Z"), ("Done", "2026-09-12T00:00:00Z"))
+    h6 = passou("H6", ("Review", "2026-10-28T00:00:00Z"), ("Done", "2026-11-03T00:00:00Z"))
+    passou("H7", ("Review", "2026-09-01T00:00:00Z"), ("Done", "2026-09-03T00:00:00Z"))
+    # Rejecting creates a retest card tagged with the original's key (the acceptance kit).
+    r2 = cartao(client, master, quadro, "Reteste H2", tags=[f"reteste:{h2['key']}"])
+    r3 = cartao(client, master, quadro, "Reteste H3", tags=[f"RETESTE:{h3['key'].lower()}"])
+    historia(db, quadro, r2, [("Backlog", "2026-10-12T00:00:00Z")])
+    historia(db, quadro, r3, [("Backlog", "2026-10-22T00:00:00Z")])
+
+    doc = relatorio(client, master, "homologation_acceptance", board_id=quadro["id"], **OCTOBER)
+    assert doc["code"] == "REP-14"
+    assert doc["scope"]["column"]["name"] == "Review", "by default the column before the delivery"
+    assert doc["params"]["column_id"] is None
+    figures = indicadores(doc, "overview")
+    assert {k: (v["value"], v["previous"]) for k, v in figures.items()} == {
+        "cards": (5, 2),
+        "accepted": (2, 2),
+        "returned": (2, 0),
+        "waiting": (2, 0),
+        "median_days_to_accept": (4, 2),
+    }
+    rows = tabela(doc, "cards")
+    assert [(r["card"]["key"], r["situation"], r["retests"]) for r in rows] == [
+        (h1["key"], "accepted", ""),
+        (h2["key"], "accepted", r2["key"]),
+        (h3["key"], "returned", r3["key"]),
+        (h4["key"], "moved to In Progress", ""),
+        (h6["key"], "waiting", ""),
+    ]
+    assert [r["days"] for r in rows] == [3, 5, 12, 2, 4]
+    assert [r["accepted"] for r in rows] == ["2026-10-08", "2026-10-15", None, None, None]
+
+    em_andamento = coluna(quadro, "In Progress")["id"]
+    chosen = relatorio(
+        client,
+        master,
+        "homologation_acceptance",
+        board_id=quadro["id"],
+        column_id=em_andamento,
+        **OCTOBER,
+    )
+    assert chosen["scope"]["column"]["name"] == "In Progress"
+    assert chosen["params"]["column_id"] == em_andamento
+    assert {r["card"]["key"] for r in tabela(chosen, "cards")} == {h1["key"], h4["key"]}
+
+    other = client.get(
+        f"{API}/reports/homologation_acceptance",
+        params={**OCTOBER, "board_id": quadro["id"], "column_id": str(uuid.uuid4())},
+        headers=master,
+    )
+    assert other.status_code == 404
+    assert other.json()["error"]["code"] == "column_not_found"
+
+
+def test_rep14_column_goes_into_issued_reports_and_schedules(
+    client, app, master, quadro, db
+) -> None:
+    review = coluna(quadro, "Review")["id"]
+    body = {"template": "homologation_acceptance", "board_id": quadro["id"], "column_id": review}
+    issued = client.post(f"{API}/reports/issued", json={**body, **OCTOBER}, headers=master)
+    assert issued.status_code == 201, issued.text
+    assert issued.json()["params"]["column_id"] == review
+    assert issued.json()["document"]["scope"]["column"]["id"] == review
+
+    scheduled = client.post(f"{API}/reports/schedules", json=body, headers=master)
+    assert scheduled.status_code == 201, scheduled.text
+    try:
+        assert scheduled.json()["params"]["column_id"] == review
+        # The round issues it with the same column.
+        from test_agenda_de_relatorios import rodada
+
+        proxima = _instante(scheduled.json()["next_run_at"])
+        assert rodada(app, proxima + timedelta(minutes=5)) >= 1
+        issue_id = db.scalar(
+            "SELECT id FROM report_issues WHERE schedule_id = ?", scheduled.json()["id"]
+        )
+        run = client.get(f"{API}/reports/issued/{issue_id}", headers=master).json()
+        assert run["document"]["scope"]["column"]["id"] == review
+    finally:
+        client.delete(f"{API}/reports/schedules/{scheduled.json()['id']}", headers=master)

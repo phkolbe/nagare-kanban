@@ -18,7 +18,7 @@ export interface Agenda {
   product_id: string
   template: string
   code: string
-  params: { board_id?: string | null; project_id?: string | null; project_ids?: string[] }
+  params: { board_id?: string | null; project_id?: string | null; project_ids?: string[]; column_id?: string | null }
   cadence: Cadencia
   /** 0 = segunda ... 6 = domingo */
   weekday: number | null
@@ -50,6 +50,8 @@ export function corpoDaAgenda(modelo: string, p: Parametros, escolha: EscolhaDaA
   if (p.board_id) corpo.board_id = p.board_id
   if (p.project_id) corpo.project_id = p.project_id
   if (p.project_ids) corpo.project_ids = p.project_ids.split(',').filter(Boolean)
+  // REP-14: a coluna da homologacao escolhida vai junto.
+  if (p.column_id) corpo.column_id = p.column_id
   return corpo
 }
 

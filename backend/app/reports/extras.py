@@ -13,6 +13,7 @@ REP-06     ``late_cards``              deliveries above the 85th percentile: col
 REP-15     ``people_focus``            hours, cards worked and cards at once per person (admins)
 REP-07     ``card_list``               the cards that match free filters, chosen columns (live)
 REP-12     ``kmm_evolution``           the KMM recalculated at the end of each of 12 months
+REP-14     ``homologation_acceptance`` a column's cards: accepted, returned (``reteste:``), waiting
 =========  ==========================  ======================================================
 """
 
@@ -1407,6 +1408,239 @@ async def kmm_evolution(s: AsyncSession, request: ReportRequest) -> dict[str, An
 
 
 # ---------------------------------------------------------------------------
+# REP-14 acceptance in the homologation column (decision R37)
+# ---------------------------------------------------------------------------
+
+#: The tag the acceptance kit puts on the card it opens when a card is rejected (R37).
+RETEST_PREFIX = "reteste:"
+
+
+async def _retests(s: AsyncSession) -> dict[str, list[tuple[str, datetime | None]]]:
+    """Retest cards by the key they point to: ``"pplat-123" -> [(retest key, created_at)]``."""
+    out: dict[str, list[tuple[str, datetime | None]]] = {}
+    for key, tags, created in (
+        await s.execute(select(Card.key, Card.tags, Card.created_at).where(*in_product(Card)))
+    ).all():
+        for tag in tags or []:
+            text = str(tag).strip()
+            if text.casefold().startswith(RETEST_PREFIX):
+                target = text[len(RETEST_PREFIX) :].strip().casefold()
+                if target:
+                    out.setdefault(target, []).append((str(key), _instant(created)))
+    return out
+
+
+def homologation_column(ctx: MetricsContext, column_id: str | None) -> dict[str, Any]:
+    """The column chosen, else the one right before the delivery column."""
+    if column_id:
+        column = ctx.columns_by_id.get(column_id)
+        if column is None:
+            raise NotFound("Column", column_id, code="column_not_found")
+        return column
+    delivery = ctx.delivery_column
+    ids = [c["id"] for c in ctx.all_columns]
+    if delivery is None or delivery["id"] not in ids or ids.index(delivery["id"]) == 0:
+        raise BadRequest(
+            "The board has no column before the delivery column; choose the column.",
+            code="report_column_required",
+        )
+    return ctx.all_columns[ids.index(delivery["id"]) - 1]
+
+
+def _acceptance(
+    ctx: MetricsContext,
+    column: dict[str, Any],
+    retests: dict[str, list[tuple[str, datetime | None]]],
+) -> list[dict[str, Any]]:
+    """Each card that was in ``column`` during the context's window, as of its end."""
+    start, as_of = ctx.window_start, ctx.as_of
+    delivery_id = (ctx.delivery_column or {}).get("id")
+    out = []
+    for record in ctx.records:
+        visits = []
+        for index, interval in enumerate(record.intervals):
+            if interval.column_id != column["id"]:
+                continue
+            entered = _instant(interval.entered_at)
+            exited = _instant(interval.exited_at) if not interval.is_open else None
+            if entered is None or entered > as_of:
+                continue
+            if exited is not None and exited > as_of:
+                exited = None  # still there at the end of the period
+            if exited is not None and exited < start:
+                continue
+            following = record.intervals[index + 1] if index + 1 < len(record.intervals) else None
+            visits.append((entered, exited, following))
+        if not visits:
+            continue
+        entered, exited, following = visits[-1]
+        accepted = bool(exited and following and following.column_id == delivery_id)
+        found = [
+            key
+            for key, created in retests.get(str(record.card.get("key") or "").casefold(), [])
+            if created is None or created <= as_of
+        ]
+        seconds = sum(((leave or as_of) - come).total_seconds() for come, leave, _n in visits)
+        out.append(
+            {
+                "record": record,
+                "entered": entered,
+                "accepted_at": exited if accepted else None,
+                "waiting": exited is None,
+                "moved_to": following.column_name
+                if exited and not accepted and following
+                else None,
+                "retests": found,
+                "days": max(0.0, seconds) / DAY,
+                "days_to_accept": (exited - entered).total_seconds() / DAY
+                if accepted and exited
+                else None,
+            }
+        )
+    out.sort(key=lambda row: (row["entered"], str(row["record"].card.get("key"))))
+    return out
+
+
+async def homologation_acceptance(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
+    board = await _board(s, request)
+    now, before = await _contexts(s, board, request.period)
+    column = homologation_column(now, request.column_id)
+    retests = await _retests(s)
+    rows_now = _acceptance(now, column, retests)
+    rows_before = _acceptance(before, column, retests)
+    zone = request.period.zone
+    delivery_name = (now.delivery_column or {}).get("name") or "—"
+
+    def figures(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        accepted = [r["days_to_accept"] for r in rows if r["accepted_at"]]
+        return {
+            "cards": len(rows),
+            "accepted": len(accepted),
+            "returned": sum(1 for r in rows if r["retests"]),
+            "waiting": sum(1 for r in rows if r["waiting"]),
+            "median": percentile(accepted, 50) if accepted else None,
+        }
+
+    current, previous = figures(rows_now), figures(rows_before)
+
+    def situation(row: dict[str, Any]) -> str:
+        if row["accepted_at"]:
+            return _("accepted")
+        if row["retests"]:
+            return _("returned")
+        if row["waiting"]:
+            return _("waiting")
+        return _("moved to {column}", column=row["moved_to"] or "—")
+
+    table_rows = [
+        {
+            "card": _card(row["record"].card.get("key"), row["record"].card.get("title")),
+            "entered": _local_day(row["entered"], zone),
+            "days": round(row["days"], 2),
+            "situation": situation(row),
+            "retests": ", ".join(row["retests"]),
+            "accepted": _local_day(row["accepted_at"], zone),
+        }
+        for row in rows_now
+    ]
+    sections = [
+        section(
+            "overview",
+            _("Overview"),
+            [
+                kpis(
+                    [
+                        kpi(
+                            "cards",
+                            _("Cards in homologation"),
+                            current["cards"],
+                            "count",
+                            previous=previous["cards"],
+                        ),
+                        kpi(
+                            "accepted",
+                            _("Accepted"),
+                            current["accepted"],
+                            "count",
+                            previous=previous["accepted"],
+                            higher_is_better=True,
+                        ),
+                        kpi(
+                            "returned",
+                            _("Returned"),
+                            current["returned"],
+                            "count",
+                            previous=previous["returned"],
+                            higher_is_better=False,
+                        ),
+                        kpi(
+                            "waiting",
+                            _("Still waiting"),
+                            current["waiting"],
+                            "count",
+                            previous=previous["waiting"],
+                        ),
+                        kpi(
+                            "median_days_to_accept",
+                            _("Days to acceptance (median)"),
+                            current["median"],
+                            "days",
+                            previous=previous["median"],
+                            higher_is_better=False,
+                            low_confidence=0 < current["accepted"] < 5,
+                        ),
+                    ]
+                ),
+                note(
+                    _(
+                        "Homologation column: {column}. Accepted: moved from it to {delivery}. "
+                        "Returned: there is a card tagged {tag}<card key>, the way the "
+                        "acceptance kit records a rejection; a card returned and later accepted, "
+                        "or returned and still waiting, counts in both.",
+                        column=column.get("name"),
+                        delivery=delivery_name,
+                        tag=RETEST_PREFIX,
+                    )
+                ),
+            ],
+            description=_(
+                "The cards that were in the homologation column during the period, as they "
+                "stood at its end."
+            ),
+        ),
+        section(
+            "cards",
+            _("Card by card"),
+            [
+                table(
+                    [
+                        ("card", _("Card"), "card"),
+                        ("entered", _("In homologation since"), "date"),
+                        ("days", _("Days in homologation"), "days"),
+                        ("situation", _("Situation"), "text"),
+                        ("retests", _("Retest cards"), "text"),
+                        ("accepted", _("Accepted on"), "date"),
+                    ],
+                    table_rows,
+                    empty=_("No card was in the homologation column in this period."),
+                )
+            ],
+        ),
+    ]
+    scope = _board_scope(board)
+    scope["column"] = {"id": column["id"], "name": column.get("name")}
+    return _document(
+        "homologation_acceptance",
+        "REP-14",
+        _("Acceptance in homologation"),
+        f"{board.get('name')} · {column.get('name')}",
+        request,
+        scope,
+        sections,
+    )
+
+
+# ---------------------------------------------------------------------------
 # the catalogue
 # ---------------------------------------------------------------------------
 
@@ -1473,6 +1707,18 @@ EXTRAS: tuple[Template, ...] = (
         "board",
         "reports",
         kmm_evolution,
+    ),
+    Template(
+        "homologation_acceptance",
+        "REP-14",
+        N_("Acceptance in homologation"),
+        N_(
+            "The cards that were in the homologation column (by default the one before the "
+            "delivery): how long they stayed, accepted, returned for a retest, still waiting."
+        ),
+        "board",
+        "reports",
+        homologation_acceptance,
     ),
     Template(
         "people_focus",

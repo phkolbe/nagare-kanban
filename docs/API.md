@@ -1120,6 +1120,7 @@ length.
 | `people_focus` | REP-15 | `board_id` (required) | `reports` | Wave 4, **master and administrators only** (R16; others get `403 report_admin_only` and the catalogue shows it `available: false`): per person, in alphabetical order, the hours logged on the board's cards, the cards worked (assigned while in progress, or with hours) and how many cards at the same time (average and maximum of the cards in progress assigned to them at the end of each day, the assignee read from the card's history). Focus and overload, never a ranking |
 | `card_list` | REP-07 | scope `cards`: `board_id` optional (none = every operational board) | `reports` | Wave 4, **read live only** (never issued nor scheduled: `400 report_not_issuable`): the cards created (`date_field=created`, default) or delivered (`date_field=delivered`) in the period, filtered by `board_id`, `project_id`, `client` (the card's SR Adv client, else its project's), `service_class`, `tag` and `column_id`; `fields` chooses the table columns (`card`, `board`, `column`, `project`, `client`, `service_class`, `demand_type`, `card_type`, `assignee`, `tags`, `created`, `committed`, `delivered`, `due_date`, `lead_time`, `age`, `blocked`; unknown keys are ignored, none = the default set). At most 2000 rows (a note says how many were left out). Saved filters: `preferences.saved_card_lists` (§4) |
 | `kmm_evolution` | REP-12 | `board_id` (required) | `reports` | Wave 4 (decision R38): the board's KMM level **recalculated** month by month for the 12 months ending with the month the period ends in — at the end of each month, `compute_kmm` over the 90 days before it, as the Metrics would have shown it then (the workspace counts are today's) — with the overall readiness, the practices met, and the practices met or lost from one month to the next; months before the board (or its first card) existed are marked so. About 1 s for 12 months on the 245-card seeded board |
+| `homologation_acceptance` | REP-14 | `board_id` (required) + `column_id` (optional: the homologation column; default the column right before the delivery column) | `reports` | Wave 4 (decision R37): the cards that were in the homologation column during the period, as they stood at its end — time there, **accepted** (left it into the delivery column), **returned** (some card of the product carries the tag `reteste:<card key>`, case ignored, the way the acceptance kit records a rejection; a card returned and later accepted, or returned and still there, counts in both), **still waiting** (still in the column), or moved to another column; KPIs against the previous period and the median days to acceptance |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
 spreadsheet reads, so the numbers are the same in both:
@@ -1158,7 +1159,9 @@ known); a board of another product → `404 board_not_found`; `reports_portfolio
 anyone but a master or an administrator → `403 report_admin_only` (also when issuing or
 scheduling it, and a schedule whose owner lost the role skips its run with that code);
 issuing or scheduling the free card list → `400 report_not_issuable`; a bad REP-07 filter
-(`service_class`, `date_field`) → `400 report_bad_filter`.
+(`service_class`, `date_field`) → `400 report_bad_filter`; a `column_id` not on the board →
+`404 column_not_found`; REP-14 on a board with no column before the delivery column and no
+`column_id` → `400 report_column_required`.
 
 ### 15.1 Issued reports and client links (wave 2, 25/11/2026)
 
@@ -1170,7 +1173,7 @@ and `/nagare/reports/issued/<id>`; the client page is `/nagare/r/<token>`.
 
 | Method & path | Body / query | Answer |
 |---|---|---|
-| `POST /reports/issued` | `{template, period, date?, from?, to?, board_id?, project_id?, project_ids?}` (`project_ids` a list or comma-separated) — the live report's parameters | `201` the issued report **with** its frozen `document`; `issue_reports` |
+| `POST /reports/issued` | `{template, period, date?, from?, to?, board_id?, project_id?, project_ids?, column_id?}` (`project_ids` a list or comma-separated) — the live report's parameters | `201` the issued report **with** its frozen `document`; `issue_reports` |
 | `GET /reports/issued` | `template?`, `limit` (1–200, default 50), `offset` | `{items: [...], total}` newest first, without the Document |
 | `GET /reports/issued/{id}` | — | The issued report with `document` and `links` (`links` only for `share_reports`; empty otherwise) |
 | `GET /reports/issued/{id}/export` | `format=xlsx\|csv` | The frozen Document as a spreadsheet, labelled in the language it was issued in |
@@ -1231,7 +1234,7 @@ Standalone only, `reports` flag. Decisions R25, R32 and R33 of the Reports plan.
 | Method & path | Body | Answer |
 |---|---|---|
 | `GET /reports/schedules` | — | `{items: [{id, template, code, params, cadence, weekday, day, hour, active, owner, next_run_at, last_run_at, last_issue_id, last_error, created_at}]}`; `read_reports`. Each person sees their own; masters and administrators see every schedule of the product |
-| `POST /reports/schedules` | `{template, cadence: weekly\|monthly, weekday? (0 = Monday, default 0), day? (1–28, default 1), hour? (0–23, default 8), board_id?, project_id?, project_ids?}` | `201` the schedule; `issue_reports`. The report is built once with this scope first: a scope it cannot open (REP-02 without a project) is refused with the report's own `400` |
+| `POST /reports/schedules` | `{template, cadence: weekly\|monthly, weekday? (0 = Monday, default 0), day? (1–28, default 1), hour? (0–23, default 8), board_id?, project_id?, project_ids?, column_id?}` | `201` the schedule (`column_id` kept in `params`, wave 4); `issue_reports`. The report is built once with this scope first: a scope it cannot open (REP-02 without a project) is refused with the report's own `400` |
 | `PATCH /reports/schedules/{id}` | `{active?, cadence?, weekday?, day?, hour?}` | The schedule. The owner changes anything; a master or administrator who is not the owner only pauses or resumes (`403 report_schedule_not_yours`). A new time, or resuming, sets the next run in the future (the runs missed while paused are not issued) |
 | `DELETE /reports/schedules/{id}` | — | `204`; the owner only (`403 report_schedule_not_yours`). The reports it issued stay |
 

@@ -187,6 +187,7 @@ async def _issue_one(s: AsyncSession, schedule: dict[str, Any]) -> str:
         board_id=params.get("board_id"),
         project_id=params.get("project_id"),
         project_ids=list(params.get("project_ids") or []),
+        column_id=params.get("column_id"),
     )
     document = await template.build(s, request)
     row = new_issue(document, issued_by=user["id"], schedule_id=schedule["id"])

@@ -155,6 +155,10 @@ export const ptRel = {
   'listalivre.confirmar_apagar': 'Apagar o filtro salvo “{nome}”?',
   'erro.report_not_issuable': 'A lista de cartões só existe ao vivo: não é emitida nem agendada.',
   'erro.report_bad_filter': 'Um dos filtros do relatório não é válido.',
+  'aceite.coluna': 'Coluna da homologação',
+  'aceite.coluna_padrao': 'Coluna antes da entrega (padrão)',
+  'erro.column_not_found': 'Coluna não encontrada neste quadro.',
+  'erro.report_column_required': 'O quadro não tem coluna antes da entrega: escolha a coluna da homologação.',
 }
 
 export type ChaveRel = keyof typeof ptRel
@@ -308,4 +312,8 @@ export const enRel: Record<ChaveRel, string> = {
   'listalivre.confirmar_apagar': 'Delete the saved filter “{nome}”?',
   'erro.report_not_issuable': 'The card list is read live only: it is not issued nor scheduled.',
   'erro.report_bad_filter': 'One of the report\'s filters is not valid.',
+  'aceite.coluna': 'Homologation column',
+  'aceite.coluna_padrao': 'Column before the delivery (default)',
+  'erro.column_not_found': 'Column not found on this board.',
+  'erro.report_column_required': 'The board has no column before the delivery: choose the homologation column.',
 }

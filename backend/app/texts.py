@@ -1658,4 +1658,47 @@ PT: dict[str, str] = {
     "Level": "Nível",
     "Met from this month on": "Atendidas a partir deste mês",
     "Lost this month": "Perdidas neste mês",
+    # REP-14 aceite na homologacao
+    "Acceptance in homologation": "Aceite na homologação",
+    (
+        "The cards that were in the homologation column (by default the one before the "
+        "delivery): how long they stayed, accepted, returned for a retest, still waiting."
+    ): (
+        "Os cartões que passaram pela coluna de homologação (por padrão a que vem antes da "
+        "entrega): quanto tempo ficaram, aceitos, devolvidos para reteste, ainda esperando."
+    ),
+    "accepted": "aceito",
+    "returned": "devolvido",
+    "waiting": "esperando",
+    "moved to {column}": "foi para {column}",
+    "Card by card": "Cartão a cartão",
+    (
+        "The cards that were in the homologation column during the period, as they stood at its "
+        "end."
+    ): (
+        "Os cartões que estiveram na coluna de homologação durante o período, como estavam no "
+        "fim dele."
+    ),
+    (
+        "Homologation column: {column}. Accepted: moved from it to {delivery}. Returned: there "
+        "is a card tagged {tag}<card key>, the way the acceptance kit records a rejection; a "
+        "card returned and later accepted, or returned and still waiting, counts in both."
+    ): (
+        "Coluna de homologação: {column}. Aceito: saiu dela para {delivery}. Devolvido: há um "
+        "cartão com a etiqueta {tag}<chave do cartão>, o jeito como o kit de aceite registra "
+        "uma reprovação; o cartão devolvido e depois aceito, ou devolvido e ainda esperando, "
+        "conta nos dois."
+    ),
+    "No card was in the homologation column in this period.": (
+        "Nenhum cartão esteve na coluna de homologação neste período."
+    ),
+    "Cards in homologation": "Cartões na homologação",
+    "Accepted": "Aceitos",
+    "Returned": "Devolvidos",
+    "Still waiting": "Ainda esperando",
+    "Days to acceptance (median)": "Dias até o aceite (mediana)",
+    "In homologation since": "Na homologação desde",
+    "Days in homologation": "Dias na homologação",
+    "Retest cards": "Cartões de reteste",
+    "Accepted on": "Aceito em",
 }

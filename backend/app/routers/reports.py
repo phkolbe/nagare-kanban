@@ -205,6 +205,8 @@ class IssueIn(BaseModel):
     project_id: str | None = None
     #: a list or a comma-separated string, like the query of the live report
     project_ids: list[str] | str | None = None
+    #: a column of the board (wave 4: the homologation column of REP-14)
+    column_id: str | None = None
 
 
 class LinkIn(BaseModel):
@@ -336,6 +338,7 @@ async def issue_report(
         board_id=payload.board_id,
         project_id=payload.project_id,
         project_ids=project_ids,
+        column_id=payload.column_id,
     )
     document = await _build(s, payload.template, query, user)
     row = new_issue(document, issued_by=user["id"])
@@ -505,6 +508,8 @@ class ScheduleIn(BaseModel):
     board_id: str | None = None
     project_id: str | None = None
     project_ids: list[str] | str | None = None
+    #: a column of the board (wave 4: the homologation column of REP-14)
+    column_id: str | None = None
 
 
 class SchedulePatch(BaseModel):
@@ -604,6 +609,7 @@ async def create_schedule(
             board_id=payload.board_id,
             project_id=payload.project_id,
             project_ids=",".join(project_ids),
+            column_id=payload.column_id,
         ),
         user,
     )
@@ -614,6 +620,7 @@ async def create_schedule(
             "board_id": payload.board_id or None,
             "project_id": payload.project_id or None,
             "project_ids": project_ids,
+            "column_id": payload.column_id or None,
         },
         cadence=payload.cadence,
         weekday=weekday,

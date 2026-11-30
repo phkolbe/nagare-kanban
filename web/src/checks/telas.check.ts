@@ -267,6 +267,18 @@ confere(
   confere('com 20 salvos, o mesmo nome ainda substitui', salvarFiltro(cheia, 'F3', p)?.length, MAXIMO_DE_FILTROS)
   confere('apagar um salvo', removerFiltro(um ?? [], 'API'), [])
   confere('reabrir um salvo', parametrosDoFiltro({ name: 'x', params: { tag: 'api', fields: 'card' } }), { period: 'week', tag: 'api', fields: 'card' })
+
+  // REP-14: a coluna da homologacao vai para o emitido e para a agenda.
+  confere(
+    'emitir o REP-14 leva a coluna escolhida',
+    corpoDaEmissao('homologation_acceptance', { period: 'month', board_id: 'q1', column_id: 'c9' }),
+    { template: 'homologation_acceptance', period: 'month', board_id: 'q1', column_id: 'c9' },
+  )
+  confere(
+    'agendar o REP-14 leva a coluna escolhida',
+    corpoDaAgenda('homologation_acceptance', { period: 'week', board_id: 'q1', column_id: 'c9' }, ESCOLHA_PADRAO),
+    { template: 'homologation_acceptance', cadence: 'weekly', hour: 8, weekday: 0, board_id: 'q1', column_id: 'c9' },
+  )
 }
 
 // Agenda dos relatorios (NGK-121, R25, R33).

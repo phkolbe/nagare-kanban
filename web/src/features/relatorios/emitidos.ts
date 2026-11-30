@@ -73,7 +73,7 @@ export const VALIDADE_PADRAO = 7
 /** O corpo do `POST /reports/issued`: o modelo e os mesmos parâmetros do relatório na tela. */
 export function corpoDaEmissao(modelo: string, p: Parametros): Record<string, string> {
   const corpo: Record<string, string> = { template: modelo, period: p.period }
-  for (const chave of ['date', 'from', 'to', 'board_id', 'project_id', 'project_ids'] as const) {
+  for (const chave of ['date', 'from', 'to', 'board_id', 'project_id', 'project_ids', 'column_id'] as const) {
     const valor = p[chave]
     if (valor) corpo[chave] = valor
   }

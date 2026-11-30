@@ -9,7 +9,8 @@
  *   (`/nagare/reports/issued/<id>`, em `TelaEmitidos.tsx`); o catalogo mostra os ultimos.
  *
  * - Onda 4 (NGK-122, 30/11/2026): a lista livre de cartoes (REP-07) tem filtros proprios, escolha
- *   de colunas e filtros salvos nas preferencias da pessoa, e nao e emitida nem agendada.
+ *   de colunas e filtros salvos nas preferencias da pessoa, e nao e emitida nem agendada; o
+ *   aceite na homologacao (REP-14) escolhe a coluna da homologacao (padrao: a antes da entrega).
  *
  * As Metricas servem para explorar; os Reports, para prestar contas de um periodo fechado.
  */
@@ -175,6 +176,15 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
                   </option>
                 ))}
             </select>
+          )}
+          {modeloId === 'homologation_acceptance' && p.board_id && (
+            <SeletorDeColuna
+              quadroId={p.board_id}
+              valor={p.column_id}
+              mudar={(coluna) => mudar({ column_id: coluna })}
+              vazio={t('aceite.coluna_padrao')}
+              rotulo={t('aceite.coluna')}
+            />
           )}
           {(modelo.scope === 'project' || modelo.scope === 'projects') && (
             <select
