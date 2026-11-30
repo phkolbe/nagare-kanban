@@ -18,6 +18,9 @@ REP-11     ``waiting``             flow efficiency and time per column (movement
 REP-13     ``policy_exceptions``   WIP overrides, WIP limit changes, class changes
 REP-09     ``forecast_review``     registered forecasts against the deliveries (wave 2)
 =========  ======================  =========================================================
+
+The wave 4 extras (NGK-122) live in :mod:`.extras`, built on the helpers here;
+:mod:`.catalogo` joins both into the one catalogue the routes and the schedules read.
 """
 
 from __future__ import annotations
@@ -76,7 +79,7 @@ from .documento import (
 )
 from .previsoes import PROMISE_LEVEL, Outcome, evaluate
 
-__all__ = ["TEMPLATES", "ReportRequest", "Template", "template_or_400"]
+__all__ = ["BASE_TEMPLATES", "ReportRequest", "Template"]
 
 
 @dataclass
@@ -1643,7 +1646,8 @@ async def forecast_review(s: AsyncSession, request: ReportRequest) -> dict[str, 
 # the catalogue
 # ---------------------------------------------------------------------------
 
-TEMPLATES: dict[str, Template] = {
+#: Waves 1 and 2; :mod:`.catalogo` joins them with the wave 4 extras (:mod:`.extras`).
+BASE_TEMPLATES: dict[str, Template] = {
     t.id: t
     for t in (
         Template(
@@ -1744,12 +1748,3 @@ TEMPLATES: dict[str, Template] = {
         ),
     )
 }
-
-
-def template_or_400(template_id: str) -> Template:
-    template = TEMPLATES.get(template_id)
-    if template is None:
-        raise BadRequest(
-            "Unknown report.", code="report_unknown", details={"template": template_id}
-        )
-    return template

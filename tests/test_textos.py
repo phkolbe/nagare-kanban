@@ -39,6 +39,7 @@ TRANSLATED_MODULES: tuple[str, ...] = (
     "routers/simulator.py",
     "reports/documento.py",
     "reports/modelos.py",
+    "reports/extras.py",
     "reports/planilha.py",
     "avisos.py",
     "reports/agenda.py",

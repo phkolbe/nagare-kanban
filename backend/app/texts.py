@@ -1410,4 +1410,56 @@ PT: dict[str, str] = {
     # NGK-121: aviso do relatorio agendado
     "{code} {title} was issued": "{code} {title} foi emitido",
     "Scheduled report · {period}": "Relatório agendado · {period}",
+    # ---- Reports, onda 4 (NGK-122): REP-08 demanda e capacidade
+    "Demand and capacity": "Demanda e capacidade",
+    (
+        "Arrivals against deliveries week by week (does the stock grow?), the mix by demand type "
+        "and class of service, and the failure demand."
+    ): (
+        "Chegadas contra entregas semana a semana (o estoque cresce?), a mistura por tipo de "
+        "demanda e por classe de serviço, e a demanda de falha."
+    ),
+    "Arrived": "Chegaram",
+    "Cards that entered the flow in the period.": "Cartões que entraram no fluxo no período.",
+    "Arrived minus delivered": "Chegaram menos entregues",
+    "Above zero the stock grows: more arrives than the team delivers.": (
+        "Acima de zero o estoque cresce: chega mais do que a equipe entrega."
+    ),
+    "Stock at the end": "Estoque no fim",
+    "Cards in the flow, arrived and not delivered, at the end of the period.": (
+        "Cartões no fluxo, que chegaram e não foram entregues, no fim do período."
+    ),
+    (
+        "Share of the deliveries that fixed something delivered before: work the customer would "
+        "rather not have needed."
+    ): (
+        "Parte das entregas que corrigiu algo entregue antes: trabalho que o cliente preferia "
+        "não ter precisado."
+    ),
+    "The stock grew from {start} to {end} cards: more arrived than was delivered.": (
+        "O estoque cresceu de {start} para {end} cartões: chegou mais do que foi entregue."
+    ),
+    "The stock went down from {start} to {end} cards: the team delivered more than arrived.": (
+        "O estoque caiu de {start} para {end} cartões: a equipe entregou mais do que chegou."
+    ),
+    "The stock stayed at {count} cards.": "O estoque ficou em {count} cartões.",
+    "Arrivals against deliveries": "Chegadas contra entregas",
+    (
+        "A card arrives when it enters the flow and leaves when it is delivered; what arrived "
+        "and was not delivered is the stock."
+    ): (
+        "Um cartão chega quando entra no fluxo e sai quando é entregue; o que chegou e não foi "
+        "entregue é o estoque."
+    ),
+    "Week by week": "Semana a semana",
+    "Stock at the end of the week": "Estoque no fim da semana",
+    "Demand mix": "Mistura da demanda",
+    "Demand type": "Tipo de demanda",
+    "Share of the deliveries": "Parte das entregas",
+    "By demand type": "Por tipo de demanda",
+    "Share of the arrivals": "Parte das chegadas",
+    "By class of service": "Por classe de serviço",
+    "Nothing arrived or was delivered in this period.": (
+        "Nada chegou nem foi entregue neste período."
+    ),
 }

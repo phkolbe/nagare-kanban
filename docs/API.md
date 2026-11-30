@@ -1071,7 +1071,8 @@ its history and metrics stay. Each link and unlink is kept in `history`
 
 ## 15. Reports (standalone)
 
-Router `backend/app/routers/reports.py`, templates in `backend/app/reports/modelos.py`, the
+Router `backend/app/routers/reports.py`, templates in `backend/app/reports/modelos.py` (the
+wave 4 extras in `reports/extras.py`, the catalogue joined in `reports/catalogo.py`), the
 Document in `reports/documento.py`, the spreadsheet in `reports/planilha.py` (wave 1 of the
 Reports plan, 24/11/2026). **Standalone Nagare only** (decision R4): a Pampufa token
 answers `403 standalone_only`. Every route needs the `reports` flag (Business) and the
@@ -1105,6 +1106,7 @@ length.
 | `waiting` | REP-11 | `board_id` (required) | `reports` | Time in each column, flow efficiency, the column that holds the flow most |
 | `forecast_review` | REP-09 | `board_id` (required) | `reports` | Registered forecasts against the real deliveries: hit rate at 85%, the forecasts open in the period, calibration per level (§15.2) |
 | `policy_exceptions` | REP-13 | `board_id` (required) | `reports` | Expedite cards that passed a WIP limit, WIP limit changes, class-of-service changes — only what happened after `ng_0008` (R14) |
+| `demand_capacity` | REP-08 | `board_id` (required) | `reports` | Wave 4: arrivals (cards entering the flow) against deliveries week by week and the stock (arrived, not delivered) at the end of each week; the mix by demand type and class of service; the failure demand share; KPIs against the previous period |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
 spreadsheet reads, so the numbers are the same in both:

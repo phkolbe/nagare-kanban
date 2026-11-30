@@ -47,6 +47,7 @@ from ..deps import (
 from ..errors import ApiError, BadRequest, Forbidden, NotFound
 from ..models import Project, ReportIssue, ReportLink, ReportSchedule, User, as_dict
 from ..reports.agenda import next_run
+from ..reports.catalogo import TEMPLATES, template_or_400
 from ..reports.documento import PERIOD_KINDS, resolve_period
 from ..reports.emitidos import (
     DEFAULT_LINK_DAYS,
@@ -56,7 +57,7 @@ from ..reports.emitidos import (
     new_issue,
     new_token,
 )
-from ..reports.modelos import TEMPLATES, ReportRequest, template_or_400
+from ..reports.modelos import ReportRequest
 from ..reports.planilha import file_name, to_csv, to_xlsx
 from ..settings import zone
 from ..tenancy import in_product, product_for_new_rows

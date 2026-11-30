@@ -33,9 +33,10 @@ from ..models import Notification, ReportSchedule, User, as_dict
 from ..settings import zone
 from ..tenancy import local_product, set_current_product
 from ..texts import _
+from .catalogo import template_or_400
 from .documento import resolve_period
 from .emitidos import new_issue
-from .modelos import ReportRequest, template_or_400
+from .modelos import ReportRequest
 
 log = logging.getLogger(__name__)
 
