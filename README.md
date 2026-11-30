@@ -136,6 +136,7 @@ wins over `.env`):
 | `NAGARE_PAMPUFA_CLIENTE_ID` / `NAGARE_PAMPUFA_CLIENTE_SEGREDO` | `nagare` / empty | The Nagare's service credential at the Pampufa |
 | `NAGARE_WEBHOOK_INTERVALO` | `5` | Seconds between webhook delivery rounds |
 | `NAGARE_SLE_INTERVALO` | `600` | Seconds between the bell's "passed the SLE" rounds |
+| `NAGARE_AGENDA_INTERVALO` | `60` | Seconds between the rounds of the Reports' schedules |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`): a product's card links to its Tarefas module |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for the other card links |
 | `NAGARE_AMBIENTE` | `dev` | `dev`, `teste` or anything else (homologation, production): outside `dev`/`teste` the development secret and the demo seed are refused |
@@ -179,7 +180,7 @@ Added since the v1 contract, mostly at the request of the products of the platfo
 | **Card types per product** | `/card-types`: each product keeps its own list of card types (SR Adv and SR GJ start with *prazo, petição, audiência, diligência, administrativo*); a card can be linked to an SR Adv case. |
 | **The card's own page** | Every card has a page by its key — `/nagare/card/<KEY>`, `/nagare/<produto>/card/<KEY>`, `/grupo-sr/<produto>/tarefas/cartao/<KEY>` — which is also the link the Pampufa receives. |
 | **A board that keeps itself current** | The screens poll `GET /boards/{id}/version` (~10 s) and reload only when something changed. |
-| **The standalone bell** | `/notifications`: a person's notices, unread count, mark read. Cards of standalone boards notify when blocked, when they pass the board's SLE and when someone is `@`mentioned in a comment (NGK-126). |
+| **The standalone bell** | `/notifications`: a person's notices, unread count, mark read. Cards of standalone boards notify when blocked, when they pass the board's SLE and when someone is `@`mentioned in a comment (NGK-126); a scheduled report tells its owner when it was issued (NGK-121). |
 
 ### Inside the Pampufa
 

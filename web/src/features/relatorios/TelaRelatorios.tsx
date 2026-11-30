@@ -24,6 +24,7 @@ import { mensagemDeErro, useT } from '../../i18n'
 import { useProjetos, useQuadros, useVinculo } from '../quadro/consultas'
 import { Documento } from './Documento'
 import { corpoDaEmissao, type Emitido } from './emitidos'
+import { JanelaDeAgendar } from './TelaAgendamentos'
 import { UltimosEmitidos } from './TelaEmitidos'
 import {
   buscaDosParametros,
@@ -243,6 +244,7 @@ function AcoesDoRelatorio({ modeloId, p, habilitado }: { modeloId: string; p: Pa
   const queryClient = useQueryClient()
   const [baixando, setBaixando] = useState(false)
   const [erro, setErro] = useState(false)
+  const [agendando, setAgendando] = useState(false)
   const podeEmitir = Boolean(eu?.capabilities.issue_reports)
   const emitir = useMutation({
     mutationFn: () => nagare<Emitido>(produto, '/reports/issued', { metodo: 'POST', corpo: corpoDaEmissao(modeloId, p) }),
@@ -291,6 +293,12 @@ function AcoesDoRelatorio({ modeloId, p, habilitado }: { modeloId: string; p: Pa
           {emitir.isPending ? t('relatorios.emitindo') : t('relatorios.emitir')}
         </button>
       )}
+      {podeEmitir && (
+        <button type="button" className="btn sm ghost" disabled={!habilitado} title={t('agenda.dica_agendar')} onClick={() => setAgendando(true)}>
+          {t('agenda.agendar')}
+        </button>
+      )}
+      {agendando && <JanelaDeAgendar modeloId={modeloId} p={p} fechar={() => setAgendando(false)} />}
       {emitir.isError && (
         <span className="ng-ruim mini" role="alert">
           {mensagemDeErro(emitir.error, t)}

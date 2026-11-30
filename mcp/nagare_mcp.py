@@ -779,6 +779,193 @@ def tool_run_forecast(client: NagareClient, args: dict[str, Any]) -> dict[str, A
     return out
 
 
+# ---------------------------------------------------------------------------
+# reports (NGK-121, Reports wave 3, 29/11/2026; decision R34: read, issue, schedule)
+# ---------------------------------------------------------------------------
+
+_REPORT_SCOPE = ("period", "date", "from", "to", "board_id", "project_id", "project_ids")
+
+
+def _report_params(args: dict[str, Any]) -> dict[str, Any]:
+    params: dict[str, Any] = {}
+    for key in _REPORT_SCOPE:
+        value = args.get(key)
+        if isinstance(value, list):
+            value = ",".join(str(v) for v in value)
+        if value not in (None, ""):
+            params[key] = value
+    return params
+
+
+def _cell(value: Any) -> Any:
+    if isinstance(value, dict) and "key" in value:
+        return f"{value.get('key')} {value.get('title') or ''}".strip()
+    return value
+
+
+def _summarize_document(document: dict[str, Any], max_rows: int = 15) -> dict[str, Any]:
+    """The Document trimmed for a conversation: the figures, the tables (first rows) and notes."""
+    sections = []
+    for section in document.get("sections") or []:
+        blocks: list[dict[str, Any]] = []
+        for block in section.get("blocks") or []:
+            kind = block.get("type")
+            if kind == "kpis":
+                blocks.append(
+                    {
+                        "figures": [
+                            _pick(
+                                item,
+                                "label",
+                                "value",
+                                "unit",
+                                "previous",
+                                "trend_pct",
+                                "low_confidence",
+                            )
+                            for item in block.get("items") or []
+                        ]
+                    }
+                )
+            elif kind == "table":
+                rows = block.get("rows") or []
+                keys = [c["key"] for c in block.get("columns") or []]
+                labels = {c["key"]: c["label"] for c in block.get("columns") or []}
+                blocks.append(
+                    {
+                        "table": block.get("title"),
+                        "rows": [
+                            {labels[k]: _cell(r.get(k)) for k in keys} for r in rows[:max_rows]
+                        ],
+                        "more_rows": max(0, len(rows) - max_rows),
+                    }
+                )
+            elif kind == "bars":
+                blocks.append(
+                    {
+                        "bars": block.get("title"),
+                        "unit": block.get("unit"),
+                        "items": [
+                            _pick(i, "label", "value")
+                            for i in (block.get("items") or [])[:max_rows]
+                        ],
+                    }
+                )
+            elif kind == "note":
+                blocks.append({"note": block.get("text")})
+        sections.append({"title": section.get("title"), "blocks": blocks})
+    return {
+        **_pick(document, "code", "title", "subtitle", "generated_at"),
+        "period": (document.get("period") or {}).get("label"),
+        "previous_period": (document.get("previous") or {}).get("label"),
+        "sections": sections,
+    }
+
+
+def tool_list_report_templates(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    payload = client.get("/reports/templates")
+    return {
+        "templates": [
+            _pick(t, "id", "code", "title", "description", "available") for t in _items(payload)
+        ]
+    }
+
+
+def tool_get_report(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    template = _require(args, "template")
+    document = client.get(f"/reports/{urllib.parse.quote(template)}", _report_params(args))
+    return _summarize_document(document if isinstance(document, dict) else {})
+
+
+def tool_issue_report(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    template = _require(args, "template")
+    body = {"template": template, **_report_params(args)}
+    if isinstance(body.get("project_ids"), str):
+        body["project_ids"] = [p for p in body["project_ids"].split(",") if p]
+    issued = client.post("/reports/issued", body)
+    out = _pick(issued, "id", "code", "title", "subtitle", "issued_at", "shareable")
+    out["period"] = (issued.get("period") or {}).get("label")
+    # The screens live under /nagare (NAGARE_URL is https://host/nagare on the home staging).
+    screens = (
+        client.base_url if client.base_url.endswith("/nagare") else f"{client.base_url}/nagare"
+    )
+    out["link"] = f"{screens}/reports/issued/{issued.get('id')}"
+    return out
+
+
+def tool_list_issued_reports(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    params = {"limit": args.get("limit") or 20}
+    if args.get("template"):
+        params["template"] = args["template"]
+    payload = client.get("/reports/issued", params)
+    return {
+        "issued": [
+            {
+                **_pick(i, "id", "code", "title", "subtitle", "issued_at", "schedule_id"),
+                "period": (i.get("period") or {}).get("label"),
+                "issued_by": (i.get("issued_by") or {}).get("name"),
+            }
+            for i in _items(payload)
+        ]
+    }
+
+
+def tool_get_issued_report(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    issue_id = _require(args, "issue_id")
+    issued = client.get(f"/reports/issued/{urllib.parse.quote(issue_id)}")
+    out = _summarize_document(issued.get("document") or {})
+    out["issued_at"] = issued.get("issued_at")
+    out["issued_by"] = (issued.get("issued_by") or {}).get("name")
+    return out
+
+
+def tool_list_report_schedules(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    payload = client.get("/reports/schedules")
+    return {
+        "schedules": [
+            {
+                **_pick(
+                    s,
+                    "id",
+                    "code",
+                    "template",
+                    "params",
+                    "cadence",
+                    "weekday",
+                    "day",
+                    "hour",
+                    "active",
+                    "next_run_at",
+                    "last_run_at",
+                    "last_issue_id",
+                    "last_error",
+                ),
+                "owner": (s.get("owner") or {}).get("name"),
+            }
+            for s in _items(payload)
+        ]
+    }
+
+
+def tool_schedule_report(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    body: dict[str, Any] = {"template": _require(args, "template")}
+    for key in ("cadence", "weekday", "day", "hour", "board_id", "project_id", "project_ids"):
+        if args.get(key) not in (None, ""):
+            body[key] = args[key]
+    if isinstance(body.get("project_ids"), str):
+        body["project_ids"] = [p for p in body["project_ids"].split(",") if p]
+    return client.post("/reports/schedules", body)
+
+
+def tool_set_report_schedule_active(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    schedule_id = _require(args, "schedule_id")
+    if "active" not in args:
+        raise ToolError("active is required (true resumes, false pauses).")
+    return client.patch(
+        f"/reports/schedules/{urllib.parse.quote(schedule_id)}", {"active": bool(args["active"])}
+    )
+
+
 def _horizon_days(params: dict[str, Any]) -> int:
     """The `days` of a how-many forecast from `days`, `weeks` or `target_date`."""
     weeks = params.pop("weeks", None)
@@ -1198,6 +1385,179 @@ TOOLS: list[dict[str, Any]] = [
             ["board_id"],
         ),
     },
+    {
+        "name": "list_report_templates",
+        "description": (
+            "The reports of the standalone Nagare (REP-01 delivery review, REP-02 project "
+            "status, REP-03 hours, REP-04 portfolio, ...): id, code, title, what it shows and "
+            "whether the plan unlocks it. Use the id with get_report, issue_report and "
+            "schedule_report."
+        ),
+        "inputSchema": _schema({}),
+    },
+    {
+        "name": "get_report",
+        "description": (
+            "One report live, for a period, against the previous period: the figures, the "
+            "first rows of each table and the notes. Nothing is saved; use issue_report to "
+            "freeze a copy."
+        ),
+        "inputSchema": _schema(
+            {
+                "template": {
+                    "type": "string",
+                    "description": "Template id from list_report_templates.",
+                },
+                **{
+                    "period": {
+                        "type": "string",
+                        "enum": ["week", "month", "custom"],
+                        "description": "week (Monday to Sunday), month or custom; default week.",
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD inside the week or month; default the last complete one.",
+                    },
+                    "from": {"type": "string", "description": "custom: first day, YYYY-MM-DD."},
+                    "to": {"type": "string", "description": "custom: last day, YYYY-MM-DD."},
+                    "board_id": {
+                        "type": "string",
+                        "description": "Board scope (REP-01, 05, 11, 13).",
+                    },
+                    "project_id": {"type": "string", "description": "Project scope (REP-02)."},
+                    "project_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Projects (REP-03 hours filtered by projects).",
+                    },
+                },
+            },
+            ["template"],
+        ),
+    },
+    {
+        "name": "issue_report",
+        "description": (
+            "Issue a report: freeze it as it is now (it never changes afterwards) and get its "
+            "link. Needs the issue_reports permission (master or administrator)."
+        ),
+        "inputSchema": _schema(
+            {
+                "template": {
+                    "type": "string",
+                    "description": "Template id from list_report_templates.",
+                },
+                **{
+                    "period": {
+                        "type": "string",
+                        "enum": ["week", "month", "custom"],
+                        "description": "week (Monday to Sunday), month or custom; default week.",
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD inside the week or month; default the last complete one.",
+                    },
+                    "from": {"type": "string", "description": "custom: first day, YYYY-MM-DD."},
+                    "to": {"type": "string", "description": "custom: last day, YYYY-MM-DD."},
+                    "board_id": {
+                        "type": "string",
+                        "description": "Board scope (REP-01, 05, 11, 13).",
+                    },
+                    "project_id": {"type": "string", "description": "Project scope (REP-02)."},
+                    "project_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Projects (REP-03 hours filtered by projects).",
+                    },
+                },
+            },
+            ["template"],
+        ),
+    },
+    {
+        "name": "list_issued_reports",
+        "description": "The issued reports, newest first (also the ones a schedule issued: schedule_id).",
+        "inputSchema": _schema(
+            {
+                "template": {"type": "string", "description": "Only this template."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 20},
+            }
+        ),
+    },
+    {
+        "name": "get_issued_report",
+        "description": "One issued report as it was frozen: the figures, tables and notes.",
+        "inputSchema": _schema(
+            {
+                "issue_id": {
+                    "type": "string",
+                    "description": "Id from list_issued_reports or issue_report.",
+                }
+            },
+            ["issue_id"],
+        ),
+    },
+    {
+        "name": "list_report_schedules",
+        "description": (
+            "The report schedules: yours (masters and administrators see everyone's), with "
+            "when they run, the next and the last run, the last issued report and any error."
+        ),
+        "inputSchema": _schema({}),
+    },
+    {
+        "name": "schedule_report",
+        "description": (
+            "Schedule a report to issue itself every week (on a weekday) or every month (on a "
+            "day 1-28) at an hour of the product's time zone. Each run issues the previous "
+            "closed period (the week Monday to Sunday, or the whole month) and tells you in the "
+            "bell. Needs the issue_reports permission."
+        ),
+        "inputSchema": _schema(
+            {
+                "template": {
+                    "type": "string",
+                    "description": "Template id from list_report_templates.",
+                },
+                "cadence": {"type": "string", "enum": ["weekly", "monthly"], "default": "weekly"},
+                "weekday": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6,
+                    "description": "weekly: 0 = Monday ... 6 = Sunday (default Monday).",
+                },
+                "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 28,
+                    "description": "monthly: day of the month (default 1).",
+                },
+                "hour": {"type": "integer", "minimum": 0, "maximum": 23, "default": 8},
+                "board_id": {"type": "string", "description": "Board scope."},
+                "project_id": {"type": "string", "description": "Project scope (REP-02)."},
+                "project_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Projects (REP-03).",
+                },
+            },
+            ["template"],
+        ),
+    },
+    {
+        "name": "set_report_schedule_active",
+        "description": (
+            "Pause (active false) or resume (active true) a report schedule. Resuming never "
+            "issues the runs missed while paused."
+        ),
+        "inputSchema": _schema(
+            {
+                "schedule_id": {"type": "string", "description": "Id from list_report_schedules."},
+                "active": {"type": "boolean"},
+            },
+            ["schedule_id", "active"],
+        ),
+    },
 ]
 
 HANDLERS: dict[str, Callable[[NagareClient, dict[str, Any]], Any]] = {
@@ -1213,6 +1573,14 @@ HANDLERS: dict[str, Callable[[NagareClient, dict[str, Any]], Any]] = {
     "get_metrics_summary": tool_get_metrics_summary,
     "get_kmm_status": tool_get_kmm_status,
     "run_forecast": tool_run_forecast,
+    "list_report_templates": tool_list_report_templates,
+    "get_report": tool_get_report,
+    "issue_report": tool_issue_report,
+    "list_issued_reports": tool_list_issued_reports,
+    "get_issued_report": tool_get_issued_report,
+    "list_report_schedules": tool_list_report_schedules,
+    "schedule_report": tool_schedule_report,
+    "set_report_schedule_active": tool_set_report_schedule_active,
 }
 
 # Every tool named in the SPEC must be catalogued and implemented; a mismatch

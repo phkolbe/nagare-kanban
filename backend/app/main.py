@@ -35,6 +35,7 @@ from .db import Database, migrate
 from .errors import ApiError, install_error_handlers
 from .models import User
 from .pampufa import PampufaGateway, webhook_loop
+from .reports.agenda import schedule_loop
 from .routers import ROUTER_MODULES
 
 log = logging.getLogger("nagare")
@@ -78,10 +79,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     sle_checker: asyncio.Task[None] | None = None
     if app.state.sle_checks_enabled:
         sle_checker = asyncio.create_task(sle_loop(database.sessions, settings.sle_interval_s))
+    # NGK-121: the Reports' schedules (issued by themselves, told in the bell).
+    scheduler: asyncio.Task[None] | None = None
+    if app.state.schedules_enabled:
+        scheduler = asyncio.create_task(
+            schedule_loop(database.sessions, settings.schedule_interval_s)
+        )
     try:
         yield
     finally:
-        for task in (sender, sle_checker):
+        for task in (sender, sle_checker, scheduler):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -136,6 +143,7 @@ def create_app(
     pampufa: Any = None,
     webhooks_enabled: bool = True,
     sle_checks_enabled: bool = True,
+    schedules_enabled: bool = True,
 ) -> FastAPI:
     """Build the application. ``database_url`` lets tests point at their own database."""
     app = FastAPI(
@@ -162,6 +170,8 @@ def create_app(
     app.state.webhooks_enabled = webhooks_enabled
     #: Tests run the SLE round by hand (``avisos.check_sle``), for the same reason.
     app.state.sle_checks_enabled = sle_checks_enabled
+    #: ... and the schedules' round (``reports.agenda.run_due``).
+    app.state.schedules_enabled = schedules_enabled
 
     app.add_middleware(
         CORSMiddleware,

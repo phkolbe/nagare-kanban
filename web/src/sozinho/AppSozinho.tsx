@@ -9,7 +9,15 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { Carregando } from '@pampufa/ui'
 
 import { caminhoEmIngles, ProvedorNagare } from '../app/contexto'
-import { PaginaDoCliente, TelaAdmin, TelaEmitidos, TelaMetricas, TelaRelatorios, TelaSimulador } from '../app/telasSobDemanda'
+import {
+  PaginaDoCliente,
+  TelaAdmin,
+  TelaAgendamentos,
+  TelaEmitidos,
+  TelaMetricas,
+  TelaRelatorios,
+  TelaSimulador,
+} from '../app/telasSobDemanda'
 import { ProvedorAvisos } from '../componentes/Avisos'
 import { DicaDeSiglas } from '../componentes/DicaDeSiglas'
 import { NaoEncontrada } from '../componentes/NaoEncontrada'
@@ -95,6 +103,7 @@ function Rotas() {
             <Route path="reports" element={<TelaRelatorios />} />
             <Route path="reports/issued" element={<TelaEmitidos />} />
             <Route path="reports/issued/:emitidoId" element={<TelaEmitidos />} />
+            <Route path="reports/schedules" element={<TelaAgendamentos />} />
             <Route path="reports/:modelo" element={<TelaRelatorios />} />
             <Route path="simulator" element={<TelaSimulador />} />
             <Route path="simulator/:quadroId" element={<TelaSimulador />} />

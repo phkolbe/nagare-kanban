@@ -22,7 +22,11 @@ from collections import deque
 from datetime import datetime
 from typing import Any
 
+from ..db import utcnow
 from ..errors import ApiError, Conflict
+from ..models import ReportIssue
+from ..tenancy import product_for_new_rows
+from ..texts import locale
 
 __all__ = [
     "DEFAULT_LINK_DAYS",
@@ -32,6 +36,7 @@ __all__ = [
     "hash_token",
     "link_projects",
     "link_state",
+    "new_issue",
     "new_token",
     "public_limit",
 ]
@@ -41,6 +46,32 @@ LINK_TEMPLATES: frozenset[str] = frozenset({"project_status", "hours"})
 #: How long a link lasts when nobody chooses (R19), and the longest choice.
 DEFAULT_LINK_DAYS = 7
 MAX_LINK_DAYS = 90
+
+
+def new_issue(
+    document: dict[str, Any], *, issued_by: str | None, schedule_id: str | None = None
+) -> ReportIssue:
+    """The frozen copy of a Document, in the product and the language of the moment.
+
+    Used by the Issue button and by the schedules (NGK-121), so both freeze the same way.
+    """
+    return ReportIssue(
+        product_id=product_for_new_rows(),
+        template=document["template"],
+        code=document["code"],
+        title=str(document["title"])[:200],
+        subtitle=(str(document["subtitle"])[:300] if document.get("subtitle") else None),
+        params=document.get("params") or {},
+        period_kind=document["period"]["kind"],
+        period_from=document["period"]["from"],
+        period_to=document["period"]["to"],
+        format_version=int(document["format_version"]),
+        locale=locale(),
+        document=document,
+        issued_by=issued_by,
+        issued_at=document.get("generated_at") or utcnow(),
+        schedule_id=schedule_id,
+    )
 
 
 def new_token() -> tuple[str, str]:

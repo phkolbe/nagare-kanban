@@ -63,6 +63,7 @@ __all__ = [
     "Project",
     "ReportIssue",
     "ReportLink",
+    "ReportSchedule",
     "SimulationRun",
     "User",
     "WebhookOutbox",
@@ -494,6 +495,46 @@ class ReportIssue(Base):
     document: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False)
     issued_by: Mapped[str | None] = _fk("users.id", "SET NULL")
     issued_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    #: ng_0011 (NGK-121): the schedule that issued it (``None``: issued by hand). No foreign
+    #: key, so deleting a schedule keeps its reports.
+    schedule_id: Mapped[str | None] = mapped_column(Id)
+
+
+class ReportSchedule(Base):
+    """A report issued by itself (ng_0011, NGK-121, 29/11/2026; R25, R32, R33).
+
+    Weekly (``weekday`` 0 = Monday) or monthly (``day`` 1-28), at ``hour`` in the product's
+    time zone. Each run issues the previous closed period (the week Monday-Sunday or the
+    month) and tells the owner in the bell; a run missed while the Nagare was down is issued
+    once when it comes back, only the most recent one.
+    """
+
+    __tablename__ = "report_schedules"
+    __table_args__ = (
+        CheckConstraint("cadence IN ('weekly','monthly')", name="cadence"),
+        CheckConstraint("weekday IS NULL OR (weekday >= 0 AND weekday <= 6)", name="weekday"),
+        CheckConstraint("day IS NULL OR (day >= 1 AND day <= 28)", name="day"),
+        CheckConstraint("hour >= 0 AND hour <= 23", name="hour"),
+        Index("idx_report_schedules_due", "active", "next_run_at"),
+        Index("idx_report_schedules_owner", "product_id", "owner_id"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    template: Mapped[str] = mapped_column(String(40), nullable=False)
+    #: the scope of the report: ``board_id``, ``project_id``, ``project_ids``
+    params: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    cadence: Mapped[str] = mapped_column(String(10), nullable=False)
+    weekday: Mapped[int | None] = mapped_column(Integer)
+    day: Mapped[int | None] = mapped_column(Integer)
+    hour: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    owner_id: Mapped[str] = _fk("users.id", "CASCADE", nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    next_run_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    last_run_at: Mapped[str | None] = mapped_column(Instant)
+    last_issue_id: Mapped[str | None] = mapped_column(Id)
+    last_error: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 
 class ReportLink(Base):

@@ -882,6 +882,9 @@ no `X-Produto`, so it works in the standalone product (`nagare`).
 | `get_metrics_summary` | `GET /boards/{id}/metrics/summary` | |
 | `get_kmm_status` | `GET /boards/{id}/metrics/kmm` | |
 | `run_forecast` | `POST /simulator/runs` | Works: `kind = monte_carlo_when` with `items` (sent as `backlog_size`), or `monte_carlo_how_many` with `days`, `weeks` (× 7) or `target_date` (days from `start_date`, default today), all sent as `days`. Needs a role with `simulator_boards` (master, administrator, simulator) and the `simulator` + `monte_carlo` flags. See §17 for the `weeks` / `target_date` horizons |
+| `list_report_templates`, `get_report` | `GET /reports/templates`, `GET /reports/{template}` | The catalogue and one report live, trimmed for a conversation (figures, the first 15 rows of each table, notes). NGK-121, decision R34 |
+| `issue_report`, `list_issued_reports`, `get_issued_report` | `POST /reports/issued`, `GET /reports/issued[/{id}]` | Freeze a report (`issue_reports`) and read the issued ones; `issue_report` answers with the screen link |
+| `list_report_schedules`, `schedule_report`, `set_report_schedule_active` | `/reports/schedules` (§15.3) | Schedules: list, create and pause or resume (no delete through the MCP) |
 
 REST errors become tool errors prefixed with the code (`[wip_limit_exceeded] ...`) plus a
 canned `Hint:` for the common ones (`_HINTS` in the file). Card writes are attributed to
@@ -1058,6 +1061,7 @@ its history and metrics stay. Each link and unlink is kept in `history`
 | `NAGARE_PAMPUFA_CLIENTE_ID` / `NAGARE_PAMPUFA_CLIENTE_SEGREDO` | `nagare` / empty | The Nagare's service credential at the Pampufa (webhook, people) |
 | `NAGARE_WEBHOOK_INTERVALO` | `5` | Seconds between webhook rounds |
 | `NAGARE_SLE_INTERVALO` | `600` | Seconds between the "passed the SLE" rounds of the bell (§16) |
+| `NAGARE_AGENDA_INTERVALO` | `60` | Seconds between the rounds of the Reports' schedules (§15.3) |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`), for `card_url` |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for `card_url` |
 
@@ -1199,6 +1203,30 @@ ends short. The 85% level is the promise. Sections: hit rate (registered, decide
 rate at 85% and still open, against the previous period), the forecasts open in the period,
 and the calibration table (hit rate per level, every forecast up to the end of the period).
 
+### 15.3 Schedules (wave 3, NGK-121, 29/11/2026)
+
+Router `backend/app/routers/reports.py`, table `report_schedules` and column
+`report_issues.schedule_id` (`ng_0011`), the round in `backend/app/reports/agenda.py`.
+Standalone only, `reports` flag. Decisions R25, R32 and R33 of the Reports plan.
+
+| Method & path | Body | Answer |
+|---|---|---|
+| `GET /reports/schedules` | — | `{items: [{id, template, code, params, cadence, weekday, day, hour, active, owner, next_run_at, last_run_at, last_issue_id, last_error, created_at}]}`; `read_reports`. Each person sees their own; masters and administrators see every schedule of the product |
+| `POST /reports/schedules` | `{template, cadence: weekly\|monthly, weekday? (0 = Monday, default 0), day? (1–28, default 1), hour? (0–23, default 8), board_id?, project_id?, project_ids?}` | `201` the schedule; `issue_reports`. The report is built once with this scope first: a scope it cannot open (REP-02 without a project) is refused with the report's own `400` |
+| `PATCH /reports/schedules/{id}` | `{active?, cadence?, weekday?, day?, hour?}` | The schedule. The owner changes anything; a master or administrator who is not the owner only pauses or resumes (`403 report_schedule_not_yours`). A new time, or resuming, sets the next run in the future (the runs missed while paused are not issued) |
+| `DELETE /reports/schedules/{id}` | — | `204`; the owner only (`403 report_schedule_not_yours`). The reports it issued stay |
+
+Someone else's schedule is `404 report_schedule_not_found` for whoever does not manage the
+workspace. A background round every **`NAGARE_AGENDA_INTERVALO`** seconds (default 60)
+issues each due schedule **as its owner** (their product, role and language): the previous
+closed period (`week`: Monday to Sunday; `month`: the whole month) in the product's time
+zone, an issued report with `schedule_id`, and a `report_scheduled` notice in the owner's
+bell linking to it. A schedule missed while the Nagare was down is issued **once** when it
+comes back, for the most recent missed run only. If the owner can no longer issue, or the
+plan turned the report off, the run is skipped and the reason stays in `last_error`.
+`next_run_at` is moved before issuing, by a conditional update, so a run is never issued
+twice.
+
 ---
 
 ## 16. Notifications: the standalone bell
@@ -1224,10 +1252,11 @@ products' boards never notify):
 | `card_blocked` | `POST /cards/{id}/block` | The assignee; with none (or an inactive one), every active master and administrator. Never the person who blocked |
 | `card_over_sle` | A background round (every `NAGARE_SLE_INTERVALO` seconds, default 600) finds a committed, undelivered, non-archived card whose age since creation passed the board's `sle_days` | As above. Once per card (table `card_sle_notices`, `ng_0010`); the cards already past the SLE when `ng_0010` ran were marked without a notice |
 | `comment_mention` | `POST /cards/{id}/comments` with `mentions: [user ids]` | Each listed active person whose `@Name` is in the comment's text; never the author |
+| `report_scheduled` | A report schedule issued its report (§15.3) | The schedule's owner; the menu's Reports item counts these |
 
 `title` and `body` are written in the recipient's language (their choice, else the local
-login's default); `link` is the card's page (`/card/<key>`, under `/nagare`). The scheduled
-report notice arrives with wave 3 of the Reports.
+login's default); `link` is the card's page (`/card/<key>`, under `/nagare`), or the issued
+report (`/reports/issued/<id>`) for `report_scheduled`.
 
 ---
 

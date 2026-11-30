@@ -1407,4 +1407,7 @@ PT: dict[str, str] = {
     "{title} — reason: {reason}": "{title} — motivo: {reason}",
     "{name} mentioned you on {key}": "{name} mencionou você em {key}",
     "{key} passed the board's SLE ({days} days)": "{key} passou do SLE do quadro ({days} dias)",
+    # NGK-121: aviso do relatorio agendado
+    "{code} {title} was issued": "{code} {title} foi emitido",
+    "Scheduled report · {period}": "Relatório agendado · {period}",
 }

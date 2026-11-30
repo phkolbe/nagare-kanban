@@ -61,6 +61,7 @@ export const SEGMENTOS_SOZINHO: Record<string, string> = {
   simulador: 'simulator',
   relatorios: 'reports',
   emitidos: 'issued',
+  agendamentos: 'schedules',
   admin: 'admin',
   usuarios: 'users',
   papeis: 'roles',

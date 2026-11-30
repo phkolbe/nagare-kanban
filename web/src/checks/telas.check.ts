@@ -46,6 +46,7 @@ import {
 } from '../features/relatorios/emitidos'
 import { TRILHO, bloqueioDoItem } from '../sozinho/trilho'
 import { faseDoCartao } from '../features/projetos/fase'
+import { corpoDaAgenda, ESCOLHA_PADRAO, horaDaAgenda, nomeDoDia, podeNaAgenda } from '../features/relatorios/agenda'
 import { consultaDeMencao, inserirMencao, mencoesNoTexto, partesComMencoes, sugestoes } from '../features/cartao/mencoes'
 import {
   alvoPelaAltura,
@@ -204,6 +205,27 @@ confere(
     [true, false, false],
   )
   confere('icones das classes', ICONE_DA_CLASSE, { expedite: '⚡', fixed_date: '📅', intangible: '◌' })
+}
+
+// Agenda dos relatorios (NGK-121, R25, R33).
+{
+  confere('a agenda padrao: toda segunda as 8h', ESCOLHA_PADRAO, { cadence: 'weekly', weekday: 0, day: 1, hour: 8 })
+  confere(
+    'corpo semanal leva o dia da semana e o escopo',
+    corpoDaAgenda('delivery_review', { period: 'week', board_id: 'q1', date: '2026-11-02' }, { cadence: 'weekly', weekday: 2, day: 1, hour: 9 }),
+    { template: 'delivery_review', cadence: 'weekly', hour: 9, weekday: 2, board_id: 'q1' },
+  )
+  confere(
+    'corpo mensal leva o dia do mes e os projetos em lista',
+    corpoDaAgenda('hours', { period: 'month', project_ids: 'p1,p2' }, { cadence: 'monthly', weekday: 0, day: 5, hour: 8 }),
+    { template: 'hours', cadence: 'monthly', hour: 8, day: 5, project_ids: ['p1', 'p2'] },
+  )
+  confere('dias da semana na lingua da tela', [nomeDoDia(0, 'pt-BR'), nomeDoDia(6, 'en')], ['segunda-feira', 'Sunday'])
+  confere('hora com dois digitos', [horaDaAgenda(8), horaDaAgenda(17)], ['08:00', '17:00'])
+  const dono = { owner: { id: 'u1', name: 'Ana' } }
+  confere('o dono pausa e muda', podeNaAgenda(dono, { id: 'u1', role: 'editor' }), { pausar: true, mudar: true })
+  confere('o administrador so pausa a dos outros', podeNaAgenda(dono, { id: 'u2', role: 'administrator' }), { pausar: true, mudar: false })
+  confere('os demais nem pausam', podeNaAgenda(dono, { id: 'u3', role: 'viewer' }), { pausar: false, mudar: false })
 }
 
 // Mencao em comentario (NGK-126, R29).

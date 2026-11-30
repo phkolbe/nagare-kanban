@@ -59,7 +59,7 @@ export function TelaEmitidos() {
 
 /** No catálogo: os últimos emitidos e o caminho para o histórico. */
 export function UltimosEmitidos() {
-  const { t, dataHora } = useT()
+  const { t, dataHora, eu } = useT()
   const { rota } = useNagare()
   const emitidos = useEmitidos(5)
   const itens = emitidos.data?.items ?? []
@@ -86,6 +86,14 @@ export function UltimosEmitidos() {
       <Link className="mini" to={rota('relatorios/emitidos')}>
         {t('relatorios.ver_emitidos')} ›
       </Link>
+      {eu?.capabilities.issue_reports && (
+        <>
+          {' · '}
+          <Link className="mini" to={rota('relatorios/agendamentos')}>
+            {t('agenda.titulo')} ›
+          </Link>
+        </>
+      )}
     </section>
   )
 }

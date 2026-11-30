@@ -931,6 +931,14 @@ button.ng-pilula {
   text-decoration: line-through;
   color: var(--muted);
 }
+/* Agendamentos dos relatorios (NGK-121). */
+.ng-agendas tr.pausada td {
+  opacity: 0.6;
+}
+.ng-agenda-acoes {
+  white-space: nowrap;
+  text-align: right;
+}
 /* Mencao em comentario (NGK-126): a lista do @ sob o campo e o @Nome destacado. */
 .ng-campo-mencao {
   position: relative;

@@ -27,7 +27,7 @@ The public page of a link is ``GET /public/reports/{token}`` (:mod:`.public`).
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -44,21 +44,23 @@ from ..deps import (
     require_flag,
     require_standalone,
 )
-from ..errors import ApiError, BadRequest, NotFound
-from ..models import Project, ReportIssue, ReportLink, User, as_dict
+from ..errors import ApiError, BadRequest, Forbidden, NotFound
+from ..models import Project, ReportIssue, ReportLink, ReportSchedule, User, as_dict
+from ..reports.agenda import next_run
 from ..reports.documento import PERIOD_KINDS, resolve_period
 from ..reports.emitidos import (
     DEFAULT_LINK_DAYS,
     MAX_LINK_DAYS,
     link_projects,
     link_state,
+    new_issue,
     new_token,
 )
 from ..reports.modelos import TEMPLATES, ReportRequest, template_or_400
 from ..reports.planilha import file_name, to_csv, to_xlsx
 from ..settings import zone
 from ..tenancy import in_product, product_for_new_rows
-from ..texts import locale, set_locale
+from ..texts import set_locale
 
 router = APIRouter(
     prefix="/reports",
@@ -230,6 +232,7 @@ def _issue_out(
         "issued_at": data["issued_at"],
         "issued_by": _person(people, data.get("issued_by")),
         "shareable": _shareable(data["template"], document),
+        "schedule_id": data.get("schedule_id"),
     }
     if active_links is not None:
         out["active_links"] = active_links
@@ -303,22 +306,7 @@ async def issue_report(
         project_ids=project_ids,
     )
     document = await _build(s, payload.template, query, user)
-    row = ReportIssue(
-        product_id=product_for_new_rows(),
-        template=document["template"],
-        code=document["code"],
-        title=str(document["title"])[:200],
-        subtitle=(str(document["subtitle"])[:300] if document.get("subtitle") else None),
-        params=document.get("params") or {},
-        period_kind=document["period"]["kind"],
-        period_from=document["period"]["from"],
-        period_to=document["period"]["to"],
-        format_version=int(document["format_version"]),
-        locale=locale(),
-        document=document,
-        issued_by=user["id"],
-        issued_at=document.get("generated_at") or utcnow(),
-    )
+    row = new_issue(document, issued_by=user["id"])
     s.add(row)
     await s.commit()
     return _issue_out(row, {user["id"]: user["name"]}, active_links=0, full=True)
@@ -463,6 +451,199 @@ async def revoke_link(
         await s.commit()
     people = await _people(s, {link.created_by, link.revoked_by})
     return _link_out(link, people, await _project_names(s), datetime.now(UTC))
+
+
+# ---------------------------------------------------------------------------
+# schedules (wave 3, NGK-121, 29/11/2026; R25, R32, R33)
+# ---------------------------------------------------------------------------
+
+
+class ScheduleIn(BaseModel):
+    """``POST /reports/schedules``: the report, its scope and when it is issued."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    template: str
+    cadence: Literal["weekly", "monthly"] = "weekly"
+    #: weekly: 0 = Monday ... 6 = Sunday (default Monday)
+    weekday: int | None = Field(default=None, ge=0, le=6)
+    #: monthly: 1 to 28 (default 1)
+    day: int | None = Field(default=None, ge=1, le=28)
+    hour: int = Field(default=8, ge=0, le=23)
+    board_id: str | None = None
+    project_id: str | None = None
+    project_ids: list[str] | str | None = None
+
+
+class SchedulePatch(BaseModel):
+    """``PATCH /reports/schedules/{id}``: pause or resume, or change when it runs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool | None = None
+    cadence: Literal["weekly", "monthly"] | None = None
+    weekday: int | None = Field(default=None, ge=0, le=6)
+    day: int | None = Field(default=None, ge=1, le=28)
+    hour: int | None = Field(default=None, ge=0, le=23)
+
+
+def _ids(value: list[str] | str | None) -> list[str]:
+    if isinstance(value, str):
+        value = value.split(",")
+    return [v.strip() for v in value or [] if v and v.strip()]
+
+
+def _schedule_out(row: ReportSchedule, people: dict[str, str]) -> dict[str, Any]:
+    data = as_dict(row) or {}
+    template = TEMPLATES.get(data["template"])
+    return {
+        "id": data["id"],
+        "product_id": data["product_id"],
+        "template": data["template"],
+        "code": template.code if template else data["template"],
+        "params": data.get("params") or {},
+        "cadence": data["cadence"],
+        "weekday": data.get("weekday"),
+        "day": data.get("day"),
+        "hour": data["hour"],
+        "active": bool(data["active"]),
+        "owner": _person(people, data["owner_id"]),
+        "next_run_at": data["next_run_at"],
+        "last_run_at": data.get("last_run_at"),
+        "last_issue_id": data.get("last_issue_id"),
+        "last_error": data.get("last_error"),
+        "created_at": data["created_at"],
+    }
+
+
+async def _schedule_or_404(s: AsyncSession, schedule_id: str, user: CurrentUser) -> ReportSchedule:
+    row = await s.scalar(
+        select(ReportSchedule).where(ReportSchedule.id == schedule_id, *in_product(ReportSchedule))
+    )
+    # Someone else's schedule is invisible to whoever does not manage the workspace (R33).
+    if row is None or (row.owner_id != user["id"] and not user.is_admin):
+        raise NotFound("Report schedule", schedule_id, code="report_schedule_not_found")
+    return row
+
+
+async def _first_run(
+    s: AsyncSession, cadence: str, weekday: int | None, day: int | None, hour: int
+) -> str:
+    tz = await s.run_sync(zone)
+    return iso(next_run(cadence, weekday, day, hour, tz, datetime.now(UTC)))
+
+
+@router.get("/schedules", summary="The report schedules: the person's own (all, for admins)")
+async def list_schedules(
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(require_capability("read_reports")),
+) -> dict[str, Any]:
+    query = select(ReportSchedule).where(*in_product(ReportSchedule))
+    if not user.is_admin:
+        query = query.where(ReportSchedule.owner_id == user["id"])
+    rows = (await s.scalars(query.order_by(ReportSchedule.created_at.desc()))).all()
+    people = await _people(s, {r.owner_id for r in rows})
+    return {"items": [_schedule_out(r, people) for r in rows]}
+
+
+@router.post("/schedules", status_code=201, summary="Schedule a report (issued by itself)")
+async def create_schedule(
+    payload: ScheduleIn,
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(require_capability("issue_reports")),
+) -> dict[str, Any]:
+    weekday = (
+        (payload.weekday if payload.weekday is not None else 0)
+        if payload.cadence == "weekly"
+        else None
+    )
+    day = (payload.day or 1) if payload.cadence == "monthly" else None
+    project_ids = _ids(payload.project_ids)
+    # The report must open with this scope now; otherwise every run would fail.
+    await _build(
+        s,
+        payload.template,
+        report_query(
+            period="week" if payload.cadence == "weekly" else "month",
+            day=None,
+            frm=None,
+            to=None,
+            board_id=payload.board_id,
+            project_id=payload.project_id,
+            project_ids=",".join(project_ids),
+        ),
+        user,
+    )
+    row = ReportSchedule(
+        product_id=product_for_new_rows(),
+        template=payload.template,
+        params={
+            "board_id": payload.board_id or None,
+            "project_id": payload.project_id or None,
+            "project_ids": project_ids,
+        },
+        cadence=payload.cadence,
+        weekday=weekday,
+        day=day,
+        hour=payload.hour,
+        owner_id=user["id"],
+        active=True,
+        next_run_at=await _first_run(s, payload.cadence, weekday, day, payload.hour),
+        created_at=utcnow(),
+    )
+    s.add(row)
+    await s.commit()
+    return _schedule_out(row, {user["id"]: user["name"]})
+
+
+@router.patch("/schedules/{id}", summary="Pause, resume or change a report schedule")
+async def update_schedule(
+    id: str,
+    payload: SchedulePatch,
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(require_capability("issue_reports")),
+) -> dict[str, Any]:
+    row = await _schedule_or_404(s, id, user)
+    changes = payload.model_dump(exclude_unset=True)
+    if row.owner_id != user["id"] and set(changes) - {"active"}:
+        # Admins see and pause the others' schedules, nothing more (R33).
+        raise Forbidden(
+            "Only the owner changes when a schedule runs; you can pause or resume it.",
+            code="report_schedule_not_yours",
+        )
+    cadence = changes.get("cadence", row.cadence)
+    weekday = changes.get("weekday", row.weekday) if cadence == "weekly" else None
+    day = changes.get("day", row.day) if cadence == "monthly" else None
+    if cadence == "weekly" and weekday is None:
+        weekday = 0
+    if cadence == "monthly" and day is None:
+        day = 1
+    hour = changes.get("hour", row.hour)
+    timing = (cadence, weekday, day, hour) != (row.cadence, row.weekday, row.day, row.hour)
+    resumed = changes.get("active") is True and not row.active
+    row.cadence, row.weekday, row.day, row.hour = cadence, weekday, day, hour
+    if "active" in changes and changes["active"] is not None:
+        row.active = bool(changes["active"])
+    if timing or resumed:
+        # Resuming never issues the runs missed while paused: the next one is in the future.
+        row.next_run_at = await _first_run(s, cadence, weekday, day, hour)
+    await s.commit()
+    people = await _people(s, {row.owner_id})
+    return _schedule_out(row, people)
+
+
+@router.delete("/schedules/{id}", status_code=204, summary="Delete a report schedule")
+async def delete_schedule(
+    id: str,
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(require_capability("issue_reports")),
+) -> Response:
+    row = await _schedule_or_404(s, id, user)
+    if row.owner_id != user["id"]:
+        raise Forbidden("Only the owner deletes a schedule.", code="report_schedule_not_yours")
+    await s.delete(row)
+    await s.commit()
+    return Response(status_code=204)
 
 
 @router.get("/{template}", summary="One report, live, as a Document")
