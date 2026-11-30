@@ -487,7 +487,9 @@ def test_rep15_focus_per_person_for_admins_only(client, auth, master, users, qua
         "hours": 1.5,
         "cards": 3,
         "cards_with_hours": 1,
-        "average": 1.86,  # 2, 3, 3, 2, 1, 1, 1 at the end of each day
+        # 3, 3, 3, 2, 1, 1, 1 at the end of each day: C2 counts from the Backlog (Paulo,
+        # 30/11/2026: every card not delivered, before the commitment point too)
+        "average": 2.0,
         "maximum": 3,
     }
     assert (per[viewer["name"]]["average"], per[viewer["name"]]["maximum"]) == (0.43, 1)

@@ -1578,13 +1578,15 @@ PT: dict[str, str] = {
     ),
     "Per person": "Por pessoa",
     (
-        "In alphabetical order. A card counts for whoever it was assigned to while in progress "
-        "(committed and not delivered), read at the end of each day of the period from the "
-        "card's history, or for whoever logged hours on it."
+        "In alphabetical order. A card counts for whoever it was assigned to while it "
+        "was in the flow and not delivered (in any column, before the commitment point "
+        "too), read at the end of each day of the period from the card's history, or for "
+        "whoever logged hours on it."
     ): (
         "Em ordem alfabética. Um cartão conta para quem era o responsável enquanto ele estava "
-        "em andamento (comprometido e não entregue), lido no fim de cada dia do período pelo "
-        "histórico do cartão, ou para quem lançou horas nele."
+        "no fluxo e não entregue (em qualquer coluna, também antes do ponto de compromisso), "
+        "lido no fim de cada dia do período pelo histórico do cartão, ou para quem lançou "
+        "horas nele."
     ),
     "Nobody was assigned to a card in progress or logged hours.": (
         "Ninguém foi responsável por cartão em andamento nem lançou horas."

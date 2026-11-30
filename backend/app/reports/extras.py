@@ -873,7 +873,9 @@ async def people_focus(s: AsyncSession, request: ReportRequest) -> dict[str, Any
     worked: dict[str, set[str]] = {}
     for index, moment in enumerate(moments):
         for record in now.records:
-            if not record.in_flight_at(moment):
+            # Every card of the person still in the flow and not delivered, in any column
+            # (Paulo, 30/11/2026): the work waiting before the commitment also weighs.
+            if not record.started_at(moment):
                 continue
             who = _assignee_at(record, history, moment)
             if not who:
@@ -962,9 +964,10 @@ async def people_focus(s: AsyncSession, request: ReportRequest) -> dict[str, Any
                 )
             ],
             description=_(
-                "In alphabetical order. A card counts for whoever it was assigned to while in "
-                "progress (committed and not delivered), read at the end of each day of the "
-                "period from the card's history, or for whoever logged hours on it."
+                "In alphabetical order. A card counts for whoever it was assigned to while it "
+                "was in the flow and not delivered (in any column, before the commitment point "
+                "too), read at the end of each day of the period from the card's history, or for "
+                "whoever logged hours on it."
             ),
         ),
     ]
