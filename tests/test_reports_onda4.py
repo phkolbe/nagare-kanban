@@ -653,3 +653,55 @@ def test_rep07_saved_filters_live_in_the_persons_preferences(client, auth) -> No
     assert (
         client.get(f"{API}/auth/me", headers=viewer).json()["preferences"]["saved_card_lists"] == []
     )
+
+
+# ---------------------------------------------------------------------------
+# REP-12 maturity over time (KMM)
+# ---------------------------------------------------------------------------
+
+
+def test_rep12_recalculates_the_kmm_month_by_month(client, master, quadro, db) -> None:
+    for dia in range(1, 29, 3):
+        for mes in ("09", "10"):
+            card = cartao(client, master, quadro, f"K {mes}-{dia}")
+            inicio = f"2026-{mes}-{dia:02d}T09:00:00Z"
+            historia(
+                db,
+                quadro,
+                card,
+                [
+                    ("Backlog", inicio),
+                    ("In Progress", _depois(inicio, days=1)),
+                    ("Review", _depois(inicio, days=2)),
+                    ("Done", _depois(inicio, days=2 + dia % 4)),
+                ],
+            )
+
+    doc = relatorio(client, master, "kmm_evolution", board_id=quadro["id"], **OCTOBER)
+    assert doc["code"] == "REP-12"
+    rows = tabela(doc, "months")
+    assert len(rows) == 12
+    assert [r["month"] for r in rows][-1] == "Oct 2026"
+    # The board's history starts in September: the ten months before it did not exist.
+    assert [r["level"] for r in rows[:10]] == ["The board did not exist yet"] * 10
+    september, october = rows[10], rows[11]
+    assert september["gained"] == "—", "nothing to compare the first month with"
+
+    kmm = client.get(
+        f"{API}/boards/{quadro['id']}/metrics/kmm",
+        params={"from": "2026-08-03", "to": "2026-10-31"},
+        headers=master,
+    ).json()
+    assert october["level"] == f"{kmm['current_level']} · {kmm['current_level_name']}"
+    assert october["readiness"] == kmm["overall_readiness_pct"]
+    met = sum(1 for level in kmm["levels"] for metric in level["metrics"] if metric["available"])
+    assert october["practices"] == met
+
+    gained = [g for g in october["gained"].split("; ") if g]
+    lost = [g for g in october["lost"].split("; ") if g]
+    assert october["practices"] - september["practices"] == len(gained) - len(lost)
+
+    figures = indicadores(doc, "now")
+    assert figures["level"]["value"] == int(kmm["current_level"].removeprefix("ML"))
+    assert figures["level"]["previous"] == int(september["level"].split(" ")[0][2:])
+    assert figures["practices"]["previous"] == september["practices"]

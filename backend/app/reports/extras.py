@@ -12,6 +12,7 @@ REP-10     ``fixed_dates``             fixed-date cards: due-date performance, d
 REP-06     ``late_cards``              deliveries above the 85th percentile: columns, blockers
 REP-15     ``people_focus``            hours, cards worked and cards at once per person (admins)
 REP-07     ``card_list``               the cards that match free filters, chosen columns (live)
+REP-12     ``kmm_evolution``           the KMM recalculated at the end of each of 12 months
 =========  ==========================  ======================================================
 """
 
@@ -28,6 +29,7 @@ from ..card_types import product_types
 from ..deps import get_board_or_404
 from ..errors import BadRequest, NotFound
 from ..flow.intervals import DAY, column_at
+from ..flow.kmm import compute_kmm
 from ..flow.metrics import (
     _DEMAND_TYPE_LABEL,
     _VALUE_AREA_LABEL,
@@ -1210,6 +1212,201 @@ async def card_list(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# REP-12 maturity over time (KMM), recalculated month by month (decision R38)
+# ---------------------------------------------------------------------------
+
+#: How many months the evolution shows, up to the month the period ends in.
+KMM_MONTHS = 12
+#: The window each month's KMM reads, ending at the month's last instant (the Metrics default).
+KMM_WINDOW_DAYS = 90
+
+
+def _add_months(first: date, months: int) -> date:
+    index = first.year * 12 + first.month - 1 + months
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def _month_name(first: date) -> str:
+    """``November 2026`` / ``novembro de 2026``, as the month period label writes it."""
+    return date_label(first).split(" ", 1)[-1].removeprefix("de ")
+
+
+def _practices(payload: dict[str, Any]) -> dict[tuple[str, str], str]:
+    """The practices the board meets in a KMM payload: ``(level, key) -> "[MLn] label"``."""
+    return {
+        (level["level"], metric["key"]): f"[{level['level']}] {metric['label']}"
+        for level in payload.get("levels", [])
+        for metric in level.get("metrics", [])
+        if metric.get("available")
+    }
+
+
+def _level_number(payload: dict[str, Any]) -> int:
+    return int(str(payload.get("current_level") or "ML0").removeprefix("ML") or 0)
+
+
+async def kmm_evolution(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
+    board = await _board(s, request)
+    zone = request.period.zone
+    last_month = request.period.end.replace(day=1)
+    months = [_add_months(last_month, -back) for back in range(KMM_MONTHS - 1, -1, -1)]
+    # The board exists from its creation, or from its first card when the history is older
+    # (an imported board).
+    first_card = await s.scalar(
+        select(func.min(Card.created_at)).where(Card.board_id == board["id"])
+    )
+    births = [m for m in (_instant(board.get("created_at")), _instant(first_card)) if m]
+    born_month = min(births).astimezone(zone).date().replace(day=1) if births else None
+
+    def build(session: Any) -> list[tuple[date, dict[str, Any] | None]]:
+        out: list[tuple[date, dict[str, Any] | None]] = []
+        for first in months:
+            if born_month and first < born_month:
+                out.append((first, None))
+                continue
+            last = _add_months(first, 1) - timedelta(days=1)
+            end = _local_window(first, last, zone)[1]
+            context = MetricsContext(
+                session, board, frm=end - timedelta(days=KMM_WINDOW_DAYS), to=end
+            )
+            out.append((first, compute_kmm(context)))
+        return out
+
+    readings = await s.run_sync(build)
+    computed = [(first, payload) for first, payload in readings if payload is not None]
+
+    rows = []
+    previous: dict[tuple[str, str], str] | None = None
+    for first, payload in readings:
+        if payload is None:
+            rows.append(
+                {
+                    "month": _month_name(first),
+                    "level": _("The board did not exist yet"),
+                    "readiness": None,
+                    "practices": None,
+                    "gained": "",
+                    "lost": "",
+                }
+            )
+            continue
+        met = _practices(payload)
+        gained = [
+            label for key, label in met.items() if previous is not None and key not in previous
+        ]
+        lost = [label for key, label in (previous or {}).items() if key not in met]
+        rows.append(
+            {
+                "month": _month_name(first),
+                "level": f"{payload['current_level']} · {payload['current_level_name']}",
+                "readiness": payload.get("overall_readiness_pct"),
+                "practices": len(met),
+                "gained": "; ".join(gained) if previous is not None else "—",
+                "lost": "; ".join(lost),
+            }
+        )
+        previous = met
+
+    figures: list[dict[str, Any]] = []
+    if computed:
+        now_payload = computed[-1][1]
+        before_payload = computed[-2][1] if len(computed) > 1 else None
+        assert now_payload is not None
+        figures = [
+            kpi(
+                "level",
+                _("Maturity level (ML)"),
+                _level_number(now_payload),
+                "count",
+                previous=_level_number(before_payload) if before_payload else None,
+                higher_is_better=True,
+                hint=_("The highest level whose practices the board meets (80% or more)."),
+            ),
+            kpi(
+                "readiness",
+                _("Overall readiness"),
+                now_payload.get("overall_readiness_pct"),
+                "percent",
+                previous=before_payload.get("overall_readiness_pct") if before_payload else None,
+                higher_is_better=True,
+            ),
+            kpi(
+                "practices",
+                _("Practices met"),
+                len(_practices(now_payload)),
+                "count",
+                previous=len(_practices(before_payload)) if before_payload else None,
+                higher_is_better=True,
+            ),
+        ]
+    first_payload = computed[0][1] if computed else None
+    sections = [
+        section(
+            "now",
+            _("Where the board is"),
+            [
+                kpis(figures),
+                note(
+                    _(
+                        "From {first} ({first_level}) to {last} ({last_level}).",
+                        first=_month_name(computed[0][0]),
+                        first_level=first_payload["current_level"] if first_payload else "—",
+                        last=_month_name(computed[-1][0]),
+                        last_level=computed[-1][1]["current_level"] if computed[-1][1] else "—",
+                    )
+                    if computed
+                    else _("The board did not exist in these months.")
+                ),
+            ]
+            if figures
+            else [note(_("The board did not exist in these months."))],
+            description=_(
+                "The last month against the one before it. Recalculated from the board's "
+                "history: at the end of each month, the maturity model of the {days} days "
+                "before it, as the Metrics would have shown it then. The workspace's counts "
+                "(operational boards, WIP experiments) are today's.",
+                days=KMM_WINDOW_DAYS,
+            ),
+        ),
+        section(
+            "months",
+            _("Month by month"),
+            [
+                bars(
+                    [
+                        {"label": row["month"], "value": row["readiness"] or 0}
+                        for row in rows
+                        if row["readiness"] is not None
+                    ],
+                    title=_("Overall readiness by month"),
+                    unit="percent",
+                ),
+                table(
+                    [
+                        ("month", _("Month"), "text"),
+                        ("level", _("Level"), "text"),
+                        ("readiness", _("Overall readiness"), "percent"),
+                        ("practices", _("Practices met"), "count"),
+                        ("gained", _("Met from this month on"), "text"),
+                        ("lost", _("Lost this month"), "text"),
+                    ],
+                    rows,
+                ),
+            ],
+        ),
+    ]
+    return _document(
+        "kmm_evolution",
+        "REP-12",
+        _("Maturity over time (KMM)"),
+        board.get("name"),
+        request,
+        _board_scope(board),
+        sections,
+    )
+
+
+# ---------------------------------------------------------------------------
 # the catalogue
 # ---------------------------------------------------------------------------
 
@@ -1263,6 +1460,19 @@ EXTRAS: tuple[Template, ...] = (
         "board",
         "reports",
         fixed_dates,
+    ),
+    Template(
+        "kmm_evolution",
+        "REP-12",
+        N_("Maturity over time (KMM)"),
+        N_(
+            "The board's Kanban Maturity Model level month by month over the last 12 months, "
+            "recalculated from its history, and the practices met or lost from one month to "
+            "the next."
+        ),
+        "board",
+        "reports",
+        kmm_evolution,
     ),
     Template(
         "people_focus",

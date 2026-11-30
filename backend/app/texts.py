@@ -1620,4 +1620,42 @@ PT: dict[str, str] = {
     ),
     "No card matches these filters.": "Nenhum cartão com estes filtros.",
     "Not delivered": "Não entregues",
+    # REP-12 evolucao da maturidade
+    "Maturity over time (KMM)": "Evolução da maturidade (KMM)",
+    (
+        "The board's Kanban Maturity Model level month by month over the last 12 months, "
+        "recalculated from its history, and the practices met or lost from one month to the next."
+    ): (
+        "O nível do Kanban Maturity Model do quadro mês a mês nos últimos 12 meses, "
+        "recalculado pelo histórico dele, e as práticas atendidas ou perdidas de um mês para o "
+        "outro."
+    ),
+    "Where the board is": "Onde o quadro está",
+    "Month by month": "Mês a mês",
+    "Maturity level (ML)": "Nível de maturidade (ML)",
+    "Overall readiness": "Prontidão geral",
+    "Practices met": "Práticas atendidas",
+    (
+        "The last month against the one before it. Recalculated from the board's history: at the "
+        "end of each month, the maturity model of the {days} days before it, as the Metrics "
+        "would have shown it then. The workspace's counts (operational boards, WIP experiments) "
+        "are today's."
+    ): (
+        "O último mês contra o anterior. Recalculado pelo histórico do quadro: no fim de cada "
+        "mês, o modelo de maturidade dos {days} dias anteriores, como as Métricas teriam "
+        "mostrado naquele dia. As contagens do workspace (quadros operacionais, experimentos "
+        "de WIP) são as de hoje."
+    ),
+    "The board did not exist yet": "O quadro ainda não existia",
+    "The highest level whose practices the board meets (80% or more).": (
+        "O nível mais alto cujas práticas o quadro atende (80% ou mais)."
+    ),
+    "The board did not exist in these months.": "O quadro não existia nestes meses.",
+    "Overall readiness by month": "Prontidão geral por mês",
+    "From {first} ({first_level}) to {last} ({last_level}).": (
+        "De {first} ({first_level}) a {last} ({last_level})."
+    ),
+    "Level": "Nível",
+    "Met from this month on": "Atendidas a partir deste mês",
+    "Lost this month": "Perdidas neste mês",
 }
