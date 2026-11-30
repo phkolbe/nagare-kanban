@@ -91,6 +91,11 @@ class ReportRequest:
     board_id: str | None = None
     project_id: str | None = None
     project_ids: list[str] = field(default_factory=list)
+    #: a column of the board (wave 4: the column filter of REP-07)
+    column_id: str | None = None
+    #: the other filters of the free card list (REP-07): ``client``, ``service_class``,
+    #: ``tag``, ``date_field`` and the chosen ``fields``; only the ones given
+    options: dict[str, str] = field(default_factory=dict)
 
     def params(self) -> dict[str, Any]:
         return {
@@ -100,6 +105,8 @@ class ReportRequest:
             "board_id": self.board_id,
             "project_id": self.project_id,
             "project_ids": self.project_ids or None,
+            "column_id": self.column_id,
+            **{key: value for key, value in self.options.items() if value},
         }
 
 
@@ -118,6 +125,8 @@ class Template:
     build: Builder
     #: only master and administrators read it (REP-15, decision R16)
     admin_only: bool = False
+    #: can be issued and scheduled (the free card list, REP-07, cannot)
+    issuable: bool = True
 
     def card(self) -> dict[str, Any]:
         """The catalogue entry, in the caller's language."""
@@ -129,6 +138,7 @@ class Template:
             "scope": self.scope,
             "flag": self.flag,
             "admin_only": self.admin_only,
+            "issuable": self.issuable,
         }
 
 

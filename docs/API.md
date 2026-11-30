@@ -375,7 +375,7 @@ master edits a product's settings through the admin routes of §6 with `X-Produt
 | `POST /auth/login` | public | `{email, password}` → `TokenResponse` (§1.1) |
 | `POST /auth/refresh` | local token | Re-mints a **local** token from the database row; refuses `system`; a Pampufa token answers `400 refresh_through_pampufa` (the platform renews its own) |
 | `GET /auth/me` | any valid token | Profile, capability matrix, effective flags, locale, preferences, way in, product |
-| `PATCH /auth/me` | any valid token except `system` (`403 system_has_no_preferences`) | `{locale?: "pt-BR" \| "en" \| null, preferences?: {board_toolbar?: "bar" \| "panel" \| null, class_mark?: "badge" \| "icon" \| null}}` — only the fields sent change; `locale: null` goes back to the default of the way in, a preference set to `null` goes back to its default. Stored on the user, so it follows the person to every device |
+| `PATCH /auth/me` | any valid token except `system` (`403 system_has_no_preferences`) | `{locale?: "pt-BR" \| "en" \| null, preferences?: {board_toolbar?: "bar" \| "panel" \| null, class_mark?: "badge" \| "icon" \| null, saved_card_lists?: [{name, params}] \| null}}` — only the fields sent change; `locale: null` goes back to the default of the way in, a preference set to `null` goes back to its default. Stored on the user, so it follows the person to every device |
 | `GET /auth/capabilities` | any valid token | `{capability: bool}` for the caller's role |
 
 `GET /auth/me` (and the `PATCH` answer):
@@ -392,7 +392,7 @@ master edits a product's settings through the admin routes of §6 with `X-Produt
   "expires_in": 43200,
   "locale": "pt-BR",
   "locale_chosen": "pt-BR",
-  "preferences": {"board_toolbar": "bar", "class_mark": "badge"},
+  "preferences": {"board_toolbar": "bar", "class_mark": "badge", "saved_card_lists": []},
   "via": "local",
   "product_id": "nagare"
 }
@@ -403,7 +403,13 @@ Through the Pampufa, `role` is the role **in the product** of `X-Produto`, `via`
 tools live: `bar` (a collapsible bar above the board, the default) or `panel` (a floating
 panel). `preferences.class_mark` (NGK-129) is how a card shows its class of service when the
 board has no lanes: `badge` (the name, the default) or `icon` (a symbol with a tooltip);
-`standard` cards carry no mark either way.
+`standard` cards carry no mark either way. `preferences.saved_card_lists` (NGK-122, decision
+R39 of the Reports plan) are the person's saved filters of the free card list (REP-07, §15):
+at most **20** `{name, params}`, names unique regardless of case (1–80 characters), `params`
+only with the keys of that report's query (`period`, `date`, `from`, `to`, `board_id`,
+`project_id`, `column_id`, `client`, `service_class`, `tag`, `date_field`, `fields`); the
+`PATCH` sends the whole list and replaces the kept one (`[]` clears it); anything else is
+`422 validation_error`.
 
 ### 4.1 Language
 
@@ -1082,15 +1088,17 @@ answers `403 standalone_only`. Every route needs the `reports` flag (Business) a
 
 | Method & path | Query | Answer |
 |---|---|---|
-| `GET /reports/templates` | — | `{items: [{id, code, title, description, scope, flag, admin_only, available}]}` — the catalogue in the caller's language; `available` is whether the template's flag is effective and the caller's role opens it (`admin_only`: master and administrators only) |
+| `GET /reports/templates` | — | `{items: [{id, code, title, description, scope, flag, admin_only, issuable, available}]}` — the catalogue in the caller's language; `available` is whether the template's flag is effective and the caller's role opens it (`admin_only`: master and administrators only) |
 | `GET /reports/{template}` | the common query below | The report, live, as a **Document** |
 | `GET /reports/{template}/export` | `format=xlsx\|csv` (default `xlsx`) + the common query | The same Document as a file, `Content-Disposition: attachment; filename="rep-01-<scope>-<first day>.xlsx"` |
 
 **Common query.** `period` = `week` (default), `month` or `custom`; `date` = a day inside
 the week or month (default: the last **complete** week or month); `from` / `to` for
 `custom` (default: the 30 days ending today; at most 400 days); and the scope:
-`board_id`, `project_id`, or `project_ids` (comma-separated). Weeks run Monday to Sunday
-and months are calendar months, in the product's time zone (R22). Every report compares
+`board_id`, `project_id`, or `project_ids` (comma-separated). Wave 4 adds `column_id` (a
+column of the board) and, for the free card list (REP-07) only, `client`, `service_class`,
+`tag`, `date_field` and `fields`; the Document's `params` echoes `column_id` and the ones given.
+Weeks run Monday to Sunday and months are calendar months, in the product's time zone (R22). Every report compares
 with the **previous period**: the week or month before, or an interval of the same
 length.
 
@@ -1110,6 +1118,7 @@ length.
 | `fixed_dates` | REP-10 | `board_id` (required) | `reports` | Wave 4: fixed-date cards delivered in the period on time or late (late = delivered after the end of the due day in the product's time zone), by client (the card's SR Adv client, else its project's) and by project, the late ones, and the open fixed-date cards overdue or due in the next 14 days at the end of the period |
 | `late_cards` | REP-06 | `board_id` (required) | `reports` | Wave 4, for the retrospective: the cards delivered in the period with a lead time above the 85th percentile of the period's deliveries (with fewer than 5 deliveries, above the board's SLE, said in a note; no SLE, no list), each with its lead time, the days in each column of the flow (all visits) and its blockers |
 | `people_focus` | REP-15 | `board_id` (required) | `reports` | Wave 4, **master and administrators only** (R16; others get `403 report_admin_only` and the catalogue shows it `available: false`): per person, in alphabetical order, the hours logged on the board's cards, the cards worked (assigned while in progress, or with hours) and how many cards at the same time (average and maximum of the cards in progress assigned to them at the end of each day, the assignee read from the card's history). Focus and overload, never a ranking |
+| `card_list` | REP-07 | scope `cards`: `board_id` optional (none = every operational board) | `reports` | Wave 4, **read live only** (never issued nor scheduled: `400 report_not_issuable`): the cards created (`date_field=created`, default) or delivered (`date_field=delivered`) in the period, filtered by `board_id`, `project_id`, `client` (the card's SR Adv client, else its project's), `service_class`, `tag` and `column_id`; `fields` chooses the table columns (`card`, `board`, `column`, `project`, `client`, `service_class`, `demand_type`, `card_type`, `assignee`, `tags`, `created`, `committed`, `delivered`, `due_date`, `lead_time`, `age`, `blocked`; unknown keys are ignored, none = the default set). At most 2000 rows (a note says how many were left out). Saved filters: `preferences.saved_card_lists` (§4) |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
 spreadsheet reads, so the numbers are the same in both:
@@ -1146,7 +1155,9 @@ another product → `404 project_not_found` (also when none of the `project_ids`
 known); a board of another product → `404 board_not_found`; `reports_portfolio` off for the portfolio →
 `403 feature_disabled` / `plan_upgrade_required`; an `admin_only` template (REP-15) read by
 anyone but a master or an administrator → `403 report_admin_only` (also when issuing or
-scheduling it, and a schedule whose owner lost the role skips its run with that code).
+scheduling it, and a schedule whose owner lost the role skips its run with that code);
+issuing or scheduling the free card list → `400 report_not_issuable`; a bad REP-07 filter
+(`service_class`, `date_field`) → `400 report_bad_filter`.
 
 ### 15.1 Issued reports and client links (wave 2, 25/11/2026)
 

@@ -48,6 +48,15 @@ import {
 import { TRILHO, bloqueioDoItem } from '../sozinho/trilho'
 import { faseDoCartao } from '../features/projetos/fase'
 import { corpoDaAgenda, ESCOLHA_PADRAO, horaDaAgenda, nomeDoDia, podeNaAgenda } from '../features/relatorios/agenda'
+import {
+  alternarCampo,
+  camposEscolhidos,
+  clientesDosProjetos,
+  MAXIMO_DE_FILTROS,
+  parametrosDoFiltro,
+  removerFiltro,
+  salvarFiltro,
+} from '../features/relatorios/listaLivre'
 import { consultaDeMencao, inserirMencao, mencoesNoTexto, partesComMencoes, sugestoes } from '../features/cartao/mencoes'
 import {
   alvoPelaAltura,
@@ -220,6 +229,44 @@ confere(
     ],
     ['papel', 'plano', 'plano', null],
   )
+
+  // REP-07: a lista livre de cartoes.
+  confere(
+    'os filtros da lista vao e voltam pela URL',
+    parametrosDaBusca(new URLSearchParams('period=month&board_id=q1&column_id=c1&client=SR&service_class=expedite&tag=api&date_field=delivered&fields=card,tags')),
+    {
+      period: 'month',
+      board_id: 'q1',
+      column_id: 'c1',
+      client: 'SR',
+      service_class: 'expedite',
+      tag: 'api',
+      date_field: 'delivered',
+      fields: 'card,tags',
+    },
+  )
+  confere(
+    'a lista nao precisa de quadro',
+    [prontoParaPedir({ scope: 'cards' }, { period: 'week' }), prontoParaPedir({ scope: 'cards' }, { period: 'custom' })],
+    [true, false],
+  )
+  confere('sem escolha, as colunas padrao', camposEscolhidos(undefined), ['card', 'column', 'project', 'service_class', 'assignee', 'created', 'delivered'])
+  confere('colunas na ordem fixa, sem as desconhecidas', camposEscolhidos('lead_time,card,nada,tags'), ['card', 'tags', 'lead_time'])
+  confere('ligar uma coluna', alternarCampo('card,tags', 'board'), 'card,board,tags')
+  confere('desligar uma coluna', alternarCampo('card,tags', 'tags'), 'card')
+  confere('a tabela nunca fica sem coluna', alternarCampo('card', 'card'), 'card')
+  confere('os clientes dos projetos, sem repetir', clientesDosProjetos([{ client_name: 'Zeta' }, { client_name: 'Alfa' }, { client_name: 'Zeta' }, {}]), ['Alfa', 'Zeta'])
+
+  const p = { period: 'month' as const, board_id: 'q1', tag: 'api', fields: 'card,tags' }
+  const um = salvarFiltro([], 'API', p)
+  confere('salvar guarda o nome, os filtros e as colunas', um, [{ name: 'API', params: { period: 'month', board_id: 'q1', tag: 'api', fields: 'card,tags' } }])
+  confere('o mesmo nome substitui no lugar', salvarFiltro([...(um ?? []), { name: 'Outro', params: {} }], 'api', { period: 'week' })?.map((f) => f.name), ['api', 'Outro'])
+  confere('nome vazio nao salva', salvarFiltro([], '  ', p), null)
+  const cheia = Array.from({ length: MAXIMO_DE_FILTROS }, (_, i) => ({ name: `F${i}`, params: {} }))
+  confere('com 20 salvos, um nome novo nao cabe', salvarFiltro(cheia, 'Novo', p), null)
+  confere('com 20 salvos, o mesmo nome ainda substitui', salvarFiltro(cheia, 'F3', p)?.length, MAXIMO_DE_FILTROS)
+  confere('apagar um salvo', removerFiltro(um ?? [], 'API'), [])
+  confere('reabrir um salvo', parametrosDoFiltro({ name: 'x', params: { tag: 'api', fields: 'card' } }), { period: 'week', tag: 'api', fields: 'card' })
 }
 
 // Agenda dos relatorios (NGK-121, R25, R33).

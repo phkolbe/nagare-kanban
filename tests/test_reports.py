@@ -28,6 +28,7 @@ TEMPLATES = (
     "policy_exceptions",
     "forecast_review",
     "late_cards",
+    "card_list",
     "demand_capacity",
     "fixed_dates",
     "people_focus",
@@ -109,6 +110,7 @@ def test_every_reader_of_metrics_sees_the_catalogue(client, auth) -> None:
             "REP-10",
             "REP-06",
             "REP-15",
+            "REP-07",
         }
 
 

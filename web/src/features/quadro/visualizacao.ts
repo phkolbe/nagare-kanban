@@ -57,6 +57,11 @@ export function useMarcaDaClasse(): [MarcaDaClasse, (nova: MarcaDaClasse) => voi
   return usePreferencia('class_mark', 'badge')
 }
 
+/** Os filtros salvos da lista livre de cartoes (REP-07, R39): a lista inteira de uma vez. */
+export function useFiltrosSalvos(): [NonNullable<Preferencias['saved_card_lists']>, (novos: NonNullable<Preferencias['saved_card_lists']>) => void] {
+  return usePreferencia('saved_card_lists', [])
+}
+
 /** Um liga/desliga lembrado neste navegador. */
 export function useLigadoNoNavegador(chave: string, padrao: boolean): [boolean, (valor: boolean) => void] {
   const [valor, setValor] = useState(() => {

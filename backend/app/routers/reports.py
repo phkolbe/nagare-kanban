@@ -47,7 +47,13 @@ from ..deps import (
 from ..errors import ApiError, BadRequest, Forbidden, NotFound
 from ..models import Project, ReportIssue, ReportLink, ReportSchedule, User, as_dict
 from ..reports.agenda import next_run
-from ..reports.catalogo import TEMPLATES, can_read, check_reader, template_or_400
+from ..reports.catalogo import (
+    TEMPLATES,
+    can_read,
+    check_issuable,
+    check_reader,
+    template_or_400,
+)
 from ..reports.documento import PERIOD_KINDS, resolve_period
 from ..reports.emitidos import (
     DEFAULT_LINK_DAYS,
@@ -88,6 +94,11 @@ def _day(value: str | None, name: str) -> date | None:
         ) from exc
 
 
+def _text(value: Any) -> str | None:
+    """A query value, or ``None`` (also for a ``Query`` default when called directly)."""
+    return (value.strip() or None) if isinstance(value, str) else None
+
+
 def report_query(
     period: str = Query("week", description="week, month or custom"),
     day: str | None = Query(None, alias="date", description="A day inside the week or month."),
@@ -96,6 +107,12 @@ def report_query(
     board_id: str | None = Query(None),
     project_id: str | None = Query(None),
     project_ids: str | None = Query(None, description="Comma-separated project ids."),
+    column_id: str | None = Query(None, description="A column of the board (REP-07)."),
+    client: str | None = Query(None, description="REP-07: the client's name."),
+    service_class: str | None = Query(None, description="REP-07: a class of service."),
+    tag: str | None = Query(None, description="REP-07: a tag."),
+    date_field: str | None = Query(None, description="REP-07: created (default) or delivered."),
+    fields: str | None = Query(None, description="REP-07: comma-separated table columns."),
 ) -> dict[str, Any]:
     if period not in PERIOD_KINDS:
         raise BadRequest(
@@ -103,6 +120,13 @@ def report_query(
             code="report_bad_period",
             details={"period": period},
         )
+    options = {
+        "client": _text(client),
+        "service_class": _text(service_class),
+        "tag": _text(tag),
+        "date_field": _text(date_field),
+        "fields": _text(fields),
+    }
     return {
         "period": period,
         "ref": _day(day, "date"),
@@ -111,6 +135,8 @@ def report_query(
         "board_id": board_id or None,
         "project_id": project_id or None,
         "project_ids": [p for p in (project_ids or "").split(",") if p.strip()],
+        "column_id": _text(column_id),
+        "options": {key: value for key, value in options.items() if value},
     }
 
 
@@ -140,6 +166,8 @@ async def _build(
         board_id=query["board_id"],
         project_id=query["project_id"],
         project_ids=query["project_ids"],
+        column_id=query.get("column_id"),
+        options=dict(query.get("options") or {}),
     )
     return await template.build(s, request)
 
@@ -296,6 +324,7 @@ async def issue_report(
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("issue_reports")),
 ) -> dict[str, Any]:
+    check_issuable(template_or_400(payload.template))
     project_ids = payload.project_ids
     if isinstance(project_ids, list):
         project_ids = ",".join(project_ids)
@@ -561,6 +590,7 @@ async def create_schedule(
         else None
     )
     day = (payload.day or 1) if payload.cadence == "monthly" else None
+    check_issuable(template_or_400(payload.template))
     project_ids = _ids(payload.project_ids)
     # The report must open with this scope now; otherwise every run would fail.
     await _build(

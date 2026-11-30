@@ -56,8 +56,13 @@ export interface Eu {
   locale_chosen: Idioma | null
   via: 'pampufa' | 'local'
   product_id: string
-  /** Preferencias da tela, da pessoa (18/10/2026). */
-  preferences?: { board_toolbar: FormatoFerramentas; class_mark?: MarcaDaClasse }
+  /** Preferencias da tela, da pessoa (18/10/2026); os filtros salvos da lista livre de cartoes
+   * (REP-07, NGK-122, R39) tambem. */
+  preferences?: {
+    board_toolbar: FormatoFerramentas
+    class_mark?: MarcaDaClasse
+    saved_card_lists?: { name: string; params: Record<string, string> }[]
+  }
 }
 
 /** As ferramentas do quadro: barra recolhivel acima dele ou painel flutuante. */

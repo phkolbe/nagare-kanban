@@ -1594,4 +1594,30 @@ PT: dict[str, str] = {
     "Cards with hours": "Cartões com horas",
     "Cards at the same time (average)": "Cartões ao mesmo tempo (média)",
     "Cards at the same time (maximum)": "Cartões ao mesmo tempo (máximo)",
+    # REP-07 lista de cartoes livre
+    "Card list": "Lista de cartões",
+    (
+        "A free list of cards: filter by board, project, client, class of service, tag, column "
+        "and the period they were created or delivered in, choose the columns and save the "
+        "filter. Read live only: not issued nor scheduled."
+    ): (
+        "Uma lista livre de cartões: filtre por quadro, projeto, cliente, classe de serviço, "
+        "etiqueta, coluna e o período em que foram criados ou entregues, escolha as colunas e "
+        "salve o filtro. Só ao vivo: não é emitida nem agendada."
+    ),
+    "Board": "Quadro",
+    "Card type": "Tipo de cartão",
+    "Assignee": "Responsável",
+    "Tags": "Etiquetas",
+    "Tag": "Etiqueta",
+    "Created on": "Criado em",
+    "Committed on": "Comprometido em",
+    "Cards delivered in the period.": "Cartões entregues no período.",
+    "Cards created in the period.": "Cartões criados no período.",
+    "Every board": "Todos os quadros",
+    "Showing the first {shown} of {total} cards; narrow the filters to see the rest.": (
+        "Mostrando os primeiros {shown} de {total} cartões; estreite os filtros para ver o resto."
+    ),
+    "No card matches these filters.": "Nenhum cartão com estes filtros.",
+    "Not delivered": "Não entregues",
 }

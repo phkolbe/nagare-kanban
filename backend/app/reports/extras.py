@@ -11,6 +11,7 @@ REP-08     ``demand_capacity``         demand, arrivals and deliveries per week,
 REP-10     ``fixed_dates``             fixed-date cards: due-date performance, due dates ahead
 REP-06     ``late_cards``              deliveries above the 85th percentile: columns, blockers
 REP-15     ``people_focus``            hours, cards worked and cards at once per person (admins)
+REP-07     ``card_list``               the cards that match free filters, chosen columns (live)
 =========  ==========================  ======================================================
 """
 
@@ -23,10 +24,20 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..card_types import product_types
+from ..deps import get_board_or_404
+from ..errors import BadRequest, NotFound
 from ..flow.intervals import DAY, column_at
-from ..flow.metrics import _DEMAND_TYPE_LABEL, CardRecord, MetricsContext, demand, percentile
-from ..models import Card, CardEvent, Project, TimeEntry
-from ..tenancy import in_product
+from ..flow.metrics import (
+    _DEMAND_TYPE_LABEL,
+    _VALUE_AREA_LABEL,
+    CardRecord,
+    MetricsContext,
+    demand,
+    percentile,
+)
+from ..models import Board, BoardColumn, Card, CardEvent, Project, TimeEntry, as_dict
+from ..tenancy import current_product, in_product
 from ..texts import N_, _, date_label
 from .documento import bars, kpi, kpis, note, section, table
 from .modelos import (
@@ -35,6 +46,7 @@ from .modelos import (
     _board,
     _board_scope,
     _card,
+    _class_label,
     _contexts,
     _document,
     _names,
@@ -965,6 +977,239 @@ async def people_focus(s: AsyncSession, request: ReportRequest) -> dict[str, Any
 
 
 # ---------------------------------------------------------------------------
+# REP-07 the free card list (never issued nor scheduled; saved filters in the preferences)
+# ---------------------------------------------------------------------------
+
+#: The columns the person can choose for the table, in the order they appear.
+CARD_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ("card", N_("Card"), "card"),
+    ("board", N_("Board"), "text"),
+    ("column", N_("Column"), "text"),
+    ("project", N_("Project"), "text"),
+    ("client", N_("Client"), "text"),
+    ("service_class", N_("Class of service"), "text"),
+    ("demand_type", N_("Demand type"), "text"),
+    ("card_type", N_("Card type"), "text"),
+    ("assignee", N_("Assignee"), "text"),
+    ("tags", N_("Tags"), "text"),
+    ("created", N_("Created on"), "date"),
+    ("committed", N_("Committed on"), "date"),
+    ("delivered", N_("Delivered on"), "date"),
+    ("due_date", N_("Due date"), "date"),
+    ("lead_time", N_("Lead time (days)"), "days"),
+    ("age", N_("Age"), "days"),
+    ("blocked", N_("Blocked"), "text"),
+)
+DEFAULT_CARD_FIELDS: tuple[str, ...] = (
+    "card",
+    "column",
+    "project",
+    "service_class",
+    "assignee",
+    "created",
+    "delivered",
+)
+#: Where the list stops (a note says how many were left out).
+MAX_CARD_ROWS = 2000
+_SERVICE_CLASSES = ("expedite", "standard", "fixed_date", "intangible")
+
+
+def card_fields(chosen: str | None) -> list[tuple[str, str, str]]:
+    """The table columns asked for (comma-separated keys), in the fixed order; unknown keys
+    are ignored and nothing valid means the default set."""
+    wanted = {key.strip() for key in (chosen or "").split(",") if key.strip()}
+    known = [f for f in CARD_FIELDS if f[0] in wanted]
+    if not known:
+        known = [f for f in CARD_FIELDS if f[0] in DEFAULT_CARD_FIELDS]
+    return known
+
+
+def _days_between(first: datetime | None, last: datetime | None) -> float | None:
+    if first is None or last is None:
+        return None
+    return round(max(0.0, (last - first).total_seconds()) / DAY, 2)
+
+
+async def card_list(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
+    options = request.options
+    board = await get_board_or_404(s, request.board_id) if request.board_id else None
+    service_class = options.get("service_class")
+    if service_class and service_class not in _SERVICE_CLASSES:
+        raise BadRequest(
+            "Unknown class of service.",
+            code="report_bad_filter",
+            details={"service_class": service_class},
+        )
+    date_field = options.get("date_field") or "created"
+    if date_field not in ("created", "delivered"):
+        raise BadRequest(
+            "The period filters the cards by creation (created) or delivery (delivered).",
+            code="report_bad_filter",
+            details={"date_field": date_field},
+        )
+    project = None
+    if request.project_id:
+        project = await s.scalar(
+            select(Project).where(Project.id == request.project_id, *in_product(Project))
+        )
+        if project is None:
+            raise NotFound("Project", request.project_id, code="project_not_found")
+
+    start, end = request.period.window
+    first, last = start.strftime("%Y-%m-%dT%H:%M:%SZ"), end.strftime("%Y-%m-%dT%H:%M:%SZ")
+    stamp = Card.delivered_at if date_field == "delivered" else Card.created_at
+    query = (
+        select(Card)
+        .join(Board, Board.id == Card.board_id)
+        .where(
+            *in_product(Card),
+            Card.archived.is_(False),
+            Board.kind == "operational",
+            stamp >= first,
+            stamp <= last,
+        )
+        .order_by(stamp, Card.key)
+    )
+    if board is not None:
+        query = query.where(Card.board_id == board["id"])
+    if project is not None:
+        query = query.where(Card.project_id == project.id)
+    if service_class:
+        query = query.where(Card.service_class == service_class)
+    if request.column_id:
+        query = query.where(Card.column_id == request.column_id)
+    cards = [as_dict(c) or {} for c in await s.scalars(query)]
+
+    projects = await _projects(s)
+    client = (options.get("client") or "").casefold()
+    if client:
+        cards = [c for c in cards if _client_of(c, projects).casefold() == client]
+    tag = (options.get("tag") or "").casefold()
+    if tag:
+        cards = [c for c in cards if any(str(t).casefold() == tag for t in c.get("tags") or [])]
+
+    boards = {b.id: b.name for b in await s.scalars(select(Board).where(*in_product(Board)))}
+    board_ids = {str(c["board_id"]) for c in cards}
+    columns = (
+        {
+            c.id: c.name
+            for c in await s.scalars(select(BoardColumn).where(BoardColumn.board_id.in_(board_ids)))
+        }
+        if board_ids
+        else {}
+    )
+    names = await _names(s)
+    types = {
+        t["key"]: t.get("name") or _(_VALUE_AREA_LABEL[t["key"]])
+        if t["key"] in _VALUE_AREA_LABEL
+        else t.get("name") or t["key"]
+        for t in await product_types(s, current_product() or "")
+    }
+    as_of = min(end, datetime.now(UTC))
+    zone = request.period.zone
+    fields = card_fields(options.get("fields"))
+
+    rows = []
+    for card in cards[:MAX_CARD_ROWS]:
+        created = _instant(card.get("created_at"))
+        committed = _instant(card.get("committed_at"))
+        delivered = _instant(card.get("delivered_at"))
+        started = _instant(card.get("opened_at")) or created
+        value: dict[str, Any] = {
+            "card": _card(card.get("key"), card.get("title")),
+            "board": boards.get(str(card["board_id"]), "—"),
+            "column": columns.get(str(card["column_id"]), "—"),
+            "project": _project_of(card, projects) if card.get("project_id") else "—",
+            "client": _client_of(card, projects),
+            "service_class": _class_label(card.get("service_class")),
+            "demand_type": _(_DEMAND_TYPE_LABEL[card["demand_type"]])
+            if card.get("demand_type") in _DEMAND_TYPE_LABEL
+            else "—",
+            "card_type": types.get(str(card.get("value_area")), card.get("value_area") or "—"),
+            "assignee": names.get(str(card.get("assignee_id")), "—")
+            if card.get("assignee_id")
+            else "—",
+            "tags": ", ".join(str(t) for t in card.get("tags") or []),
+            "created": _local_day(created, zone),
+            "committed": _local_day(committed, zone),
+            "delivered": _local_day(delivered, zone),
+            "due_date": str(card["due_date"])[:10] if card.get("due_date") else None,
+            "lead_time": _days_between(started, delivered),
+            "age": None if delivered else _days_between(committed or started, as_of),
+            "blocked": _("yes") if card.get("is_blocked") else "",
+        }
+        rows.append({key: value[key] for key, _label, _unit in fields})
+
+    blocks: list[dict[str, Any]] = [
+        kpis(
+            [
+                kpi("cards", _("Cards"), len(cards), "count", compare=False),
+                kpi(
+                    "delivered",
+                    _("Delivered"),
+                    sum(1 for c in cards if c.get("delivered_at")),
+                    "count",
+                    compare=False,
+                ),
+                kpi(
+                    "open",
+                    _("Not delivered"),
+                    sum(1 for c in cards if not c.get("delivered_at")),
+                    "count",
+                    compare=False,
+                ),
+            ]
+        )
+    ]
+    if len(cards) > MAX_CARD_ROWS:
+        blocks.append(
+            note(
+                _(
+                    "Showing the first {shown} of {total} cards; narrow the filters to see "
+                    "the rest.",
+                    shown=MAX_CARD_ROWS,
+                    total=len(cards),
+                ),
+                "warning",
+            )
+        )
+    blocks.append(
+        table(
+            [(key, _(label), unit) for key, label, unit in fields],
+            rows,
+            empty=_("No card matches these filters."),
+        )
+    )
+    filters = [
+        f"{_('Project')}: {project.name}" if project is not None else None,
+        f"{_('Client')}: {options['client']}" if options.get("client") else None,
+        f"{_('Class of service')}: {_class_label(service_class)}" if service_class else None,
+        f"{_('Tag')}: {options['tag']}" if options.get("tag") else None,
+        f"{_('Column')}: {columns.get(request.column_id) or '—'}" if request.column_id else None,
+    ]
+    description = (
+        _("Cards delivered in the period.")
+        if date_field == "delivered"
+        else _("Cards created in the period.")
+    )
+    shown = [f for f in filters if f]
+    if shown:
+        description = f"{description} {' · '.join(shown)}"
+    scope: dict[str, Any] = _board_scope(board) if board else {}
+    if project is not None:
+        scope["project"] = {"id": project.id, "key": project.key, "name": project.name}
+    return _document(
+        "card_list",
+        "REP-07",
+        _("Card list"),
+        board.get("name") if board else _("Every board"),
+        request,
+        scope,
+        [section("cards", _("Cards"), blocks, description=description)],
+    )
+
+
+# ---------------------------------------------------------------------------
 # the catalogue
 # ---------------------------------------------------------------------------
 
@@ -980,6 +1225,20 @@ EXTRAS: tuple[Template, ...] = (
         "board",
         "reports",
         late_cards,
+    ),
+    Template(
+        "card_list",
+        "REP-07",
+        N_("Card list"),
+        N_(
+            "A free list of cards: filter by board, project, client, class of service, tag, "
+            "column and the period they were created or delivered in, choose the columns and "
+            "save the filter. Read live only: not issued nor scheduled."
+        ),
+        "cards",
+        "reports",
+        card_list,
+        issuable=False,
     ),
     Template(
         "demand_capacity",

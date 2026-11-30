@@ -116,8 +116,8 @@ def historia(
     )
 
 
-def relatorio(client, headers, template: str, **params: Any) -> dict[str, Any]:
-    response = client.get(f"{API}/reports/{template}", params=params, headers=headers)
+def relatorio(api, headers, template: str, /, **params: Any) -> dict[str, Any]:
+    response = api.get(f"{API}/reports/{template}", params=params, headers=headers)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -499,3 +499,157 @@ def test_rep15_focus_per_person_for_admins_only(client, auth, master, users, qua
         f"{API}/reports/issued", json={"template": "people_focus", **week}, headers=master
     )
     assert issued.status_code == 201, issued.text
+
+
+# ---------------------------------------------------------------------------
+# REP-07 the free card list
+# ---------------------------------------------------------------------------
+
+
+def test_rep07_lists_the_cards_of_the_filters(client, master, quadro, projects, db) -> None:
+    ngr = projects["NGR"]
+    l1 = cartao(client, master, quadro, "L1", project_id=ngr["id"], tags=["api"])
+    l2 = cartao(client, master, quadro, "L2", service_class="expedite", tags=["API", "web"])
+    l3 = cartao(client, master, quadro, "L3")
+    l4 = cartao(client, master, quadro, "L4", tags=["web"])
+    historia(
+        db,
+        quadro,
+        l1,
+        [
+            ("Backlog", "2026-10-03T00:00:00Z"),
+            ("In Progress", "2026-10-04T00:00:00Z"),
+            ("Done", "2026-10-20T00:00:00Z"),
+        ],
+    )
+    historia(
+        db,
+        quadro,
+        l2,
+        [("Backlog", "2026-10-10T00:00:00Z"), ("In Progress", "2026-10-11T00:00:00Z")],
+    )
+    historia(
+        db,
+        quadro,
+        l3,
+        [
+            ("Backlog", "2026-09-20T00:00:00Z"),
+            ("In Progress", "2026-09-22T00:00:00Z"),
+            ("Done", "2026-10-05T00:00:00Z"),
+        ],
+    )
+    historia(db, quadro, l4, [("Backlog", "2026-10-12T00:00:00Z")])
+    db.ex("UPDATE cards SET client_name = ? WHERE id = ?", "Cliente Z", l4["id"])
+
+    def chaves(**filtros: Any) -> list[str]:
+        doc = relatorio(client, master, "card_list", board_id=quadro["id"], **OCTOBER, **filtros)
+        return [row["card"]["key"] for row in tabela(doc, "cards")]
+
+    doc = relatorio(client, master, "card_list", board_id=quadro["id"], **OCTOBER)
+    assert doc["code"] == "REP-07"
+    block = next(b for b in secao(doc, "cards")["blocks"] if b["type"] == "table")
+    assert [c["key"] for c in block["columns"]] == [
+        "card",
+        "column",
+        "project",
+        "service_class",
+        "assignee",
+        "created",
+        "delivered",
+    ]
+    assert [r["card"]["key"] for r in block["rows"]] == [l1["key"], l2["key"], l4["key"]]
+    figures = indicadores(doc, "cards")
+    assert [figures[k]["value"] for k in ("cards", "delivered", "open")] == [3, 1, 2]
+
+    assert chaves(date_field="delivered") == [l3["key"], l1["key"]]
+    assert chaves(tag="api") == [l1["key"], l2["key"]]
+    assert chaves(service_class="expedite") == [l2["key"]]
+    assert chaves(project_id=ngr["id"]) == [l1["key"]]
+    assert chaves(column_id=coluna(quadro, "In Progress")["id"]) == [l2["key"]]
+    assert chaves(client="cliente z") == [l4["key"]]
+
+    chosen = relatorio(
+        client,
+        master,
+        "card_list",
+        board_id=quadro["id"],
+        fields="lead_time,card,tags,nothing",
+        project_id=ngr["id"],
+        **OCTOBER,
+    )
+    block = next(b for b in secao(chosen, "cards")["blocks"] if b["type"] == "table")
+    assert [c["key"] for c in block["columns"]] == ["card", "tags", "lead_time"]
+    assert block["rows"] == [
+        {"card": {"key": l1["key"], "title": "L1"}, "tags": "api", "lead_time": 17}
+    ]
+    assert chosen["params"]["fields"] == "lead_time,card,tags,nothing"
+
+    every = relatorio(client, master, "card_list", **OCTOBER)
+    assert every["subtitle"] == "Every board"
+    assert l1["key"] in [row["card"]["key"] for row in tabela(every, "cards")]
+
+    bad = client.get(
+        f"{API}/reports/card_list",
+        params={**OCTOBER, "service_class": "urgent"},
+        headers=master,
+    )
+    assert bad.status_code == 400
+    assert bad.json()["error"]["code"] == "report_bad_filter"
+
+
+def test_rep07_is_never_issued_nor_scheduled(client, master, quadro) -> None:
+    catalogue = client.get(f"{API}/reports/templates", headers=master).json()["items"]
+    entry = next(i for i in catalogue if i["id"] == "card_list")
+    assert (entry["scope"], entry["issuable"]) == ("cards", False)
+    issued = client.post(
+        f"{API}/reports/issued",
+        json={"template": "card_list", "board_id": quadro["id"], **OCTOBER},
+        headers=master,
+    )
+    assert issued.status_code == 400
+    assert issued.json()["error"]["code"] == "report_not_issuable"
+    scheduled = client.post(
+        f"{API}/reports/schedules",
+        json={"template": "card_list", "board_id": quadro["id"]},
+        headers=master,
+    )
+    assert scheduled.status_code == 400
+    assert scheduled.json()["error"]["code"] == "report_not_issuable"
+
+
+def test_rep07_saved_filters_live_in_the_persons_preferences(client, auth) -> None:
+    viewer = auth("viewer")
+    lists = [
+        {"name": "Atrasados da API", "params": {"tag": "api", "fields": "card,lead_time"}},
+        {"name": "Entregues", "params": {"date_field": "delivered", "period": "month"}},
+    ]
+    try:
+        saved = client.patch(
+            f"{API}/auth/me", json={"preferences": {"saved_card_lists": lists}}, headers=viewer
+        )
+        assert saved.status_code == 200, saved.text
+        me = client.get(f"{API}/auth/me", headers=viewer).json()
+        assert me["preferences"]["saved_card_lists"] == lists
+        assert me["preferences"]["board_toolbar"] == "bar", "the other preferences stay"
+
+        for wrong in (
+            [{"name": f"Lista {n}", "params": {}} for n in range(21)],
+            [{"name": "Igual", "params": {}}, {"name": "igual", "params": {}}],
+            [{"name": "Estranha", "params": {"password": "x"}}],
+            [{"name": "  ", "params": {}}],
+        ):
+            refused = client.patch(
+                f"{API}/auth/me", json={"preferences": {"saved_card_lists": wrong}}, headers=viewer
+            )
+            assert refused.status_code == 422, wrong
+        assert (
+            client.get(f"{API}/auth/me", headers=viewer).json()["preferences"]["saved_card_lists"]
+            == lists
+        )
+    finally:
+        client.patch(
+            f"{API}/auth/me", json={"preferences": {"saved_card_lists": []}}, headers=viewer
+        )
+    assert (
+        client.get(f"{API}/auth/me", headers=viewer).json()["preferences"]["saved_card_lists"] == []
+    )

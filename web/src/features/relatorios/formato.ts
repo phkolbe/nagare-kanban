@@ -75,12 +75,15 @@ export interface ModeloDeRelatorio {
   code: string
   title: string
   description: string
-  /** o que o relatorio pede: um quadro, um projeto, projetos (opcional) ou nada */
-  scope: 'board' | 'project' | 'projects' | 'none'
+  /** o que o relatorio pede: um quadro, um projeto, projetos (opcional), nada ou (REP-07) os
+   * filtros da lista livre, com o quadro opcional */
+  scope: 'board' | 'project' | 'projects' | 'none' | 'cards'
   flag: string
   available: boolean
   /** so master e administradores abrem (REP-15, decisao R16) */
   admin_only?: boolean
+  /** pode ser emitido e agendado (a lista livre, REP-07, nao pode) */
+  issuable?: boolean
 }
 
 /** Por que o relatorio aparece fechado no catalogo: o papel da pessoa ou o plano do produto. */
@@ -100,9 +103,33 @@ export interface Parametros {
   board_id?: string
   project_id?: string
   project_ids?: string
+  /** onda 4: a coluna (filtro da lista livre, REP-07; a da homologacao, REP-14) */
+  column_id?: string
+  /** os outros filtros da lista livre (REP-07) */
+  client?: string
+  service_class?: string
+  tag?: string
+  /** o periodo filtra pela criacao (padrao) ou pela entrega */
+  date_field?: string
+  /** as colunas escolhidas da tabela, separadas por virgula */
+  fields?: string
 }
 
-const CHAVES: (keyof Parametros)[] = ['period', 'date', 'from', 'to', 'board_id', 'project_id', 'project_ids']
+const CHAVES: (keyof Parametros)[] = [
+  'period',
+  'date',
+  'from',
+  'to',
+  'board_id',
+  'project_id',
+  'project_ids',
+  'column_id',
+  'client',
+  'service_class',
+  'tag',
+  'date_field',
+  'fields',
+]
 
 /** Os parametros a partir da busca da URL (`?period=month&board_id=...`). */
 export function parametrosDaBusca(busca: URLSearchParams): Parametros {

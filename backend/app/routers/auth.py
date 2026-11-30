@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -80,6 +80,53 @@ _AUTH_RESPONSES: dict[int | str, dict[str, Any]] = {
 # ---------------------------------------------------------------------------
 
 
+#: The parameters a saved card list keeps (the query of ``GET /reports/card_list``).
+SAVED_LIST_PARAMS = frozenset(
+    {
+        "period",
+        "date",
+        "from",
+        "to",
+        "board_id",
+        "project_id",
+        "column_id",
+        "client",
+        "service_class",
+        "tag",
+        "date_field",
+        "fields",
+    }
+)
+#: How many card lists a person keeps (decision R39).
+MAX_SAVED_LISTS = 20
+
+
+class SavedCardList(BaseModel):
+    """A named filter of the free card list (REP-07, R39): the filters and chosen columns."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=80)
+    params: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("the name is empty")
+        return value.strip()
+
+    @field_validator("params")
+    @classmethod
+    def _params(cls, value: dict[str, str]) -> dict[str, str]:
+        unknown = sorted(set(value) - SAVED_LIST_PARAMS)
+        if unknown:
+            raise ValueError(f"unknown parameters: {', '.join(unknown)}")
+        if any(len(v) > 2000 for v in value.values()):
+            raise ValueError("a parameter is too long")
+        return value
+
+
 class Preferences(BaseModel):
     """Screen preferences of the person, on every device (18/10/2026)."""
 
@@ -88,11 +135,23 @@ class Preferences(BaseModel):
     #: the class-of-service mark on cards when the board has no lanes (NGK-129,
     #: 29/11/2026): a badge with the name, or an icon with a tooltip
     class_mark: Literal["badge", "icon"] = "badge"
+    #: the saved filters of the free card list (REP-07, NGK-122, decision R39)
+    saved_card_lists: list[SavedCardList] = Field(default_factory=list)
 
 
 class PreferencesPatch(BaseModel):
     board_toolbar: Literal["bar", "panel"] | None = None
     class_mark: Literal["badge", "icon"] | None = None
+    #: the whole list, replacing the one kept (``[]`` clears it)
+    saved_card_lists: list[SavedCardList] | None = Field(default=None, max_length=MAX_SAVED_LISTS)
+
+    @field_validator("saved_card_lists")
+    @classmethod
+    def _unique_names(cls, value: list[SavedCardList] | None) -> list[SavedCardList] | None:
+        names = [item.name.casefold() for item in value or []]
+        if len(names) != len(set(names)):
+            raise ValueError("two saved lists have the same name")
+        return value
 
 
 class MeOut(UserOut):

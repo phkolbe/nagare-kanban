@@ -8,6 +8,9 @@
  * - Onda 2 (25/11/2026): o botao Emitir guarda o relatorio congelado e abre o emitido
  *   (`/nagare/reports/issued/<id>`, em `TelaEmitidos.tsx`); o catalogo mostra os ultimos.
  *
+ * - Onda 4 (NGK-122, 30/11/2026): a lista livre de cartoes (REP-07) tem filtros proprios, escolha
+ *   de colunas e filtros salvos nas preferencias da pessoa, e nao e emitida nem agendada.
+ *
  * As Metricas servem para explorar; os Reports, para prestar contas de um periodo fechado.
  */
 
@@ -21,7 +24,8 @@ import { consulta, nagare } from '../../api/nagare'
 import { baixarLocal } from '../../api/sessaoLocal'
 import { useProdutoSozinho } from '../../sozinho/produto'
 import { mensagemDeErro, useT } from '../../i18n'
-import { useProjetos, useQuadros, useVinculo } from '../quadro/consultas'
+import { useProjetos, useQuadro, useQuadros, useVinculo } from '../quadro/consultas'
+import { useFiltrosSalvos } from '../quadro/visualizacao'
 import { Documento } from './Documento'
 import { corpoDaEmissao, type Emitido } from './emitidos'
 import { JanelaDeAgendar } from './TelaAgendamentos'
@@ -38,6 +42,16 @@ import {
   type Parametros,
   type TipoDePeriodo,
 } from './formato'
+import {
+  alternarCampo,
+  CAMPOS_DA_LISTA,
+  camposEscolhidos,
+  clientesDosProjetos,
+  MAXIMO_DE_FILTROS,
+  parametrosDoFiltro,
+  removerFiltro,
+  salvarFiltro,
+} from './listaLivre'
 
 function useModelos() {
   const { produto } = useNagare()
@@ -102,6 +116,7 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
   const mudar = (novo: Partial<Parametros>) => {
     setBusca(new URLSearchParams(buscaDosParametros({ ...p, ...novo }).slice(1)), { replace: true })
   }
+  const abrirFiltro = (novo: Parametros) => setBusca(new URLSearchParams(buscaDosParametros(novo).slice(1)), { replace: true })
 
   // Quadro padrao, como nas Metricas: o do produto, senao o primeiro ativo.
   const quadroPadrao = vinculo.data?.link?.board_id ?? quadros.data?.items.find((q) => !q.archived)?.id
@@ -139,13 +154,18 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
         <Cabecalho
           kicker={t('relatorios.titulo')}
           titulo={modelo.title}
-          acoes={<AcoesDoRelatorio modeloId={modeloId} p={p} habilitado={Boolean(doc) && pronto} />}
+          acoes={<AcoesDoRelatorio modeloId={modeloId} p={p} habilitado={Boolean(doc) && pronto} emitivel={modelo.issuable !== false} />}
         />
         <div className="ng-barra ng-relatorio-barra">
-          {modelo.scope === 'board' && (
-            <select aria-label={t('relatorios.quadro')} value={p.board_id ?? ''} onChange={(e) => mudar({ board_id: e.target.value })}>
-              <option value="" disabled>
-                {t('relatorios.escolha_quadro')}
+          {(modelo.scope === 'board' || modelo.scope === 'cards') && (
+            <select
+              aria-label={t('relatorios.quadro')}
+              value={p.board_id ?? ''}
+              // A coluna escolhida e do quadro: trocar o quadro limpa a coluna.
+              onChange={(e) => mudar({ board_id: e.target.value || undefined, column_id: undefined })}
+            >
+              <option value="" disabled={modelo.scope === 'board'}>
+                {modelo.scope === 'board' ? t('relatorios.escolha_quadro') : t('listalivre.todos_quadros')}
               </option>
               {(quadros.data?.items ?? [])
                 .filter((q) => !q.archived)
@@ -225,6 +245,12 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
             )
           )}
         </div>
+        {modelo.scope === 'cards' && (
+          <>
+            <FiltrosDaLista p={p} mudar={mudar} />
+            <FiltrosSalvos p={p} abrir={abrirFiltro} />
+          </>
+        )}
       </div>
 
       {!pronto ? (
@@ -242,7 +268,7 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
   )
 }
 
-function AcoesDoRelatorio({ modeloId, p, habilitado }: { modeloId: string; p: Parametros; habilitado: boolean }) {
+function AcoesDoRelatorio({ modeloId, p, habilitado, emitivel }: { modeloId: string; p: Parametros; habilitado: boolean; emitivel: boolean }) {
   const { t, eu } = useT()
   const { produto, rota } = useNagare()
   const navegar = useNavigate()
@@ -250,7 +276,8 @@ function AcoesDoRelatorio({ modeloId, p, habilitado }: { modeloId: string; p: Pa
   const [baixando, setBaixando] = useState(false)
   const [erro, setErro] = useState(false)
   const [agendando, setAgendando] = useState(false)
-  const podeEmitir = Boolean(eu?.capabilities.issue_reports)
+  // A lista livre (REP-07) so existe ao vivo: sem Emitir e sem Agendar.
+  const podeEmitir = Boolean(eu?.capabilities.issue_reports) && emitivel
   const emitir = useMutation({
     mutationFn: () => nagare<Emitido>(produto, '/reports/issued', { metodo: 'POST', corpo: corpoDaEmissao(modeloId, p) }),
     onSuccess: (emitido) => {
@@ -314,6 +341,183 @@ function AcoesDoRelatorio({ modeloId, p, habilitado }: { modeloId: string; p: Pa
           {t('relatorios.erro_planilha')}
         </span>
       )}
+    </div>
+  )
+}
+
+/** Uma coluna do quadro (o filtro da lista livre e a homologacao do REP-14). */
+function SeletorDeColuna({
+  quadroId,
+  valor,
+  mudar,
+  vazio,
+  rotulo,
+}: {
+  quadroId: string
+  valor: string | undefined
+  mudar: (coluna: string | undefined) => void
+  vazio: string
+  rotulo: string
+}) {
+  const quadro = useQuadro(quadroId)
+  const colunas = [...(quadro.data?.columns ?? [])].sort((a, b) => a.position - b.position)
+  return (
+    <select aria-label={rotulo} title={rotulo} value={valor ?? ''} onChange={(e) => mudar(e.target.value || undefined)}>
+      <option value="">{vazio}</option>
+      {colunas.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+const CLASSES_DE_SERVICO = ['expedite', 'standard', 'fixed_date', 'intangible'] as const
+
+/**
+ * Os filtros da lista livre de cartoes (REP-07): projeto, cliente, classe, etiqueta, coluna,
+ * criados ou entregues no periodo e as colunas da tabela.
+ */
+function FiltrosDaLista({ p, mudar }: { p: Parametros; mudar: (novo: Partial<Parametros>) => void }) {
+  const { t } = useT()
+  const projetos = useProjetos()
+  const [etiqueta, setEtiqueta] = useState(p.tag ?? '')
+  useEffect(() => setEtiqueta(p.tag ?? ''), [p.tag])
+  const todos = projetos.data?.items ?? []
+  const clientes = clientesDosProjetos(todos)
+  const campos = camposEscolhidos(p.fields)
+  const aplicarEtiqueta = () => {
+    const valor = etiqueta.trim()
+    if (valor !== (p.tag ?? '')) mudar({ tag: valor || undefined })
+  }
+  return (
+    <div className="ng-barra ng-relatorio-barra ng-relatorio-filtros">
+      <select aria-label={t('relatorios.projeto')} value={p.project_id ?? ''} onChange={(e) => mudar({ project_id: e.target.value || undefined })}>
+        <option value="">{t('relatorios.todos_projetos')}</option>
+        {todos
+          .filter((pr) => !pr.archived)
+          .map((pr) => (
+            <option key={pr.id} value={pr.id}>
+              {pr.key} · {pr.name}
+            </option>
+          ))}
+      </select>
+      <select aria-label={t('listalivre.cliente')} value={p.client ?? ''} onChange={(e) => mudar({ client: e.target.value || undefined })}>
+        <option value="">{t('listalivre.todos_clientes')}</option>
+        {clientes.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+        {p.client && !clientes.includes(p.client) && <option value={p.client}>{p.client}</option>}
+      </select>
+      <select aria-label={t('listalivre.classe')} value={p.service_class ?? ''} onChange={(e) => mudar({ service_class: e.target.value || undefined })}>
+        <option value="">{t('listalivre.todas_classes')}</option>
+        {CLASSES_DE_SERVICO.map((c) => (
+          <option key={c} value={c}>
+            {t(`classe.${c}`)}
+          </option>
+        ))}
+      </select>
+      <input
+        type="search"
+        aria-label={t('listalivre.etiqueta')}
+        placeholder={t('listalivre.etiqueta')}
+        value={etiqueta}
+        onChange={(e) => setEtiqueta(e.target.value)}
+        onBlur={aplicarEtiqueta}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') aplicarEtiqueta()
+        }}
+      />
+      {p.board_id && (
+        <SeletorDeColuna
+          quadroId={p.board_id}
+          valor={p.column_id}
+          mudar={(coluna) => mudar({ column_id: coluna })}
+          vazio={t('listalivre.todas_colunas')}
+          rotulo={t('listalivre.coluna')}
+        />
+      )}
+      <select
+        aria-label={t('listalivre.data')}
+        value={p.date_field === 'delivered' ? 'delivered' : 'created'}
+        onChange={(e) => mudar({ date_field: e.target.value === 'delivered' ? 'delivered' : undefined })}
+      >
+        <option value="created">{t('listalivre.criados')}</option>
+        <option value="delivered">{t('listalivre.entregues')}</option>
+      </select>
+      <details className="ng-relatorio-campos">
+        <summary>{t('listalivre.colunas')}</summary>
+        <div className="ng-relatorio-campos-lista">
+          {CAMPOS_DA_LISTA.map((c) => (
+            <label key={c}>
+              <input type="checkbox" checked={campos.includes(c)} onChange={() => mudar({ fields: alternarCampo(p.fields, c) })} /> {t(`listalivre.campo.${c}`)}
+            </label>
+          ))}
+        </div>
+      </details>
+    </div>
+  )
+}
+
+/** Os filtros salvos da pessoa (R39): salvar o que esta na tela com um nome, reabrir, apagar. */
+function FiltrosSalvos({ p, abrir }: { p: Parametros; abrir: (novo: Parametros) => void }) {
+  const { t } = useT()
+  const [salvos, gravar] = useFiltrosSalvos()
+  const [nome, setNome] = useState('')
+  const [cheio, setCheio] = useState(false)
+  const salvar = () => {
+    const nova = salvarFiltro(salvos, nome, p)
+    if (nova === null) {
+      setCheio(Boolean(nome.trim()))
+      return
+    }
+    setCheio(false)
+    setNome('')
+    gravar(nova)
+  }
+  return (
+    <div className="ng-barra ng-relatorio-barra ng-relatorio-salvos">
+      <input
+        type="text"
+        aria-label={t('listalivre.nome_do_filtro')}
+        placeholder={t('listalivre.nome_do_filtro')}
+        maxLength={80}
+        value={nome}
+        onChange={(e) => setNome(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') salvar()
+        }}
+      />
+      <button type="button" className="btn sm ghost" disabled={!nome.trim()} title={t('listalivre.dica_salvar')} onClick={salvar}>
+        {t('listalivre.salvar_filtro')}
+      </button>
+      {cheio && (
+        <span className="ng-ruim mini" role="alert">
+          {t('listalivre.limite_de_filtros', { maximo: MAXIMO_DE_FILTROS })}
+        </span>
+      )}
+      {salvos.length > 0 && <span className="mini">{t('listalivre.salvos')}</span>}
+      {salvos.map((f) => (
+        <span key={f.name} className="ng-relatorio-salvo">
+          <button type="button" className="btn sm ghost" title={t('listalivre.abrir_filtro')} onClick={() => abrir(parametrosDoFiltro(f))}>
+            {f.name}
+          </button>
+          <button
+            type="button"
+            className="btn sm ghost"
+            aria-label={t('listalivre.apagar_filtro', { nome: f.name })}
+            title={t('listalivre.apagar_filtro', { nome: f.name })}
+            onClick={() => {
+              if (window.confirm(t('listalivre.confirmar_apagar', { nome: f.name }))) gravar(removerFiltro(salvos, f.name))
+            }}
+          >
+            ×
+          </button>
+        </span>
+      ))}
     </div>
   )
 }

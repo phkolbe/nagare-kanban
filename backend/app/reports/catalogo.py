@@ -13,7 +13,14 @@ from ..errors import BadRequest, Forbidden
 from .extras import EXTRAS
 from .modelos import BASE_TEMPLATES, Template
 
-__all__ = ["ADMIN_ROLES", "TEMPLATES", "can_read", "check_reader", "template_or_400"]
+__all__ = [
+    "ADMIN_ROLES",
+    "TEMPLATES",
+    "can_read",
+    "check_issuable",
+    "check_reader",
+    "template_or_400",
+]
 
 #: The roles that manage the workspace (``CurrentUser.is_admin``).
 ADMIN_ROLES = frozenset({"master", "administrator"})
@@ -40,5 +47,15 @@ def check_reader(template: Template, user: Mapping[str, Any]) -> None:
         raise Forbidden(
             "Only whoever manages the workspace reads this report.",
             code="report_admin_only",
+            details={"template": template.id},
+        )
+
+
+def check_issuable(template: Template) -> None:
+    """The free card list (REP-07) is read live only: never issued nor scheduled."""
+    if not template.issuable:
+        raise BadRequest(
+            "This report is read live only; it cannot be issued or scheduled.",
+            code="report_not_issuable",
             details={"template": template.id},
         )

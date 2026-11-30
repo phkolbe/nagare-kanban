@@ -313,9 +313,11 @@ def test_board_toolbar_preference_is_the_persons_and_merges(client, auth) -> Non
     """18/10/2026: the board tools (bar or floating panel) follow the person."""
     headers = auth("editor")
     me = client.get("/api/v1/auth/me", headers=headers).json()
-    assert me["preferences"] == {"board_toolbar": "bar", "class_mark": "badge"}, (
-        "the collapsible bar by default"
-    )
+    assert me["preferences"] == {
+        "board_toolbar": "bar",
+        "class_mark": "badge",
+        "saved_card_lists": [],
+    }, "the collapsible bar by default"
     changed = client.patch(
         "/api/v1/auth/me", json={"preferences": {"board_toolbar": "panel"}}, headers=headers
     )

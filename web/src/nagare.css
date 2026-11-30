@@ -1603,6 +1603,30 @@ a.ng-indicador.clicavel:focus-visible {
 .ng-relatorio-ocupado {
   opacity: 0.6;
 }
+/* Lista livre de cartoes (REP-07, NGK-122): filtros, colunas da tabela e filtros salvos. */
+.ng-relatorio-filtros,
+.ng-relatorio-salvos {
+  margin-top: 8px;
+}
+.ng-relatorio-filtros input[type='search'],
+.ng-relatorio-salvos input[type='text'] {
+  max-width: 220px;
+}
+.ng-relatorio-campos summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.ng-relatorio-campos-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.ng-relatorio-salvo {
+  display: inline-flex;
+  align-items: center;
+}
 .ng-relatorio {
   max-width: 1200px;
 }
