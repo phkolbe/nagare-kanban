@@ -1107,6 +1107,7 @@ length.
 | `forecast_review` | REP-09 | `board_id` (required) | `reports` | Registered forecasts against the real deliveries: hit rate at 85%, the forecasts open in the period, calibration per level (§15.2) |
 | `policy_exceptions` | REP-13 | `board_id` (required) | `reports` | Expedite cards that passed a WIP limit, WIP limit changes, class-of-service changes — only what happened after `ng_0008` (R14) |
 | `demand_capacity` | REP-08 | `board_id` (required) | `reports` | Wave 4: arrivals (cards entering the flow) against deliveries week by week and the stock (arrived, not delivered) at the end of each week; the mix by demand type and class of service; the failure demand share; KPIs against the previous period |
+| `fixed_dates` | REP-10 | `board_id` (required) | `reports` | Wave 4: fixed-date cards delivered in the period on time or late (late = delivered after the end of the due day in the product's time zone), by client (the card's SR Adv client, else its project's) and by project, the late ones, and the open fixed-date cards overdue or due in the next 14 days at the end of the period |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
 spreadsheet reads, so the numbers are the same in both:

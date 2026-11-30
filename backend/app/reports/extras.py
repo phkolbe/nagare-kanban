@@ -8,6 +8,7 @@ metrics engine already computes them, so a report says what the Metrics screen s
 Code       Template                    Reads
 =========  ==========================  ======================================================
 REP-08     ``demand_capacity``         demand, arrivals and deliveries per week, the stock
+REP-10     ``fixed_dates``             fixed-date cards: due-date performance, due dates ahead
 =========  ==========================  ======================================================
 """
 
@@ -17,9 +18,13 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..flow.metrics import _DEMAND_TYPE_LABEL, MetricsContext, demand
+from ..flow.intervals import DAY, column_at
+from ..flow.metrics import _DEMAND_TYPE_LABEL, CardRecord, MetricsContext, demand
+from ..models import Project
+from ..tenancy import in_product
 from ..texts import N_, _, date_label
 from .documento import kpi, kpis, note, section, table
 from .modelos import (
@@ -27,6 +32,7 @@ from .modelos import (
     Template,
     _board,
     _board_scope,
+    _card,
     _contexts,
     _document,
 )
@@ -266,6 +272,297 @@ async def demand_capacity(s: AsyncSession, request: ReportRequest) -> dict[str, 
 
 
 # ---------------------------------------------------------------------------
+# REP-10 fixed dates
+# ---------------------------------------------------------------------------
+
+#: How far ahead an open fixed-date card counts as "due soon" (plan §3.3).
+DUE_SOON_DAYS = 14
+
+
+async def _projects(s: AsyncSession) -> dict[str, Project]:
+    return {p.id: p for p in await s.scalars(select(Project).where(*in_product(Project)))}
+
+
+def _client_of(card: dict[str, Any], projects: dict[str, Project]) -> str:
+    """The card's client (from its SR Adv case), else its project's, else "No client"."""
+    project = projects.get(str(card.get("project_id") or ""))
+    return card.get("client_name") or (project.client_name if project else None) or _("No client")
+
+
+def _project_of(card: dict[str, Any], projects: dict[str, Project]) -> str:
+    project = projects.get(str(card.get("project_id") or ""))
+    return project.name if project else _("No project")
+
+
+def _local_day(moment: datetime | None, zone: ZoneInfo) -> str | None:
+    return moment.astimezone(zone).date().isoformat() if moment else None
+
+
+def _blocked_at(ctx: MetricsContext, card_id: str, moment: datetime) -> bool:
+    for row in ctx.blocker_rows:
+        if str(row["card_id"]) != card_id:
+            continue
+        started, ended = _instant(row.get("started_at")), _instant(row.get("ended_at"))
+        if started and started <= moment and (ended is None or ended > moment):
+            return True
+    return False
+
+
+def _instant(value: Any) -> datetime | None:
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+    return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+
+
+def _due_rows(records: list[CardRecord], key: Any, label: str) -> list[dict[str, Any]]:
+    """Delivered fixed-date cards grouped by ``key(card)``: on time, late, lateness."""
+    groups: dict[str, list[CardRecord]] = {}
+    for record in records:
+        groups.setdefault(key(record.card), []).append(record)
+    rows = []
+    for name, members in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        late = [r for r in members if _is_late(r)]
+        rows.append(
+            {
+                label: name,
+                "delivered": len(members),
+                "on_time": len(members) - len(late),
+                "late": len(late),
+                "pct": _share(len(members) - len(late), len(members)),
+                "mean_late_days": (
+                    round(sum(_days_late(r) for r in late) / len(late), 2) if late else None
+                ),
+            }
+        )
+    return rows
+
+
+def _is_late(record: CardRecord) -> bool:
+    return bool(record.delivered_at and record.due_date and record.delivered_at > record.due_date)
+
+
+def _days_late(record: CardRecord) -> float:
+    """Days after the end of the due day (in the workspace's zone) the card was delivered."""
+    assert record.delivered_at is not None and record.due_date is not None
+    return max(0.0, (record.delivered_at - record.due_date).total_seconds() / DAY)
+
+
+async def fixed_dates(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
+    board = await _board(s, request)
+    now, before = await _contexts(s, board, request.period)
+    performance = demand(now)["meta"]["due_date_performance"]
+    performance_before = demand(before)["meta"]["due_date_performance"]
+    projects = await _projects(s)
+    zone = request.period.zone
+
+    fixed = [r for r in now.delivered_between() if r.card.get("service_class") == "fixed_date"]
+    delivered = [r for r in fixed if r.due_date]
+
+    as_of = now.as_of
+    today = as_of.astimezone(zone).date()
+    open_fixed = [
+        r
+        for r in now.records
+        if r.card.get("service_class") == "fixed_date"
+        and r.created_at is not None
+        and r.created_at <= as_of
+        and (r.delivered_at is None or r.delivered_at > as_of)
+    ]
+    ahead = []
+    for record in open_fixed:
+        if not record.card.get("due_date"):
+            continue
+        due = date.fromisoformat(str(record.card["due_date"])[:10])
+        days_left = (due - today).days
+        if days_left > DUE_SOON_DAYS:
+            continue
+        where = column_at(record.intervals, as_of)
+        ahead.append(
+            {
+                "due_date": due.isoformat(),
+                "card": _card(record.card.get("key"), record.card.get("title")),
+                "column": where.column_name if where else "—",
+                "days_left": days_left,
+                "situation": _("overdue") if days_left < 0 else _("due soon"),
+                "blocked": _("yes") if _blocked_at(now, record.id, as_of) else "",
+                "project": _project_of(record.card, projects),
+                "client": _client_of(record.card, projects),
+            }
+        )
+    ahead.sort(key=lambda row: (row["due_date"], str(row["card"]["key"])))
+    overdue = sum(1 for row in ahead if row["days_left"] < 0)
+    without_due = (len(fixed) - len(delivered)) + sum(
+        1 for r in open_fixed if not r.card.get("due_date")
+    )
+
+    late_rows = [
+        {
+            "card": _card(r.card.get("key"), r.card.get("title")),
+            "due_date": str(r.card.get("due_date"))[:10],
+            "delivered": _local_day(r.delivered_at, zone),
+            "days_late": round(_days_late(r), 2),
+            "project": _project_of(r.card, projects),
+            "client": _client_of(r.card, projects),
+        }
+        for r in sorted(delivered, key=lambda r: -_days_late(r) if _is_late(r) else 0)
+        if _is_late(r)
+    ]
+
+    group_columns = [
+        ("delivered", _("Delivered"), "count"),
+        ("on_time", _("On time"), "count"),
+        ("late", _("Late"), "count"),
+        ("pct", _("On time (%)"), "percent"),
+        ("mean_late_days", _("Mean delay"), "days"),
+    ]
+    figures = kpis(
+        [
+            kpi(
+                "delivered",
+                _("Delivered with a fixed date"),
+                performance["total"],
+                "count",
+                previous=performance_before["total"],
+            ),
+            kpi(
+                "on_time",
+                _("On time"),
+                performance["on_time"],
+                "count",
+                previous=performance_before["on_time"],
+                higher_is_better=True,
+            ),
+            kpi(
+                "late",
+                _("Late"),
+                performance["late"],
+                "count",
+                previous=performance_before["late"],
+                higher_is_better=False,
+            ),
+            kpi(
+                "on_time_pct",
+                _("On time (%)"),
+                performance["pct"],
+                "percent",
+                previous=performance_before["pct"],
+                higher_is_better=True,
+                low_confidence=0 < performance["total"] < 5,
+            ),
+            kpi("overdue", _("Overdue now"), overdue, "count", compare=False),
+            kpi(
+                "due_soon",
+                _("Due in the next {days} days", days=DUE_SOON_DAYS),
+                len(ahead) - overdue,
+                "count",
+                compare=False,
+            ),
+        ]
+    )
+    overview_blocks = [figures]
+    if without_due:
+        overview_blocks.append(
+            note(
+                _(
+                    "Fixed-date cards without a due date are left out: {count}.",
+                    count=without_due,
+                ),
+                "warning",
+            )
+        )
+    sections = [
+        section(
+            "overview",
+            _("Overview"),
+            overview_blocks,
+            description=_(
+                "A card is on time when it is delivered by the end of its due day, in the "
+                "workspace's time zone."
+            ),
+        ),
+        section(
+            "by_client",
+            _("By client"),
+            [
+                table(
+                    [("client", _("Client"), "text"), *group_columns],
+                    _due_rows(delivered, lambda c: _client_of(c, projects), "client"),
+                    empty=_("No fixed-date card was delivered in this period."),
+                )
+            ],
+        ),
+        section(
+            "by_project",
+            _("By project"),
+            [
+                table(
+                    [("project", _("Project"), "text"), *group_columns],
+                    _due_rows(delivered, lambda c: _project_of(c, projects), "project"),
+                    empty=_("No fixed-date card was delivered in this period."),
+                )
+            ],
+        ),
+        section(
+            "late",
+            _("Delivered late"),
+            [
+                table(
+                    [
+                        ("card", _("Card"), "card"),
+                        ("due_date", _("Due date"), "date"),
+                        ("delivered", _("Delivered on"), "date"),
+                        ("days_late", _("Days late"), "days"),
+                        ("project", _("Project"), "text"),
+                        ("client", _("Client"), "text"),
+                    ],
+                    late_rows,
+                    empty=_("No fixed-date card was delivered late in this period."),
+                )
+            ],
+        ),
+        section(
+            "ahead",
+            _("Due dates at risk"),
+            [
+                table(
+                    [
+                        ("due_date", _("Due date"), "date"),
+                        ("card", _("Card"), "card"),
+                        ("column", _("Column"), "text"),
+                        ("days_left", _("Days left"), "count"),
+                        ("situation", _("Situation"), "text"),
+                        ("blocked", _("Blocked"), "text"),
+                        ("project", _("Project"), "text"),
+                        ("client", _("Client"), "text"),
+                    ],
+                    ahead,
+                    empty=_(
+                        "No open fixed-date card is overdue or due in the next {days} days.",
+                        days=DUE_SOON_DAYS,
+                    ),
+                )
+            ],
+            description=_(
+                "Fixed-date cards still open at the end of the period that are overdue or due "
+                "in the next {days} days.",
+                days=DUE_SOON_DAYS,
+            ),
+        ),
+    ]
+    return _document(
+        "fixed_dates",
+        "REP-10",
+        _("Fixed dates"),
+        board.get("name"),
+        request,
+        _board_scope(board),
+        sections,
+    )
+
+
+# ---------------------------------------------------------------------------
 # the catalogue
 # ---------------------------------------------------------------------------
 
@@ -281,5 +578,17 @@ EXTRAS: tuple[Template, ...] = (
         "board",
         "reports",
         demand_capacity,
+    ),
+    Template(
+        "fixed_dates",
+        "REP-10",
+        N_("Fixed dates"),
+        N_(
+            "Fixed-date cards delivered on time or late, by client and by project, and the "
+            "open ones overdue or due in the next 14 days."
+        ),
+        "board",
+        "reports",
+        fixed_dates,
     ),
 )

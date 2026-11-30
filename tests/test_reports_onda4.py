@@ -215,3 +215,90 @@ def test_rep08_counts_arrivals_deliveries_and_the_stock_per_week(
     classes = {r["service_class"]: r for r in tabela(doc, "mix", 1)}
     assert (classes["Expedite"]["arrived"], classes["Expedite"]["delivered"]) == (1, 1)
     assert (classes["Standard"]["arrived"], classes["Standard"]["delivered"]) == (2, 1)
+
+
+# ---------------------------------------------------------------------------
+# REP-10 fixed dates
+# ---------------------------------------------------------------------------
+
+
+def test_rep10_fixed_dates_on_time_late_and_ahead(client, master, quadro, projects, db) -> None:
+    ngr = projects["NGR"]
+    fixa = {"service_class": "fixed_date"}
+    f1 = cartao(
+        client,
+        master,
+        quadro,
+        "F1",
+        due_date="2026-10-10",
+        project_id=ngr["id"],
+        **fixa,
+    )
+    f2 = cartao(
+        client,
+        master,
+        quadro,
+        "F2",
+        due_date="2026-10-12",
+        project_id=ngr["id"],
+        **fixa,
+    )
+    f3 = cartao(client, master, quadro, "F3", due_date="2026-10-20", **fixa)
+    f4 = cartao(client, master, quadro, "F4", due_date="2026-10-25", **fixa)
+    f5 = cartao(client, master, quadro, "F5", due_date="2026-11-10", **fixa)
+    f6 = cartao(client, master, quadro, "F6", due_date="2026-12-31", **fixa)
+    f7 = cartao(client, master, quadro, "F7", **fixa)
+    f8 = cartao(client, master, quadro, "F8", due_date="2026-09-10", **fixa)
+    s1 = cartao(client, master, quadro, "S1")
+    entregue = {
+        f1["id"]: "2026-10-10T20:00:00Z",
+        f2["id"]: "2026-10-14T12:00:00Z",
+        f3["id"]: "2026-10-19T12:00:00Z",
+        f7["id"]: "2026-10-16T12:00:00Z",
+        f8["id"]: "2026-09-15T12:00:00Z",
+        s1["id"]: "2026-10-16T12:00:00Z",
+    }
+    for card in (f1, f2, f3, f4, f5, f6, f7, f8, s1):
+        quando = entregue.get(card["id"])
+        passos = [("Backlog", "2026-09-01T09:00:00Z")]
+        if card is not f5:
+            passos.append(("In Progress", "2026-09-05T09:00:00Z"))
+        if quando:
+            passos.append(("Done", quando))
+        historia(db, quadro, card, passos)
+
+    # The client of a card comes from its SR Adv case (only inside a Pampufa product).
+    for card, nome in ((f1, "Cliente A"), (f2, "Cliente A"), (f3, "Cliente B")):
+        db.ex("UPDATE cards SET client_name = ? WHERE id = ?", nome, card["id"])
+
+    doc = relatorio(client, master, "fixed_dates", board_id=quadro["id"], **OCTOBER)
+    assert doc["code"] == "REP-10"
+    figures = indicadores(doc, "overview")
+    assert (figures["delivered"]["value"], figures["delivered"]["previous"]) == (3, 1)
+    assert (figures["on_time"]["value"], figures["on_time"]["previous"]) == (2, 0)
+    assert (figures["late"]["value"], figures["late"]["previous"]) == (1, 1)
+    assert figures["on_time_pct"]["value"] == pytest.approx(66.7)
+    assert (figures["overdue"]["value"], figures["due_soon"]["value"]) == (1, 1)
+    aviso = next(b for b in secao(doc, "overview")["blocks"] if b["type"] == "note")
+    assert aviso["text"].endswith(": 1.")
+
+    by_client = {r["client"]: r for r in tabela(doc, "by_client")}
+    assert by_client["Cliente A"] == {
+        "client": "Cliente A",
+        "delivered": 2,
+        "on_time": 1,
+        "late": 1,
+        "pct": 50.0,
+        "mean_late_days": 1.5,
+    }
+    assert (by_client["Cliente B"]["on_time"], by_client["Cliente B"]["late"]) == (1, 0)
+    by_project = {r["project"]: r["delivered"] for r in tabela(doc, "by_project")}
+    assert by_project == {ngr["name"]: 2, "No project": 1}
+
+    late = tabela(doc, "late")
+    assert [(r["card"]["key"], r["days_late"]) for r in late] == [(f2["key"], 1.5)]
+    ahead = tabela(doc, "ahead")
+    assert [(r["card"]["key"], r["days_left"], r["situation"], r["column"]) for r in ahead] == [
+        (f4["key"], -6, "overdue", "In Progress"),
+        (f5["key"], 10, "due soon", "Backlog"),
+    ]

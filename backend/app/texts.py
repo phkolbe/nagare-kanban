@@ -1462,4 +1462,54 @@ PT: dict[str, str] = {
     "Nothing arrived or was delivered in this period.": (
         "Nada chegou nem foi entregue neste período."
     ),
+    # REP-10 datas fixas
+    "Fixed dates": "Datas fixas",
+    (
+        "Fixed-date cards delivered on time or late, by client and by project, and the open ones "
+        "overdue or due in the next 14 days."
+    ): (
+        "Cartões de data fixa entregues no prazo ou atrasados, por cliente e por projeto, e os "
+        "abertos vencidos ou que vencem nos próximos 14 dias."
+    ),
+    "On time": "No prazo",
+    "Late": "Atrasados",
+    "On time (%)": "No prazo (%)",
+    "Mean delay": "Atraso médio",
+    "Delivered late": "Entregues com atraso",
+    "Due dates at risk": "Próximos vencimentos em risco",
+    "Delivered with a fixed date": "Entregues com data fixa",
+    "Overdue now": "Vencidos agora",
+    "Due in the next {days} days": "Vencem nos próximos {days} dias",
+    "Fixed-date cards without a due date are left out: {count}.": (
+        "Cartões de data fixa sem data de vencimento ficaram de fora: {count}."
+    ),
+    (
+        "A card is on time when it is delivered by the end of its due day, in the workspace's "
+        "time zone."
+    ): (
+        "O cartão está no prazo quando é entregue até o fim do dia do vencimento, no fuso do "
+        "workspace."
+    ),
+    (
+        "Fixed-date cards still open at the end of the period that are overdue or due in the "
+        "next {days} days."
+    ): (
+        "Cartões de data fixa ainda abertos no fim do período que estão vencidos ou vencem nos "
+        "próximos {days} dias."
+    ),
+    "overdue": "vencido",
+    "due soon": "vence logo",
+    "No fixed-date card was delivered in this period.": (
+        "Nenhum cartão de data fixa foi entregue neste período."
+    ),
+    "No fixed-date card was delivered late in this period.": (
+        "Nenhum cartão de data fixa foi entregue com atraso neste período."
+    ),
+    "No open fixed-date card is overdue or due in the next {days} days.": (
+        "Nenhum cartão de data fixa aberto está vencido ou vence nos próximos {days} dias."
+    ),
+    "Due date": "Vencimento",
+    "Days late": "Dias de atraso",
+    "Days left": "Dias que faltam",
+    "Situation": "Situação",
 }
