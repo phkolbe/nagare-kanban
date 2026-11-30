@@ -79,7 +79,7 @@ const LINHAS: [string, Chave][] = [
   ['v', 'atalhos.ferramentas'],
   ['← ↑ → ↓', 'atalhos.navegar_cartoes'],
   ['Alt ↑ ↓', 'atalhos.reordenar'],
-  ['Alt Home End', 'atalhos.reordenar_pontas'],
+  ['Alt Shift ↑ ↓', 'atalhos.reordenar_pontas'],
 ]
 
 /** `g s`, `g a`: atalhos de telas que nao existem na plataforma. */

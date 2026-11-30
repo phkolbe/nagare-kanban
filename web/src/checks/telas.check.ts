@@ -157,8 +157,8 @@ confere(
   const abcd = ids('A', 'B', 'C', 'D')
   confere('Alt+seta para cima: antes do vizinho de cima', lugarPeloTeclado(abcd, 'C', 'cima'), { before_card_id: 'B' })
   confere('Alt+seta para baixo: depois do vizinho de baixo', lugarPeloTeclado(abcd, 'B', 'baixo'), { after_card_id: 'C' })
-  confere('Alt+Home: antes do primeiro', lugarPeloTeclado(abcd, 'D', 'topo'), { before_card_id: 'A' })
-  confere('Alt+End: depois do ultimo', lugarPeloTeclado(abcd, 'A', 'fim'), { after_card_id: 'D' })
+  confere('Alt+Shift+seta para cima: antes do primeiro', lugarPeloTeclado(abcd, 'D', 'topo'), { before_card_id: 'A' })
+  confere('Alt+Shift+seta para baixo: depois do ultimo', lugarPeloTeclado(abcd, 'A', 'fim'), { after_card_id: 'D' })
   confere(
     'nas pontas o teclado nao faz nada',
     [lugarPeloTeclado(abcd, 'A', 'cima'), lugarPeloTeclado(abcd, 'A', 'topo'), lugarPeloTeclado(abcd, 'D', 'baixo'), lugarPeloTeclado(abcd, 'D', 'fim')],

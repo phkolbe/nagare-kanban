@@ -77,7 +77,7 @@ export function CartaoMini({
   abrir: () => void
   /** Abre o menu de mover pelo teclado (tecla `m`). */
   menuMover: () => void
-  /** Muda a ordem na coluna pelo teclado (Alt+setas, Alt+Home/End; NGK-129). */
+  /** Muda a ordem na coluna pelo teclado (Alt+setas, Alt+Shift+setas; NGK-129). */
   reordenar?: (direcao: Direcao) => void
 }) {
   const { t, data } = useT()
@@ -101,9 +101,12 @@ export function CartaoMini({
   const providencia = providenciaDo(cartao)
 
   const tecla = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.altKey && reordenar && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+    // Alt+setas sobe e desce uma casa; Alt+Shift+setas leva ao topo ou ao fim. Sem Alt+Home: no
+    // Chrome do Windows ele abre a pagina inicial (decisao do Paulo, 29/11/2026).
+    if (e.altKey && reordenar && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault()
-      reordenar(({ ArrowUp: 'cima', ArrowDown: 'baixo', Home: 'topo', End: 'fim' } as const)[e.key as 'ArrowUp'])
+      const sobe = e.key === 'ArrowUp'
+      reordenar(e.shiftKey ? (sobe ? 'topo' : 'fim') : sobe ? 'cima' : 'baixo')
       return
     }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {

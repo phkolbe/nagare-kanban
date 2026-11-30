@@ -5,7 +5,7 @@
  * minimapa, setas e arrasto do fundo fica em `Navegacao.tsx` (18/10/2026).
  *
  * Ordem na coluna (NGK-129, 29/11/2026): soltar na propria coluna poe o cartao antes ou depois
- * do cartao sob o ponteiro (uma linha mostra onde), e Alt+setas/Home/End fazem o mesmo pelo
+ * do cartao sob o ponteiro (uma linha mostra onde), e Alt+setas (Alt+Shift: topo e fim) fazem o mesmo pelo
  * teclado. Sempre pelos vizinhos visiveis: com filtro ou raias, os escondidos nao trocam de lugar.
  */
 
