@@ -106,3 +106,24 @@ def test_agendar_e_pausar_pelo_mcp(cliente, board) -> None:
             mcp.tool_set_report_schedule_active(cliente, {"schedule_id": agenda["id"]})
     finally:
         cliente.client.delete(f"{API}/reports/schedules/{agenda['id']}", headers=cliente.headers)
+
+
+def test_relatorios_da_onda_4_pelo_mcp(cliente, board) -> None:
+    """NGK-122: o REP-14 recebe a coluna e o REP-07 os filtros dele pelo MCP."""
+    colunas = cliente.get(f"/boards/{board['id']}")["columns"]
+    coluna = colunas[-2]["id"]
+    aceite = mcp.tool_get_report(
+        cliente,
+        {"template": "homologation_acceptance", "board_id": board["id"], "column_id": coluna},
+    )
+    assert aceite["code"] == "REP-14"
+    lista = mcp.tool_get_report(
+        cliente,
+        {
+            "template": "card_list",
+            "board_id": board["id"],
+            "date_field": "created",
+            "fields": "key,title",
+        },
+    )
+    assert lista["code"] == "REP-07"

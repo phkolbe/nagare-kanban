@@ -783,12 +783,23 @@ def tool_run_forecast(client: NagareClient, args: dict[str, Any]) -> dict[str, A
 # reports (NGK-121, Reports wave 3, 29/11/2026; decision R34: read, issue, schedule)
 # ---------------------------------------------------------------------------
 
-_REPORT_SCOPE = ("period", "date", "from", "to", "board_id", "project_id", "project_ids")
+_REPORT_SCOPE = (
+    "period",
+    "date",
+    "from",
+    "to",
+    "board_id",
+    "project_id",
+    "project_ids",
+    "column_id",
+)
+#: REP-07 (card list): filters that only the live report reads (it is not issued, NGK-122)
+_CARD_LIST_FILTERS = ("client", "service_class", "tag", "date_field", "fields")
 
 
-def _report_params(args: dict[str, Any]) -> dict[str, Any]:
+def _report_params(args: dict[str, Any], keys: tuple[str, ...] = _REPORT_SCOPE) -> dict[str, Any]:
     params: dict[str, Any] = {}
-    for key in _REPORT_SCOPE:
+    for key in keys:
         value = args.get(key)
         if isinstance(value, list):
             value = ",".join(str(v) for v in value)
@@ -873,7 +884,8 @@ def tool_list_report_templates(client: NagareClient, args: dict[str, Any]) -> di
 
 def tool_get_report(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
     template = _require(args, "template")
-    document = client.get(f"/reports/{urllib.parse.quote(template)}", _report_params(args))
+    params = _report_params(args, _REPORT_SCOPE + _CARD_LIST_FILTERS)
+    document = client.get(f"/reports/{urllib.parse.quote(template)}", params)
     return _summarize_document(document if isinstance(document, dict) else {})
 
 
@@ -949,7 +961,17 @@ def tool_list_report_schedules(client: NagareClient, args: dict[str, Any]) -> di
 
 def tool_schedule_report(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
     body: dict[str, Any] = {"template": _require(args, "template")}
-    for key in ("cadence", "weekday", "day", "hour", "board_id", "project_id", "project_ids"):
+    keys = (
+        "cadence",
+        "weekday",
+        "day",
+        "hour",
+        "board_id",
+        "project_id",
+        "project_ids",
+        "column_id",
+    )
+    for key in keys:
         if args.get(key) not in (None, ""):
             body[key] = args[key]
     if isinstance(body.get("project_ids"), str):
@@ -1430,6 +1452,25 @@ TOOLS: list[dict[str, Any]] = [
                         "items": {"type": "string"},
                         "description": "Projects (REP-03 hours filtered by projects).",
                     },
+                    "column_id": {
+                        "type": "string",
+                        "description": "REP-14: the homologation column (default: the one before delivery); REP-07: one column.",
+                    },
+                    "client": {"type": "string", "description": "REP-07: the client's name."},
+                    "service_class": {
+                        "type": "string",
+                        "description": "REP-07: a class of service.",
+                    },
+                    "tag": {"type": "string", "description": "REP-07: a tag."},
+                    "date_field": {
+                        "type": "string",
+                        "enum": ["created", "delivered"],
+                        "description": "REP-07: the period filters cards created (default) or delivered in it.",
+                    },
+                    "fields": {
+                        "type": "string",
+                        "description": "REP-07: comma-separated table columns.",
+                    },
                 },
             },
             ["template"],
@@ -1468,6 +1509,10 @@ TOOLS: list[dict[str, Any]] = [
                         "type": "array",
                         "items": {"type": "string"},
                         "description": "Projects (REP-03 hours filtered by projects).",
+                    },
+                    "column_id": {
+                        "type": "string",
+                        "description": "REP-14: the homologation column (default: the one before delivery); REP-07: one column.",
                     },
                 },
             },
@@ -1540,6 +1585,7 @@ TOOLS: list[dict[str, Any]] = [
                     "items": {"type": "string"},
                     "description": "Projects (REP-03).",
                 },
+                "column_id": {"type": "string", "description": "REP-14: the homologation column."},
             },
             ["template"],
         ),
