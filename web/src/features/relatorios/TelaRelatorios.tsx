@@ -28,6 +28,7 @@ import { JanelaDeAgendar } from './TelaAgendamentos'
 import { UltimosEmitidos } from './TelaEmitidos'
 import {
   buscaDosParametros,
+  motivoDoFechado,
   parametrosDaBusca,
   periodoVizinho,
   prontoParaPedir,
@@ -53,7 +54,7 @@ export function TelaRelatorios() {
 }
 
 function Catalogo() {
-  const { t } = useT()
+  const { t, eu } = useT()
   const { rota } = useNagare()
   const modelos = useModelos()
   return (
@@ -71,7 +72,11 @@ function Catalogo() {
               <div className="mini">{m.code}</div>
               <h3>{m.available ? <Link to={rota(`relatorios/${m.id}`)}>{m.title}</Link> : m.title}</h3>
               <p>{m.description}</p>
-              {!m.available && <p className="mini">🔒 {t('relatorios.indisponivel')}</p>}
+              {!m.available && (
+                <p className="mini">
+                  🔒 {t(motivoDoFechado(m, eu?.role) === 'papel' ? 'relatorios.so_administracao' : 'relatorios.indisponivel')}
+                </p>
+              )}
             </li>
           ))}
         </ul>

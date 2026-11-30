@@ -33,7 +33,7 @@ from ..models import Notification, ReportSchedule, User, as_dict
 from ..settings import zone
 from ..tenancy import local_product, set_current_product
 from ..texts import _
-from .catalogo import template_or_400
+from .catalogo import check_reader, template_or_400
 from .documento import resolve_period
 from .emitidos import new_issue
 from .modelos import ReportRequest
@@ -175,6 +175,7 @@ async def _issue_one(s: AsyncSession, schedule: dict[str, Any]) -> str:
         raise ApiError("schedule_owner_cannot_issue", "The owner can no longer issue reports.", 403)
     await check_flag(s, "reports")
     template = template_or_400(schedule["template"])
+    check_reader(template, user)
     if template.flag != "reports":
         await check_flag(s, template.flag)
     run_day = schedule["run_at"].astimezone(schedule["zone"]).date()

@@ -116,6 +116,8 @@ class Template:
     scope: str
     flag: str
     build: Builder
+    #: only master and administrators read it (REP-15, decision R16)
+    admin_only: bool = False
 
     def card(self) -> dict[str, Any]:
         """The catalogue entry, in the caller's language."""
@@ -126,6 +128,7 @@ class Template:
             "description": _(self.description),
             "scope": self.scope,
             "flag": self.flag,
+            "admin_only": self.admin_only,
         }
 
 

@@ -112,6 +112,10 @@ export const ptRel = {
   'erro.report_link_not_allowed': 'Só os emitidos de Status de projeto e de Horas podem ir para o cliente.',
   'erro.report_link_needs_projects': 'Emita as Horas filtradas pelos projetos do cliente antes de criar o link.',
   'erro.report_issue_not_found': 'Relatório emitido não encontrado neste produto.',
+
+  // ---- onda 4 (NGK-122, 30/11/2026): os sete extras
+  'relatorios.so_administracao': 'Só para quem administra o workspace.',
+  'erro.report_admin_only': 'Só quem administra o workspace abre este relatório.',
 }
 
 export type ChaveRel = keyof typeof ptRel
@@ -222,4 +226,8 @@ export const enRel: Record<ChaveRel, string> = {
   'erro.report_link_not_allowed': 'Only issued project status and hours reports can go to a client.',
   'erro.report_link_needs_projects': 'Issue the hours filtered by the client’s projects before creating the link.',
   'erro.report_issue_not_found': 'Issued report not found in this product.',
+
+  // ---- onda 4 (NGK-122, 30/11/2026): os sete extras
+  'relatorios.so_administracao': 'Only for whoever manages the workspace.',
+  'erro.report_admin_only': 'Only whoever manages the workspace opens this report.',
 }

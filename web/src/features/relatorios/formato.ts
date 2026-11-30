@@ -79,6 +79,15 @@ export interface ModeloDeRelatorio {
   scope: 'board' | 'project' | 'projects' | 'none'
   flag: string
   available: boolean
+  /** so master e administradores abrem (REP-15, decisao R16) */
+  admin_only?: boolean
+}
+
+/** Por que o relatorio aparece fechado no catalogo: o papel da pessoa ou o plano do produto. */
+export function motivoDoFechado(modelo: Pick<ModeloDeRelatorio, 'available' | 'admin_only'>, papel: string | undefined): 'papel' | 'plano' | null {
+  if (modelo.available) return null
+  if (modelo.admin_only && papel !== 'master' && papel !== 'administrator') return 'papel'
+  return 'plano'
 }
 
 /** O que a pessoa escolheu na tela; vira a busca da URL e a consulta da API. */

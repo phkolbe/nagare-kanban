@@ -47,7 +47,7 @@ from ..deps import (
 from ..errors import ApiError, BadRequest, Forbidden, NotFound
 from ..models import Project, ReportIssue, ReportLink, ReportSchedule, User, as_dict
 from ..reports.agenda import next_run
-from ..reports.catalogo import TEMPLATES, template_or_400
+from ..reports.catalogo import TEMPLATES, can_read, check_reader, template_or_400
 from ..reports.documento import PERIOD_KINDS, resolve_period
 from ..reports.emitidos import (
     DEFAULT_LINK_DAYS,
@@ -118,6 +118,7 @@ async def _build(
     s: AsyncSession, template_id: str, query: dict[str, Any], user: dict[str, Any]
 ) -> dict[str, Any]:
     template = template_or_400(template_id)
+    check_reader(template, user)
     if template.flag != "reports":
         await check_flag(s, template.flag)
     tz = await s.run_sync(zone)
@@ -151,7 +152,8 @@ async def list_templates(
     flags = await effective_flags(s)
     return {
         "items": [
-            {**t.card(), "available": bool(flags.get(t.flag, True))} for t in TEMPLATES.values()
+            {**t.card(), "available": bool(flags.get(t.flag, True)) and can_read(t, user)}
+            for t in TEMPLATES.values()
         ]
     }
 

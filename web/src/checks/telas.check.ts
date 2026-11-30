@@ -26,6 +26,7 @@ import { relatoriosNaoLidos } from '../sozinho/Sino'
 import {
   buscaDosParametros,
   formatarValor,
+  motivoDoFechado,
   parametrosDaBusca,
   periodoVizinho,
   prontoParaPedir,
@@ -205,6 +206,20 @@ confere(
     [true, false, false],
   )
   confere('icones das classes', ICONE_DA_CLASSE, { expedite: '⚡', fixed_date: '📅', intangible: '◌' })
+}
+
+// Reports, onda 4 (NGK-122): os extras.
+{
+  confere(
+    'REP-15 fechado para quem nao administra; o resto fechado e o plano',
+    [
+      motivoDoFechado({ available: false, admin_only: true }, 'editor'),
+      motivoDoFechado({ available: false, admin_only: true }, 'administrator'),
+      motivoDoFechado({ available: false }, 'editor'),
+      motivoDoFechado({ available: true, admin_only: true }, 'master'),
+    ],
+    ['papel', 'plano', 'plano', null],
+  )
 }
 
 // Agenda dos relatorios (NGK-121, R25, R33).

@@ -30,6 +30,7 @@ TEMPLATES = (
     "late_cards",
     "demand_capacity",
     "fixed_dates",
+    "people_focus",
 )
 
 
@@ -107,6 +108,7 @@ def test_every_reader_of_metrics_sees_the_catalogue(client, auth) -> None:
             "REP-08",
             "REP-10",
             "REP-06",
+            "REP-15",
         }
 
 

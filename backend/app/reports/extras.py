@@ -10,6 +10,7 @@ Code       Template                    Reads
 REP-08     ``demand_capacity``         demand, arrivals and deliveries per week, the stock
 REP-10     ``fixed_dates``             fixed-date cards: due-date performance, due dates ahead
 REP-06     ``late_cards``              deliveries above the 85th percentile: columns, blockers
+REP-15     ``people_focus``            hours, cards worked and cards at once per person (admins)
 =========  ==========================  ======================================================
 """
 
@@ -19,12 +20,12 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..flow.intervals import DAY, column_at
 from ..flow.metrics import _DEMAND_TYPE_LABEL, CardRecord, MetricsContext, demand, percentile
-from ..models import Project
+from ..models import Card, CardEvent, Project, TimeEntry
 from ..tenancy import in_product
 from ..texts import N_, _, date_label
 from .documento import bars, kpi, kpis, note, section, table
@@ -36,6 +37,7 @@ from .modelos import (
     _card,
     _contexts,
     _document,
+    _names,
 )
 
 __all__ = ["EXTRAS"]
@@ -773,6 +775,196 @@ async def late_cards(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# REP-15 people and focus (only whoever manages the workspace, R16)
+# ---------------------------------------------------------------------------
+
+
+async def _assignee_history(
+    s: AsyncSession, board_id: str
+) -> dict[str, list[tuple[datetime, str | None, str | None]]]:
+    """Each card's assignee changes, oldest first: ``(when, before, after)``."""
+    history: dict[str, list[tuple[datetime, str | None, str | None]]] = {}
+    rows = await s.execute(
+        select(CardEvent.card_id, CardEvent.created_at, CardEvent.old_value, CardEvent.new_value)
+        .where(CardEvent.board_id == board_id, CardEvent.field == "assignee_id")
+        .order_by(CardEvent.created_at, CardEvent.id)
+    )
+    for card_id, at, old, new in rows.all():
+        moment = _instant(at)
+        if moment is not None:
+            history.setdefault(str(card_id), []).append((moment, old or None, new or None))
+    return history
+
+
+def _assignee_at(
+    record: CardRecord,
+    history: dict[str, list[tuple[datetime, str | None, str | None]]],
+    moment: datetime,
+) -> str | None:
+    """Who the card was assigned to at ``moment``, from its history of changes."""
+    changes = history.get(record.id)
+    if not changes:
+        return record.card.get("assignee_id") or None
+    current: str | None = None
+    seen = False
+    for at, old, new in changes:
+        if at > moment:
+            # Before the first change the card had the assignee that change replaced.
+            return current if seen else old
+        current, seen = new, True
+    return current
+
+
+async def _minutes_by_person(
+    s: AsyncSession, board_id: str, first: date, last: date
+) -> list[tuple[str | None, str, str, int]]:
+    """``(user id, name, card id, minutes)`` logged on the board's cards in the days."""
+    rows = await s.execute(
+        select(
+            TimeEntry.user_id, TimeEntry.user_name, TimeEntry.card_id, func.sum(TimeEntry.minutes)
+        )
+        .join(Card, Card.id == TimeEntry.card_id)
+        .where(
+            Card.board_id == board_id,
+            TimeEntry.worked_on >= first.isoformat(),
+            TimeEntry.worked_on <= last.isoformat(),
+            *in_product(TimeEntry),
+        )
+        .group_by(TimeEntry.user_id, TimeEntry.user_name, TimeEntry.card_id)
+    )
+    return [(uid, str(name), str(card), int(m or 0)) for uid, name, card, m in rows.all()]
+
+
+async def people_focus(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
+    board = await _board(s, request)
+    now, _before = await _contexts(s, board, request.period)
+    period = request.period
+    zone = period.zone
+    names = await _names(s)
+    history = await _assignee_history(s, board["id"])
+
+    # Daily samples at the end of each day of the period (up to now).
+    moments: list[datetime] = []
+    day = period.start
+    while day <= period.end:
+        end = _local_window(day, day, zone)[1]
+        if end >= now.now:
+            moments.append(now.now)
+            break
+        moments.append(end)
+        day += timedelta(days=1)
+
+    counts: dict[str, list[int]] = {}
+    worked: dict[str, set[str]] = {}
+    for index, moment in enumerate(moments):
+        for record in now.records:
+            if not record.in_flight_at(moment):
+                continue
+            who = _assignee_at(record, history, moment)
+            if not who:
+                continue
+            counts.setdefault(who, [0] * len(moments))[index] += 1
+            worked.setdefault(who, set()).add(record.id)
+    for record in now.delivered_between():
+        assert record.delivered_at is not None
+        who = _assignee_at(record, history, record.delivered_at)
+        if who:
+            worked.setdefault(who, set()).add(record.id)
+
+    minutes: dict[str, int] = {}
+    with_hours: dict[str, set[str]] = {}
+    for user_id, user_name, card_id, spent in await _minutes_by_person(
+        s, board["id"], period.start, period.end
+    ):
+        key = user_id or f"name:{user_name}"
+        names.setdefault(key, user_name)
+        minutes[key] = minutes.get(key, 0) + spent
+        with_hours.setdefault(key, set()).add(card_id)
+    minutes_before = sum(
+        m
+        for *_rest, m in await _minutes_by_person(
+            s, board["id"], period.previous_start, period.previous_end
+        )
+    )
+
+    people = sorted(set(worked) | set(minutes), key=lambda key: (names.get(key) or "—").casefold())
+    rows = []
+    for key in people:
+        samples = counts.get(key) or [0] * len(moments)
+        rows.append(
+            {
+                "person": names.get(key) or "—",
+                "hours": round(minutes.get(key, 0) / 60, 2),
+                "cards": len(worked.get(key, set()) | with_hours.get(key, set())),
+                "cards_with_hours": len(with_hours.get(key, set())),
+                "average": round(sum(samples) / len(samples), 2) if samples else None,
+                "maximum": max(samples) if samples else None,
+            }
+        )
+    total_minutes = sum(minutes.values())
+    sections = [
+        section(
+            "overview",
+            _("Overview"),
+            [
+                kpis(
+                    [
+                        kpi("people", _("People"), len(people), "count", compare=False),
+                        kpi(
+                            "hours",
+                            _("Hours in the period"),
+                            total_minutes / 60,
+                            "hours",
+                            previous=minutes_before / 60,
+                        ),
+                    ]
+                ),
+                note(
+                    _(
+                        "This report is about focus and overload, not productivity: many cards "
+                        "at the same time means switching between them and waiting. Read it "
+                        "with the team; do not rank people by it."
+                    ),
+                    "warning",
+                ),
+            ],
+        ),
+        section(
+            "people",
+            _("Per person"),
+            [
+                table(
+                    [
+                        ("person", _("Person"), "text"),
+                        ("hours", _("Hours"), "hours"),
+                        ("cards", _("Cards worked"), "count"),
+                        ("cards_with_hours", _("Cards with hours"), "count"),
+                        ("average", _("Cards at the same time (average)"), "count"),
+                        ("maximum", _("Cards at the same time (maximum)"), "count"),
+                    ],
+                    rows,
+                    empty=_("Nobody was assigned to a card in progress or logged hours."),
+                )
+            ],
+            description=_(
+                "In alphabetical order. A card counts for whoever it was assigned to while in "
+                "progress (committed and not delivered), read at the end of each day of the "
+                "period from the card's history, or for whoever logged hours on it."
+            ),
+        ),
+    ]
+    return _document(
+        "people_focus",
+        "REP-15",
+        _("People and focus"),
+        board.get("name"),
+        request,
+        _board_scope(board),
+        sections,
+    )
+
+
+# ---------------------------------------------------------------------------
 # the catalogue
 # ---------------------------------------------------------------------------
 
@@ -812,5 +1004,18 @@ EXTRAS: tuple[Template, ...] = (
         "board",
         "reports",
         fixed_dates,
+    ),
+    Template(
+        "people_focus",
+        "REP-15",
+        N_("People and focus"),
+        N_(
+            "Per person: hours logged, cards worked and how many cards at the same time. "
+            "Focus and overload, never a ranking. Only for whoever manages the workspace."
+        ),
+        "board",
+        "reports",
+        people_focus,
+        admin_only=True,
     ),
 )

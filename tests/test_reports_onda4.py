@@ -390,3 +390,112 @@ def test_rep06_with_few_deliveries_uses_the_sle(client, master, quadro, db) -> N
     figures = indicadores(doc, "overview")
     assert (figures["threshold"]["value"], figures["late"]["value"]) == (None, 0)
     assert tabela(doc, "cards") == []
+
+
+# ---------------------------------------------------------------------------
+# REP-15 people and focus
+# ---------------------------------------------------------------------------
+
+
+def _horas(
+    db: Database, card: dict[str, Any], user: dict[str, Any], dia: str, minutos: int
+) -> None:
+    product = db.scalar("SELECT product_id FROM cards WHERE id = ?", card["id"])
+    db.ex(
+        "INSERT INTO time_entries (id, product_id, card_id, project_id, user_id, user_name, "
+        "worked_on, minutes, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        str(uuid.uuid4()),
+        product,
+        card["id"],
+        None,
+        user["id"],
+        user["name"],
+        dia,
+        minutos,
+        None,
+        f"{dia}T12:00:00Z",
+    )
+
+
+def test_rep15_focus_per_person_for_admins_only(client, auth, master, users, quadro, db) -> None:
+    editor, viewer, chefe = users["editor"], users["viewer"], users["master"]
+    c1 = cartao(client, master, quadro, "C1", assignee_id=editor["id"])
+    c2 = cartao(client, master, quadro, "C2", assignee_id=editor["id"])
+    c3 = cartao(client, master, quadro, "C3", assignee_id=viewer["id"])
+    historia(
+        db,
+        quadro,
+        c1,
+        [
+            ("Backlog", "2026-09-28T09:00:00Z"),
+            ("In Progress", "2026-10-01T09:00:00Z"),
+            ("Done", "2026-10-08T12:00:00Z"),
+        ],
+    )
+    historia(
+        db,
+        quadro,
+        c2,
+        [("Backlog", "2026-10-01T09:00:00Z"), ("In Progress", "2026-10-06T10:00:00Z")],
+    )
+    historia(
+        db,
+        quadro,
+        c3,
+        [("Backlog", "2026-10-01T09:00:00Z"), ("In Progress", "2026-10-04T10:00:00Z")],
+    )
+    # C3 was the editor's until 9 October at noon.
+    db.ex(
+        "INSERT INTO card_events (id, card_id, board_id, actor_id, event_type, field, old_value, "
+        "new_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        str(uuid.uuid4()),
+        c3["id"],
+        quadro["id"],
+        chefe["id"],
+        "updated",
+        "assignee_id",
+        editor["id"],
+        viewer["id"],
+        "2026-10-09T12:00:00Z",
+    )
+    _horas(db, c1, chefe, "2026-10-06", 120)
+    _horas(db, c2, editor, "2026-10-07", 90)
+    _horas(db, c3, viewer, "2026-09-30", 60)  # the week before
+
+    week = {"period": "week", "date": "2026-10-07", "board_id": quadro["id"]}
+    for role in ("editor", "viewer"):
+        refused = client.get(f"{API}/reports/people_focus", params=week, headers=auth(role))
+        assert refused.status_code == 403, (role, refused.text)
+        assert refused.json()["error"]["code"] == "report_admin_only"
+        catalogue = client.get(f"{API}/reports/templates", headers=auth(role)).json()["items"]
+        mine = next(i for i in catalogue if i["id"] == "people_focus")
+        assert (mine["available"], mine["admin_only"]) == (False, True)
+    catalogue = client.get(f"{API}/reports/templates", headers=auth("administrator")).json()
+    assert next(i for i in catalogue["items"] if i["id"] == "people_focus")["available"] is True
+
+    doc = relatorio(client, auth("administrator"), "people_focus", **week)
+    assert doc["code"] == "REP-15"
+    figures = indicadores(doc, "overview")
+    assert (figures["people"]["value"], figures["hours"]["value"]) == (3, 3.5)
+    assert figures["hours"]["previous"] == 1
+    rows = tabela(doc, "people")
+    names = [r["person"] for r in rows]
+    assert names == sorted(names, key=str.casefold), "alphabetical, never a ranking"
+    per = {r["person"]: r for r in rows}
+    assert per[editor["name"]] == {
+        "person": editor["name"],
+        "hours": 1.5,
+        "cards": 3,
+        "cards_with_hours": 1,
+        "average": 1.86,  # 2, 3, 3, 2, 1, 1, 1 at the end of each day
+        "maximum": 3,
+    }
+    assert (per[viewer["name"]]["average"], per[viewer["name"]]["maximum"]) == (0.43, 1)
+    assert per[viewer["name"]]["cards"] == 1
+    assert (per[chefe["name"]]["hours"], per[chefe["name"]]["cards"]) == (2, 1)
+    assert (per[chefe["name"]]["average"], per[chefe["name"]]["maximum"]) == (0, 0)
+
+    issued = client.post(
+        f"{API}/reports/issued", json={"template": "people_focus", **week}, headers=master
+    )
+    assert issued.status_code == 201, issued.text

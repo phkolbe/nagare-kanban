@@ -1558,4 +1558,40 @@ PT: dict[str, str] = {
     ),
     "Late above": "Fora do prazo acima de",
     "Share late": "Parte fora do prazo",
+    # REP-15 pessoas e foco
+    "People and focus": "Pessoas e foco",
+    (
+        "Per person: hours logged, cards worked and how many cards at the same time. Focus and "
+        "overload, never a ranking. Only for whoever manages the workspace."
+    ): (
+        "Por pessoa: horas lançadas, cartões em que trabalhou e quantos cartões ao mesmo "
+        "tempo. Foco e sobrecarga, nunca um ranking. Só para quem administra o workspace."
+    ),
+    (
+        "This report is about focus and overload, not productivity: many cards at the same time "
+        "means switching between them and waiting. Read it with the team; do not rank people by "
+        "it."
+    ): (
+        "Este relatório é sobre foco e sobrecarga, não sobre produtividade: muitos cartões ao "
+        "mesmo tempo significam trocar de um para o outro e esperar. Leia com a equipe; não "
+        "faça ranking de pessoas com ele."
+    ),
+    "Per person": "Por pessoa",
+    (
+        "In alphabetical order. A card counts for whoever it was assigned to while in progress "
+        "(committed and not delivered), read at the end of each day of the period from the "
+        "card's history, or for whoever logged hours on it."
+    ): (
+        "Em ordem alfabética. Um cartão conta para quem era o responsável enquanto ele estava "
+        "em andamento (comprometido e não entregue), lido no fim de cada dia do período pelo "
+        "histórico do cartão, ou para quem lançou horas nele."
+    ),
+    "Nobody was assigned to a card in progress or logged hours.": (
+        "Ninguém foi responsável por cartão em andamento nem lançou horas."
+    ),
+    "Person": "Pessoa",
+    "Cards worked": "Cartões trabalhados",
+    "Cards with hours": "Cartões com horas",
+    "Cards at the same time (average)": "Cartões ao mesmo tempo (média)",
+    "Cards at the same time (maximum)": "Cartões ao mesmo tempo (máximo)",
 }
