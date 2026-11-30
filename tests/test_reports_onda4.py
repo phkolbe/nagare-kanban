@@ -302,3 +302,91 @@ def test_rep10_fixed_dates_on_time_late_and_ahead(client, master, quadro, projec
         (f4["key"], -6, "overdue", "In Progress"),
         (f5["key"], 10, "due soon", "Backlog"),
     ]
+
+
+# ---------------------------------------------------------------------------
+# REP-06 late cards
+# ---------------------------------------------------------------------------
+
+
+def test_rep06_lists_the_cards_above_the_85th_percentile(client, master, quadro, db) -> None:
+    for dias in (2, 3, 4, 5, 6):
+        card = cartao(client, master, quadro, f"Rapido {dias}")
+        historia(
+            db,
+            quadro,
+            card,
+            [
+                ("Backlog", "2026-10-01T00:00:00Z"),
+                ("In Progress", "2026-10-01T12:00:00Z"),
+                ("Done", _depois("2026-10-01T00:00:00Z", days=dias)),
+            ],
+        )
+    lento = cartao(client, master, quadro, "Lento")
+    historia(
+        db,
+        quadro,
+        lento,
+        [
+            ("Backlog", "2026-10-01T00:00:00Z"),
+            ("In Progress", "2026-10-03T00:00:00Z"),
+            ("Review", "2026-10-13T00:00:00Z"),
+            ("Done", "2026-10-21T00:00:00Z"),
+        ],
+    )
+    db.ex(
+        "INSERT INTO blockers (id, card_id, reason, category, started_at, ended_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        str(uuid.uuid4()),
+        lento["id"],
+        "Esperando o cliente",
+        "waiting_on_customer",
+        "2026-10-05T00:00:00Z",
+        "2026-10-08T00:00:00Z",
+    )
+
+    doc = relatorio(client, master, "late_cards", board_id=quadro["id"], **OCTOBER)
+    assert doc["code"] == "REP-06"
+    figures = indicadores(doc, "overview")
+    assert (figures["delivered"]["value"], figures["delivered"]["previous"]) == (6, 0)
+    # 85th percentile of 2, 3, 4, 5, 6 and 20 days: 6 + 0.25 × 14 = 9.5
+    assert figures["threshold"]["value"] == 9.5
+    assert (figures["late"]["value"], figures["late_share"]["value"]) == (1, 16.7)
+
+    block = next(b for b in secao(doc, "cards")["blocks"] if b["type"] == "table")
+    labels = {c["key"]: c["label"] for c in block["columns"]}
+    [row] = block["rows"]
+    per_column = {labels[k]: v for k, v in row.items() if k.startswith("column_")}
+    assert row["card"]["key"] == lento["key"]
+    assert row["lead_time"] == 20
+    assert per_column == {"Backlog": 2, "In Progress": 10, "Review": 8}
+    assert (row["blocked_days"], row["blockers"]) == (3, 1)
+    bars = secao(doc, "where")["blocks"][0]["items"]
+    assert {b["label"]: b["value"] for b in bars} == per_column
+
+
+def test_rep06_with_few_deliveries_uses_the_sle(client, master, quadro, db) -> None:
+    for dias in (10, 16):
+        card = cartao(client, master, quadro, f"Cartao {dias}")
+        historia(
+            db,
+            quadro,
+            card,
+            [
+                ("Backlog", "2026-10-01T00:00:00Z"),
+                ("Done", _depois("2026-10-01T00:00:00Z", days=dias)),
+            ],
+        )
+    doc = relatorio(client, master, "late_cards", board_id=quadro["id"], **OCTOBER)
+    figures = indicadores(doc, "overview")
+    assert (figures["threshold"]["value"], figures["late"]["value"]) == (14, 1)
+    assert figures["threshold"]["low_confidence"] is True
+    explain = next(b for b in secao(doc, "overview")["blocks"] if b["type"] == "note")
+    assert explain["tone"] == "warning" and "SLE" in explain["text"]
+
+    sem_sle = client.patch(f"{API}/boards/{quadro['id']}", json={"sle_days": None}, headers=master)
+    assert sem_sle.status_code == 200, sem_sle.text
+    doc = relatorio(client, master, "late_cards", board_id=quadro["id"], **OCTOBER)
+    figures = indicadores(doc, "overview")
+    assert (figures["threshold"]["value"], figures["late"]["value"]) == (None, 0)
+    assert tabela(doc, "cards") == []

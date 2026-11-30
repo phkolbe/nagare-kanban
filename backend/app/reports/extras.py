@@ -9,6 +9,7 @@ Code       Template                    Reads
 =========  ==========================  ======================================================
 REP-08     ``demand_capacity``         demand, arrivals and deliveries per week, the stock
 REP-10     ``fixed_dates``             fixed-date cards: due-date performance, due dates ahead
+REP-06     ``late_cards``              deliveries above the 85th percentile: columns, blockers
 =========  ==========================  ======================================================
 """
 
@@ -22,11 +23,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..flow.intervals import DAY, column_at
-from ..flow.metrics import _DEMAND_TYPE_LABEL, CardRecord, MetricsContext, demand
+from ..flow.metrics import _DEMAND_TYPE_LABEL, CardRecord, MetricsContext, demand, percentile
 from ..models import Project
 from ..tenancy import in_product
 from ..texts import N_, _, date_label
-from .documento import kpi, kpis, note, section, table
+from .documento import bars, kpi, kpis, note, section, table
 from .modelos import (
     ReportRequest,
     Template,
@@ -563,10 +564,231 @@ async def fixed_dates(s: AsyncSession, request: ReportRequest) -> dict[str, Any]
 
 
 # ---------------------------------------------------------------------------
+# REP-06 late cards
+# ---------------------------------------------------------------------------
+
+#: Below this many deliveries the 85th percentile says little; the SLE is used instead.
+LATE_MIN_SAMPLE = 5
+
+
+def _late_cohort(
+    ctx: MetricsContext, sle_days: Any
+) -> tuple[list[CardRecord], float | None, str, list[CardRecord]]:
+    """``(delivered, threshold, basis, late)``: basis is ``p85``, ``sle`` or ``none``."""
+    delivered = [r for r in ctx.delivered_between() if r.lead.customer_days is not None]
+    leads = [float(r.lead.customer_days or 0) for r in delivered]
+    if len(delivered) >= LATE_MIN_SAMPLE:
+        threshold, basis = percentile(leads, 85), "p85"
+    elif sle_days:
+        threshold, basis = float(sle_days), "sle"
+    else:
+        threshold, basis = None, "none"
+    late = (
+        [r for r in delivered if float(r.lead.customer_days or 0) > threshold]
+        if threshold is not None
+        else []
+    )
+    late.sort(key=lambda r: -float(r.lead.customer_days or 0))
+    return delivered, threshold, basis, late
+
+
+def _blocked_days(ctx: MetricsContext, record: CardRecord) -> tuple[int, float]:
+    """How many blockers the card had and for how many days, up to its delivery."""
+    stop = record.delivered_at or ctx.as_of
+    count, seconds = 0, 0.0
+    for row in ctx.blocker_rows:
+        if str(row["card_id"]) != record.id:
+            continue
+        started = _instant(row.get("started_at"))
+        if started is None or started > stop:
+            continue
+        ended = min(_instant(row.get("ended_at")) or stop, stop)
+        count += 1
+        seconds += max(0.0, (ended - started).total_seconds())
+    return count, seconds / DAY
+
+
+async def late_cards(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
+    board = await _board(s, request)
+    now, before = await _contexts(s, board, request.period)
+    sle_days = board.get("sle_days")
+    delivered, threshold, basis, late = _late_cohort(now, sle_days)
+    delivered_before, _threshold, _basis, late_before = _late_cohort(before, sle_days)
+    zone = request.period.zone
+
+    if basis == "p85":
+        explain = note(
+            _(
+                "Late here means a lead time above {days} days, the 85th percentile of the "
+                "{count} cards delivered in the period.",
+                days=round(threshold or 0, 1),
+                count=len(delivered),
+            )
+        )
+    elif basis == "sle":
+        explain = note(
+            _(
+                "Only {count} cards were delivered in the period, too few for a percentile: "
+                "late here means a lead time above the board's SLE, {days} days.",
+                count=len(delivered),
+                days=sle_days,
+            ),
+            "warning",
+        )
+    else:
+        explain = note(
+            _(
+                "Only {count} cards were delivered in the period, too few for a percentile, and "
+                "the board has no SLE: there is no limit to compare with.",
+                count=len(delivered),
+            ),
+            "warning",
+        )
+
+    # Time in each column of the flow (the delivery column is where the clock stops).
+    flow_columns = [c for c in now.all_columns if c.get("kind") != "done"]
+    spent: dict[str, dict[str, float]] = {}
+    for record in late:
+        per_column: dict[str, float] = {}
+        for interval in record.intervals:
+            if interval.is_terminal:
+                continue
+            per_column[interval.column_id] = per_column.get(interval.column_id, 0.0) + (
+                interval.seconds / DAY
+            )
+        spent[record.id] = per_column
+    shown = [c for c in flow_columns if any(spent[r.id].get(c["id"]) for r in late)]
+    keys = {c["id"]: f"column_{index}" for index, c in enumerate(shown)}
+
+    rows = []
+    for record in late:
+        count, days = _blocked_days(now, record)
+        row: dict[str, Any] = {
+            "card": _card(record.card.get("key"), record.card.get("title")),
+            "delivered": _local_day(record.delivered_at, zone),
+            "lead_time": record.lead.customer_days,
+        }
+        for column in shown:
+            value = spent[record.id].get(column["id"])
+            row[keys[column["id"]]] = round(value, 2) if value else None
+        row["blocked_days"] = round(days, 2) if count else None
+        row["blockers"] = count
+        rows.append(row)
+
+    totals = [
+        {
+            "label": column.get("name"),
+            "value": round(sum(spent[r.id].get(column["id"], 0.0) for r in late), 2),
+        }
+        for column in shown
+    ]
+    sections = [
+        section(
+            "overview",
+            _("Overview"),
+            [
+                kpis(
+                    [
+                        kpi(
+                            "delivered",
+                            _("Delivered"),
+                            len(delivered),
+                            "count",
+                            previous=len(delivered_before),
+                        ),
+                        kpi(
+                            "threshold",
+                            _("Late above"),
+                            threshold,
+                            "days",
+                            compare=False,
+                            low_confidence=basis != "p85",
+                        ),
+                        kpi(
+                            "late",
+                            _("Late cards"),
+                            len(late),
+                            "count",
+                            previous=len(late_before),
+                            higher_is_better=False,
+                        ),
+                        kpi(
+                            "late_share",
+                            _("Share late"),
+                            _share(len(late), len(delivered)),
+                            "percent",
+                            previous=_share(len(late_before), len(delivered_before)),
+                            higher_is_better=False,
+                        ),
+                    ]
+                ),
+                explain,
+            ],
+            description=_(
+                "For the retrospective: where the cards that took longest to deliver spent "
+                "their time."
+            ),
+        ),
+        section(
+            "cards",
+            _("Cards delivered late"),
+            [
+                table(
+                    [
+                        ("card", _("Card"), "card"),
+                        ("delivered", _("Delivered on"), "date"),
+                        ("lead_time", _("Lead time (days)"), "days"),
+                        *[(keys[c["id"]], str(c.get("name")), "days") for c in shown],
+                        ("blocked_days", _("Blocked days"), "days"),
+                        ("blockers", _("Blockers"), "count"),
+                    ],
+                    rows,
+                    empty=_("No card was delivered late in this period."),
+                )
+            ],
+            description=_("Days in each column of the flow, all visits added up."),
+        ),
+        section(
+            "where",
+            _("Where the late cards waited"),
+            [
+                bars(
+                    totals,
+                    title=_("Days in each column, the late cards together"),
+                    unit="days",
+                    empty=_("No card was delivered late in this period."),
+                )
+            ],
+        ),
+    ]
+    return _document(
+        "late_cards",
+        "REP-06",
+        _("Late cards"),
+        board.get("name"),
+        request,
+        _board_scope(board),
+        sections,
+    )
+
+
+# ---------------------------------------------------------------------------
 # the catalogue
 # ---------------------------------------------------------------------------
 
 EXTRAS: tuple[Template, ...] = (
+    Template(
+        "late_cards",
+        "REP-06",
+        N_("Late cards"),
+        N_(
+            "The cards delivered above the 85th percentile of the period: how long they stayed "
+            "in each column and whether they were blocked. A basis for the retrospective."
+        ),
+        "board",
+        "reports",
+        late_cards,
+    ),
     Template(
         "demand_capacity",
         "REP-08",

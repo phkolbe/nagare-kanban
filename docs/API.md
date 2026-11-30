@@ -1108,6 +1108,7 @@ length.
 | `policy_exceptions` | REP-13 | `board_id` (required) | `reports` | Expedite cards that passed a WIP limit, WIP limit changes, class-of-service changes — only what happened after `ng_0008` (R14) |
 | `demand_capacity` | REP-08 | `board_id` (required) | `reports` | Wave 4: arrivals (cards entering the flow) against deliveries week by week and the stock (arrived, not delivered) at the end of each week; the mix by demand type and class of service; the failure demand share; KPIs against the previous period |
 | `fixed_dates` | REP-10 | `board_id` (required) | `reports` | Wave 4: fixed-date cards delivered in the period on time or late (late = delivered after the end of the due day in the product's time zone), by client (the card's SR Adv client, else its project's) and by project, the late ones, and the open fixed-date cards overdue or due in the next 14 days at the end of the period |
+| `late_cards` | REP-06 | `board_id` (required) | `reports` | Wave 4, for the retrospective: the cards delivered in the period with a lead time above the 85th percentile of the period's deliveries (with fewer than 5 deliveries, above the board's SLE, said in a note; no SLE, no list), each with its lead time, the days in each column of the flow (all visits) and its blockers |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
 spreadsheet reads, so the numbers are the same in both:

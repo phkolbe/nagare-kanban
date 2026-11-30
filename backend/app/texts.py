@@ -1512,4 +1512,50 @@ PT: dict[str, str] = {
     "Days late": "Dias de atraso",
     "Days left": "Dias que faltam",
     "Situation": "Situação",
+    # REP-06 cartoes fora do prazo
+    "Late cards": "Cartões fora do prazo",
+    (
+        "The cards delivered above the 85th percentile of the period: how long they stayed in "
+        "each column and whether they were blocked. A basis for the retrospective."
+    ): (
+        "Os cartões entregues acima do percentil 85 do período: quanto tempo ficaram em cada "
+        "coluna e se ficaram bloqueados. Base para a retrospectiva."
+    ),
+    (
+        "Late here means a lead time above {days} days, the 85th percentile of the {count} cards "
+        "delivered in the period."
+    ): (
+        "Fora do prazo aqui é lead time acima de {days} dias, o percentil 85 dos {count} "
+        "cartões entregues no período."
+    ),
+    (
+        "Only {count} cards were delivered in the period, too few for a percentile: late here "
+        "means a lead time above the board's SLE, {days} days."
+    ): (
+        "Só {count} cartões foram entregues no período, poucos para um percentil: fora do "
+        "prazo aqui é lead time acima do SLE do quadro, {days} dias."
+    ),
+    (
+        "Only {count} cards were delivered in the period, too few for a percentile, and the "
+        "board has no SLE: there is no limit to compare with."
+    ): (
+        "Só {count} cartões foram entregues no período, poucos para um percentil, e o quadro "
+        "não tem SLE: não há limite para comparar."
+    ),
+    "For the retrospective: where the cards that took longest to deliver spent their time.": (
+        "Para a retrospectiva: onde os cartões que mais demoraram a ser entregues passaram o tempo."
+    ),
+    "Cards delivered late": "Cartões entregues fora do prazo",
+    "Days in each column of the flow, all visits added up.": (
+        "Dias em cada coluna do fluxo, somando todas as passagens."
+    ),
+    "No card was delivered late in this period.": (
+        "Nenhum cartão foi entregue fora do prazo neste período."
+    ),
+    "Where the late cards waited": "Onde os cartões fora do prazo esperaram",
+    "Days in each column, the late cards together": (
+        "Dias em cada coluna, os cartões fora do prazo somados"
+    ),
+    "Late above": "Fora do prazo acima de",
+    "Share late": "Parte fora do prazo",
 }
