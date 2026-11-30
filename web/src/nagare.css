@@ -931,6 +931,35 @@ button.ng-pilula {
   text-decoration: line-through;
   color: var(--muted);
 }
+/* Mencao em comentario (NGK-126): a lista do @ sob o campo e o @Nome destacado. */
+.ng-campo-mencao {
+  position: relative;
+}
+.ng-mencao-lista {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  top: 100%;
+  min-width: 220px;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.ng-mencao-lista li {
+  padding: 5px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.ng-mencao-lista li.ativo,
+.ng-mencao-lista li:hover {
+  background: color-mix(in srgb, var(--navy) 12%, transparent);
+}
+.ng-mencao {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--navy) 12%, transparent);
+  font-weight: 600;
+}
 .ng-comentarios li {
   padding: 8px 0;
   border-bottom: 1px solid var(--line-soft);

@@ -116,6 +116,8 @@ class Settings:
     )
     #: Seconds between webhook delivery rounds.
     webhook_interval_s: int = field(default_factory=lambda: _env_int("NAGARE_WEBHOOK_INTERVALO", 5))
+    #: Seconds between rounds of the "passed the SLE" check (NGK-126).
+    sle_interval_s: int = field(default_factory=lambda: _env_int("NAGARE_SLE_INTERVALO", 600))
     #: Where the standalone Nagare's screens live, ``/nagare`` included (19/10/2026): the
     #: base of the card links outside the platform.
     public_url: str = field(

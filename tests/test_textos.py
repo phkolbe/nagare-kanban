@@ -40,6 +40,7 @@ TRANSLATED_MODULES: tuple[str, ...] = (
     "reports/documento.py",
     "reports/modelos.py",
     "reports/planilha.py",
+    "avisos.py",
 )
 MARKERS = {"_": 1, "N_": 1, "_n": 2}  # function -> how many leading args are catalog keys
 

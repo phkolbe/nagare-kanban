@@ -1,23 +1,80 @@
-/** Comentarios do cartao (Ctrl/Cmd+Enter envia). Os da integracao (resolvido na origem) tambem. */
+/**
+ * Comentarios do cartao (Ctrl/Cmd+Enter envia). Os da integracao (resolvido na origem) tambem.
+ *
+ * Mencao (NGK-126, R29): nos quadros do Nagare sozinho, digitar `@` abre a lista das pessoas
+ * (setas, Enter ou Tab escolhem, Esc fecha); a escolhida entra como `@Nome` e recebe o aviso no
+ * sino. As mencoes aparecem destacadas nos comentarios.
+ */
 
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
+import { PRODUTO_SOZINHO, useNagare } from '../../app/contexto'
 import type { CartaoDetalhe } from '../../api/tipos'
 import { useT } from '../../i18n'
+import { usePessoas } from '../quadro/consultas'
 import { useAcaoNoCartao } from './acoes'
+import {
+  consultaDeMencao,
+  inserirMencao,
+  mencoesNoTexto,
+  partesComMencoes,
+  sugestoes,
+  type Mencionavel,
+} from './mencoes'
 
 export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe; podeComentar: boolean }) {
   const { t, dataHora } = useT()
+  const { produto } = useNagare()
+  const pessoas = usePessoas()
   const [texto, setTexto] = useState('')
+  const [cursor, setCursor] = useState(0)
+  const [escolhidas, setEscolhidas] = useState<Mencionavel[]>([])
+  const [destaque, setDestaque] = useState(0)
+  const [fechada, setFechada] = useState(false)
+  const campo = useRef<HTMLTextAreaElement>(null)
   const acao = useAcaoNoCartao(cartao)
+
+  const todas: Mencionavel[] = useMemo(
+    () =>
+      (pessoas.data?.people ?? [])
+        // O simulador nao e uma pessoa lendo o quadro: o servidor nunca o avisa.
+        .filter((p) => p.name && !p.roles.includes('simulator'))
+        .map((p) => ({ id: p.id, name: p.name })),
+    [pessoas.data],
+  )
+  // A mencao so avisa nos quadros do Nagare sozinho (R27); la fora a lista nem abre.
+  const mencionaAqui = produto === PRODUTO_SOZINHO && todas.length > 0
+  const consulta = mencionaAqui && !fechada ? consultaDeMencao(texto, cursor) : null
+  const lista = consulta ? sugestoes(todas, consulta.termo) : []
+
+  const escolher = (pessoa: Mencionavel) => {
+    if (!consulta) return
+    const novo = inserirMencao(texto, consulta.inicio, cursor, pessoa.name)
+    setTexto(novo.texto)
+    setCursor(novo.cursor)
+    setEscolhidas((atual) => (atual.some((p) => p.id === pessoa.id) ? atual : [...atual, pessoa]))
+    setDestaque(0)
+    requestAnimationFrame(() => {
+      campo.current?.focus()
+      campo.current?.setSelectionRange(novo.cursor, novo.cursor)
+    })
+  }
+
   const enviar = () => {
-    if (!texto.trim()) return
+    const corpo = texto.trim()
+    if (!corpo) return
     acao.mutate(
-      { caminho: `/cards/${cartao.id}/comments`, metodo: 'POST', corpo: { body: texto.trim() } },
-      { onSuccess: () => setTexto('') },
+      { caminho: `/cards/${cartao.id}/comments`, metodo: 'POST', corpo: { body: corpo, mentions: mencoesNoTexto(corpo, escolhidas) } },
+      {
+        onSuccess: () => {
+          setTexto('')
+          setEscolhidas([])
+        },
+      },
     )
   }
   const comentarios = [...cartao.comments].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const nomes = todas.map((p) => p.name)
   return (
     <div>
       {podeComentar && !cartao.archived && (
@@ -27,21 +84,70 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
             enviar()
           }}
         >
-          <label className="campo">
+          <label className="campo ng-campo-mencao">
             <span>{t('comentario.novo')}</span>
             <textarea
+              ref={campo}
               rows={3}
               value={texto}
               maxLength={8000}
-              onChange={(e) => setTexto(e.target.value)}
+              aria-autocomplete={mencionaAqui ? 'list' : undefined}
+              aria-expanded={mencionaAqui ? lista.length > 0 : undefined}
+              aria-controls={lista.length > 0 ? 'ng-mencao-lista' : undefined}
+              onChange={(e) => {
+                setTexto(e.target.value)
+                setCursor(e.target.selectionStart ?? e.target.value.length)
+                setFechada(false)
+                setDestaque(0)
+              }}
+              onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
               onKeyDown={(e) => {
+                if (lista.length > 0) {
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    const passo = e.key === 'ArrowDown' ? 1 : -1
+                    setDestaque((d) => (d + passo + lista.length) % lista.length)
+                    return
+                  }
+                  if (e.key === 'Enter' || e.key === 'Tab') {
+                    if (!(e.ctrlKey || e.metaKey)) {
+                      e.preventDefault()
+                      escolher(lista[Math.min(destaque, lista.length - 1)]!)
+                      return
+                    }
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setFechada(true)
+                    return
+                  }
+                }
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                   e.preventDefault()
                   enviar()
                 }
               }}
             />
-            <small className="mini">{t('comentario.atalho')}</small>
+            {lista.length > 0 && (
+              <ul className="popover ng-mencao-lista" id="ng-mencao-lista" role="listbox" aria-label={t('comentario.mencionar')}>
+                {lista.map((p, i) => (
+                  <li
+                    key={p.id}
+                    role="option"
+                    aria-selected={i === destaque}
+                    className={i === destaque ? 'ativo' : undefined}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      escolher(p)
+                    }}
+                  >
+                    {p.name}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <small className="mini">{mencionaAqui ? t('comentario.atalho_mencao') : t('comentario.atalho')}</small>
           </label>
           <button className="btn sm" type="submit" disabled={!texto.trim() || acao.isPending}>
             {t('comentario.enviar')}
@@ -57,7 +163,17 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
               <div className="mini">
                 <b>{c.author_name ?? t('comentario.sistema')}</b> · {dataHora(c.created_at)}
               </div>
-              <p>{c.body}</p>
+              <p>
+                {partesComMencoes(c.body, nomes).map((parte, i) =>
+                  parte.mencao ? (
+                    <span key={i} className="ng-mencao">
+                      {parte.texto}
+                    </span>
+                  ) : (
+                    parte.texto
+                  ),
+                )}
+              </p>
             </li>
           ))}
         </ul>

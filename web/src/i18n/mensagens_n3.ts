@@ -428,6 +428,8 @@ export const ptN3 = {
   'atalhos.reordenar_pontas': 'Levar o cartão em foco ao topo ou ao fim da coluna',
   'historico.reordenou': 'Mudou de posição em {coluna}: {de}º → {para}º',
   'historico.reordenou_sem_coluna': 'Mudou de posição na coluna: {de}º → {para}º',
+  'comentario.mencionar': 'Mencionar alguém',
+  'comentario.atalho_mencao': 'Ctrl+Enter envia. @ menciona alguém, que recebe um aviso no sino.',
 } as const
 
 export type ChaveN3 = keyof typeof ptN3
@@ -850,4 +852,6 @@ export const enN3: Record<ChaveN3, string> = {
   'atalhos.reordenar_pontas': 'Send the focused card to the top or the bottom of its column',
   'historico.reordenou': 'Changed place in {coluna}: #{de} → #{para}',
   'historico.reordenou_sem_coluna': 'Changed place in its column: #{de} → #{para}',
+  'comentario.mencionar': 'Mention someone',
+  'comentario.atalho_mencao': 'Ctrl+Enter sends. @ mentions someone, who gets a notice in the bell.',
 }

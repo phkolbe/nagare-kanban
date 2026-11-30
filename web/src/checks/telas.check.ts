@@ -46,6 +46,7 @@ import {
 } from '../features/relatorios/emitidos'
 import { TRILHO, bloqueioDoItem } from '../sozinho/trilho'
 import { faseDoCartao } from '../features/projetos/fase'
+import { consultaDeMencao, inserirMencao, mencoesNoTexto, partesComMencoes, sugestoes } from '../features/cartao/mencoes'
 import {
   alvoPelaAltura,
   aplicarLugar,
@@ -203,6 +204,44 @@ confere(
     [true, false, false],
   )
   confere('icones das classes', ICONE_DA_CLASSE, { expedite: '⚡', fixed_date: '📅', intangible: '◌' })
+}
+
+// Mencao em comentario (NGK-126, R29).
+{
+  const pessoas = [
+    { id: 'u1', name: 'Yuki Tanaka' },
+    { id: 'u2', name: 'João Silva' },
+    { id: 'u3', name: 'Ana' },
+    { id: 'u4', name: 'Ana Paula' },
+  ]
+  confere('@ no comeco abre a lista', consultaDeMencao('@yu', 3), { inicio: 0, termo: 'yu' })
+  confere('@ depois de espaco abre', consultaDeMencao('oi @jo', 6), { inicio: 3, termo: 'jo' })
+  confere('e-mail nao abre a lista', consultaDeMencao('paulo@grupo', 11), null)
+  confere('quebra de linha fecha a lista', consultaDeMencao('@yu\nok', 6), null)
+  confere('so o @ lista todos', sugestoes(pessoas, '').map((p) => p.id), ['u1', 'u2', 'u3', 'u4'])
+  confere('sem acento acha o João', sugestoes(pessoas, 'joao').map((p) => p.id), ['u2'])
+  confere('o sobrenome tambem acha', sugestoes(pessoas, 'tan').map((p) => p.id), ['u1'])
+  confere('nome com espaco continua achando', sugestoes(pessoas, 'Ana P').map((p) => p.id), ['u4'])
+  confere('escolher troca o @termo pelo @Nome', inserirMencao('oi @yu tudo', 3, 6, 'Yuki Tanaka'), {
+    texto: 'oi @Yuki Tanaka  tudo',
+    cursor: 16,
+  })
+  confere(
+    'apagar o @Nome desfaz o aviso',
+    mencoesNoTexto('so @Ana aqui', [pessoas[2]!, pessoas[0]!]),
+    ['u3'],
+  )
+  confere(
+    'destaque: o nome mais longo vence',
+    partesComMencoes('oi @Ana Paula e @Ana!', ['Ana', 'Ana Paula']),
+    [
+      { texto: 'oi ', mencao: false },
+      { texto: '@Ana Paula', mencao: true },
+      { texto: ' e ', mencao: false },
+      { texto: '@Ana', mencao: true },
+      { texto: '!', mencao: false },
+    ],
+  )
 }
 confere(
   'lacrado nao se move',

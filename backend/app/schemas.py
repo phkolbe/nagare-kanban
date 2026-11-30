@@ -739,6 +739,9 @@ class CommentOut(Schema):
 
 class CommentCreate(Schema):
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+    #: NGK-126: ids of the people picked after ``@`` (only those whose ``@Name`` is in the
+    #: text get a notice in the bell)
+    mentions: list[str] = Field(default_factory=list, max_length=50)
 
 
 class MovementOut(Schema):

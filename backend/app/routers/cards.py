@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from .. import avisos
 from ..card_types import check_type, default_type, product_types
 from ..cases import CASE_FIELDS, case_values
 from ..config import (
@@ -1668,7 +1669,7 @@ async def block_card(
 ) -> dict[str, Any]:
     """Open a blocker interval; blocked time is a first-class flow metric."""
     row = await fetch_card(s, card_id)
-    await require_card_write(s, user, row)
+    board = await require_card_write(s, user, row)
     open_blockers = await _open_blockers(s, row["id"])
     if open_blockers:
         open_blocker = open_blockers[0]
@@ -1697,6 +1698,8 @@ async def block_card(
     record_event(
         s, row, "blocked", actor_id=user["id"], field="blocker", new_value=payload.reason, at=now
     )
+    # NGK-126: o aviso no sino vai na mesma transacao do bloqueio.
+    await avisos.notify_blocked(s, row, board, user, payload.reason)
     await s.commit()
     return _blocker_payload(as_dict(blocker) or {}, now)
 
@@ -1796,9 +1799,13 @@ async def create_comment(
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Add a comment and record a ``commented`` event."""
+    """Add a comment and record a ``commented`` event.
+
+    ``mentions`` (NGK-126): the people picked from the list after ``@``; each one whose
+    ``@Name`` is in the text gets a notice in the standalone Nagare's bell.
+    """
     row = await fetch_card(s, card_id)
-    await require_card_write(s, user, row)
+    board = await require_card_write(s, user, row)
     now = utcnow()
     comment_id = new_id()
     s.add(
@@ -1819,6 +1826,8 @@ async def create_comment(
         new_value=payload.body[:200],
         at=now,
     )
+    if payload.mentions:
+        await avisos.notify_mentions(s, row, board, user, payload.body, payload.mentions)
     await s.commit()
     return {
         "id": comment_id,

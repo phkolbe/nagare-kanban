@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy import func, select
 
 from . import __version__, observability
+from .avisos import sle_loop
 from .config import settings
 from .db import Database, migrate
 from .errors import ApiError, install_error_handlers
@@ -73,13 +74,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             webhook_loop(database.sessions, app.state.pampufa, settings.webhook_interval_s)
         )
         log.info("Pampufa integration on — %s", settings.pampufa_url or "test double")
+    # NGK-126: the "passed the SLE" notices of the standalone Nagare's bell.
+    sle_checker: asyncio.Task[None] | None = None
+    if app.state.sle_checks_enabled:
+        sle_checker = asyncio.create_task(sle_loop(database.sessions, settings.sle_interval_s))
     try:
         yield
     finally:
-        if sender is not None:
-            sender.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await sender
+        for task in (sender, sle_checker):
+            if task is not None:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
         await database.dispose()
         observability.shutdown()
 
@@ -129,6 +135,7 @@ def create_app(
     *,
     pampufa: Any = None,
     webhooks_enabled: bool = True,
+    sle_checks_enabled: bool = True,
 ) -> FastAPI:
     """Build the application. ``database_url`` lets tests point at their own database."""
     app = FastAPI(
@@ -153,6 +160,8 @@ def create_app(
     app.state.pampufa = pampufa
     #: Tests deliver webhooks by hand (``pampufa.deliver_pending``) to stay deterministic.
     app.state.webhooks_enabled = webhooks_enabled
+    #: Tests run the SLE round by hand (``avisos.check_sle``), for the same reason.
+    app.state.sle_checks_enabled = sle_checks_enabled
 
     app.add_middleware(
         CORSMiddleware,

@@ -1402,4 +1402,9 @@ PT: dict[str, str] = {
         "Todas as previsões registradas até o fim do período. Previsões bem calibradas se "
         "cumprem mais ou menos na proporção da confiança: as de 85%, umas 85 vezes em 100."
     ),
+    # NGK-126: avisos do sino sobre cartoes
+    "{key} was blocked by {name}": "{key} foi bloqueado por {name}",
+    "{title} — reason: {reason}": "{title} — motivo: {reason}",
+    "{name} mentioned you on {key}": "{name} mencionou você em {key}",
+    "{key} passed the board's SLE ({days} days)": "{key} passou do SLE do quadro ({days} dias)",
 }

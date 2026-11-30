@@ -48,6 +48,7 @@ __all__ = [
     "Card",
     "CardEvent",
     "CardMovement",
+    "CardSleNotice",
     "CardTask",
     "CardType",
     "ColumnGroup",
@@ -447,6 +448,21 @@ class Notification(Base):
     link: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[str] = mapped_column(Instant, nullable=False)
     read_at: Mapped[str | None] = mapped_column(Instant)
+
+
+class CardSleNotice(Base):
+    """A card already noticed for passing its board's SLE (ng_0010, NGK-126, 29/11/2026).
+
+    One row per card, so the bell warns once (R26). The migration writes a row, with no
+    notice, for every card already past the SLE when the warning went live (R30).
+    """
+
+    __tablename__ = "card_sle_notices"
+
+    card_id: Mapped[str] = mapped_column(
+        Id, ForeignKey("cards.id", ondelete="CASCADE"), primary_key=True
+    )
+    notified_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 
 class ReportIssue(Base):

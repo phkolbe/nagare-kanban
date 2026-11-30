@@ -609,7 +609,7 @@ read-only board refuses them (`409 board_read_only`).
 | `POST /cards/{card_id}/block` | `{reason, category}` | `category ∈ {dependency, external_vendor, waiting_on_customer, technical, people, compliance, environment, other}`; `409 card_already_blocked` |
 | `POST /cards/{card_id}/unblock` | — | Closes every open blocker; `409 card_not_blocked` |
 | `GET /cards/{card_id}/blockers` | — | History with `duration_seconds` / `is_open` |
-| `GET /cards/{card_id}/comments` / `POST /cards/{card_id}/comments` | `{body}` | |
+| `GET /cards/{card_id}/comments` / `POST /cards/{card_id}/comments` | `{body, mentions?}` — `mentions`: ids of the people picked after `@` (NGK-126, §16) | |
 | `PATCH /comments/{comment_id}` / `DELETE /comments/{comment_id}` | `{body}` | Author or master/administrator (`403 comment_not_yours`) |
 
 Inside a product, assignees come from `GET /integration/people` (§14.2). Unarchiving a
@@ -1057,6 +1057,7 @@ its history and metrics stay. Each link and unlink is kept in `history`
 | `NAGARE_PAMPUFA_JWKS_URL` | `${NAGARE_PAMPUFA_URL}/.well-known/jwks.json` | Where the public keys are |
 | `NAGARE_PAMPUFA_CLIENTE_ID` / `NAGARE_PAMPUFA_CLIENTE_SEGREDO` | `nagare` / empty | The Nagare's service credential at the Pampufa (webhook, people) |
 | `NAGARE_WEBHOOK_INTERVALO` | `5` | Seconds between webhook rounds |
+| `NAGARE_SLE_INTERVALO` | `600` | Seconds between the "passed the SLE" rounds of the bell (§16) |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`), for `card_url` |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for `card_url` |
 
@@ -1213,9 +1214,20 @@ local identity reads and marks **its own** notices; no flag.
 | `POST /notifications/{id}/read` | — | The notice, with `read_at` set (idempotent); another person's or unknown id → `404 notification_not_found` |
 | `POST /notifications/read-all` | — | `{ok: true, marked}` |
 
-Notices are written in the caller's transaction by `create_notification()`. Nothing
-creates one yet: the first kind (a scheduled report was issued) arrives with wave 3 of the
-Reports, so today the list is empty.
+Notices are written in the caller's transaction. Since NGK-126 (29/11/2026, decisions
+R26–R31 of the Reports plan, module `backend/app/avisos.py`) three kinds exist, **only for
+cards of operational boards of the standalone Nagare** (product `nagare`; the Pampufa
+products' boards never notify):
+
+| `kind` | When | Who gets it |
+|---|---|---|
+| `card_blocked` | `POST /cards/{id}/block` | The assignee; with none (or an inactive one), every active master and administrator. Never the person who blocked |
+| `card_over_sle` | A background round (every `NAGARE_SLE_INTERVALO` seconds, default 600) finds a committed, undelivered, non-archived card whose age since creation passed the board's `sle_days` | As above. Once per card (table `card_sle_notices`, `ng_0010`); the cards already past the SLE when `ng_0010` ran were marked without a notice |
+| `comment_mention` | `POST /cards/{id}/comments` with `mentions: [user ids]` | Each listed active person whose `@Name` is in the comment's text; never the author |
+
+`title` and `body` are written in the recipient's language (their choice, else the local
+login's default); `link` is the card's page (`/card/<key>`, under `/nagare`). The scheduled
+report notice arrives with wave 3 of the Reports.
 
 ---
 
