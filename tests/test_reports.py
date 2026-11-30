@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import io
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -237,7 +237,13 @@ def test_a_wip_limit_change_is_kept_and_reported(client, master, board, columns,
 
     doc = client.get(
         f"{API}/reports/policy_exceptions",
-        params={"period": "week", "date": date.today().isoformat(), "board_id": board["id"]},
+        # The seeded workspace is on UTC: the week of today in UTC, not of the machine's clock
+        # (late on a Sunday in Brasilia it is already Monday in UTC).
+        params={
+            "period": "week",
+            "date": datetime.now(UTC).date().isoformat(),
+            "board_id": board["id"],
+        },
         headers=master,
     ).json()
     changes = next(s for s in doc["sections"] if s["id"] == "wip_changes")["blocks"][0]["rows"]
