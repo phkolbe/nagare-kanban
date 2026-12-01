@@ -65,6 +65,7 @@ from ..models import (
     as_dict,
     json_dumps,
 )
+from ..paging import Page, page_params, page_slice
 from ..schemas import (
     BlockerOut,
     BlockRequest,
@@ -901,7 +902,7 @@ async def _blockers(s: AsyncSession, card_id: str) -> list[dict[str, Any]]:
 
 async def _comments(s: AsyncSession, card_id: str) -> list[dict[str, Any]]:
     rows = await s.execute(
-        _comment_select().where(Comment.card_id == card_id).order_by(Comment.created_at)
+        _comment_select().where(Comment.card_id == card_id).order_by(Comment.created_at, Comment.id)
     )
     return [_comment_row(row) for row in rows]
 
@@ -1063,13 +1064,14 @@ async def list_cards(
         expression.desc() if sql_direction == "desc" else expression.asc()
         for expression in expressions
     )
-    ordering.append(Card.key.asc())
+    ordering.extend([Card.key.asc(), Card.id.asc()])
 
     rows = await s.execute(
         card_select().where(*conditions).order_by(*ordering).limit(limit).offset(offset)
     )
     now = utcnow()
-    return {"items": [card_payload(_card_row(row), now=now) for row in rows], "total": total}
+    items = [card_payload(_card_row(row), now=now) for row in rows]
+    return Page(limit, offset).envelope(items, total)
 
 
 # ---------------------------------------------------------------------------
@@ -1778,13 +1780,14 @@ async def list_blockers(
 )
 async def list_comments(
     card_id: str,
+    page: Page = Depends(page_params()),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Comments in the order they were written."""
+    """Comments in the order they were written; ``limit``/``offset`` page them (NGK-124)."""
     row = await fetch_card(s, card_id)
     comments = await _comments(s, row["id"])
-    return {"items": comments, "total": len(comments)}
+    return page.envelope(*page_slice(comments, page))
 
 
 @router.post(

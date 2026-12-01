@@ -180,6 +180,7 @@ Added since the v1 contract, mostly at the request of the products of the platfo
 | **Card types per product** | `/card-types`: each product keeps its own list of card types (SR Adv and SR GJ start with *prazo, petição, audiência, diligência, administrativo*); a card can be linked to an SR Adv case. |
 | **The card's own page** | Every card has a page by its key — `/nagare/card/<KEY>`, `/nagare/<produto>/card/<KEY>`, `/grupo-sr/<produto>/tarefas/cartao/<KEY>` — which is also the link the Pampufa receives. |
 | **A board that keeps itself current** | The screens poll `GET /boards/{id}/version` (~10 s) and reload only when something changed. |
+| **Paginated lists** | Every list answers `{items, total, has_more}`; `limit`/`offset` are optional, and without a `limit` a list answers everything, as before, so no client breaks (NGK-124, [docs/API.md §1.4](docs/API.md#14-lists-and-pagination-ngk-124-30112026)). |
 | **The standalone bell** | `/notifications`: a person's notices, unread count, mark read. Cards of standalone boards notify when blocked, when they pass the board's SLE and when someone is `@`mentioned in a comment (NGK-126); a scheduled report tells its owner when it was issued (NGK-121). |
 
 ### Inside the Pampufa

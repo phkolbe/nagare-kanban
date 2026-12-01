@@ -171,6 +171,35 @@ held in each — the product picker of the standalone screens.
 a board, project or card of another product simply does not exist for the request
 (`404`).
 
+### 1.4 Lists and pagination (NGK-124, 30/11/2026)
+
+Every list answers `{items: [...], total, has_more}` (some add their own keys, such as
+`unread` or `total_minutes`). `total` is the size of the whole filtered list, never of the
+page; `has_more` says whether a page after this one exists (`offset + len(items) < total`).
+
+`limit` and `offset` are **optional**. Without `limit`, a list that had no limit before
+still answers everything, so older clients (the screens, the MCP, the SR Adv and Financeiro
+bridges, Sarah's kit) keep working unchanged. Lists that already had a default page keep it:
+`GET /cards` (200, ≤ 1000), `GET /users` (200, ≤ 500), `GET /reports/issued` (50, ≤ 200),
+`GET /forecasts/records` (50, ≤ 200, `offset` new) and `GET /notifications` (30, ≤ 100,
+`offset` and `total` new). Optional page, everything by default:
+
+| List | Max `limit` | Order (always ending in the id) |
+|---|---|---|
+| `GET /boards`, `GET /projects` | 1000 | kind, newest first / project key |
+| `GET /cards/{id}/comments` | 1000 | oldest first |
+| `GET /cards/{id}/movements`, `GET /cards/{id}/events` | 1000 | oldest first |
+| `GET /cards/{id}/time` | 1000 | newest day first; `total_minutes` is always the whole card's sum |
+| `GET /integration/time` | 5000 | oldest day first; `total_minutes` is always the period's sum |
+| `GET /simulator/runs` | 500 | newest first |
+| `GET /reports/schedules` | 200 | newest first |
+
+To read a whole list in pages: ask `limit=N&offset=0`, then add `N` to `offset` while
+`has_more` is true. Every paginated order ends in the row id, so the pages never repeat or
+skip a row when two rows share a timestamp. The board (`GET /boards/{id}/view`), the card
+detail (`GET /cards/{id}`) and the history (`GET /cards/{id}/history`) are single objects and
+are not paginated (decision of 30/11/2026: the screens and the totals need them whole).
+
 ---
 
 ## 2. Error handling
@@ -668,7 +697,7 @@ card's project, so the hours of a project can be read without the card.
 
 | Method & path | Body / query | RBAC | Notes |
 |---|---|---|---|
-| `GET /cards/{id}/time` | — | `read_boards_metrics` | `{items: [{id, card_id, card_key, card_title, project_id, user_id, user_name, worked_on, minutes, description, created_at}], total_minutes}`, newest day first |
+| `GET /cards/{id}/time` | `limit`, `offset` (optional, §1.4) | `read_boards_metrics` | `{items: [{id, card_id, card_key, card_title, project_id, user_id, user_name, worked_on, minutes, description, created_at}], total, has_more, total_minutes}`, newest day first; `total_minutes` is the whole card's |
 | `POST /cards/{id}/time` | `{worked_on: "YYYY-MM-DD", minutes: 1–1440, description?: ≤2000 chars}` | `manage_cards` + the board-write rule (§3) | `201` with the entry. A read-only board → `409 board_read_only`; an archived card → `409 card_archived` |
 | `DELETE /time/{id}` | — | `manage_cards` | `{ok: true}`. Only the author, or a master/administrator (`403 not_yours`); `404 time_not_found` |
 
@@ -974,7 +1003,7 @@ All of them work in both modes; the product is the one of the request (§1.3).
 | `POST /integration/product/board` | `{produto_nome?}` | Creates the product's project and `providencias` board now, without waiting for a providência (SR GJ 4.3: the team writes tasks first) — the same board the providências will land on. `201` with the `GET /integration/product` shape; `200` when it already existed (idempotent) |
 | `PUT /integration/product` | `{project_id, board_id, motivo}` | `{product_id, link, history, projects_new_url, moved_cards}` |
 | `PUT /integration/projects/{source}/{external_id}` | `{name, key (2–8 letters/digits), color?, status? (discovery\|active\|on_hold\|done\|cancelled), client_name?, description?, started_at?, target_date?, url?, novo_url?}` | GJ-1: creates or updates the project another service keeps (the SR GJ's Projeto), found by `(source, external_id)` in the product; `cancelled` archives it. `url` is where a person opens it (`external_url`); `novo_url` is where "Novo projeto" goes in this product (`projects_new_url`). `{project_id, key}`; a key used by another project → `409 project_key_taken`. Retries are serialised by an advisory lock |
-| `GET /integration/time` | `?from=&to=` (required) `&project_id=` (repeatable) | GJ-4 billing: the hour entries of those projects in the period, with the card (`{items: [entry as in §9.3], total_minutes}`) |
+| `GET /integration/time` | `?from=&to=` (required) `&project_id=` (repeatable) `&limit=&offset=` (optional, §1.4) | GJ-4 billing: the hour entries of those projects in the period, with the card (`{items: [entry as in §9.3], total, has_more, total_minutes}`); without `limit` every entry comes back and `total_minutes` is always the period's |
 | `GET /integration/time/by-external` | `?source=` (required) `&from=&to=` | GJ-6, for the Financeiro reports: `{items: [{external_id, minutes}]}` — minutes logged on each project kept by `source`, keyed by the source's id |
 
 `card` in the providência answers is a summary: `{id, key, title, board_id, column,
@@ -1174,7 +1203,7 @@ and `/nagare/reports/issued/<id>`; the client page is `/nagare/r/<token>`.
 | Method & path | Body / query | Answer |
 |---|---|---|
 | `POST /reports/issued` | `{template, period, date?, from?, to?, board_id?, project_id?, project_ids?, column_id?}` (`project_ids` a list or comma-separated) — the live report's parameters | `201` the issued report **with** its frozen `document`; `issue_reports` |
-| `GET /reports/issued` | `template?`, `limit` (1–200, default 50), `offset` | `{items: [...], total}` newest first, without the Document |
+| `GET /reports/issued` | `template?`, `limit` (1–200, default 50), `offset` | `{items: [...], total, has_more}` newest first, without the Document |
 | `GET /reports/issued/{id}` | — | The issued report with `document` and `links` (`links` only for `share_reports`; empty otherwise) |
 | `GET /reports/issued/{id}/export` | `format=xlsx\|csv` | The frozen Document as a spreadsheet, labelled in the language it was issued in |
 | `POST /reports/issued/{id}/links` | `{days?}` (1–90, default **7**, R19) | `201` the link with `token` and `path` (`/r/<token>`) — **the only time the token is shown**; `share_reports` |
@@ -1214,7 +1243,7 @@ Router `backend/app/routers/forecasts.py`, table `forecast_records` (`ng_0009`),
 | Method & path | Body / query | Answer |
 |---|---|---|
 | `POST /forecasts/records` | `{board_id, project_id?, question: when\|how_many, backlog_size?, days?, sample_weeks?}` — the Monte Carlo panel's question | `201 {id, board_id, project_id, question, params, percentiles, dates, start_date, target_date, low_confidence, created_by, created_at, sentence}`; `issue_reports` and the `monte_carlo` flag. The server recomputes the forecast with the panel's own function and seed, so what is kept is what the panel showed |
-| `GET /forecasts/records` | `board_id?`, `project_id?`, `limit` | `{items, total}` newest first; `read_reports` |
+| `GET /forecasts/records` | `board_id?`, `project_id?`, `limit`, `offset` | `{items, total, has_more}` newest first; `read_reports` |
 
 **REP-09 `forecast_review`** (scope `board_id`, flag `reports`) checks each record against the
 deliveries made after it (the project's only, when the record names one), at every
@@ -1260,7 +1289,7 @@ local identity reads and marks **its own** notices; no flag.
 
 | Method & path | Query | Answer |
 |---|---|---|
-| `GET /notifications` | `limit` (1–100, default 30) | `{items: [{id, product_id, kind, title, body, link, created_at, read_at}], unread}` — newest first; `unread` counts every unread notice, not only the page |
+| `GET /notifications` | `limit` (1–100, default 30), `offset` | `{items: [{id, product_id, kind, title, body, link, created_at, read_at}], total, has_more, unread}` — newest first; `unread` counts every unread notice, not only the page |
 | `POST /notifications/{id}/read` | — | The notice, with `read_at` set (idempotent); another person's or unknown id → `404 notification_not_found` |
 | `POST /notifications/read-all` | — | `{ok: true, marked}` |
 

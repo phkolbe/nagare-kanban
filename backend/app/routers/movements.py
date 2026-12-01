@@ -42,6 +42,7 @@ from ..models import (
     User,
     as_dict,
 )
+from ..paging import Page, page_params, page_slice
 from ..schemas import (
     MovementSource,
     MoveRequest,
@@ -808,6 +809,7 @@ async def card_history(
 )
 async def card_movements(
     card_id: str,
+    page: Page = Depends(page_params()),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(get_current_user),
 ) -> dict[str, Any]:
@@ -820,7 +822,7 @@ async def card_movements(
         item["is_backward"] = bool(row.get("is_backward"))
         item["duration_in_from_column"] = humanize_seconds(row.get("seconds_in_from_column"))
         items.append(item)
-    return {"items": items, "total": len(items)}
+    return page.envelope(*page_slice(items, page))
 
 
 @router.get(
@@ -830,6 +832,7 @@ async def card_movements(
 )
 async def card_events(
     card_id: str,
+    page: Page = Depends(page_params()),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(get_current_user),
 ) -> dict[str, Any]:
@@ -837,4 +840,4 @@ async def card_events(
     card = await fetch_card(s, card_id)
     rows = await _events(s, card["id"])
     items = [{**dict(row), "label": _event_label(row)} for row in rows]
-    return {"items": items, "total": len(items)}
+    return page.envelope(*page_slice(items, page))

@@ -29,6 +29,7 @@ from ..deps import (
 from ..errors import Conflict, Forbidden, NotFound
 from ..flow.metrics import end_of_day
 from ..models import Card, Project, TimeEntry, User, as_dict
+from ..paging import Page, page_params, page_slice
 from ..settings import zone
 from ..sqltypes import from_iso
 from ..tenancy import in_product, product_for_new_rows
@@ -76,6 +77,7 @@ async def _card(s: AsyncSession, card_id: str) -> dict[str, Any]:
 @router.get("/cards/{id}/time", summary="Hours logged on a card")
 async def list_time(
     id: str,
+    page: Page = Depends(page_params()),
     s: AsyncSession = Depends(get_session),
     _user: CurrentUser = Depends(require_capability("read_boards_metrics")),
 ) -> dict[str, Any]:
@@ -83,10 +85,11 @@ async def list_time(
     rows = await s.scalars(
         select(TimeEntry)
         .where(TimeEntry.card_id == card["id"])
-        .order_by(TimeEntry.worked_on.desc(), TimeEntry.created_at.desc())
+        .order_by(TimeEntry.worked_on.desc(), TimeEntry.created_at.desc(), TimeEntry.id.desc())
     )
     items = [_entry_out(as_dict(r) or {}, card) for r in rows]
-    return {"items": items, "total_minutes": sum(i["minutes"] for i in items)}
+    # total_minutes is always the card's whole sum, whatever page is asked (NGK-124)
+    return page.envelope(*page_slice(items, page), total_minutes=sum(i["minutes"] for i in items))
 
 
 @router.post("/cards/{id}/time", status_code=status.HTTP_201_CREATED, summary="Log hours on a card")
@@ -277,7 +280,7 @@ async def minutes_by_project(
                 TimeEntry.worked_on <= to.isoformat(),
                 *in_product(TimeEntry),
             )
-            .order_by(TimeEntry.worked_on, TimeEntry.created_at)
+            .order_by(TimeEntry.worked_on, TimeEntry.created_at, TimeEntry.id)
         )
     ).all()
     return [_entry_out(as_dict(e) or {}, {"key": key, "title": title}) for e, key, title in rows]

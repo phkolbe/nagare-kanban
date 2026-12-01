@@ -20,6 +20,7 @@ from ..db import utcnow
 from ..deps import CurrentUser, get_session, require_standalone
 from ..errors import NotFound
 from ..models import Notification, as_dict
+from ..paging import Page
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -60,14 +61,19 @@ def create_notification(
 @router.get("", summary="The person's notices, newest first, and how many are unread")
 async def list_notifications(
     limit: int = Query(30, ge=1, le=100),
+    offset: int = Query(0, ge=0, description="Notices to skip (NGK-124)."),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_standalone),
 ) -> dict[str, Any]:
+    total = await s.scalar(
+        select(func.count()).select_from(Notification).where(Notification.user_id == user["id"])
+    )
     rows = (
         await s.scalars(
             select(Notification)
             .where(Notification.user_id == user["id"])
             .order_by(Notification.created_at.desc(), Notification.id.desc())
+            .offset(offset)
             .limit(limit)
         )
     ).all()
@@ -76,7 +82,8 @@ async def list_notifications(
         .select_from(Notification)
         .where(Notification.user_id == user["id"], Notification.read_at.is_(None))
     )
-    return {"items": [_out(r) for r in rows], "unread": int(unread or 0)}
+    items = [_out(r) for r in rows]
+    return Page(limit, offset).envelope(items, int(total or 0), unread=int(unread or 0))
 
 
 @router.post("/read-all", summary="Mark every notice of the person as read")

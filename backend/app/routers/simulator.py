@@ -55,6 +55,7 @@ from ..deps import (
 from ..errors import BadRequest, NotFound
 from ..flow import forecast
 from ..models import Board, Card, CardEvent, CardMovement, SimulationRun, User, as_dict, json_dumps
+from ..paging import Page, page_params
 from ..schemas import (
     BoardCloneRequest,
     BoardOut,
@@ -659,6 +660,7 @@ async def create_run(
 async def list_runs(
     board_id: str | None = Query(None),
     kind: str | None = Query(None),
+    page: Page = Depends(page_params(500)),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("simulator_boards")),
 ) -> dict[str, Any]:
@@ -667,11 +669,16 @@ async def list_runs(
         conditions.append(SimulationRun.board_id == board_id)
     if kind:
         conditions.append(SimulationRun.kind == kind)
+    total = await s.scalar(select(func.count()).select_from(SimulationRun).where(*conditions))
     rows = await s.execute(
-        _run_select().where(*conditions).order_by(SimulationRun.created_at.desc())
+        page.apply(
+            _run_select()
+            .where(*conditions)
+            .order_by(SimulationRun.created_at.desc(), SimulationRun.id.desc())
+        )
     )
     items = [_run_row_out(row) for row in rows]
-    return {"items": items, "total": len(items)}
+    return page.envelope(items, int(total or 0))
 
 
 @router.get(

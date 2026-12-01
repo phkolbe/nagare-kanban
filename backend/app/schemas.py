@@ -223,17 +223,23 @@ BlockerCategory = Literal[
 
 
 class ListResponse[T](BaseModel):
-    """Every list endpoint returns ``{"items": [...], "total": n}`` (SPEC §5)."""
+    """Every list endpoint returns ``{"items": [...], "total": n, "has_more": b}`` (SPEC §5).
+
+    ``total`` is the size of the whole filtered list; ``has_more`` says whether a page
+    after this one exists (NGK-124, see ``app/paging.py``).
+    """
 
     model_config = ConfigDict(extra="ignore")
 
     items: list[T] = Field(default_factory=list)
     total: int = 0
+    has_more: bool = False
 
     @classmethod
-    def of(cls, items: list[T], total: int | None = None) -> ListResponse[T]:
+    def of(cls, items: list[T], total: int | None = None, offset: int = 0) -> ListResponse[T]:
         """Build a response, defaulting ``total`` to ``len(items)``."""
-        return cls(items=items, total=len(items) if total is None else total)
+        whole = len(items) if total is None else total
+        return cls(items=items, total=whole, has_more=offset + len(items) < whole)
 
 
 class ApiErrorDetail(Schema):

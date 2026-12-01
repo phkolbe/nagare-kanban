@@ -46,6 +46,7 @@ from ..deps import (
 )
 from ..errors import ApiError, BadRequest, Forbidden, NotFound
 from ..models import Project, ReportIssue, ReportLink, ReportSchedule, User, as_dict
+from ..paging import Page, page_params, page_slice
 from ..reports.agenda import next_run
 from ..reports.catalogo import (
     TEMPLATES,
@@ -385,10 +386,8 @@ async def list_issued(
         ).all():
             active[str(issue_id)] = int(count)
     people = await _people(s, {r.issued_by for r in rows})
-    return {
-        "items": [_issue_out(r, people, active_links=active.get(r.id, 0)) for r in rows],
-        "total": int(total or 0),
-    }
+    items = [_issue_out(r, people, active_links=active.get(r.id, 0)) for r in rows]
+    return Page(limit, offset).envelope(items, int(total or 0))
 
 
 @router.get("/issued/{id}", summary="One issued report, with its frozen Document")
@@ -572,15 +571,19 @@ async def _first_run(
 
 @router.get("/schedules", summary="The report schedules: the person's own (all, for admins)")
 async def list_schedules(
+    page: Page = Depends(page_params(200)),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("read_reports")),
 ) -> dict[str, Any]:
     query = select(ReportSchedule).where(*in_product(ReportSchedule))
     if not user.is_admin:
         query = query.where(ReportSchedule.owner_id == user["id"])
-    rows = (await s.scalars(query.order_by(ReportSchedule.created_at.desc()))).all()
-    people = await _people(s, {r.owner_id for r in rows})
-    return {"items": [_schedule_out(r, people) for r in rows]}
+    rows = (
+        await s.scalars(query.order_by(ReportSchedule.created_at.desc(), ReportSchedule.id.desc()))
+    ).all()
+    shown, total = page_slice(rows, page)
+    people = await _people(s, {r.owner_id for r in shown})
+    return page.envelope([_schedule_out(r, people) for r in shown], total)
 
 
 @router.post("/schedules", status_code=201, summary="Schedule a report (issued by itself)")

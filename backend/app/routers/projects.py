@@ -42,6 +42,7 @@ from ..models import (
     User,
     as_dict,
 )
+from ..paging import Page, page_params, page_slice
 from ..schemas import (
     CardOut,
     DemandCreate,
@@ -218,6 +219,7 @@ async def list_projects(
     status_filter: str | None = Query(None, alias="status"),
     q: str | None = Query(None, description="Match the project name or key"),
     archived: bool = Query(False),
+    page: Page = Depends(page_params()),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("read_boards_metrics")),
 ) -> dict[str, Any]:
@@ -233,7 +235,7 @@ async def list_projects(
         select(Project, User.name.label("owner_name"))
         .outerjoin(User, User.id == Project.owner_id)
         .where(*conditions)
-        .order_by(Project.key)
+        .order_by(Project.key, Project.id)
     )
     counts = await _project_counts(s)
     items = []
@@ -242,7 +244,7 @@ async def list_projects(
         merged["owner_name"] = row._mapping["owner_name"]
         merged.update(counts.get(merged["id"], _ZERO_COUNTS))
         items.append(merged)
-    return {"items": items, "total": len(items)}
+    return page.envelope(*page_slice(items, page))
 
 
 @router.post(

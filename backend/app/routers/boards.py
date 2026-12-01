@@ -69,6 +69,7 @@ from ..models import (
     WipLimitChange,
     as_dict,
 )
+from ..paging import Page, page_params, page_slice
 from ..schemas import (
     BoardCloneRequest,
     BoardCreate,
@@ -1427,6 +1428,7 @@ async def list_boards(
     kind: str | None = Query(None, pattern="^(operational|simulator)$"),
     q: str | None = Query(None, description="Match the board name or slug"),
     archived: bool = Query(False),
+    page: Page = Depends(page_params()),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("read_boards_metrics")),
 ) -> dict[str, Any]:
@@ -1446,10 +1448,10 @@ async def list_boards(
     rows = await s.execute(
         select(Board, card_count.label("card_count"))
         .where(*conditions)
-        .order_by(Board.kind, Board.created_at.desc())
+        .order_by(Board.kind, Board.created_at.desc(), Board.id.desc())
     )
     items = [{**(as_dict(row[0]) or {}), "card_count": int(row[1] or 0)} for row in rows]
-    return {"items": items, "total": len(items)}
+    return page.envelope(*page_slice(items, page))
 
 
 @router.post(

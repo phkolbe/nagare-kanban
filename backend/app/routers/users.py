@@ -225,12 +225,12 @@ async def list_users(
     users = await s.scalars(
         select(User)
         .where(*conditions)
-        .order_by(privilege, func.lower(User.name))
+        .order_by(privilege, func.lower(User.name), User.id)
         .limit(limit)
         .offset(offset)
     )
-    return ListResponse[UserOut](
-        items=[UserOut(**_public(as_dict(user) or {})) for user in users], total=total
+    return ListResponse[UserOut].of(
+        [UserOut(**_public(as_dict(user) or {})) for user in users], total, offset
     )
 
 

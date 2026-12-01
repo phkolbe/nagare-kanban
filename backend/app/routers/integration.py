@@ -58,6 +58,7 @@ from ..models import (
     User,
     as_dict,
 )
+from ..paging import Page, page_params, page_slice
 from ..schemas import DayText, InstantText
 
 router = APIRouter(prefix="/integration", tags=["integration"])
@@ -456,13 +457,16 @@ async def time_for_billing(
     frm: date = Query(..., alias="from"),
     to: date = Query(...),
     project_id: list[str] = Query(default_factory=list),
+    page: Page = Depends(page_params(5000)),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(system_only),
 ) -> dict[str, Any]:
+    """Without ``limit`` every entry of the period comes back, as SR Adv expects;
+    ``total_minutes`` is always the period's whole sum (NGK-124)."""
     from .horas import minutes_by_project
 
     items = await minutes_by_project(s, project_id, frm, to)
-    return {"items": items, "total_minutes": sum(i["minutes"] for i in items)}
+    return page.envelope(*page_slice(items, page), total_minutes=sum(i["minutes"] for i in items))
 
 
 @router.get(

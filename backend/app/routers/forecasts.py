@@ -33,6 +33,7 @@ from ..deps import (
 )
 from ..errors import NotFound
 from ..models import ForecastRecord, Project, User, as_dict
+from ..paging import Page
 from ..tenancy import in_product, product_for_new_rows
 from .metrics import board_forecast
 
@@ -135,6 +136,7 @@ async def list_forecasts(
     board_id: str | None = Query(None),
     project_id: str | None = Query(None),
     limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0, description="Records to skip (NGK-124)."),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("read_reports")),
 ) -> dict[str, Any]:
@@ -150,6 +152,7 @@ async def list_forecasts(
             select(ForecastRecord)
             .where(*conditions)
             .order_by(ForecastRecord.created_at.desc(), ForecastRecord.id.desc())
+            .offset(offset)
             .limit(limit)
         )
     ).all()
@@ -159,4 +162,4 @@ async def list_forecasts(
         if wanted
         else {}
     )
-    return {"items": [_out(r, people) for r in rows], "total": int(total or 0)}
+    return Page(limit, offset).envelope([_out(r, people) for r in rows], int(total or 0))

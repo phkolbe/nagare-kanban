@@ -1018,6 +1018,15 @@ def test_projeto_do_sr_gj_ligado_com_horas_e_metricas(client, pampufa, database_
         ).json()
         assert cobranca["total_minutes"] == 120
         assert cobranca["items"][0]["card_title"] == "Relatório de produtividade"
+        # NGK-124: sem limit vem tudo; com limit, a página e o total de minutos do período
+        assert len(cobranca["items"]) == 2 and cobranca["has_more"] is False
+        pagina = client.get(
+            f"{API}/integration/time",
+            params={"from": "2026-11-01", "to": "2026-11-30", "project_id": projeto, "limit": 1},
+            headers=headers(servico, product),
+        ).json()
+        assert len(pagina["items"]) == 1
+        assert (pagina["total"], pagina["has_more"], pagina["total_minutes"]) == (2, True, 120)
         # GJ-6: o Financeiro le as horas por projeto ligado, pelo id do SR GJ.
         por_projeto = client.get(
             f"{API}/integration/time/by-external",
