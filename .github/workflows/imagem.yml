@@ -1,4 +1,5 @@
-# Imagem Docker do servico (linux/arm64) no GitHub Container Registry, para os
+# Imagem Docker do servico (linux/arm64 e linux/amd64, um manifesto multiarquitetura)
+# no GitHub Container Registry, para os
 # ambientes de homologacao e producao (cofre Obsidian grupo-sr,
 # plataforma/arquitetura/implantacao-ambientes.md §9 e plano-implantacao.md, A-IMP-2).
 #
@@ -6,8 +7,10 @@
 # imagem vai para hml e depois e promovida para prd (HOS-J). `workflow_dispatch`
 # monta so a :sha-<curto>, para testar em homologacao sem criar versao.
 #
-# Os servidores sao ARM (Oracle A1): o build roda emulado (QEMU). O secret
-# PAMPUFA_SDK_TOKEN (leitura do pampufa-sdk) entra como secret do BuildKit.
+# Os servidores sao ARM (Oracle A1): o build arm64 roda emulado (QEMU). O amd64 (A-IMP-15)
+# roda nativo no runner e permite o plano B numa VPS x86 (hospedagem-e-ambientes.md §3.3) e
+# a mesma imagem na maquina de desenvolvimento; o `docker pull` escolhe a arquitetura
+# sozinho. O secret PAMPUFA_SDK_TOKEN (leitura do pampufa-sdk) entra como secret do BuildKit.
 name: Imagem
 
 on:
@@ -25,7 +28,7 @@ permissions:
 
 jobs:
   imagem:
-    name: Build linux/arm64 e push no GHCR
+    name: Build linux/arm64 e linux/amd64 e push no GHCR
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -62,7 +65,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/arm64
+          platforms: linux/arm64,linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
