@@ -118,6 +118,12 @@ class Settings:
     webhook_interval_s: int = field(default_factory=lambda: _env_int("NAGARE_WEBHOOK_INTERVALO", 5))
     #: Seconds between rounds of the "passed the SLE" check (NGK-126).
     sle_interval_s: int = field(default_factory=lambda: _env_int("NAGARE_SLE_INTERVALO", 600))
+    #: Days a read notice stays in the bell's "Ver lidos" before it is deleted (NGK-130, R44).
+    read_notice_days: int = field(default_factory=lambda: _env_int("NAGARE_AVISOS_LIDOS_DIAS", 30))
+    #: Seconds between rounds of that cleanup (NGK-130).
+    notice_purge_interval_s: int = field(
+        default_factory=lambda: _env_int("NAGARE_AVISOS_LIMPEZA_INTERVALO", 3600)
+    )
     #: Seconds between rounds of the Reports' schedules (NGK-121).
     schedule_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_AGENDA_INTERVALO", 60)

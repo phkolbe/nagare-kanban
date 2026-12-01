@@ -136,6 +136,7 @@ wins over `.env`):
 | `NAGARE_PAMPUFA_CLIENTE_ID` / `NAGARE_PAMPUFA_CLIENTE_SEGREDO` | `nagare` / empty | The Nagare's service credential at the Pampufa |
 | `NAGARE_WEBHOOK_INTERVALO` | `5` | Seconds between webhook delivery rounds |
 | `NAGARE_SLE_INTERVALO` | `600` | Seconds between the bell's "passed the SLE" rounds |
+| `NAGARE_AVISOS_LIDOS_DIAS` / `NAGARE_AVISOS_LIMPEZA_INTERVALO` | `30` / `3600` | The bell's read notices are deleted this many days after being read; seconds between cleanup rounds (NGK-130) |
 | `NAGARE_AGENDA_INTERVALO` | `60` | Seconds between the rounds of the Reports' schedules |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`): a product's card links to its Tarefas module |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for the other card links |

@@ -17,6 +17,11 @@ sino existe; os quadros dos produtos da Pampufa (modulo Tarefas) nao geram aviso
 
 O titulo e o texto saem na lingua de quem recebe (a escolhida, senao o padrao do login local).
 O link e a pagina do cartao no Nagare sozinho (``/card/<chave>``, sob ``/nagare``).
+
+Limpeza dos lidos (NGK-130, R44 e R45 do Paulo, 30/11/2026), para todos os tipos de aviso: o
+lido ha mais de ``NAGARE_AVISOS_LIDOS_DIAS`` dias (30) e apagado por :func:`purge_read`, num
+laco proprio (:func:`purge_loop`, a cada ``NAGARE_AVISOS_LIMPEZA_INTERVALO`` segundos, 1 hora);
+o nao lido nunca e apagado e nao ha limite de avisos por pessoa.
 """
 
 from __future__ import annotations
@@ -24,13 +29,14 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Iterable
+from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from . import texts
-from .db import seconds_between, utcnow
+from .db import iso, parse_iso, seconds_between, utcnow
 from .models import PRODUCT_STANDALONE, Board, Card, CardSleNotice, Notification, User, as_dict
 from .texts import _
 
@@ -43,6 +49,8 @@ __all__ = [
     "check_sle",
     "notify_blocked",
     "notify_mentions",
+    "purge_loop",
+    "purge_read",
     "sle_loop",
 ]
 
@@ -253,4 +261,41 @@ async def sle_loop(sessions: async_sessionmaker[AsyncSession], interval_s: float
             raise
         except Exception:  # pragma: no cover - uma rodada ruim nao pode matar o laco
             log.exception("avisos.sle_round_failed")
+        await asyncio.sleep(interval_s)
+
+
+async def purge_read(
+    sessions: async_sessionmaker[AsyncSession], days: int, now: str | None = None
+) -> int:
+    """Apaga os avisos lidos ha mais de ``days`` dias (R44); devolve quantos.
+
+    So olha o ``read_at``: o nao lido fica para sempre e nao ha limite por pessoa (R45).
+    ``now`` existe para os testes.
+    """
+    moment = parse_iso(now or utcnow())
+    assert moment is not None
+    cutoff = iso(moment - timedelta(days=days))
+    async with sessions() as s:
+        result = await s.execute(
+            delete(Notification).where(
+                Notification.read_at.is_not(None), Notification.read_at < cutoff
+            )
+        )
+        await s.commit()
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+async def purge_loop(
+    sessions: async_sessionmaker[AsyncSession], days: int, interval_s: float
+) -> None:
+    """Tarefa de fundo: apaga os avisos lidos antigos a cada ``interval_s`` segundos."""
+    while True:
+        try:
+            purged = await purge_read(sessions, days)
+            if purged:
+                log.info("avisos.purge_round purged=%s days=%s", purged, days)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # pragma: no cover - uma rodada ruim nao pode matar o laco
+            log.exception("avisos.purge_round_failed")
         await asyncio.sleep(interval_s)

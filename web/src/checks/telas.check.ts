@@ -22,7 +22,7 @@ import { eixoRedondo, passoRedondo } from '../graficos/escalas'
 import { rotaDoLinkAntigo } from '../sozinho/linksAntigos'
 import { tokenVencido, vencimentoDoToken } from '../api/sessaoLocal'
 import { temaEfetivo } from '../sozinho/tema'
-import { relatoriosNaoLidos } from '../sozinho/Sino'
+import { enderecoDoSino, proximaPaginaDoSino, relatoriosNaoLidos } from '../sozinho/Sino'
 import {
   buscaDosParametros,
   formatarValor,
@@ -782,13 +782,42 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     ['bom', 'ruim', 'bom', 'neutro', 'neutro'],
   )
   confere(
-    'contador do item Reports: so avisos de relatorio nao lidos',
-    relatoriosNaoLidos([
-      { kind: 'report_issued', read_at: null },
-      { kind: 'report_issued', read_at: '2026-11-24T10:00:00Z' },
-      { kind: 'card_blocked', read_at: null },
-    ]),
-    1,
+    'contador do item Reports: so avisos de relatorio nao lidos, pela contagem do servidor',
+    [
+      relatoriosNaoLidos({ report_issued: 2, report_scheduled: 3, card_blocked: 4 }),
+      relatoriosNaoLidos({ card_blocked: 1 }),
+      relatoriosNaoLidos(undefined),
+    ],
+    [5, 0, 0],
+  )
+  confere(
+    'sino: nao lidos e lidos de 10 em 10 (NGK-130)',
+    [enderecoDoSino('unread', 0), enderecoDoSino('read', 20)],
+    ['/notifications?state=unread&limit=10&offset=0', '/notifications?state=read&limit=10&offset=20'],
+  )
+  const pagina = (n: number, mais: boolean) => ({
+    items: Array.from({ length: n }, (_, i) => ({
+      id: String(i),
+      product_id: 'nagare',
+      kind: 'card_blocked',
+      title: 'x',
+      body: null,
+      link: null,
+      created_at: '2026-11-30T10:00:00Z',
+      read_at: null,
+    })),
+    total: 0,
+    has_more: mais,
+    unread: 0,
+  })
+  confere(
+    'sino: a proxima pagina comeca depois do que ja veio, mesmo se um aviso saiu da lista',
+    [
+      proximaPaginaDoSino(pagina(10, true), [pagina(10, true)]),
+      proximaPaginaDoSino(pagina(9, true), [pagina(10, true), pagina(9, true)]),
+      proximaPaginaDoSino(pagina(3, false), [pagina(10, true), pagina(3, false)]),
+    ],
+    [10, 19, undefined],
   )
   const itemReports = TRILHO.find((i) => i.caminho === 'relatorios')
   confere('item Reports no trilho, fechado sem plano ou sem papel', [

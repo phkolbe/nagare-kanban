@@ -244,7 +244,12 @@ def test_reports_bell_and_metrics(cliente, board, projects) -> None:
 
     avisos = _chamar(cliente, "list_notifications", limit=5)
     assert "unread" in avisos and isinstance(avisos["notifications"], list)
+    assert "unread_by_kind" in avisos
     assert "marked" in _chamar(cliente, "mark_notifications_read")
+    # NGK-130: o filtro e do servidor, e o total acompanha o filtro.
+    assert _chamar(cliente, "list_notifications", unread_only=True)["total"] == 0
+    lidos = _chamar(cliente, "list_notifications", state="read", limit=100)
+    assert all(n["read_at"] for n in lidos["notifications"])
 
     vazao = _chamar(cliente, "get_flow_metric", board_id=board["id"], metric="throughput")
     assert vazao["kind"] and isinstance(vazao["series"], list)

@@ -1804,6 +1804,34 @@ a.ng-indicador.clicavel:focus-visible {
 .sino-lista li.lido {
   opacity: 0.65;
 }
+/* NGK-130: cada nao lido tem o seu "marcar como lido"; o rodape fica lado a lado */
+.ng-sino-aviso {
+  flex: 1;
+  min-width: 0;
+}
+.ng-sino-ler {
+  align-self: flex-start;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 4px;
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+}
+.ng-sino-ler:hover,
+.ng-sino-ler:focus-visible {
+  color: var(--green);
+  border-color: var(--line);
+}
+.ng-sino-mais {
+  padding: 0 14px 8px;
+}
+.ng-sino-pe {
+  flex-direction: row;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
 
 @media print {
   .ng-relatorio-controles,

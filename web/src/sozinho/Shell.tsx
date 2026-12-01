@@ -61,7 +61,8 @@ export function ShellSozinho() {
   })
   useAtalhos({ abrirAjuda: () => setAjuda(true) })
   const avisos = useAvisosDoSino()
-  const relatoriosNovos = relatoriosNaoLidos(avisos.data?.items ?? [])
+  // NGK-130: a contagem por tipo vem do servidor, entao vale alem da primeira pagina do sino.
+  const relatoriosNovos = relatoriosNaoLidos(avisos.data?.pages[0]?.unread_by_kind)
 
   const flags = eu?.flags ?? {}
   const capacidades = eu?.capabilities ?? {}

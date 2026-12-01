@@ -91,7 +91,12 @@ def app(database_url: str):
     """The FastAPI application wired to the seeded test database."""
     from backend.app.main import create_app
 
-    return create_app(database_url=database_url, sle_checks_enabled=False, schedules_enabled=False)
+    return create_app(
+        database_url=database_url,
+        sle_checks_enabled=False,
+        schedules_enabled=False,
+        notice_purge_enabled=False,
+    )
 
 
 @pytest.fixture(scope="session")

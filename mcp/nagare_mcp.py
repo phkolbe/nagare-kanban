@@ -1879,15 +1879,17 @@ def tool_update_report_schedule(client: NagareClient, args: dict[str, Any]) -> d
 
 
 def tool_list_notifications(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
-    params = {"limit": args.get("limit") or 20, "offset": args.get("offset")}
+    # NGK-130: the server filters (``state``), so ``total`` and the pages match the filter.
+    state = args.get("state") or ("unread" if args.get("unread_only") else None)
+    params = {"limit": args.get("limit") or 20, "offset": args.get("offset"), "state": state}
     payload = client.get("/notifications", params)
     notices = _page(
         payload,
         "notifications",
         lambda n: _pick(n, "id", "kind", "title", "body", "link", "created_at", "read_at"),
     )
-    if args.get("unread_only"):
-        notices["notifications"] = [n for n in notices["notifications"] if not n.get("read_at")]
+    if isinstance(payload, dict) and "unread_by_kind" in payload:
+        notices["unread_by_kind"] = payload["unread_by_kind"]
     return notices
 
 
@@ -2309,10 +2311,13 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
     ),
     (
         "list_notifications",
-        "Your notices in the bell, newest first, and how many are unread (standalone login).",
+        "Your notices in the bell, newest first, and how many are unread (standalone login). "
+        "state=unread is what the bell shows; state=read the read ones, the most recently "
+        "read first (kept 30 days after being read).",
         {
             "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
             "offset": {"type": "integer", "minimum": 0},
+            "state": {"type": "string", "enum": ["unread", "read"]},
             "unread_only": {"type": "boolean", "default": False},
         },
         [],

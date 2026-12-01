@@ -29,7 +29,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy import func, select
 
 from . import __version__, observability
-from .avisos import sle_loop
+from .avisos import purge_loop, sle_loop
 from .config import settings
 from .db import Database, migrate
 from .errors import ApiError, install_error_handlers
@@ -79,6 +79,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     sle_checker: asyncio.Task[None] | None = None
     if app.state.sle_checks_enabled:
         sle_checker = asyncio.create_task(sle_loop(database.sessions, settings.sle_interval_s))
+    # NGK-130: a read notice leaves the database 30 days after being read (R44).
+    purger: asyncio.Task[None] | None = None
+    if app.state.notice_purge_enabled:
+        purger = asyncio.create_task(
+            purge_loop(
+                database.sessions, settings.read_notice_days, settings.notice_purge_interval_s
+            )
+        )
     # NGK-121: the Reports' schedules (issued by themselves, told in the bell).
     scheduler: asyncio.Task[None] | None = None
     if app.state.schedules_enabled:
@@ -88,7 +96,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        for task in (sender, sle_checker, scheduler):
+        for task in (sender, sle_checker, purger, scheduler):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -144,6 +152,7 @@ def create_app(
     webhooks_enabled: bool = True,
     sle_checks_enabled: bool = True,
     schedules_enabled: bool = True,
+    notice_purge_enabled: bool = True,
 ) -> FastAPI:
     """Build the application. ``database_url`` lets tests point at their own database."""
     app = FastAPI(
@@ -172,6 +181,8 @@ def create_app(
     app.state.sle_checks_enabled = sle_checks_enabled
     #: ... and the schedules' round (``reports.agenda.run_due``).
     app.state.schedules_enabled = schedules_enabled
+    #: ... and the cleanup of the read notices (``avisos.purge_read``, NGK-130).
+    app.state.notice_purge_enabled = notice_purge_enabled
 
     app.add_middleware(
         CORSMiddleware,

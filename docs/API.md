@@ -937,7 +937,7 @@ login, the screens' own reads (board view, version) and binary exports:
 | | `list_card_types`, `create_card_type`, `update_card_type`, `reorder_card_types` | `/card-types` (`update_card_type` with `delete: true` removes an unused type) |
 | Reports, bell, metrics | `create_report_link`, `revoke_report_link` | `POST`/`DELETE /reports/issued/{id}/links` (REP-02 and REP-03 only) |
 | | `update_report_schedule` | `PATCH /reports/schedules/{id}` (cadence, day, hour, active); `delete: true` → `DELETE` |
-| | `list_notifications`, `mark_notifications_read` | `GET /notifications`, `POST /notifications/read-all` or `/{id}/read` |
+| | `list_notifications`, `mark_notifications_read` | `GET /notifications` (`state`: `unread`/`read`; `unread_only` is `state=unread`, filtered by the server since NGK-130), `POST /notifications/read-all` or `/{id}/read` |
 | | `get_flow_metric` | `GET /boards/{id}/metrics/{throughput,aging,blockers,demand,flow-efficiency,littles-law,distribution,scatter,cfd}`; series trimmed to the last `max_points` (default 30) |
 | Administration | `list_users`, `get_roles`, `create_user`, `update_user` | `/users` (standalone; `is_active: false` deactivates) |
 | | `update_board`, `update_column`, `add_column`, `update_group` | `PATCH /boards/{id}`, `PATCH /columns/{id}`, `POST /boards/{id}/columns`, `PATCH /groups/{id}` |
@@ -1120,6 +1120,8 @@ its history and metrics stay. Each link and unlink is kept in `history`
 | `NAGARE_PAMPUFA_CLIENTE_ID` / `NAGARE_PAMPUFA_CLIENTE_SEGREDO` | `nagare` / empty | The Nagare's service credential at the Pampufa (webhook, people) |
 | `NAGARE_WEBHOOK_INTERVALO` | `5` | Seconds between webhook rounds |
 | `NAGARE_SLE_INTERVALO` | `600` | Seconds between the "passed the SLE" rounds of the bell (§16) |
+| `NAGARE_AVISOS_LIDOS_DIAS` | `30` | Days a read notice is kept before the cleanup deletes it (§16, NGK-130) |
+| `NAGARE_AVISOS_LIMPEZA_INTERVALO` | `3600` | Seconds between the rounds of that cleanup |
 | `NAGARE_AGENDA_INTERVALO` | `60` | Seconds between the rounds of the Reports' schedules (§15.3) |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`), for `card_url` |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for `card_url` |
@@ -1313,9 +1315,18 @@ local identity reads and marks **its own** notices; no flag.
 
 | Method & path | Query | Answer |
 |---|---|---|
-| `GET /notifications` | `limit` (1–100, default 30), `offset` | `{items: [{id, product_id, kind, title, body, link, created_at, read_at}], total, has_more, unread}` — newest first; `unread` counts every unread notice, not only the page |
+| `GET /notifications` | `limit` (1–100, default 30), `offset`, `state` (`unread` \| `read`, NGK-130) | `{items: [{id, product_id, kind, title, body, link, created_at, read_at}], total, has_more, unread, unread_by_kind}` — newest first; `state=unread` only the unread ones (what the bell shows), `state=read` only the read ones, the most recently read first ("Ver lidos"); without `state`, all of them as before. `total` follows the filter; `unread` and `unread_by_kind` (`{kind: n}`) count every unread notice, whatever the page or the filter; another `state` → `422` |
 | `POST /notifications/{id}/read` | — | The notice, with `read_at` set (idempotent); another person's or unknown id → `404 notification_not_found` |
 | `POST /notifications/read-all` | — | `{ok: true, marked}` |
+
+**Read notices (NGK-130, decisions R43–R45 of the Reports plan, 30/11/2026).** The bell
+lists only the unread notices: reading one (its link or its "mark as read") or marking all
+takes them out of the list; the read ones stay reachable through "Ver lidos" (only to look
+at: there is no way back to unread). A background round (every
+`NAGARE_AVISOS_LIMPEZA_INTERVALO` seconds, default 3600) **deletes the notices read more than
+`NAGARE_AVISOS_LIDOS_DIAS` days ago** (default 30), of every kind
+(`avisos.purge_read`). An unread notice is never deleted, and there is no limit on the
+number of notices per person.
 
 Notices are written in the caller's transaction. Since NGK-126 (29/11/2026, decisions
 R26–R31 of the Reports plan, module `backend/app/avisos.py`) three kinds exist, **only for

@@ -6,11 +6,17 @@ wave 3; until then the list is simply empty. Each new kind enters on request.
 
 Only the standalone Nagare has this bell: inside the Pampufa the platform's own bell does
 the job (:func:`~backend.app.deps.require_standalone`).
+
+NGK-130 (R43-R45, Paulo, 30/11/2026): the bell shows only the unread notices
+(``?state=unread``) and its "Ver lidos" the read ones (``?state=read``, the most recently
+read first). Without ``state`` the list is the same as before, read and unread together.
+A read notice is deleted 30 days after it was read (:func:`~backend.app.avisos.purge_read`);
+an unread one is never deleted, and there is no limit per person.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select, update
@@ -62,28 +68,49 @@ def create_notification(
 async def list_notifications(
     limit: int = Query(30, ge=1, le=100),
     offset: int = Query(0, ge=0, description="Notices to skip (NGK-124)."),
+    state: Literal["unread", "read"] | None = Query(
+        None,
+        description=(
+            "unread: only the unread notices (the bell). read: only the read ones, the most "
+            "recently read first (the bell's 'Ver lidos'). Without it, all (NGK-130)."
+        ),
+    ),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_standalone),
 ) -> dict[str, Any]:
-    total = await s.scalar(
-        select(func.count()).select_from(Notification).where(Notification.user_id == user["id"])
-    )
+    mine = Notification.user_id == user["id"]
+    where = [mine]
+    order = [Notification.created_at.desc(), Notification.id.desc()]
+    if state == "unread":
+        where.append(Notification.read_at.is_(None))
+    elif state == "read":
+        where.append(Notification.read_at.is_not(None))
+        order.insert(0, Notification.read_at.desc())
+    total = await s.scalar(select(func.count()).select_from(Notification).where(*where))
     rows = (
         await s.scalars(
-            select(Notification)
-            .where(Notification.user_id == user["id"])
-            .order_by(Notification.created_at.desc(), Notification.id.desc())
-            .offset(offset)
-            .limit(limit)
+            select(Notification).where(*where).order_by(*order).offset(offset).limit(limit)
         )
     ).all()
-    unread = await s.scalar(
-        select(func.count())
-        .select_from(Notification)
-        .where(Notification.user_id == user["id"], Notification.read_at.is_(None))
-    )
+    # Unread per kind, whatever page or state was asked: the Reports item of the menu counts
+    # its own kind (report_*) without reading every notice (NGK-130).
+    by_kind = {
+        str(kind): int(n)
+        for kind, n in (
+            await s.execute(
+                select(Notification.kind, func.count())
+                .where(mine, Notification.read_at.is_(None))
+                .group_by(Notification.kind)
+            )
+        ).all()
+    }
     items = [_out(r) for r in rows]
-    return Page(limit, offset).envelope(items, int(total or 0), unread=int(unread or 0))
+    return Page(limit, offset).envelope(
+        items,
+        int(total or 0),
+        unread=sum(by_kind.values()),
+        unread_by_kind=dict(sorted(by_kind.items())),
+    )
 
 
 @router.post("/read-all", summary="Mark every notice of the person as read")
