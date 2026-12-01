@@ -3,6 +3,10 @@
  * dispersao, vazao, idade do WIP, eficiencia de fluxo, distribuicao, bloqueios, mix de classes,
  * Lei de Little, a previsao Monte Carlo (18/10/2026) e o KMM. Cada painel diz como ler e o que
  * e saudavel. Os textos que vem da API ja chegam na lingua da pessoa.
+ *
+ * NGK-123 (RM-05, 30/11/2026): o que a API ja calculava e nenhuma tela mostrava — periodo livre,
+ * vazao por dia/semana/mes, linha do SLE na dispersao, mais indicadores do resumo, demanda por
+ * projeto, mix por tipo de demanda e tipo de cartao e os prazos da data fixa.
  */
 
 import { useState, type ReactNode } from 'react'
@@ -39,6 +43,7 @@ import {
   useMetrica,
   type FiltrosMetricas,
   type Kmm,
+  type Periodo,
   type Painel,
   type Resumo,
   type Series,
@@ -74,8 +79,53 @@ const INDICADORES: { chave: string; rotulo: Chave; avancado: boolean; principal?
   { chave: 'failure_demand', rotulo: 'metricas.falha', avancado: false },
 ]
 
+/** NGK-123: o resto do resumo (o rotulo e a dica vem da API, na lingua da pessoa). */
+const MAIS_INDICADORES = [
+  'discovery_lead_time',
+  'touch_time',
+  'wait_time',
+  'delivered',
+  'arrival_rate',
+  'net_flow',
+  'avg_wip',
+  'average_age',
+  'oldest_age',
+  'blocked_time',
+  'blocked_cards',
+  'throughput_variability',
+  'littles_law_coherence',
+] as const
+
+type Agrupamento = 'day' | 'week' | 'month'
+const AGRUPAMENTOS: Agrupamento[] = ['day', 'week', 'month']
+
+const COR_TIPO_DEMANDA: Record<string, string> = { value: 'var(--green)', failure: 'var(--red)', maintenance: 'var(--amber)' }
+
+interface Mix {
+  key: string
+  label: string
+  count: number
+  pct: number | null
+}
+
+interface DemandaMeta {
+  delivered_total?: number
+  service_class_mix?: { key: string; count: number }[]
+  demand_type_mix?: Mix[]
+  value_area_mix?: Mix[]
+  per_project?: { project_id: string | null; name: string; key: string | null; created: number; delivered: number; wip: number }[]
+  due_date_performance?: {
+    total: number
+    on_time: number
+    late: number
+    pct: number | null
+    mean_lateness_days: number | null
+    worst_lateness_days: number | null
+  }
+}
+
 function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
-  const { t, eu, numero, data } = useT()
+  const { t, eu, numero, data, idioma } = useT()
   const { rota } = useNagare()
   const navegar = useNavigate()
   const quadros = useQuadros()
@@ -95,11 +145,12 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
     segmento: segmentos[0] ?? 'unified',
   })
   const [cfdEntregues, setCfdEntregues] = useState(true)
+  const [agrupamento, setAgrupamento] = useState<Agrupamento>('week')
   const criacao = quadro.data?.created_at ?? null
   const ligado = (p: Painel) => flags[flagDoPainel(p)] !== false && quadro.isSuccess
   const m = <T,>(p: Painel) => useMetrica<T>(quadroId, p, filtros, hoje, criacao, ligado(p))
   const resumo = m<Resumo>('summary')
-  const vazao = m<Series>('throughput')
+  const vazao = useMetrica<Series>(quadroId, 'throughput', filtros, hoje, criacao, ligado('throughput'), { period: agrupamento })
   const distribuicao = m<Series>('distribution')
   const cfd = m<Series>('cfd')
   const dispersao = m<Series>('scatter')
@@ -140,11 +191,21 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
       <div className="ng-barra ng-barra-metricas">
         <div className="abas" role="tablist" aria-label={t('metricas.periodo')}>
           {PERIODOS.map((p) => (
-            <button key={p.chave} type="button" role="tab" aria-selected={filtros.periodo === p.chave} onClick={() => setFiltros({ ...filtros, periodo: p.chave })}>
+            <button key={p.chave} type="button" role="tab" aria-selected={filtros.periodo === p.chave} onClick={() => setFiltros({ ...filtros, periodo: p.chave as Periodo })}>
               {t(`metricas.periodo.${p.chave}`)}
             </button>
           ))}
         </div>
+        {filtros.periodo === 'custom' && (
+          <span className="ng-periodo-livre">
+            <label className="mini">
+              {t('metricas.de')} <input type="date" value={filtros.de ?? ''} max={hoje} onChange={(e) => setFiltros({ ...filtros, de: e.target.value })} />
+            </label>
+            <label className="mini">
+              {t('metricas.ate')} <input type="date" value={filtros.ate ?? ''} max={hoje} onChange={(e) => setFiltros({ ...filtros, ate: e.target.value })} />
+            </label>
+          </span>
+        )}
         {flags.multi_project !== false && (
           <select aria-label={t('filtros.projeto')} value={filtros.projeto} onChange={(e) => setFiltros({ ...filtros, projeto: e.target.value })}>
             <option value="">{t('metricas.todos_projetos')}</option>
@@ -218,6 +279,18 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
           })
         )}
       </section>
+      {resumo.data && (
+        <details className="ng-mais-indicadores">
+          <summary>{t('metricas.mais_indicadores')}</summary>
+          <p className="mini">{t('metricas.mais_indicadores_nota')}</p>
+          <div className="ng-indicadores">
+            {MAIS_INDICADORES.filter((chave) => resumo.data.metrics[chave]).map((chave) => {
+              const valor = resumo.data.metrics[chave]!
+              return <Indicador key={chave} rotulo={valor.label ?? chave} valor={valor} fechado={false} />
+            })}
+          </div>
+        </details>
+      )}
 
       <div className="ng-paineis">
         <PainelDe painel="cfd" consulta={cfd} largo>
@@ -297,6 +370,12 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
 
         <PainelDe painel="scatter" consulta={dispersao}>
           {(d) => {
+            // NGK-123: a linha do SLE do quadro (a serie "sle" da API) junto dos percentis.
+            const sle = Number(d.series.find((s) => s.key === 'sle')?.points[0]?.y)
+            const referencias: Percentil[] = [
+              ...percentis(d),
+              ...(Number.isFinite(sle) && sle > 0 ? [{ rotulo: `${t('metricas.sle_linha')} ${numero(sle, 0)}`, valor: sle, tom: 'destaque' }] : []),
+            ]
             const pontos = (d.series.find((s) => s.mark === 'dot')?.points ?? []).map((p) => ({
               x: ms(String(p.x)),
               y: Number(p.y),
@@ -309,7 +388,7 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                 nota={t('metricas.dispersao_nota')}
                 pontos={pontos}
                 grupos={classes}
-                percentis={percentis(d)}
+                percentis={referencias}
                 formatarX={(v) => data(new Date(v).toISOString())}
                 formatarY={dias}
                 rotuloY={d.y_label ?? undefined}
@@ -323,11 +402,22 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
           {(d) => {
             const barras = d.series.find((s) => s.mark === 'bar') ?? d.series[0]
             const media = d.series.find((s) => s !== barras)
-            const itens = (barras?.points ?? []).map((p) => ({ rotulo: data(String(p.x)).slice(0, 5), valor: Number(p.y) || 0 }))
+            const mes = new Intl.DateTimeFormat(idioma, { month: 'short', year: '2-digit', timeZone: 'UTC' })
+            const rotuloX = (x: string) => (agrupamento === 'month' ? mes.format(new Date(`${x.slice(0, 10)}T00:00:00Z`)) : data(x).slice(0, 5))
+            const itens = (barras?.points ?? []).map((p) => ({ rotulo: rotuloX(String(p.x)), valor: Number(p.y) || 0 }))
             return (
               <Barras
                 titulo={t('metricas.vazao_titulo')}
                 nota={t('metricas.vazao_nota')}
+                acoes={
+                  <div className="abas" role="tablist" aria-label={t('metricas.vazao_por')}>
+                    {AGRUPAMENTOS.map((a) => (
+                      <button key={a} type="button" role="tab" aria-selected={agrupamento === a} onClick={() => setAgrupamento(a)}>
+                        {t(`metricas.vazao.${a}`)}
+                      </button>
+                    ))}
+                  </div>
+                }
                 itens={itens}
                 legendaBarras={barras?.label ?? undefined}
                 linha={media ? { rotulo: media.label ?? '', valores: media.points.map((p) => (p.y == null ? null : Number(p.y))) } : undefined}
@@ -470,10 +560,15 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
           }}
         </PainelDe>
 
-        <PainelDe painel="demand" consulta={demanda}>
+        <PainelDe painel="demand" consulta={demanda} largo>
           {(d) => {
-            const meta = d.meta as { delivered_total?: number; service_class_mix?: { key: string; count: number }[] }
+            const meta = d.meta as DemandaMeta
+            const prazos = meta.due_date_performance
+            const total = numero(meta.delivered_total ?? 0, 0)
+            const mix = (linhas: Mix[] | undefined, cor: (m: Mix, i: number) => string) =>
+              (linhas ?? []).map((f, i) => ({ chave: f.key, rotulo: f.label, valor: f.count, cor: cor(f, i) }))
             return (
+              <div className="ng-tres">
               <Rosca
                 titulo={t('metricas.mix')}
                 nota={t('metricas.mix_nota')}
@@ -487,9 +582,94 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                   forma: FORMA_CLASSE[f.key],
                 }))}
               />
+              <Rosca
+                titulo={t('metricas.mix_tipo')}
+                nota={t('metricas.mix_tipo_nota')}
+                valorCentro={total}
+                rotuloCentro={t('metricas.entregues')}
+                fatias={mix(meta.demand_type_mix, (f) => COR_TIPO_DEMANDA[f.key] ?? 'var(--navy)')}
+              />
+              <Rosca
+                titulo={t('metricas.mix_area')}
+                nota={t('metricas.mix_area_nota')}
+                valorCentro={total}
+                rotuloCentro={t('metricas.entregues')}
+                fatias={mix(meta.value_area_mix, (_, i) => corDoCfd(i))}
+              />
+              <section className="ng-prazos" aria-label={t('metricas.prazos_titulo')}>
+                <h3 className="ng-subtitulo">{t('metricas.prazos_titulo')}</h3>
+                <p className="mini">{t('metricas.prazos_nota')}</p>
+                {!prazos || prazos.total === 0 ? (
+                  <p className="mini">{t('metricas.sem_prazos')}</p>
+                ) : (
+                  <dl className="ng-numeros">
+                    <div>
+                      <dt>{t('metricas.com_prazo')}</dt>
+                      <dd>{numero(prazos.total, 0)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('metricas.no_prazo')}</dt>
+                      <dd>
+                        {numero(prazos.on_time, 0)}
+                        {prazos.pct != null && <span className="mini"> ({numero(prazos.pct, 0)}%)</span>}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t('metricas.atrasados')}</dt>
+                      <dd>{numero(prazos.late, 0)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('metricas.atraso_medio')}</dt>
+                      <dd>{prazos.mean_lateness_days == null ? '—' : dias(prazos.mean_lateness_days)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('metricas.pior_atraso')}</dt>
+                      <dd>{prazos.worst_lateness_days == null ? '—' : dias(prazos.worst_lateness_days)}</dd>
+                    </div>
+                  </dl>
+                )}
+              </section>
+              </div>
             )
           }}
         </PainelDe>
+
+        {flags.multi_project !== false && (
+          <PainelDe painel="demand" consulta={demanda} largo>
+            {(d) => {
+              const porProjeto = (d.meta as DemandaMeta).per_project ?? []
+              const rotulo = (p: (typeof porProjeto)[number]) => (p.key ? `${p.key} · ${p.name}` : p.name)
+              return (
+                <BarrasHorizontais
+                  titulo={t('metricas.demanda_projeto')}
+                  nota={t('metricas.demanda_projeto_nota')}
+                  series={[
+                    { chave: 'created', rotulo: t('metricas.entraram'), cor: 'var(--ng-rampa-b)' },
+                    { chave: 'delivered', rotulo: t('metricas.entregues_titulo'), cor: 'var(--green)' },
+                    { chave: 'wip', rotulo: t('metricas.em_andamento'), cor: 'var(--amber)' },
+                  ]}
+                  larguraRotulo={220}
+                  larguraNota={130}
+                  formatarValor={(v) => numero(v, 0)}
+                  linhas={porProjeto.map((p) => ({
+                    rotulo: rotulo(p),
+                    segmentos: [
+                      { chave: 'created', valor: p.created },
+                      { chave: 'delivered', valor: p.delivered },
+                      { chave: 'wip', valor: p.wip },
+                    ],
+                    nota: `${numero(p.created, 0)} → ${numero(p.delivered, 0)} · ${numero(p.wip, 0)}`,
+                  }))}
+                  textoVazio={t('metricas.sem_demanda_projeto')}
+                  tabela={{
+                    colunas: [t('metricas.projeto'), t('metricas.entraram'), t('metricas.entregues_titulo'), t('metricas.em_andamento')],
+                    linhas: porProjeto.map((p) => [rotulo(p), p.created, p.delivered, p.wip]),
+                  }}
+                />
+              )
+            }}
+          </PainelDe>
+        )}
 
         <PainelDe painel="littles-law" consulta={little}>
           {(d) => {

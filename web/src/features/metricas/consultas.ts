@@ -27,7 +27,7 @@ export function flagDoPainel(painel: Painel): string {
   return AVANCADOS.has(painel) ? 'metrics_advanced' : 'metrics_basic'
 }
 
-export type Periodo = '30d' | '90d' | '182d' | '365d' | 'all'
+export type Periodo = '30d' | '90d' | '182d' | '365d' | 'all' | 'custom'
 
 export const PERIODOS: { chave: Periodo; dias: number | null }[] = [
   { chave: '30d', dias: 30 },
@@ -35,17 +35,36 @@ export const PERIODOS: { chave: Periodo; dias: number | null }[] = [
   { chave: '182d', dias: 182 },
   { chave: '365d', dias: 365 },
   { chave: 'all', dias: null },
+  { chave: 'custom', dias: null },
 ]
 
 export interface FiltrosMetricas {
   periodo: Periodo
+  /** Periodo livre (NGK-123): usados so quando `periodo` e `custom`. */
+  de?: string
+  ate?: string
   projeto: string
   classe: ClasseServico | ''
   segmento: SegmentoVisao
 }
 
-/** `from`/`to` do periodo: ate hoje; "tudo" comeca na criacao do quadro. */
-export function janela(periodo: Periodo, hoje: string, criacao: string | null): { from: string; to: string } {
+/**
+ * `from`/`to` do periodo: ate hoje; "tudo" comeca na criacao do quadro. O periodo livre
+ * (NGK-123) usa `de`/`ate`; um lado vazio cai no padrao (90 dias atras, hoje), e as datas
+ * trocadas se desviram.
+ */
+export function janela(
+  periodo: Periodo,
+  hoje: string,
+  criacao: string | null,
+  livre: { de?: string; ate?: string } = {},
+): { from: string; to: string } {
+  if (periodo === 'custom') {
+    const padrao = janela('90d', hoje, criacao)
+    const de = livre.de || padrao.from
+    const ate = livre.ate || hoje
+    return de <= ate ? { from: de, to: ate } : { from: ate, to: de }
+  }
   const dias = PERIODOS.find((p) => p.chave === periodo)?.dias ?? null
   if (dias === null) return { from: (criacao ?? '2000-01-01').slice(0, 10), to: hoje }
   const inicio = new Date(`${hoje}T00:00:00Z`)
@@ -53,15 +72,25 @@ export function janela(periodo: Periodo, hoje: string, criacao: string | null): 
   return { from: inicio.toISOString().slice(0, 10), to: hoje }
 }
 
-export function useMetrica<T>(quadroId: string, painel: Painel, filtros: FiltrosMetricas, hoje: string, criacao: string | null, ligado: boolean) {
+export function useMetrica<T>(
+  quadroId: string,
+  painel: Painel,
+  filtros: FiltrosMetricas,
+  hoje: string,
+  criacao: string | null,
+  ligado: boolean,
+  /** Parametros proprios do painel (ex.: `period` da vazao, NGK-123). */
+  extra: Record<string, string | number | undefined> = {},
+) {
   const { produto } = useNagare()
-  const { from, to } = janela(filtros.periodo, hoje, criacao)
+  const { from, to } = janela(filtros.periodo, hoje, criacao, filtros)
   const busca = consulta({
     from,
     to,
     segment: filtros.segmento,
     project_id: filtros.projeto || undefined,
     service_class: filtros.classe || undefined,
+    ...extra,
   })
   return useQuery({
     queryKey: ['nagare', produto, 'metricas', quadroId, painel, busca],

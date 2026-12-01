@@ -29,6 +29,8 @@ export const TOM: Record<string, string> = {
   sucesso: 'var(--green)',
   alerta: 'var(--amber)',
   perigo: 'var(--red)',
+  /** A linha do SLE na dispersao (NGK-123). */
+  destaque: 'var(--gold)',
 }
 
 /** Cores do CFD (`--ng-cfd-N` no CSS, claro e escuro): 8 matizes numa ordem validada para as

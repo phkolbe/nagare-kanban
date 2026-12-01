@@ -522,6 +522,10 @@ confere('o trilho tem as seis telas (Reports desde 24/11/2026)', TRILHO.map((i) 
 // ----------------------------------------------------------------- N3: metricas
 confere('janela de 90 dias', janela('90d', '2026-10-17', null), { from: '2026-07-19', to: '2026-10-17' })
 confere('janela "tudo" desde a criacao do quadro', janela('all', '2026-10-17', '2026-06-18T10:00:00Z'), { from: '2026-06-18', to: '2026-10-17' })
+// NGK-123: periodo livre de/ate; lado vazio cai no padrao e datas trocadas se desviram
+confere('periodo livre', janela('custom', '2026-11-30', null, { de: '2026-11-01', ate: '2026-11-15' }), { from: '2026-11-01', to: '2026-11-15' })
+confere('periodo livre so com o fim', janela('custom', '2026-11-30', null, { ate: '2026-11-15' }), { from: '2026-09-01', to: '2026-11-15' })
+confere('periodo livre trocado', janela('custom', '2026-11-30', null, { de: '2026-11-20', ate: '2026-11-02' }), { from: '2026-11-02', to: '2026-11-20' })
 const tPt = traducao('pt-BR')
 confere('indicador em dias', formatarIndicador(34.75, 'days', tPt.numero), { valor: '35', unidade: 'd' })
 confere('indicador curto com decimal', formatarIndicador(4.24, 'cards/week', tPt.numero), { valor: '4,2', unidade: '/sem' })

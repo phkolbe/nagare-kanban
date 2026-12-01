@@ -547,6 +547,29 @@ kbd {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
   gap: 16px;
 }
+/* NGK-123: demanda em tres (classe, tipo de demanda, tipo de cartao) e os prazos */
+.ng-tres {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+.ng-mais-indicadores {
+  margin: -4px 0 12px;
+}
+.ng-mais-indicadores > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ng-periodo-livre {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ng-prazos .ng-numeros {
+  margin-top: 8px;
+}
 .ng-bloqueado {
   padding: 18px;
   border: 1px dashed var(--line);
