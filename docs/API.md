@@ -907,7 +907,7 @@ no `X-Produto`, so it works in the standalone product (`nagare`).
 |---|---|---|
 | `list_boards` | `GET /boards` | `kind`, `include_archived` |
 | `get_board` | `GET /boards/{id}` + `GET /boards/{id}/wip` | Structure and live WIP in one object |
-| `list_cards` | `GET /cards` | Full filter set, `limit` ≤ 500 |
+| `list_cards` | `GET /cards` | Full filter set; one page of `limit` (≤ 500, default 50) from `offset`, asked to the server; `truncated` and `next_offset` when more remain (NGK-124) |
 | `get_card` | `GET /cards/{id}` (+ `/history` with `include_history`) | |
 | `create_card` | `POST /cards` | |
 | `move_card` | `POST /cards/{id}/move` | Surfaces `wip_override` / `committed` / `delivered` / `warnings` |
@@ -919,7 +919,30 @@ no `X-Produto`, so it works in the standalone product (`nagare`).
 | `run_forecast` | `POST /simulator/runs` | Works: `kind = monte_carlo_when` with `items` (sent as `backlog_size`), or `monte_carlo_how_many` with `days`, `weeks` (× 7) or `target_date` (days from `start_date`, default today), all sent as `days`. Needs a role with `simulator_boards` (master, administrator, simulator) and the `simulator` + `monte_carlo` flags. See §17 for the `weeks` / `target_date` horizons |
 | `list_report_templates`, `get_report` | `GET /reports/templates`, `GET /reports/{template}` | The catalogue and one report live, trimmed for a conversation (figures, the first 15 rows of each table, notes). NGK-121, decision R34 |
 | `issue_report`, `list_issued_reports`, `get_issued_report` | `POST /reports/issued`, `GET /reports/issued[/{id}]` | Freeze a report (`issue_reports`) and read the issued ones; `issue_report` answers with the screen link |
-| `list_report_schedules`, `schedule_report`, `set_report_schedule_active` | `/reports/schedules` (§15.3) | Schedules: list, create and pause or resume (no delete through the MCP) |
+| `list_report_schedules`, `schedule_report`, `set_report_schedule_active` | `/reports/schedules` (§15.3) | Schedules: list, create and pause or resume |
+
+Added by NGK-125 (RM-07, 30/11/2026), 36 tools — the MCP now covers the whole API except
+login, the screens' own reads (board view, version) and binary exports:
+
+| Group | Tool | Calls |
+|---|---|---|
+| Card day to day | `update_card` | `PATCH /cards/{id}` (only the fields passed) |
+| | `archive_card` | `DELETE /cards/{id}`; `restore: true` → `PATCH {archived: false}` |
+| | `list_comments`, `add_comment` | `GET`/`POST /cards/{id}/comments` (`mentions` notifies) |
+| | `block_card`, `unblock_card` | `POST /cards/{id}/block`, `/unblock` |
+| | `add_task`, `update_task` | `POST /cards/{id}/tasks`, `PATCH`/`DELETE /tasks/{id}` (`delete: true`) |
+| | `reorder_card` | `POST /cards/{id}/reorder` (`before_card_id` or `after_card_id`) |
+| Hours and types | `log_time`, `list_time`, `delete_time_entry` | `POST`/`GET /cards/{id}/time`, `DELETE /time/{id}` |
+| | `get_people_hours` | `GET /metrics/people` |
+| | `list_card_types`, `create_card_type`, `update_card_type`, `reorder_card_types` | `/card-types` (`update_card_type` with `delete: true` removes an unused type) |
+| Reports, bell, metrics | `create_report_link`, `revoke_report_link` | `POST`/`DELETE /reports/issued/{id}/links` (REP-02 and REP-03 only) |
+| | `update_report_schedule` | `PATCH /reports/schedules/{id}` (cadence, day, hour, active); `delete: true` → `DELETE` |
+| | `list_notifications`, `mark_notifications_read` | `GET /notifications`, `POST /notifications/read-all` or `/{id}/read` |
+| | `get_flow_metric` | `GET /boards/{id}/metrics/{throughput,aging,blockers,demand,flow-efficiency,littles-law,distribution,scatter,cfd}`; series trimmed to the last `max_points` (default 30) |
+| Administration | `list_users`, `get_roles`, `create_user`, `update_user` | `/users` (standalone; `is_active: false` deactivates) |
+| | `update_board`, `update_column`, `add_column`, `update_group` | `PATCH /boards/{id}`, `PATCH /columns/{id}`, `POST /boards/{id}/columns`, `PATCH /groups/{id}` |
+| | `get_project`, `create_project`, `update_project` | `/projects` (`archive: true` → `DELETE`) |
+| | `whoami`, `get_workspace_settings` | `GET /auth/me` + `/auth/capabilities`; `GET /flags/effective`, `/workspace`, `/plans` — read only (flags and plans are not changed through the MCP, decision of 30/11/2026) |
 
 REST errors become tool errors prefixed with the code (`[wip_limit_exceeded] ...`) plus a
 canned `Hint:` for the common ones (`_HINTS` in the file). Card writes are attributed to
@@ -963,8 +986,9 @@ python mcp/nagare_mcp.py --selftest       # full round trip against a running se
 python mcp/nagare_mcp.py --print-tools    # dump the tool schemas, no server needed
 ```
 
-`--selftest` exercises every tool, `run_forecast` included, and passes against the seeded
-demo. The `mcp_server` flag (business) describes the integration commercially; the MCP
+`--selftest` exercises the read tools (`run_forecast` and, since NGK-125, `get_flow_metric`,
+`whoami` and `list_card_types` included) and passes against the seeded demo; the writes are
+covered by `tests/test_mcp_completo.py`. The `mcp_server` flag (business) describes the integration commercially; the MCP
 process itself only needs a token whose role allows each call.
 
 ---

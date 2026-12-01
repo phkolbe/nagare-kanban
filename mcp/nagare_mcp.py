@@ -6,6 +6,13 @@ boards and their WIP state, search cards, create and move work respecting the
 forward-only movement policy, open sealed-envelope demands, pull flow metrics and
 Kanban Maturity Model readiness, and launch Monte Carlo forecasts.
 
+Since NGK-125 (RM-07, 30/11/2026) it covers the rest of the API too: editing,
+commenting, blocking and reordering cards and their checklist; hours and card types;
+report client links, schedules, the bell and every flow metric; and administration
+(users and roles, board/column/group policies and WIP, projects; flags, plans and the
+workspace read only). Each tool is one REST call, so the role of the signed-in person
+decides what it may do. ``python nagare_mcp.py --print-tools`` lists all of them.
+
 Dependency-free by design: only ``json``, ``sys``, ``os`` and ``urllib.request``
 from the standard library. No MCP SDK, no HTTP client library. It speaks
 JSON-RPC 2.0 over newline-delimited stdio, protocol version ``2024-11-05``.
@@ -278,6 +285,12 @@ class NagareClient:
     def patch(self, path: str, body: Any = None) -> Any:
         return self._request("PATCH", path, body=body if body is not None else {})
 
+    def put(self, path: str, body: Any = None) -> Any:
+        return self._request("PUT", path, body=body if body is not None else {})
+
+    def delete(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        return self._request("DELETE", path, params=params)
+
 
 def _decode_json(raw: bytes) -> Any:
     try:
@@ -521,19 +534,23 @@ _CARD_FILTERS = (
 
 def tool_list_cards(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
     params = {key: args.get(key) for key in _CARD_FILTERS}
+    # NGK-124: the server pages (limit/offset); has_more says a next page exists.
+    limit = max(1, min(int(args.get("limit") or 50), 500))
+    offset = max(0, int(args.get("offset") or 0))
+    params.update({"limit": limit, "offset": offset})
     payload = client.get("/cards", params)
-    cards = _items(payload)
-    limit = int(args.get("limit") or 50)
-    limit = max(1, min(limit, 500))
-    total = payload.get("total") if isinstance(payload, dict) else len(cards)
-    shown = cards[:limit]
+    cards = _items(payload)[:limit]
+    total = payload.get("total") if isinstance(payload, dict) else None
+    total = total if isinstance(total, int) else offset + len(cards)
     result: dict[str, Any] = {
-        "cards": [_compact_card(c) for c in shown],
-        "returned": len(shown),
-        "total": total if isinstance(total, int) else len(cards),
+        "cards": [_compact_card(c) for c in cards],
+        "returned": len(cards),
+        "offset": offset,
+        "total": total,
     }
-    if len(cards) > len(shown):
+    if offset + len(cards) < total:
         result["truncated"] = True
+        result["next_offset"] = offset + len(cards)
     return result
 
 
@@ -1140,7 +1157,13 @@ TOOLS: list[dict[str, Any]] = [
                     "minimum": 1,
                     "maximum": 500,
                     "default": 50,
-                    "description": "Maximum cards to return in this response.",
+                    "description": "Maximum cards to return in this response (one page).",
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Cards to skip: pass next_offset to read the next page.",
                 },
             }
         ),
@@ -1635,6 +1658,898 @@ assert {t["name"] for t in TOOLS} == set(HANDLERS), "tool catalogue and handlers
 
 
 # ---------------------------------------------------------------------------
+# NGK-125 (RM-07, 30/11/2026): the rest of the API — the card day to day, hours and
+# card types, reports/bell/metrics and administration. Each tool is one REST call (or
+# two), so the API's own rules (role, WIP, read-only flow) answer for it.
+# ---------------------------------------------------------------------------
+
+
+def _q(value: str) -> str:
+    return urllib.parse.quote(str(value), safe="")
+
+
+def _body(args: dict[str, Any], keys: Iterable[str]) -> dict[str, Any]:
+    """The arguments that were given (``None`` left out), for a PATCH or a POST."""
+    return {k: args[k] for k in keys if k in args and args[k] is not None}
+
+
+def _require_some(body: dict[str, Any], what: str) -> dict[str, Any]:
+    if not body:
+        raise ToolError(f"Nothing to change: pass at least one field of the {what}.")
+    return body
+
+
+def _page(payload: Any, key: str, shape: Callable[[Any], Any] = lambda x: x) -> dict[str, Any]:
+    out: dict[str, Any] = {key: [shape(i) for i in _items(payload)]}
+    if isinstance(payload, dict):
+        for extra in ("total", "has_more", "unread", "total_minutes"):
+            if extra in payload:
+                out[extra] = payload[extra]
+    return out
+
+
+def _page_params(args: dict[str, Any]) -> dict[str, Any]:
+    return {"limit": args.get("limit"), "offset": args.get("offset")}
+
+
+# -- the card day to day -----------------------------------------------------
+
+_CARD_UPDATE_FIELDS = (
+    "title",
+    "description",
+    "project_id",
+    "service_class",
+    "assignee_id",
+    "requester",
+    "size",
+    "value_area",
+    "demand_type",
+    "due_date",
+    "tags",
+    "custom_fields",
+)
+
+
+def tool_update_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    body = _require_some(_body(args, _CARD_UPDATE_FIELDS), "card")
+    card = client.patch(f"/cards/{_q(card_id)}", body)
+    return {"updated": True, "card": _compact_card(card)}
+
+
+def tool_archive_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    if args.get("restore"):
+        card = client.patch(f"/cards/{_q(card_id)}", {"archived": False})
+        return {"restored": True, "card": _compact_card(card)}
+    client.delete(f"/cards/{_q(card_id)}")
+    return {"archived": True, "card_id": card_id}
+
+
+def tool_list_comments(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    payload = client.get(f"/cards/{_q(card_id)}/comments", _page_params(args))
+    return _page(payload, "comments", lambda c: _pick(c, "id", "author_name", "body", "created_at"))
+
+
+def tool_add_comment(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    body: dict[str, Any] = {"body": _require(args, "body")}
+    if args.get("mentions"):
+        body["mentions"] = list(args["mentions"])
+    comment = client.post(f"/cards/{_q(card_id)}/comments", body)
+    return {"commented": True, **_pick(comment, "id", "author_name", "created_at")}
+
+
+def tool_block_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    body = {"reason": _require(args, "reason"), "category": args.get("category") or "other"}
+    blocker = client.post(f"/cards/{_q(card_id)}/block", body)
+    return {"blocked": True, "blocker": _pick(blocker, "id", "reason", "category", "started_at")}
+
+
+def tool_unblock_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    blocker = client.post(f"/cards/{_q(card_id)}/unblock")
+    return {
+        "unblocked": True,
+        "blocker": _pick(blocker, "id", "reason", "started_at", "ended_at", "duration_seconds"),
+    }
+
+
+def tool_add_task(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    body = {"title": _require(args, "title"), **_body(args, ("assignee_id", "is_done"))}
+    task = client.post(f"/cards/{_q(card_id)}/tasks", body)
+    return {"created": True, "task": _pick(task, "id", "title", "is_done", "assignee_id")}
+
+
+def tool_update_task(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    task_id = _require(args, "task_id")
+    if args.get("delete"):
+        client.delete(f"/tasks/{_q(task_id)}")
+        return {"deleted": True, "task_id": task_id}
+    body = _require_some(_body(args, ("title", "is_done", "assignee_id", "position")), "task")
+    task = client.patch(f"/tasks/{_q(task_id)}", body)
+    return {"updated": True, "task": _pick(task, "id", "title", "is_done", "assignee_id")}
+
+
+def tool_reorder_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    body = _body(args, ("before_card_id", "after_card_id"))
+    if len(body) != 1:
+        raise ToolError("Pass exactly one of before_card_id or after_card_id.")
+    result = client.post(f"/cards/{_q(card_id)}/reorder", body)
+    return {
+        "reordered": bool(result.get("changed")),
+        **_pick(result, "column_id", "from_rank", "to_rank"),
+        "card": _compact_card(result.get("card") or {}),
+    }
+
+
+# -- hours and card types ----------------------------------------------------
+
+
+def _time_entry(e: dict[str, Any]) -> dict[str, Any]:
+    return _pick(e, "id", "card_key", "worked_on", "minutes", "user_name", "description")
+
+
+def tool_log_time(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    body = {
+        "worked_on": args.get("worked_on") or date.today().isoformat(),
+        "minutes": _require(args, "minutes"),
+        **_body(args, ("description",)),
+    }
+    entry = client.post(f"/cards/{_q(card_id)}/time", body)
+    return {"logged": True, "entry": _time_entry(entry)}
+
+
+def tool_list_time(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    payload = client.get(f"/cards/{_q(card_id)}/time", _page_params(args))
+    return _page(payload, "entries", _time_entry)
+
+
+def tool_delete_time_entry(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    entry_id = _require(args, "entry_id")
+    client.delete(f"/time/{_q(entry_id)}")
+    return {"deleted": True, "entry_id": entry_id}
+
+
+def tool_get_people_hours(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    params = {"from": args.get("from"), "to": args.get("to")}
+    return client.get("/metrics/people", params)
+
+
+def tool_list_card_types(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    payload = client.get("/card-types")
+    types = [_pick(t, "key", "name", "archived", "position", "builtin") for t in _items(payload)]
+    if not args.get("include_archived"):
+        types = [t for t in types if not t.get("archived")]
+    out: dict[str, Any] = {"card_types": types}
+    if isinstance(payload, dict) and "can_edit" in payload:
+        out["can_edit"] = payload["can_edit"]
+    return out
+
+
+def tool_create_card_type(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    return client.post("/card-types", {"name": _require(args, "name")})
+
+
+def tool_update_card_type(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    key = _require(args, "key")
+    if args.get("delete"):
+        client.delete(f"/card-types/{_q(key)}")
+        return {"deleted": True, "key": key}
+    body = {k: args[k] for k in ("name", "archived") if k in args}
+    return client.patch(f"/card-types/{_q(key)}", _require_some(body, "card type"))
+
+
+def tool_reorder_card_types(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    keys = args.get("keys")
+    if not isinstance(keys, list) or not keys:
+        raise ToolError("keys must be the card type keys in the new order.")
+    return client.post("/card-types/order", {"keys": keys})
+
+
+# -- reports, the bell and metrics -------------------------------------------
+
+
+def tool_create_report_link(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    issue_id = _require(args, "issue_id")
+    body = {"days": args["days"]} if args.get("days") else {}
+    return client.post(f"/reports/issued/{_q(issue_id)}/links", body)
+
+
+def tool_revoke_report_link(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    issue_id = _require(args, "issue_id")
+    link_id = _require(args, "link_id")
+    client.delete(f"/reports/issued/{_q(issue_id)}/links/{_q(link_id)}")
+    return {"revoked": True, "link_id": link_id}
+
+
+def tool_update_report_schedule(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    schedule_id = _require(args, "schedule_id")
+    if args.get("delete"):
+        client.delete(f"/reports/schedules/{_q(schedule_id)}")
+        return {"deleted": True, "schedule_id": schedule_id}
+    body = _body(args, ("active", "cadence", "weekday", "day", "hour"))
+    return client.patch(f"/reports/schedules/{_q(schedule_id)}", _require_some(body, "schedule"))
+
+
+def tool_list_notifications(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    params = {"limit": args.get("limit") or 20, "offset": args.get("offset")}
+    payload = client.get("/notifications", params)
+    notices = _page(
+        payload,
+        "notifications",
+        lambda n: _pick(n, "id", "kind", "title", "body", "link", "created_at", "read_at"),
+    )
+    if args.get("unread_only"):
+        notices["notifications"] = [n for n in notices["notifications"] if not n.get("read_at")]
+    return notices
+
+
+def tool_mark_notifications_read(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    if args.get("notification_id"):
+        client.post(f"/notifications/{_q(args['notification_id'])}/read")
+        return {"marked": 1}
+    return client.post("/notifications/read-all")
+
+
+_FLOW_METRICS = [
+    "throughput",
+    "aging",
+    "blockers",
+    "demand",
+    "flow-efficiency",
+    "littles-law",
+    "distribution",
+    "scatter",
+    "cfd",
+]
+
+
+def tool_get_flow_metric(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    metric = _require(args, "metric")
+    if metric not in _FLOW_METRICS:
+        raise ToolError(f"metric must be one of {', '.join(_FLOW_METRICS)}.")
+    keys = (*_METRIC_FILTERS, "period", "rolling", "metric_kind", "interval")
+    params = {k: args.get(k) for k in keys}
+    params["metric"] = params.pop("metric_kind")
+    payload = client.get(f"/boards/{_q(board_id)}/metrics/{metric}", params)
+    if not isinstance(payload, dict):
+        return {"result": payload}
+    # Chart series trimmed to the last points, so the answer stays readable.
+    most = max(1, min(int(args.get("max_points") or 30), 500))
+    out = {k: v for k, v in payload.items() if k != "series"}
+    series = []
+    for line in payload.get("series") or []:
+        points = line.get("points") or []
+        series.append(
+            {
+                **_pick(line, "key", "label"),
+                "points": [_pick(p, "x", "y", "label") for p in points[-most:]],
+                **({"earlier_points": len(points) - most} if len(points) > most else {}),
+            }
+        )
+    out["series"] = series
+    return out
+
+
+# -- administration ----------------------------------------------------------
+
+_USER_FIELDS = ("email", "name", "password", "role", "is_active")
+
+
+def _user(u: dict[str, Any]) -> dict[str, Any]:
+    return _pick(u, "id", "name", "email", "role", "is_active", "last_login_at")
+
+
+def tool_list_users(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    params = {k: args.get(k) for k in ("role", "q", "is_active", "limit", "offset")}
+    return _page(client.get("/users", params), "users", _user)
+
+
+def tool_get_roles(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    return client.get("/users/roles")
+
+
+def tool_create_user(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    for key in ("email", "name", "password"):
+        _require(args, key)
+    return {"created": True, "user": _user(client.post("/users", _body(args, _USER_FIELDS)))}
+
+
+def tool_update_user(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    user_id = _require(args, "user_id")
+    body = _require_some(_body(args, _USER_FIELDS), "user")
+    return {"updated": True, "user": _user(client.patch(f"/users/{_q(user_id)}", body))}
+
+
+_BOARD_POLICY_FIELDS = (
+    "name",
+    "description",
+    "confirm_moves",
+    "count_envelope_in_metrics",
+    "wip_min",
+    "wip_max",
+    "sle_days",
+    "sle_percentile",
+)
+_COLUMN_FIELDS = (
+    "name",
+    "segment",
+    "kind",
+    "position",
+    "wip_min",
+    "wip_max",
+    "group_id",
+    "description",
+    "is_commitment_point",
+    "is_delivery_point",
+)
+
+
+def tool_update_board(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    body = _require_some(_body(args, _BOARD_POLICY_FIELDS), "board")
+    return {"updated": True, "board": _compact_board(client.patch(f"/boards/{_q(board_id)}", body))}
+
+
+def tool_update_column(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    column_id = _require(args, "column_id")
+    body = _require_some(_body(args, _COLUMN_FIELDS), "column")
+    column = client.patch(f"/columns/{_q(column_id)}", body)
+    return {"updated": True, "column": _pick(column, "id", "name", *_COLUMN_FIELDS)}
+
+
+def tool_add_column(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    _require(args, "name")
+    column = client.post(f"/boards/{_q(board_id)}/columns", _body(args, _COLUMN_FIELDS))
+    return {"created": True, "column": _pick(column, "id", "name", *_COLUMN_FIELDS)}
+
+
+def tool_update_group(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    group_id = _require(args, "group_id")
+    body = _require_some(_body(args, ("name", "position", "wip_min", "wip_max")), "group")
+    return client.patch(f"/groups/{_q(group_id)}", body)
+
+
+_PROJECT_FIELDS = (
+    "name",
+    "key",
+    "description",
+    "status",
+    "owner_id",
+    "started_at",
+    "target_date",
+    "color",
+)
+
+
+def tool_get_project(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    project = client.get(f"/projects/{_q(_require(args, 'project_id'))}")
+    out = dict(project)
+    cards = out.pop("cards", None)
+    if isinstance(cards, list):
+        out["cards"] = [_compact_card(c) for c in cards[:50]]
+        if len(cards) > 50:
+            out["more_cards"] = len(cards) - 50
+    return out
+
+
+def tool_create_project(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    _require(args, "name")
+    _require(args, "key")
+    return {"created": True, "project": client.post("/projects", _body(args, _PROJECT_FIELDS))}
+
+
+def tool_update_project(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    project_id = _require(args, "project_id")
+    if args.get("archive"):
+        client.delete(f"/projects/{_q(project_id)}")
+        return {"archived": True, "project_id": project_id}
+    fields = (*(f for f in _PROJECT_FIELDS if f != "key"), "archived")
+    body = _require_some(_body(args, fields), "project")
+    return {"updated": True, "project": client.patch(f"/projects/{_q(project_id)}", body)}
+
+
+def tool_whoami(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    me = client.get("/auth/me")
+    out = _pick(me, "id", "name", "email", "role", "product_id", "products")
+    try:
+        out["capabilities"] = client.get("/auth/capabilities")
+    except ToolError:
+        pass
+    return out
+
+
+def tool_get_workspace_settings(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    """Read only (decision of 30/11/2026): flags in force, plans and the workspace."""
+    out: dict[str, Any] = {"flags": client.get("/flags/effective")}
+    for key, path in (("workspace", "/workspace"), ("plans", "/plans")):
+        try:
+            out[key] = client.get(path)
+        except ToolError as error:
+            out[key] = {"unavailable": str(error).splitlines()[0]}
+    return out
+
+
+_ID = {"type": "string"}
+_PAGE_PROPS = {
+    "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Page size."},
+    "offset": {"type": "integer", "minimum": 0, "description": "Rows to skip (next page)."},
+}
+_CARD_ID = {"type": "string", "description": "Card id or key (e.g. NGK-123)."}
+_WIP = {"type": "integer", "minimum": 0}
+
+NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] = [
+    (
+        "update_card",
+        "Edit a card's fields (title, description, project, class of service, assignee, "
+        "size, type, demand type, due date, tags, custom fields). Only the fields passed "
+        "change. To move it use move_card; to block it, block_card.",
+        {
+            "card_id": _CARD_ID,
+            "title": {"type": "string"},
+            "description": {"type": "string"},
+            "project_id": {"type": "string"},
+            "service_class": {"type": "string", "enum": _SERVICE_CLASSES},
+            "assignee_id": {"type": "string", "description": "User id (list_users)."},
+            "requester": {"type": "string"},
+            "size": {"type": "string", "enum": _SIZES},
+            "value_area": _VALUE_AREA,
+            "demand_type": {"type": "string", "enum": _DEMAND_TYPES},
+            "due_date": {"type": "string", "description": "YYYY-MM-DD."},
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "custom_fields": {"type": "object"},
+        },
+        ["card_id"],
+        tool_update_card,
+    ),
+    (
+        "archive_card",
+        "Archive a card (soft delete: its history and metrics stay), or bring it back "
+        "with restore true.",
+        {"card_id": _CARD_ID, "restore": {"type": "boolean", "default": False}},
+        ["card_id"],
+        tool_archive_card,
+    ),
+    (
+        "list_comments",
+        "A card's comments in the order they were written (paged with limit/offset).",
+        {"card_id": _CARD_ID, **_PAGE_PROPS},
+        ["card_id"],
+        tool_list_comments,
+    ),
+    (
+        "add_comment",
+        "Comment on a card. To notify someone, write @Name in the text and pass their "
+        "user id in mentions.",
+        {
+            "card_id": _CARD_ID,
+            "body": {"type": "string"},
+            "mentions": {"type": "array", "items": {"type": "string"}},
+        },
+        ["card_id", "body"],
+        tool_add_comment,
+    ),
+    (
+        "block_card",
+        "Mark a card as blocked, with the reason and the kind of blocker.",
+        {
+            "card_id": _CARD_ID,
+            "reason": {"type": "string"},
+            "category": {
+                "type": "string",
+                "enum": [
+                    "dependency",
+                    "external_vendor",
+                    "waiting_on_customer",
+                    "technical",
+                    "people",
+                    "compliance",
+                    "environment",
+                    "other",
+                ],
+                "default": "other",
+            },
+        },
+        ["card_id", "reason"],
+        tool_block_card,
+    ),
+    (
+        "unblock_card",
+        "Clear a card's open blocker (closes the blocked interval).",
+        {"card_id": _CARD_ID},
+        ["card_id"],
+        tool_unblock_card,
+    ),
+    (
+        "add_task",
+        "Add a checklist task to a card.",
+        {
+            "card_id": _CARD_ID,
+            "title": {"type": "string"},
+            "assignee_id": {"type": "string"},
+            "is_done": {"type": "boolean", "default": False},
+        },
+        ["card_id", "title"],
+        tool_add_task,
+    ),
+    (
+        "update_task",
+        "Tick, rename, reassign or reorder a checklist task (ids come from get_card), "
+        "or remove it with delete true.",
+        {
+            "task_id": _ID,
+            "title": {"type": "string"},
+            "is_done": {"type": "boolean"},
+            "assignee_id": {"type": "string"},
+            "position": {"type": "integer", "minimum": 0},
+            "delete": {"type": "boolean", "default": False},
+        },
+        ["task_id"],
+        tool_update_task,
+    ),
+    (
+        "reorder_card",
+        "Change a card's place inside its column: put it right before or right after "
+        "another card of the same column.",
+        {"card_id": _CARD_ID, "before_card_id": _ID, "after_card_id": _ID},
+        ["card_id"],
+        tool_reorder_card,
+    ),
+    (
+        "log_time",
+        "Log hours on a card (minutes, on a day; default today).",
+        {
+            "card_id": _CARD_ID,
+            "minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
+            "worked_on": {"type": "string", "description": "YYYY-MM-DD (default today)."},
+            "description": {"type": "string"},
+        },
+        ["card_id", "minutes"],
+        tool_log_time,
+    ),
+    (
+        "list_time",
+        "The hours logged on a card, newest first, with the card's total minutes.",
+        {"card_id": _CARD_ID, **_PAGE_PROPS},
+        ["card_id"],
+        tool_list_time,
+    ),
+    (
+        "delete_time_entry",
+        "Remove an hour entry (your own; administrators any).",
+        {"entry_id": {"type": "string", "description": "Id from list_time."}},
+        ["entry_id"],
+        tool_delete_time_entry,
+    ),
+    (
+        "get_people_hours",
+        "People, projects and clients in a period: hours logged and cards delivered.",
+        {
+            "from": {"type": "string", "description": "YYYY-MM-DD."},
+            "to": {"type": "string", "description": "YYYY-MM-DD."},
+        },
+        [],
+        tool_get_people_hours,
+    ),
+    (
+        "list_card_types",
+        "The product's card types (the keys value_area takes) and whether you may edit them.",
+        {"include_archived": {"type": "boolean", "default": False}},
+        [],
+        tool_list_card_types,
+    ),
+    (
+        "create_card_type",
+        "Add a card type to the product (master and administrators).",
+        {"name": {"type": "string"}},
+        ["name"],
+        tool_create_card_type,
+    ),
+    (
+        "update_card_type",
+        "Rename, archive or bring back a card type, or delete one no card uses (delete true).",
+        {
+            "key": {"type": "string"},
+            "name": {"type": ["string", "null"]},
+            "archived": {"type": "boolean"},
+            "delete": {"type": "boolean", "default": False},
+        },
+        ["key"],
+        tool_update_card_type,
+    ),
+    (
+        "reorder_card_types",
+        "Put the product's card types in a new order (every key, in order).",
+        {"keys": {"type": "array", "items": {"type": "string"}}},
+        ["keys"],
+        tool_reorder_card_types,
+    ),
+    (
+        "create_report_link",
+        "Create a client link for an issued report (read without signing in; shown once). "
+        "Needs the issue_reports permission.",
+        {
+            "issue_id": {"type": "string"},
+            "days": {"type": "integer", "minimum": 1, "description": "How long it lasts."},
+        },
+        ["issue_id"],
+        tool_create_report_link,
+    ),
+    (
+        "revoke_report_link",
+        "Revoke a client link of an issued report.",
+        {"issue_id": _ID, "link_id": _ID},
+        ["issue_id", "link_id"],
+        tool_revoke_report_link,
+    ),
+    (
+        "update_report_schedule",
+        "Change when a report schedule runs (cadence, weekday, day, hour), pause or resume "
+        "it, or delete it (delete true).",
+        {
+            "schedule_id": _ID,
+            "active": {"type": "boolean"},
+            "cadence": {"type": "string", "enum": ["weekly", "monthly"]},
+            "weekday": {"type": "integer", "minimum": 0, "maximum": 6},
+            "day": {"type": "integer", "minimum": 1, "maximum": 28},
+            "hour": {"type": "integer", "minimum": 0, "maximum": 23},
+            "delete": {"type": "boolean", "default": False},
+        },
+        ["schedule_id"],
+        tool_update_report_schedule,
+    ),
+    (
+        "list_notifications",
+        "Your notices in the bell, newest first, and how many are unread (standalone login).",
+        {
+            "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
+            "offset": {"type": "integer", "minimum": 0},
+            "unread_only": {"type": "boolean", "default": False},
+        },
+        [],
+        tool_list_notifications,
+    ),
+    (
+        "mark_notifications_read",
+        "Mark one notice as read (notification_id) or all of them.",
+        {"notification_id": _ID},
+        [],
+        tool_mark_notifications_read,
+    ),
+    (
+        "get_flow_metric",
+        "One flow metric of a board: throughput (period, rolling), aging (WIP age per "
+        "card), blockers, demand (per project, demand type, value area, due dates), "
+        "flow-efficiency, littles-law, distribution or scatter (metric_kind: customer, "
+        "system or discovery lead time), cfd (interval). Series come trimmed to the last "
+        "max_points.",
+        {
+            "board_id": {"type": "string"},
+            "metric": {"type": "string", "enum": _FLOW_METRICS},
+            "from": {"type": "string", "description": "YYYY-MM-DD."},
+            "to": {"type": "string", "description": "YYYY-MM-DD."},
+            "project_id": {"type": "string"},
+            "service_class": {"type": "string", "enum": _SERVICE_CLASSES},
+            "segment": {"type": "string", "enum": ["upstream", "downstream", "unified"]},
+            "period": {"type": "string", "enum": ["day", "week", "month"]},
+            "rolling": {"type": "integer", "minimum": 1, "maximum": 26},
+            "metric_kind": {"type": "string"},
+            "interval": {"type": "string"},
+            "max_points": {"type": "integer", "minimum": 1, "maximum": 500, "default": 30},
+        },
+        ["board_id", "metric"],
+        tool_get_flow_metric,
+    ),
+    (
+        "list_users",
+        "The user directory (standalone): name, email, role and whether active. Use the id "
+        "as assignee_id.",
+        {
+            "role": {"type": "string"},
+            "q": {"type": "string", "description": "Part of the name or email."},
+            "is_active": {"type": "boolean"},
+            **_PAGE_PROPS,
+        },
+        [],
+        tool_list_users,
+    ),
+    (
+        "get_roles",
+        "The roles and what each one may do (the permission matrix).",
+        {},
+        [],
+        tool_get_roles,
+    ),
+    (
+        "create_user",
+        "Create a user (administrators; only a master creates a master).",
+        {
+            "email": {"type": "string"},
+            "name": {"type": "string"},
+            "password": {"type": "string", "description": "Initial password."},
+            "role": {
+                "type": "string",
+                "enum": ["master", "administrator", "editor", "viewer", "simulator"],
+                "default": "viewer",
+            },
+            "is_active": {"type": "boolean", "default": True},
+        },
+        ["email", "name", "password"],
+        tool_create_user,
+    ),
+    (
+        "update_user",
+        "Change a user's name, email, role or password, or deactivate (is_active false) "
+        "or reactivate them.",
+        {
+            "user_id": _ID,
+            "email": {"type": "string"},
+            "name": {"type": "string"},
+            "password": {"type": "string"},
+            "role": {
+                "type": "string",
+                "enum": ["master", "administrator", "editor", "viewer", "simulator"],
+            },
+            "is_active": {"type": "boolean"},
+        },
+        ["user_id"],
+        tool_update_user,
+    ),
+    (
+        "update_board",
+        "Change a board's policies: name, description, whole-flow WIP, SLE (days and "
+        "percentile), confirm_moves and whether the envelope counts in the metrics.",
+        {
+            "board_id": _ID,
+            "name": {"type": "string"},
+            "description": {"type": "string"},
+            "confirm_moves": {"type": "boolean"},
+            "count_envelope_in_metrics": {"type": "boolean"},
+            "wip_min": _WIP,
+            "wip_max": _WIP,
+            "sle_days": {"type": "integer", "minimum": 1},
+            "sle_percentile": {"type": "integer", "minimum": 1, "maximum": 99},
+        },
+        ["board_id"],
+        tool_update_board,
+    ),
+    (
+        "update_column",
+        "Change a column: name, WIP limits, kind, segment, group, place, description, or "
+        "make it the commitment or delivery point.",
+        {
+            "column_id": _ID,
+            "name": {"type": "string"},
+            "segment": {"type": "string", "enum": ["upstream", "downstream"]},
+            "kind": {"type": "string", "enum": ["envelope", "queue", "activity", "done"]},
+            "position": {"type": "integer", "minimum": 0},
+            "wip_min": _WIP,
+            "wip_max": _WIP,
+            "group_id": {"type": "string"},
+            "description": {"type": "string"},
+            "is_commitment_point": {"type": "boolean"},
+            "is_delivery_point": {"type": "boolean"},
+        },
+        ["column_id"],
+        tool_update_column,
+    ),
+    (
+        "add_column",
+        "Add a column to a board.",
+        {
+            "board_id": _ID,
+            "name": {"type": "string"},
+            "segment": {"type": "string", "enum": ["upstream", "downstream"]},
+            "kind": {"type": "string", "enum": ["envelope", "queue", "activity", "done"]},
+            "position": {"type": "integer", "minimum": 0},
+            "wip_min": _WIP,
+            "wip_max": _WIP,
+            "group_id": {"type": "string"},
+            "description": {"type": "string"},
+        },
+        ["board_id", "name"],
+        tool_add_column,
+    ),
+    (
+        "update_group",
+        "Change a column group: name, place or WIP limits.",
+        {
+            "group_id": _ID,
+            "name": {"type": "string"},
+            "position": {"type": "integer", "minimum": 0},
+            "wip_min": _WIP,
+            "wip_max": _WIP,
+        },
+        ["group_id"],
+        tool_update_group,
+    ),
+    (
+        "get_project",
+        "One project with its demand roll-up and its cards (first 50).",
+        {"project_id": _ID},
+        ["project_id"],
+        tool_get_project,
+    ),
+    (
+        "create_project",
+        "Create a project. The key becomes the prefix of its card keys.",
+        {
+            "name": {"type": "string"},
+            "key": {"type": "string", "description": "2-10 capital letters or digits."},
+            "description": {"type": "string"},
+            "status": {
+                "type": "string",
+                "enum": ["discovery", "active", "on_hold", "done", "cancelled"],
+            },
+            "owner_id": {"type": "string"},
+            "started_at": {"type": "string"},
+            "target_date": {"type": "string"},
+            "color": {"type": "string"},
+        },
+        ["name", "key"],
+        tool_create_project,
+    ),
+    (
+        "update_project",
+        "Change a project (name, description, status, owner, dates, colour), or archive "
+        "it with archive true.",
+        {
+            "project_id": _ID,
+            "name": {"type": "string"},
+            "description": {"type": "string"},
+            "status": {
+                "type": "string",
+                "enum": ["discovery", "active", "on_hold", "done", "cancelled"],
+            },
+            "owner_id": {"type": "string"},
+            "started_at": {"type": "string"},
+            "target_date": {"type": "string"},
+            "color": {"type": "string"},
+            "archived": {"type": "boolean"},
+            "archive": {"type": "boolean", "default": False},
+        },
+        ["project_id"],
+        tool_update_project,
+    ),
+    (
+        "whoami",
+        "Who the MCP is signed in as (name, email, role) and what that role may do.",
+        {},
+        [],
+        tool_whoami,
+    ),
+    (
+        "get_workspace_settings",
+        "Read only: the feature flags in force, the plans and the workspace settings.",
+        {},
+        [],
+        tool_get_workspace_settings,
+    ),
+]
+
+for _name, _description, _properties, _required, _handler in NEW_TOOLS:
+    TOOLS.append(
+        {
+            "name": _name,
+            "description": _description,
+            "inputSchema": _schema(_properties, _required),
+        }
+    )
+    HANDLERS[_name] = _handler
+
+assert {t["name"] for t in TOOLS} == set(HANDLERS), "tool catalogue and handlers disagree"
+
+
+# ---------------------------------------------------------------------------
 # JSON-RPC dispatch
 # ---------------------------------------------------------------------------
 
@@ -1907,11 +2822,15 @@ def selftest(server: MCPServer) -> int:
             call("list_cards", {"column_id": column_id, "limit": 2})
         call("get_metrics_summary", {"board_id": board_id})
         call("get_kmm_status", {"board_id": board_id})
+        call("get_flow_metric", {"board_id": board_id, "metric": "throughput", "max_points": 5})
         call("run_forecast", {"board_id": board_id, "kind": "monte_carlo_when", "items": 10})
     else:
         failures.append("list_boards returned no operational board to test against")
 
     call("list_projects", {})
+    # NGK-125: a few of the reads added in RM-07 (no writes in the self-test)
+    call("whoami", {})
+    call("list_card_types", {})
     cards = call("list_cards", {"limit": 1})
     if isinstance(cards, dict) and cards.get("cards"):
         call("get_card", {"card_id": cards["cards"][0]["id"]})

@@ -161,7 +161,7 @@ wins over `.env`):
 | **9** | **Forward-only movement** | Backward moves are rejected (`409 backward_move_blocked`) unless a master/administrator passes `force`, which records `is_backward` and an audit entry. Invalid drop targets are disabled during a drag, and `board.confirm_moves` drives a confirmation modal. On a product board the **flow itself locks after the first card** (NG13). |
 | **10** | **Feature flags & plans** | 21 canonical flags across 7 categories, 4 plan tiers (free → enterprise). A flag is *effective* only when it is enabled **and** the active plan's tier reaches its `min_plan`; `GET /flags/effective` gates the UI and `require_flag()` gates the API. A Pampufa product may keep its own plan, time zone and flag switches over the workspace's (D46). |
 | **11** | **Role-based access control** | Six roles — master, administrator, editor, viewer, simulator, system — enforced by a single matrix of ten capabilities (`issue_reports` and `share_reports` the newest) shared by the API guard, `GET /users/roles` and the admin UI. Inside the Pampufa the role comes per product from `nagare.admin` / `nagare.editor` / `nagare.leitor` (and `pampufa.gestor` reads every product). |
-| **12** | **MCP server** | `mcp/nagare_mcp.py`: a dependency-free stdio JSON-RPC 2.0 MCP server exposing 12 tools over the REST API, so Claude can read the board, create and move work under the same policies, and pull metrics and forecasts. |
+| **12** | **MCP server** | `mcp/nagare_mcp.py`: a dependency-free stdio JSON-RPC 2.0 MCP server exposing 56 tools over the REST API (since NGK-125 the whole API: cards and their checklist, comments and blockers, hours and card types, reports, the bell, every flow metric and administration), so Claude can read the board, create, edit and move work under the same policies, and pull metrics and forecasts. |
 | **13** | **Simulator & forecasting** | Simulator boards cloned from an operational board, a deterministic synthetic demand generator, Monte Carlo forecasts (≥10,000 trials) for *when* and *how many*, WIP experiments that demonstrate Little's Law, class-of-service mix experiments, and side-by-side run comparison against a chosen baseline with a plain-language verdict. A screen of the standalone Nagare only. |
 
 > The build contract tags requirements 1–3 and 5–13 explicitly against features. Number 4
@@ -393,9 +393,12 @@ every flag on (NG15).
 
 `mcp/nagare_mcp.py` is a Model Context Protocol server (JSON-RPC 2.0 over stdio,
 stdlib only) that talks to the running REST API, so every policy the product enforces
-applies identically to the agent. Twelve tools: `list_boards`, `get_board`,
-`list_cards`, `get_card`, `create_card`, `move_card`, `open_envelope`, `list_projects`,
-`create_demand`, `get_metrics_summary`, `get_kmm_status`, `run_forecast`.
+applies identically to the agent. 56 tools: the board, cards, projects, metrics and the
+forecast (the first twelve), the Reports (NGK-121) and, since NGK-125 (30/11/2026), the rest
+of the API — editing, commenting, blocking, reordering cards and their checklist; hours and
+card types; client links, schedules, the bell and every flow metric; users and roles, board,
+column and group policies, projects; flags, plans and the workspace read only.
+`python mcp/nagare_mcp.py --print-tools` lists them.
 
 ```bash
 claude mcp add nagare \
