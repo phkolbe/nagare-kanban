@@ -97,6 +97,19 @@ export async function requisitarLocal<T>(caminho: string, opcoes: Opcoes = {}): 
 }
 
 /**
+ * O servidor responde? (NGK-131, 02/12/2026) Um pedido sem token e sem senha: qualquer resposta,
+ * ate o 401, prova que a conexao voltou; so a falha do `fetch` (nada chegou) devolve `false`.
+ */
+export async function servidorResponde(): Promise<boolean> {
+  try {
+    await fetch(`${API_LOCAL}/auth/me`, { headers: { Accept: 'application/json' }, cache: 'no-store' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * Um pedido sem login (a pagina do cliente de um relatorio emitido, Reports onda 2, 25/11/2026):
  * nunca leva o token de quem estiver logado neste navegador e nao mexe na sessao.
  */

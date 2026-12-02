@@ -21,6 +21,8 @@ import { melhorLinha, rebalancear } from '../features/simulador/tipos'
 import { eixoRedondo, passoRedondo } from '../graficos/escalas'
 import { rotaDoLinkAntigo } from '../sozinho/linksAntigos'
 import { tokenVencido, vencimentoDoToken } from '../api/sessaoLocal'
+import { ErroApi } from '@pampufa/ui'
+import { ehFalhaDeRede, JANELA_DA_RECARGA_MS, lerMarca, passoDaFalha, textoDaMarca } from '../sozinho/conexao'
 import { temaEfetivo } from '../sozinho/tema'
 import { enderecoDoSino, proximaPaginaDoSino, relatoriosNaoLidos } from '../sozinho/Sino'
 import {
@@ -872,6 +874,54 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     true,
     7,
   ])
+}
+
+// NGK-131: falha de conexao na entrada e na abertura (uma recarga automatica, depois explica).
+{
+  const agora = Date.UTC(2026, 11, 2, 15, 0)
+  const erroApi = (status: number) => new ErroApi({ title: 'x', status, codigo: 'x' } as ConstructorParameters<typeof ErroApi>[0])
+  confere(
+    'falha de rede e so o fetch que nao chegou ao servidor',
+    [ehFalhaDeRede(new TypeError('Failed to fetch')), ehFalhaDeRede(erroApi(401)), ehFalhaDeRede(erroApi(500)), ehFalhaDeRede(new SyntaxError('json')), ehFalhaDeRede('x')],
+    [true, false, false, false, false],
+  )
+  const entrar = lerMarca(textoDaMarca('entrar', agora, 'ana@x.com'), agora + 1000)
+  confere('marca da entrada guarda o e-mail e nunca a senha', [entrar, JSON.parse(textoDaMarca('entrar', agora, 'ana@x.com'))], [
+    { motivo: 'entrar', em: agora, email: 'ana@x.com' },
+    { motivo: 'entrar', em: agora, email: 'ana@x.com' },
+  ])
+  confere('marca da sessao sem e-mail', lerMarca(textoDaMarca('sessao', agora, 'ana@x.com'), agora), { motivo: 'sessao', em: agora })
+  confere(
+    'marca vencida, do futuro, de outro motivo ou estragada nao conta',
+    [
+      lerMarca(textoDaMarca('entrar', agora), agora + JANELA_DA_RECARGA_MS + 1),
+      lerMarca(textoDaMarca('entrar', agora), agora - 1),
+      lerMarca(JSON.stringify({ motivo: 'outro', em: agora }), agora),
+      lerMarca('{lixo', agora),
+      lerMarca(null, agora),
+    ],
+    [null, null, null, null, null],
+  )
+  confere('marca no limite da janela ainda conta', lerMarca(textoDaMarca('sessao', agora), agora + JANELA_DA_RECARGA_MS)?.motivo, 'sessao')
+  const marca = lerMarca(textoDaMarca('entrar', agora), agora)
+  confere(
+    'primeira falha de rede recarrega; com a marca recente explica; erro da API segue o caminho de sempre',
+    [
+      passoDaFalha(new TypeError('Failed to fetch'), null),
+      passoDaFalha(new TypeError('Failed to fetch'), marca),
+      passoDaFalha(erroApi(401), null),
+      passoDaFalha(erroApi(429), marca),
+      passoDaFalha(new SyntaxError('json'), null),
+    ],
+    ['recarregar', 'explicar', null, null, 'explicar'],
+  )
+  confere(
+    'textos da falha de conexao em pt e en, sem reaproveitar erro.rede',
+    (['entrar.sem_conexao', 'entrar.recarregar', 'entrar.testando', 'entrar.conexao_voltou', 'sessao.sem_conexao'] as const).map(
+      (chave) => [traducao('pt-BR').t(chave) !== chave, traducao('en').t(chave) !== chave, traducao('pt-BR').t(chave) !== traducao('pt-BR').t('erro.rede')],
+    ),
+    Array.from({ length: 5 }, () => [true, true, true]),
+  )
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

@@ -1,7 +1,8 @@
 /**
  * Sessao do Nagare fora da plataforma: quem esta logado (`GET /auth/me`), entrar e sair.
  * Sem token valido, a tela de entrada; ao entrar, volta para onde a pessoa estava. A sessao que
- * acaba (token vencido) leva a entrada sozinha, sem pagina de erro (24/11/2026).
+ * acaba (token vencido) leva a entrada sozinha, sem pagina de erro (24/11/2026). Sem resposta do
+ * servidor, a pagina se recarrega uma vez e depois explica, sem perder a sessao (NGK-131, 02/12/2026).
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -10,8 +11,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { BASE_SOZINHO } from '../app/contexto'
 import { guardarToken, quandoPerderSessaoLocal, requisitarLocal, tokenLocal, tokenVencido, vencimentoDoToken } from '../api/sessaoLocal'
 import type { Eu } from '../api/tipos'
+import { apagarMarca, marcaGuardada, passoDaFalha, recarregarComMarca } from './conexao'
 
-type Estado = { situacao: 'carregando' } | { situacao: 'anonimo' } | { situacao: 'autenticado'; eu: Eu }
+/** `sem_conexao`: ha token, mas o `/auth/me` nao chegou ao servidor nem depois da recarga (NGK-131). */
+type Estado =
+  | { situacao: 'carregando' }
+  | { situacao: 'anonimo' }
+  | { situacao: 'sem_conexao' }
+  | { situacao: 'autenticado'; eu: Eu }
 
 interface ContextoSessao {
   estado: Estado
@@ -50,8 +57,20 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     if (!tokenLocal()) return
     requisitarLocal<Eu>('/auth/me')
       .then((eu) => setEstado({ situacao: 'autenticado', eu }))
-      .catch(anonimo)
+      .catch((erro: unknown) => {
+        // Sem resposta do servidor (NGK-131): a sessao continua; recarrega uma vez e, se ainda
+        // falhar, explica e oferece "Recarregar". O 401 segue para a entrada, como antes.
+        const passo = passoDaFalha(erro, marcaGuardada())
+        if (passo === null) return anonimo()
+        if (passo === 'recarregar' && recarregarComMarca('sessao')) return
+        setEstado({ situacao: 'sem_conexao' })
+      })
   }, [anonimo])
+
+  // Entrou (ou a sessao abriu): a marca da recarga automatica nao vale mais.
+  useEffect(() => {
+    if (estado.situacao === 'autenticado') apagarMarca()
+  }, [estado.situacao])
 
   // Quando a sessao acaba (o token vence), a tela vai sozinha para a entrada, mesmo parada; ao
   // voltar para a aba, confere na hora (24/11/2026). Ao entrar de novo, volta para onde estava.

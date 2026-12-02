@@ -287,6 +287,16 @@ html[data-theme='dark'] .ng-melhor {
 .ng-dica-demo {
   margin-top: 14px;
 }
+/* NGK-131: falha de conexao na entrada, com "Recarregar". */
+.ng-conexao {
+  margin: 0 0 12px;
+}
+.ng-sem-conexao {
+  margin: 0 0 12px;
+}
+.ng-sem-conexao .erro-campo {
+  margin: 0 0 8px;
+}
 .ng-marca-trilho {
   cursor: default;
 }

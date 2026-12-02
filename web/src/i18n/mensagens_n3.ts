@@ -19,6 +19,11 @@ export const ptN3 = {
   'entrar.vazio': 'Informe o e-mail e a senha para entrar.',
   'entrar.invalido': 'E-mail e senha não conferem.',
   'entrar.bloqueado': 'Tentativas demais. Espere um pouco e tente de novo.',
+  'entrar.sem_conexao': 'Não foi possível falar com o servidor do Nagare: o pedido não chegou até ele. Recarregue a página para tentar de novo; se continuar, confira a sua conexão.',
+  'entrar.recarregar': 'Recarregar',
+  'entrar.testando': 'A conexão com o servidor falhou e a página foi recarregada. Testando a conexão…',
+  'entrar.conexao_voltou': 'A conexão com o servidor falhou e a página foi recarregada. A conexão voltou: digite a senha de novo para entrar.',
+  'sessao.sem_conexao': 'Sua sessão continua valendo, mas não foi possível falar com o servidor do Nagare. Recarregue a página para tentar de novo; se continuar, confira a sua conexão.',
   'entrar.demo': 'Demonstração: entre como nagare.master@grupo-sr.com.br com a senha teste12345 (vale para todas as contas da demonstração).',
 
   'menu.principal': 'Menu principal',
@@ -479,6 +484,11 @@ export const enN3: Record<ChaveN3, string> = {
   'entrar.vazio': 'Enter your email and password to sign in.',
   'entrar.invalido': 'That email and password combination was not recognised.',
   'entrar.bloqueado': 'Too many attempts. Wait a little and try again.',
+  'entrar.sem_conexao': 'Could not reach the Nagare server: the request never got there. Reload the page to try again; if it keeps happening, check your connection.',
+  'entrar.recarregar': 'Reload',
+  'entrar.testando': 'The connection to the server failed and the page was reloaded. Checking the connection…',
+  'entrar.conexao_voltou': 'The connection to the server failed and the page was reloaded. It is back now: enter your password again to sign in.',
+  'sessao.sem_conexao': 'Your session is still valid, but the Nagare server could not be reached. Reload the page to try again; if it keeps happening, check your connection.',
   'entrar.demo': 'Demo workspace: sign in as nagare.master@grupo-sr.com.br with the password teste12345 (shared by every seeded account).',
 
   'menu.principal': 'Main menu',

@@ -30,7 +30,7 @@ import { rotaDoLinkAntigo } from './linksAntigos'
 import { ProvedorProdutoSozinho, useProdutoSozinho } from './produto'
 import { ProvedorSessao, useSessao } from './sessao'
 import { ShellSozinho } from './Shell'
-import { TelaEntrar } from './TelaEntrar'
+import { TelaEntrar, TelaSemConexao } from './TelaEntrar'
 
 export function AppSozinho() {
   return (
@@ -79,6 +79,7 @@ function Rotas() {
   const { estado } = useSessao()
   const local = useLocation()
   if (estado.situacao === 'carregando') return <Carregando texto="…" />
+  if (estado.situacao === 'sem_conexao') return <TelaSemConexao />
   if (estado.situacao === 'anonimo') {
     return (
       <Routes>

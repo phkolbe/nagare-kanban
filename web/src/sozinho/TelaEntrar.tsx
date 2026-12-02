@@ -1,11 +1,13 @@
 /** Entrada do Nagare fora da plataforma (login local), como a tela antiga. */
 
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ErroApi } from '@pampufa/ui'
 
+import { servidorResponde } from '../api/sessaoLocal'
 import type { Idioma } from '../api/tipos'
 import { traducao } from '../i18n/texto'
+import { apagarMarca, marcaGuardada, passoDaFalha, recarregarComMarca, type MotivoDaRecarga } from './conexao'
 import { CHAVE_VOLTA, useSessao } from './sessao'
 
 export const CHAVE_IDIOMA = 'nagare.idioma'
@@ -19,21 +21,51 @@ export function idiomaGuardado(): Idioma {
   }
 }
 
+/** "Recarregar" (NGK-131): renova a marca, para a tela saber depois que veio de uma recarga. */
+function recarregar(motivo: MotivoDaRecarga, email?: string) {
+  if (!recarregarComMarca(motivo, email)) window.location.reload()
+}
+
+/**
+ * Conexao na entrada (NGK-131): `testando` logo depois da recarga automatica; `voltou` quando o
+ * servidor respondeu (a senha se perdeu na recarga); `falhou` com o botao "Recarregar".
+ */
+type Conexao = 'testando' | 'voltou' | 'falhou' | null
+
 export function TelaEntrar() {
   const { entrar } = useSessao()
   const navegar = useNavigate()
   const { t } = traducao(idiomaGuardado())
-  const [email, setEmail] = useState('nagare.master@grupo-sr.com.br')
+  // A pagina acabou de se recarregar sozinha por uma falha no login? O e-mail volta; a senha, nao.
+  const [recarga] = useState(() => {
+    const marca = marcaGuardada()
+    return marca?.motivo === 'entrar' ? marca : null
+  })
+  const [email, setEmail] = useState(recarga?.email ?? 'nagare.master@grupo-sr.com.br')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
+  const [conexao, setConexao] = useState<Conexao>(recarga ? 'testando' : null)
   const [enviando, setEnviando] = useState(false)
+
+  useEffect(() => {
+    if (!recarga) return
+    let viva = true
+    void servidorResponde().then((responde) => {
+      if (viva) setConexao(responde ? 'voltou' : 'falhou')
+    })
+    return () => {
+      viva = false
+    }
+  }, [recarga])
 
   const enviar = async () => {
     if (!email.trim() || !senha) return setErro(t('entrar.vazio'))
     setEnviando(true)
     setErro(null)
+    setConexao(null)
     try {
       await entrar(email.trim(), senha)
+      apagarMarca()
       let volta = '/board'
       try {
         volta = window.sessionStorage.getItem(CHAVE_VOLTA) ?? volta
@@ -43,33 +75,25 @@ export function TelaEntrar() {
       }
       navegar(volta.startsWith('/') && !volta.startsWith('//') ? volta : '/board', { replace: true })
     } catch (e) {
-      if (e instanceof ErroApi && e.status === 401) setErro(t('entrar.invalido'))
+      const passo = passoDaFalha(e, marcaGuardada())
+      // Primeira falha sem resposta do servidor: recarrega uma vez, sozinha (fica "enviando").
+      if (passo === 'recarregar' && recarregarComMarca('entrar', email.trim())) return
+      if (passo !== null) setConexao('falhou')
+      else if (e instanceof ErroApi && e.status === 401) setErro(t('entrar.invalido'))
       else if (e instanceof ErroApi && e.status === 429) setErro(t('entrar.bloqueado'))
       else if (e instanceof ErroApi) setErro(e.message)
-      else setErro(t('erro.rede'))
-    } finally {
       setEnviando(false)
     }
   }
 
   return (
-    <div className="tela-login ng-entrar">
+    <CartaoDeEntrada subtitulo={t('entrar.subtitulo')}>
       <form
-        className="card"
         onSubmit={(e) => {
           e.preventDefault()
           void enviar()
         }}
       >
-        <div className="ng-marca">
-          <span className="ng-marca-glifo" aria-hidden="true">
-            流
-          </span>
-          <div>
-            <h1>Nagare</h1>
-            <p className="mini">{t('entrar.subtitulo')}</p>
-          </div>
-        </div>
         <label className="campo">
           <span>{t('entrar.email')}</span>
           <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -89,11 +113,67 @@ export function TelaEntrar() {
             {erro}
           </p>
         )}
+        {conexao === 'testando' && (
+          <p className="mini ng-conexao" role="status">
+            {t('entrar.testando')}
+          </p>
+        )}
+        {conexao === 'voltou' && (
+          <p className="mini ng-conexao" role="status">
+            {t('entrar.conexao_voltou')}
+          </p>
+        )}
+        {conexao === 'falhou' && (
+          <SemConexao texto={t('entrar.sem_conexao')} rotulo={t('entrar.recarregar')} aoRecarregar={() => recarregar('entrar', email.trim())} />
+        )}
         <button className="btn" type="submit" disabled={enviando}>
           {t('entrar.botao')}
         </button>
         <p className="mini ng-dica-demo">{t('entrar.demo')}</p>
       </form>
+    </CartaoDeEntrada>
+  )
+}
+
+/**
+ * Quem ja estava logado e o servidor nao respondeu nem depois da recarga automatica (NGK-131): a
+ * sessao continua guardada; "Recarregar" tenta de novo.
+ */
+export function TelaSemConexao() {
+  const { t } = traducao(idiomaGuardado())
+  return (
+    <CartaoDeEntrada subtitulo={t('entrar.subtitulo')}>
+      <SemConexao texto={t('sessao.sem_conexao')} rotulo={t('entrar.recarregar')} aoRecarregar={() => recarregar('sessao')} />
+    </CartaoDeEntrada>
+  )
+}
+
+function CartaoDeEntrada({ subtitulo, children }: { subtitulo: string; children: ReactNode }) {
+  return (
+    <div className="tela-login ng-entrar">
+      <div className="card">
+        <div className="ng-marca">
+          <span className="ng-marca-glifo" aria-hidden="true">
+            流
+          </span>
+          <div>
+            <h1>Nagare</h1>
+            <p className="mini">{subtitulo}</p>
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function SemConexao({ texto, rotulo, aoRecarregar }: { texto: string; rotulo: string; aoRecarregar: () => void }) {
+  return (
+    <div className="ng-sem-conexao" role="alert">
+      <p className="erro-campo">{texto}</p>
+      <button className="btn sec" type="button" onClick={aoRecarregar}>
+        {rotulo}
+      </button>
     </div>
   )
 }
