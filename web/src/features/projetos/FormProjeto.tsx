@@ -115,6 +115,7 @@ export function FormProjeto({
           <label className="campo">
             <span>{t('estrutura.cor')}</span>
             <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} />
+            <small className="mini">{t('projeto.cor_dica')}</small>
           </label>
         </div>
         <label className="campo">

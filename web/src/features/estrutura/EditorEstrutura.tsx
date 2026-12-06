@@ -125,6 +125,7 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
 
       <section className="ng-secao">
         <h3 className="ng-subtitulo">{t('estrutura.colunas')}</h3>
+        <p className="mini">{t('estrutura.cor_coluna_dica')}</p>
         <div className="tabela-rolagem">
           <table className="ng-tabela-estrutura">
             <thead>
@@ -165,7 +166,9 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
       {flags.wip_group !== false && (
         <section className="ng-secao">
           <h3 className="ng-subtitulo">{t('estrutura.grupos')}</h3>
-          <p className="mini">{t('estrutura.grupos_dica')}</p>
+          <p className="mini">
+            {t('estrutura.grupos_dica')} {t('estrutura.cor_grupo_dica')}
+          </p>
           {grupos.length === 0 && <p className="mini">{t('estrutura.sem_grupos')}</p>}
           {grupos.map((grupo) => (
             <LinhaGrupo
@@ -370,6 +373,7 @@ function LinhaColuna({
           value={coluna.color ?? '#5f6e80'}
           disabled={somenteLeitura}
           aria-label={t('estrutura.cor')}
+          title={t('estrutura.cor_coluna_dica')}
           onChange={(e) => gravar({ color: e.target.value })}
         />
       </td>
@@ -493,6 +497,7 @@ function LinhaGrupo({
         value={grupo.color ?? '#5f6e80'}
         disabled={somenteLeitura}
         aria-label={t('estrutura.cor')}
+        title={t('estrutura.cor_grupo_dica')}
         onChange={(e) => gravar({ color: e.target.value })}
       />
       <button type="button" className="link" disabled={travado} onClick={excluir}>

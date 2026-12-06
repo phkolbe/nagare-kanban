@@ -165,7 +165,8 @@ button.ng-pilula {
   gap: 8px;
   padding: 9px 10px 3px;
   background: var(--bg);
-  border-bottom: 2px solid var(--line);
+  /* A cor do grupo (NGK-139): 4px para se ver; eram 2px. */
+  border-bottom: 4px solid var(--line);
   font-size: 12px;
   color: var(--muted);
 }
@@ -180,7 +181,8 @@ button.ng-pilula {
   margin-top: 6px;
   padding: 8px 10px 8px 30px;
   border: 1px solid var(--line);
-  border-top: 3px solid var(--line);
+  /* A cor da coluna (NGK-139): 5px para se ver; eram 3px. O ::before e o ::after acompanham. */
+  border-top: 5px solid var(--line);
   border-radius: 10px 10px 0 0;
   background: var(--card);
   min-height: 56px;
@@ -193,7 +195,7 @@ button.ng-pilula {
   position: absolute;
   left: -1px;
   right: -1px;
-  top: -10px;
+  top: -12px;
   height: 7px;
   background: var(--bg);
 }
@@ -209,6 +211,9 @@ button.ng-pilula {
   background:
     radial-gradient(circle at 10px 10px, transparent 9.5px, var(--bg) 10px) left top / 10px 10px no-repeat,
     radial-gradient(circle at 0 10px, transparent 9.5px, var(--bg) 10px) right top / 10px 10px no-repeat;
+}
+.ng-cabecalho::after {
+  top: -5px;
 }
 .ng-faixa::after {
   left: 0;
@@ -1061,9 +1066,34 @@ html.ng-pagina-parada {
   border-radius: 6px;
   font: inherit;
 }
-.ng-tabela-estrutura input[type='color'] {
-  width: 42px;
+/* Campo de cor (NGK-139, 06/12/2026): o estilo geral dos campos (largura toda e 9px de
+   preenchimento, do @pampufa/ui) espremia a amostra numa linha cinza de 7px, e a cor escolhida nao
+   aparecia no cadastro. Amostra de verdade, do tamanho de um botao. */
+input[type='color'] {
+  display: block;
+  width: 56px;
+  height: 34px;
+  padding: 3px;
+  cursor: pointer;
+}
+input[type='color']:disabled {
+  cursor: default;
+}
+input[type='color']::-webkit-color-swatch-wrapper {
   padding: 0;
+}
+input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+input[type='color']::-moz-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+.ng-tabela-estrutura input[type='color'] {
+  width: 44px;
+  height: 30px;
+  padding: 2px;
 }
 .ng-ordem {
   white-space: nowrap;
