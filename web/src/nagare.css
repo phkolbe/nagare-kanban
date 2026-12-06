@@ -755,6 +755,18 @@ button.ng-pilula {
   padding: 16px;
   background: rgba(15, 40, 64, 0.36);
 }
+/* Popup aberto segura a roda do mouse (NGK-138, 06/12/2026; componentes/rolagemDosPopups.ts): a
+   pagina fica parada sob a janela e a gaveta, e o fim da rolagem de um popup nao passa para tras. */
+html.ng-pagina-parada {
+  overflow: hidden;
+}
+.ng-janela-corpo,
+.ng-gaveta,
+.ng-caixa-lista,
+.popover,
+.popover ul {
+  overscroll-behavior: contain;
+}
 .ng-fundo-gaveta {
   /* A gaveta fica sob as janelas que ela mesma abre (mover, arquivar). */
   z-index: 45;
@@ -1277,10 +1289,12 @@ button.ng-pilula {
   position: relative;
 }
 .ng-ferramentas-painel {
+  /* Abre sob o botao, alinhado a esquerda dele (NGK-138, 06/12/2026): com `right: 0` o painel
+     crescia para a esquerda e cobria o menu lateral. */
   position: absolute;
   z-index: 35;
   top: calc(100% + 6px);
-  right: 0;
+  left: 0;
   width: 380px;
   max-width: calc(100vw - 32px);
   padding: 12px 14px;

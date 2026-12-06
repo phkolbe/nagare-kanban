@@ -7,6 +7,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
 import { useT } from '../i18n'
+import { pararPagina } from './rolagemDosPopups'
 
 /**
  * As sobreposicoes abertas, da de baixo para a de cima. Uma janela pode abrir outra por cima (o
@@ -19,8 +20,11 @@ function useFecharComEsc(fechar: () => void) {
   useEffect(() => {
     const marca = eu.current
     abertas.push(marca)
+    // A pagina de tras fica parada enquanto a sobreposicao esta aberta (NGK-138).
+    const soltar = pararPagina()
     return () => {
       abertas.splice(abertas.indexOf(marca), 1)
+      soltar()
     }
   }, [])
   useEffect(() => {

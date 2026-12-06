@@ -9,8 +9,12 @@ import { criarQueryClient, montarAplicacao } from '@pampufa/ui'
 
 import { AppPlataforma } from './AppPlataforma'
 import { BASE_SOZINHO, MODO } from './app/contexto'
+import { segurarRodaNosPopups } from './componentes/rolagemDosPopups'
 import { AppSozinho } from './sozinho/AppSozinho'
 import { aplicarTema, temaGuardado } from './sozinho/tema'
+
+// Popup aberto segura a roda do mouse nos dois modos (NGK-138).
+segurarRodaNosPopups()
 
 // Um build, dois modos (N3): dentro da Pampufa a montagem e a do @pampufa/ui (login unico,
 // /grupo-sr); fora dela, o Nagare monta o proprio roteador, a sessao local e o tema.

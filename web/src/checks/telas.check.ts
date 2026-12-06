@@ -88,6 +88,7 @@ import { moverTipo, opcoesDeTipo, rotuloDoTipo, tipoInicial } from '../features/
 import type { CasoDoSrAdv, TipoDeCartao } from '../api/tipos'
 import { chaveDoErro, interpolar, traducao } from '../i18n/texto'
 import { deveRecarregar, marcarArrasto, quandoPuder, segundosDesde } from '../features/quadro/atualizacao'
+import { aindaRola, direcaoDaRoda, type Medidas } from '../componentes/rolagemDosPopups'
 
 let falhas = 0
 let total = 0
@@ -921,6 +922,37 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
       (chave) => [traducao('pt-BR').t(chave) !== chave, traducao('en').t(chave) !== chave, traducao('pt-BR').t(chave) !== traducao('pt-BR').t('erro.rede')],
     ),
     Array.from({ length: 5 }, () => [true, true, true]),
+  )
+}
+
+{
+  // NGK-138: popup aberto segura a roda; a rolagem so passa para dentro do popup enquanto ele rola.
+  const lista: Medidas = { overflowX: 'hidden', overflowY: 'auto', scrollTop: 0, scrollLeft: 0, scrollHeight: 600, scrollWidth: 300, clientHeight: 360, clientWidth: 300 }
+  confere(
+    'lista do popup rola para baixo no topo, para no fim e volta para cima',
+    [
+      aindaRola(lista, 0, 100),
+      aindaRola(lista, 0, -100),
+      aindaRola({ ...lista, scrollTop: 240 }, 0, 100),
+      aindaRola({ ...lista, scrollTop: 239.5 }, 0, 100),
+      aindaRola({ ...lista, scrollTop: 240 }, 0, -100),
+    ],
+    [true, false, false, false, true],
+  )
+  confere(
+    'titulo, rodape e corpo que cabe nao rolam: a roda para ali',
+    [
+      aindaRola({ ...lista, overflowY: 'visible' }, 0, 100),
+      aindaRola({ ...lista, overflowY: 'hidden' }, 0, 100),
+      aindaRola({ ...lista, scrollHeight: 361 }, 0, 100),
+    ],
+    [false, false, false],
+  )
+  const tabela: Medidas = { ...lista, overflowX: 'auto', scrollWidth: 900 }
+  confere(
+    'para o lado so rola o que tem rolagem lateral; Shift + roda vai para o lado',
+    [aindaRola(tabela, 100, 0), aindaRola(lista, 100, 0), aindaRola({ ...tabela, scrollLeft: 600 }, 100, 0), direcaoDaRoda(0, 120, true), direcaoDaRoda(30, 120, true), direcaoDaRoda(0, 120, false)],
+    [true, false, false, [120, 0], [30, 120], [0, 120]],
   )
 }
 
