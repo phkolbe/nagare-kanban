@@ -9,7 +9,7 @@ import { Aviso, Carregando, ErroApi } from '@pampufa/ui'
 
 import { useNagare } from '../../app/contexto'
 import { chaves, nagare } from '../../api/nagare'
-import { TIPOS_COLUNA, type Coluna, type Grupo, type Quadro, type Segmento, type TipoColuna } from '../../api/tipos'
+import { TIPOS_COLUNA, type Coluna, type PoliticaWip, type Grupo, type Quadro, type Segmento, type TipoColuna } from '../../api/tipos'
 import { useAvisos } from '../../componentes/Avisos'
 import { Janela } from '../../componentes/Sobreposicao'
 import { mensagemDeErro, useT } from '../../i18n'
@@ -17,6 +17,8 @@ import { useRecarregarQuadro } from '../quadro/consultas'
 import { ordenarColunas } from '../quadro/regras'
 
 type Metodo = 'POST' | 'PATCH' | 'DELETE'
+
+const POLITICAS_WIP: PoliticaWip[] = ['signal', 'block']
 
 function useGravar(quadroId: string) {
   const produto = useNagare().produto
@@ -48,6 +50,8 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
   const grupos = [...(q.groups ?? [])].sort((a, b) => a.position - b.position)
   const travado = q.flow_locked || q.read_only
   const flags = eu?.flags ?? {}
+  // DV5 (NGK-132): a politica de WIP e do produto; muda quem administra usuarios (master, administrador).
+  const podePolitica = Boolean(eu?.capabilities.manage_users) && !q.read_only
 
   const reordenar = (indice: number, passo: -1 | 1) => {
     const ids = colunas.map((c) => c.id)
@@ -108,6 +112,15 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
           />
           {t('estrutura.confirmar_movimentos')}
         </label>
+        <label className="ng-alternar" title={t('estrutura.liberar_volta_dica')}>
+          <input
+            type="checkbox"
+            checked={Boolean(q.allow_rework)}
+            disabled={q.read_only}
+            onChange={(e) => gravar.mutate({ caminho: `/boards/${q.id}`, metodo: 'PATCH', corpo: { allow_rework: e.target.checked } })}
+          />
+          {t('estrutura.liberar_volta')}
+        </label>
         {flags.envelope !== false && (
           <label className="ng-alternar">
             <input
@@ -121,6 +134,22 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
             {t('estrutura.envelope_nas_metricas')}
           </label>
         )}
+        <label className="campo" title={t('estrutura.politica_wip_dica')}>
+          <span>{t('estrutura.politica_wip')}</span>
+          <select
+            value={q.wip_policy ?? 'signal'}
+            disabled={!podePolitica}
+            onChange={(e) => gravar.mutate({ caminho: '/workspace', metodo: 'PATCH', corpo: { wip_policy: e.target.value } })}
+          >
+            {POLITICAS_WIP.map((p) => (
+              <option key={p} value={p}>
+                {t(`estrutura.politica_wip.${p}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="mini">{t('estrutura.politica_wip_dica')}</p>
+        {!podePolitica && <p className="mini">{t('estrutura.politica_wip_so_admin')}</p>}
       </section>
 
       <section className="ng-secao">

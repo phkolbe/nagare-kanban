@@ -169,6 +169,11 @@ export function CartaoMini({
               ⛔
             </span>
           )}
+          {cartao.over_wip && (
+            <span className="ng-sinal acima-do-wip" title={t('cartao.acima_do_wip')}>
+              {t('cartao.acima_do_wip_selo')}
+            </span>
+          )}
           {prazo && (
             <span className={`ng-prazo ${prazo}`} title={t(`prazo.${prazo}`)}>
               {data(cartao.due_date)}
@@ -187,6 +192,11 @@ export function CartaoMini({
           {cartao.is_blocked && (
             <span className="ng-sinal bloqueado" title={t('cartao.bloqueado_desde', { quando: data(cartao.blocked_since) })}>
               ⛔
+            </span>
+          )}
+          {cartao.over_wip && (
+            <span className="ng-sinal acima-do-wip" title={t('cartao.acima_do_wip')}>
+              {t('cartao.acima_do_wip_selo')}
             </span>
           )}
           {cartao.task_total ? (
@@ -214,6 +224,11 @@ export function CartaoMini({
           {cartao.is_blocked && (
             <span className="ng-sinal bloqueado" title={t('cartao.bloqueado_desde', { quando: data(cartao.blocked_since) })}>
               ⛔
+            </span>
+          )}
+          {cartao.over_wip && (
+            <span className="ng-sinal acima-do-wip" title={t('cartao.acima_do_wip')}>
+              {t('cartao.acima_do_wip_selo')}
             </span>
           )}
           {prazo && (

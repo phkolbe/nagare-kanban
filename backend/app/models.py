@@ -194,6 +194,11 @@ class Board(Base):
     read_only: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    #: DV6 (NGK-132, ng_0012): a backward move is allowed as a recorded rework (a reason and a
+    #: category) by whoever can move; off, only a master/administrator ``force`` goes back.
+    allow_rework: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 class ColumnGroup(Base):
@@ -341,6 +346,12 @@ class Card(Base):
     case_url: Mapped[str | None] = mapped_column(String(300))
     client_id: Mapped[str | None] = mapped_column(String(64))
     client_name: Mapped[str | None] = mapped_column(String(200))
+    #: DV4 (NGK-132, ng_0012): the card entered its column over a WIP limit (column, group or
+    #: whole flow); the screens show the mark while that limit is still exceeded. Cleared by the
+    #: card's next move.
+    over_wip: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 class CardType(Base):
@@ -405,10 +416,19 @@ class CardMovement(Base):
     wip_override: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    #: DV4 (NGK-132, ng_0012): the limits this move passed, ``[{scope, name, count, max}]``
+    #: (``count`` after the move); empty or null when it passed none.
+    wip_breaches: Mapped[list[Any] | None] = mapped_column(Json)
+    #: DV6 (NGK-132, ng_0012): a backward move made as a rework on a board that allows it:
+    #: the category (``REWORK_CATEGORIES``) and the person's text. Null on every other move.
+    rework_category: Mapped[str | None] = mapped_column(String(30))
+    rework_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class WipLimitChange(Base):
     """One change of a WIP limit, at board, group or column scope (ng_0008, 24/11/2026).
+
+    Since ng_0012 (NGK-132) also the board's ``allow_rework`` switch (values 0/1).
 
     The Reports' REP-13 (policy exceptions) lists them; only changes after the migration exist.
     """
@@ -416,7 +436,7 @@ class WipLimitChange(Base):
     __tablename__ = "wip_limit_changes"
     __table_args__ = (
         CheckConstraint("scope IN ('board','group','column')", name="scope"),
-        CheckConstraint("field IN ('wip_min','wip_max')", name="field"),
+        CheckConstraint("field IN ('wip_min','wip_max','allow_rework')", name="field"),
         Index("idx_wip_changes_board_time", "board_id", "changed_at"),
     )
 
@@ -426,7 +446,7 @@ class WipLimitChange(Base):
     scope: Mapped[str] = mapped_column(String(10), nullable=False)
     target_id: Mapped[str] = mapped_column(Id, nullable=False)
     target_name: Mapped[str] = mapped_column(String(200), nullable=False)
-    field: Mapped[str] = mapped_column(String(10), nullable=False)
+    field: Mapped[str] = mapped_column(String(20), nullable=False)
     old_value: Mapped[int | None] = mapped_column(Integer)
     new_value: Mapped[int | None] = mapped_column(Integer)
     changed_by: Mapped[str | None] = _fk("users.id", "SET NULL")
@@ -717,6 +737,11 @@ class Workspace(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     active_plan_id: Mapped[str | None] = _fk("plans.id", "SET NULL")
     timezone: Mapped[str] = mapped_column(String(60), nullable=False, default="UTC")
+    #: DV5 (NGK-132, ng_0012): ``signal`` (a move over a WIP limit passes and is signalled) or
+    #: ``block`` (refused with 409 ``wip_limit_exceeded``, the expedite passing a full column).
+    wip_policy: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="signal", server_default="signal"
+    )
     updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 
@@ -737,6 +762,8 @@ class ProductSettings(Base):
     flags: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
     #: GJ-1: projects are registered elsewhere; "Novo projeto" opens this URL instead.
     projects_new_url: Mapped[str | None] = mapped_column(String(300))
+    #: DV5 (NGK-132): this product's WIP policy; empty means the workspace's.
+    wip_policy: Mapped[str | None] = mapped_column(String(10))
     updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 

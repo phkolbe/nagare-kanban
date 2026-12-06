@@ -18,6 +18,7 @@ import type {
 } from '../../api/tipos'
 import { useAvisos } from '../../componentes/Avisos'
 import { mensagemDeErro, useT } from '../../i18n'
+import type { Devolucao } from './DevolverCartao'
 import { aplicarLugar, parametrosDaVisao, type Filtros } from './regras'
 
 export function useQuadros() {
@@ -123,10 +124,12 @@ export function useMover(quadroId: string) {
   const { t } = useT()
   const recarregar = useRecarregarQuadro()
   return useMutation({
-    mutationFn: ({ cartao, destino }: { cartao: Cartao; destino: string }) =>
+    mutationFn: ({ cartao, destino, devolucao }: { cartao: Cartao; destino: string; devolucao?: Devolucao }) =>
       nagare<ResultadoMovimento>(produto, `/cards/${cartao.id}/move`, {
         metodo: 'POST',
-        corpo: { to_column_id: destino },
+        corpo: devolucao
+          ? { to_column_id: destino, rework_category: devolucao.categoria, rework_reason: devolucao.motivo }
+          : { to_column_id: destino },
       }),
     onMutate: async ({ cartao, destino }) => {
       await queryClient.cancelQueries({ queryKey: chaves.visoes(produto, quadroId) })
@@ -145,7 +148,21 @@ export function useMover(quadroId: string) {
     onSuccess: (resultado, { cartao }) => {
       if (resultado.delivered) avisar(t('mover.entregue', { chave: cartao.key }), 'ok')
       else if (resultado.committed) avisar(t('mover.compromissado', { chave: cartao.key }), 'ok')
-      if (resultado.warnings.length > 0) avisar(t('mover.com_aviso'), 'info')
+      if (resultado.is_rework) {
+        const coluna = resultado.card.column_id
+        const nome = queryClient
+          .getQueriesData<VisaoQuadro>({ queryKey: chaves.visoes(produto, quadroId) })
+          .flatMap(([, v]) => v?.columns ?? [])
+          .find((c) => c.id === coluna)?.name
+        avisar(t('devolver.feito', { chave: cartao.key, coluna: nome ?? '' }), 'ok')
+      }
+      // DV4 (NGK-132): o WIP so sinaliza; o movimento valeu e a tela conta qual limite passou.
+      const estouros = resultado.wip_breaches ?? []
+      for (const e of estouros) {
+        const onde = e.scope === 'group' ? t('mover.passou_wip_grupo', { nome: e.name }) : e.scope === 'flow' ? t('mover.passou_wip_fluxo') : e.name
+        avisar(t('mover.passou_wip', { chave: cartao.key, onde, atual: e.count, max: e.max }), 'info')
+      }
+      if (estouros.length === 0 && resultado.warnings.length > 0 && !resultado.is_rework) avisar(t('mover.com_aviso'), 'info')
     },
     onSettled: (_r, _e, { cartao }) => recarregar(quadroId, cartao.id),
   })

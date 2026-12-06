@@ -282,6 +282,7 @@ def _limit(client, master, path: str, wip_max: int) -> None:
     assert response.status_code == 200, response.text
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_a_new_card_respects_the_column_wip(client, master, flow_board) -> None:
     doing = col_id(flow_board, "In Progress")
     _limit(client, master, f"columns/{doing}", 1)
@@ -294,6 +295,7 @@ def test_a_new_card_respects_the_column_wip(client, master, flow_board) -> None:
     assert expedite.status_code == 201, "expedite bypasses the column limit only"
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_a_new_card_respects_the_group_and_flow_wip(client, master, flow_board) -> None:
     doing = col_id(flow_board, "In Progress")
     group_id = next(c["group_id"] for c in flow_board["columns"] if c["id"] == doing)
@@ -312,6 +314,7 @@ def test_a_new_card_respects_the_group_and_flow_wip(client, master, flow_board) 
     assert make_card(client, master, flow_board["id"], backlog).status_code == 201
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_a_card_is_not_restored_into_a_full_column(client, master, flow_board, db) -> None:
     doing = col_id(flow_board, "In Progress")
     first = make_card(client, master, flow_board["id"], doing).json()
@@ -326,6 +329,7 @@ def test_a_card_is_not_restored_into_a_full_column(client, master, flow_board, d
     assert bool(row["archived"]) is True
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_an_open_demand_respects_the_wip_of_its_column(client, master, scratch) -> None:
     board = scratch["board"](template="upstream_downstream")
     project = scratch["project"]()

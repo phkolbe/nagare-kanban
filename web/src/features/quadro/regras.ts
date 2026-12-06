@@ -1,10 +1,12 @@
 /**
  * Regras do quadro que a tela antecipa (o servidor confere de novo e tem a palavra final):
- * o fluxo so anda para frente, envelope lacrado nao se move e a coluna (ou o grupo) cheia
- * recusa o cartao; o `expedite` passa pela coluna cheia com aviso (SPEC §6).
+ * o fluxo anda para frente, envelope lacrado nao se move e o WIP so sinaliza: passar dele vale e
+ * fica marcado (DV4, NGK-132). Sob a politica `block` do produto (DV5) a coluna (ou o grupo)
+ * cheia recusa o cartao e o `expedite` passa pela coluna cheia com aviso (SPEC §6). Com a volta
+ * liberada no quadro (DV6), o movimento para tras vira devolucao com categoria e motivo.
  */
 
-import type { Cartao, ClasseServico, Coluna, LugarNaColuna, SituacaoWip, TipoDemanda } from '../../api/tipos'
+import type { Cartao, ClasseServico, Coluna, LugarNaColuna, PoliticaWip, Quadro, SituacaoWip, TipoDemanda } from '../../api/tipos'
 import type { Chave } from '../../i18n/mensagens'
 
 /** Ordem do fluxo: montante antes de jusante, depois a posicao. */
@@ -16,13 +18,35 @@ export function ordenarColunas(colunas: readonly Coluna[]): Coluna[] {
 export interface Destino {
   estado: 'ok' | 'aviso' | 'invalido'
   motivo?: Chave
+  /** Para tras num quadro que libera a volta: pede categoria e motivo (DV6). */
+  devolucao?: boolean
+}
+
+/** O que muda a regra de mover de um quadro: a politica de WIP do produto e a volta liberada. */
+export interface RegrasDoQuadro {
+  politica: PoliticaWip
+  volta: boolean
+}
+
+export const REGRAS_PADRAO: RegrasDoQuadro = { politica: 'signal', volta: false }
+
+export function regrasDo(quadro: Pick<Quadro, 'wip_policy' | 'allow_rework'> | null | undefined): RegrasDoQuadro {
+  return { politica: quadro?.wip_policy === 'block' ? 'block' : 'signal', volta: Boolean(quadro?.allow_rework) }
+}
+
+type CartaoQueMove = Pick<Cartao, 'column_id' | 'envelope_state' | 'service_class'> & Partial<Pick<Cartao, 'delivered_at'>>
+
+/** Cartao entregue (ou parado na coluna de entrega) nao volta (decisao do Paulo, 06/12/2026). */
+function entregue(cartao: CartaoQueMove, colunas: readonly Coluna[]): boolean {
+  return Boolean(cartao.delivered_at) || Boolean(colunas.find((c) => c.id === cartao.column_id)?.is_delivery_point)
 }
 
 export function validarDestino(
-  cartao: Pick<Cartao, 'column_id' | 'envelope_state' | 'service_class'>,
+  cartao: CartaoQueMove,
   destinoId: string,
   colunas: readonly Coluna[],
   wip: SituacaoWip | undefined,
+  regras: RegrasDoQuadro = REGRAS_PADRAO,
 ): Destino {
   // A propria coluna recebe o cartao para mudar a ordem (NGK-129), lacrado inclusive: ele nao sai dela.
   if (destinoId === cartao.column_id) return { estado: 'ok', motivo: 'mover.reordenar' }
@@ -31,20 +55,29 @@ export function validarDestino(
   const de = ordem.indexOf(cartao.column_id)
   const para = ordem.indexOf(destinoId)
   if (para < 0) return { estado: 'invalido', motivo: 'mover.coluna_desconhecida' }
-  if (de >= 0 && para < de) return { estado: 'invalido', motivo: 'mover.para_tras' }
+  const paraTras = de >= 0 && para < de
+  if (paraTras) {
+    if (!regras.volta) return { estado: 'invalido', motivo: 'mover.para_tras' }
+    if (entregue(cartao, colunas)) return { estado: 'invalido', motivo: 'mover.entregue_nao_volta' }
+  }
+  const devolucao: Destino = { estado: 'aviso', motivo: 'mover.devolucao', devolucao: true }
+  const barra = regras.politica === 'block'
   const destino = colunas.find((c) => c.id === destinoId)
   const celula = wip?.columns[destinoId]
   const cheia = celula?.max != null && celula.count >= celula.max
   if (cheia) {
-    if (cartao.service_class === 'expedite') return { estado: 'aviso', motivo: 'mover.expedite_passa' }
-    return { estado: 'invalido', motivo: 'mover.coluna_cheia' }
+    if (cartao.service_class === 'expedite' && barra) return paraTras ? devolucao : { estado: 'aviso', motivo: 'mover.expedite_passa' }
+    if (barra) return { estado: 'invalido', motivo: 'mover.coluna_cheia' }
+    return paraTras ? devolucao : { estado: 'aviso', motivo: 'mover.acima_do_wip' }
   }
   const origem = colunas.find((c) => c.id === cartao.column_id)
   const grupo = destino?.group_id ? wip?.groups[destino.group_id] : undefined
   const mesmoGrupo = origem?.group_id != null && origem.group_id === destino?.group_id
   if (grupo?.max != null && !mesmoGrupo && grupo.count >= grupo.max) {
-    return { estado: 'invalido', motivo: 'mover.grupo_cheio' }
+    if (barra) return { estado: 'invalido', motivo: 'mover.grupo_cheio' }
+    return paraTras ? devolucao : { estado: 'aviso', motivo: 'mover.acima_do_wip' }
   }
+  if (paraTras) return devolucao
   if (celula?.max != null && celula.count + 1 >= celula.max) return { estado: 'aviso', motivo: 'mover.no_limite' }
   return { estado: 'ok' }
 }
@@ -54,6 +87,15 @@ export function destinosAFrente(cartao: Pick<Cartao, 'column_id'>, colunas: read
   const ordem = ordenarColunas(colunas)
   const de = ordem.findIndex((c) => c.id === cartao.column_id)
   return ordem.slice(de + 1)
+}
+
+/**
+ * Os destinos do menu de mover: para frente e, com a volta liberada no quadro (DV6) e o cartao
+ * ainda nao entregue, tambem as colunas anteriores (a devolucao).
+ */
+export function destinosDoMenu(cartao: CartaoQueMove, colunas: readonly Coluna[], regras: RegrasDoQuadro = REGRAS_PADRAO): Coluna[] {
+  if (!regras.volta || entregue(cartao, colunas)) return destinosAFrente(cartao, colunas)
+  return ordenarColunas(colunas).filter((c) => c.id !== cartao.column_id)
 }
 
 // ------------------------------------------------------------ ordem na coluna (NGK-129)

@@ -1250,9 +1250,15 @@ async def policy_exceptions(s: AsyncSession, request: ReportRequest) -> dict[str
         )
     ).all()
     scopes = {"board": _("whole flow"), "group": _("group"), "column": _("column")}
-    fields = {"wip_min": _("minimum"), "wip_max": _("maximum")}
+    fields = {
+        "wip_min": _("minimum"),
+        "wip_max": _("maximum"),
+        "allow_rework": _("rework allowed"),
+    }
 
-    def limit(value: int | None) -> str:
+    def limit(value: int | None, field: str = "") -> str:
+        if field == "allow_rework":
+            return _("on") if value else _("off")
         return "—" if value is None else str(value)
 
     change_rows = [
@@ -1260,7 +1266,7 @@ async def policy_exceptions(s: AsyncSession, request: ReportRequest) -> dict[str
             "when": c.changed_at,
             "where": f"{scopes.get(c.scope, c.scope)}: {c.target_name}",
             "limit": fields.get(c.field, c.field),
-            "change": f"{limit(c.old_value)} → {limit(c.new_value)}",
+            "change": f"{limit(c.old_value, c.field)} → {limit(c.new_value, c.field)}",
             "by": names.get(str(c.changed_by), "—"),
         }
         for c in changes

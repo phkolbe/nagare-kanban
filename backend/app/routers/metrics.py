@@ -58,6 +58,9 @@ from ..flow.metrics import (
     littles_law as littles_law_metric,
 )
 from ..flow.metrics import (
+    rework as rework_metric,
+)
+from ..flow.metrics import (
     scatter as scatter_metric,
 )
 from ..flow.metrics import (
@@ -67,9 +70,20 @@ from ..flow.metrics import (
     throughput as throughput_metric,
 )
 from ..models import Card
-from ..schemas import KmmOut, SeriesOut, SummaryOut
+from ..schemas import KmmOut, OpenSchema, SeriesOut, SummaryOut
 
 router = APIRouter(tags=["metrics"])
+
+
+class ReworkOut(OpenSchema):
+    """``GET /boards/{id}/metrics/rework`` — the rework rate (DV6, NGK-132)."""
+
+    board_id: str
+    delivered: int = 0
+    delivered_with_rework: int = 0
+    rate_pct: float | None = None
+    reworks: int = 0
+
 
 __all__ = ["router"]
 
@@ -292,6 +306,23 @@ async def get_littles_law(
 ) -> dict[str, Any]:
     """Observed WIP against throughput × lead time, with a stability verdict."""
     return littles_law_metric(await _ctx(s, id, filters))
+
+
+@router.get(
+    "/boards/{id}/metrics/rework",
+    response_model=ReworkOut,
+    summary="Rework rate: delivered items sent back at least once, by column and reason",
+    dependencies=[Depends(require_flag("metrics_basic"))],
+)
+async def get_rework(
+    id: str,
+    filters: dict[str, Any] = Depends(common_filters),
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(require_capability("read_boards_metrics")),
+) -> dict[str, Any]:
+    """DV6: the share of delivered items with a recorded rework, and the reworks of the
+    window by the column they left, by category and card by card."""
+    return rework_metric(await _ctx(s, id, filters))
 
 
 # ---------------------------------------------------------------------------

@@ -109,11 +109,14 @@ INSTRUCTIONS = (
     "Nagare Kanban is a flow-management board split by a commitment point: an "
     "upstream (discovery) half where options are kept open, and a downstream "
     "(delivery) half that is a pull system with WIP limits. Cards move forward "
-    "only; a backward move is rejected unless an administrator forces it. "
+    "only; a backward move is rejected unless the board allows rework (then it "
+    "needs rework_category and rework_reason) or an administrator forces it. "
     "Before creating or moving work, read the board with get_board to learn the "
     "column ids, their kind (queue = wait time, activity = touch time) and the "
-    "current WIP state — a move into a column that is already at its maximum "
-    "will be refused with wip_limit_exceeded. Sealed envelope demands must be "
+    "current WIP state. WIP limits are a signal by default: a move over a limit "
+    "passes, comes back with wip_breaches and is signalled to the people who run "
+    "the board — prefer finishing work to starting more. Only when the product's "
+    "wip_policy is block is it refused with wip_limit_exceeded. Sealed envelope demands must be "
     "opened with open_envelope before they can move. Prefer the probabilistic "
     "answers from get_metrics_summary and run_forecast over estimates."
 )
@@ -328,9 +331,17 @@ _HINTS: dict[str, str] = {
         "confirm the column order, or ask an administrator to force the move."
     ),
     "wip_limit_exceeded": (
-        "The target column, its group or the whole flow is at its WIP maximum. "
-        "Finish or unblock something already in progress instead of starting more."
+        "The product's wip_policy is block and the target column, its group or the whole "
+        "flow is at its WIP maximum. Finish or unblock something already in progress "
+        "instead of starting more."
     ),
+    "rework_reason_required": (
+        "Sending a card back on this board is a rework: pass rework_category (defect, "
+        "acceptance_not_met, requirement_changed, technical_impediment, other) and a "
+        "rework_reason written by the person."
+    ),
+    "rework_after_delivery": "A delivered card is not sent back: create a new card instead.",
+    "rework_not_allowed": "This board does not allow rework; the move back is not possible.",
     "envelope_sealed": "Call open_envelope on this card before moving it.",
     "feature_disabled": "A workspace administrator has switched this feature off.",
     "plan_upgrade_required": "This capability belongs to a higher plan tier.",
@@ -379,6 +390,8 @@ def _compact_board(board: dict[str, Any]) -> dict[str, Any]:
         "sle_percentile",
         "count_envelope_in_metrics",
         "confirm_moves",
+        "allow_rework",
+        "wip_policy",
         "archived",
         "card_count",
         "source_board_id",
@@ -431,6 +444,9 @@ def _compact_movement(movement: dict[str, Any]) -> dict[str, Any]:
         "is_backward",
         "source",
         "note",
+        "rework_category",
+        "rework_reason",
+        "wip_breaches",
     )
 
 
@@ -604,15 +620,20 @@ def tool_move_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]
         body["note"] = args["note"]
     if args.get("force"):
         body["force"] = True
+    for key in ("rework_category", "rework_reason"):
+        if args.get(key):
+            body[key] = args[key]
     result = client.post(f"/cards/{urllib.parse.quote(card_id)}/move", body)
     out: dict[str, Any] = {
         "moved": True,
         "card": _compact_card(result.get("card") or {}),
         "movement": _compact_movement(result.get("movement") or {}),
     }
-    for key in ("wip_override", "committed", "delivered"):
+    for key in ("wip_override", "committed", "delivered", "is_rework"):
         if result.get(key):
             out[key] = True
+    if result.get("wip_breaches"):
+        out["wip_breaches"] = result["wip_breaches"]
     if result.get("warnings"):
         out["warnings"] = result["warnings"]
     flow = (result.get("wip") or {}).get("flow") if isinstance(result.get("wip"), dict) else None
@@ -1245,11 +1266,16 @@ TOOLS: list[dict[str, Any]] = [
         "name": "move_card",
         "description": (
             "Pull a card into another column. Movement is forward only: a target "
-            "earlier in the flow is rejected with backward_move_blocked unless an "
-            "administrator passes force. Moving into the commitment point stamps "
-            "committed_at, moving into the delivery point stamps delivered_at, and a "
-            "target at its WIP maximum is rejected with wip_limit_exceeded (expedite "
-            "cards are allowed through and flagged wip_override)."
+            "earlier in the flow is rejected with backward_move_blocked, unless the "
+            "board allows rework (allow_rework, from get_board) — then the move back "
+            "is a recorded rework and needs rework_category and rework_reason (a "
+            "delivered card never goes back) — or an administrator passes force. "
+            "Moving into the commitment point stamps committed_at (once: a rework does "
+            "not restart the clock), moving into the delivery point stamps "
+            "delivered_at. A target over its WIP maximum passes and is signalled "
+            "(wip_override, wip_breaches) under the default wip_policy signal; under "
+            "block it is rejected with wip_limit_exceeded (expedite cards pass a full "
+            "column)."
         ),
         "inputSchema": _schema(
             {
@@ -1266,6 +1292,21 @@ TOOLS: list[dict[str, Any]] = [
                     "type": "boolean",
                     "default": False,
                     "description": "Master/administrator only: permit a backward move and audit it.",
+                },
+                "rework_category": {
+                    "type": "string",
+                    "enum": [
+                        "defect",
+                        "acceptance_not_met",
+                        "requirement_changed",
+                        "technical_impediment",
+                        "other",
+                    ],
+                    "description": "Why the card goes back (boards with allow_rework).",
+                },
+                "rework_reason": {
+                    "type": "string",
+                    "description": "The person's words for the rework; required with the category.",
                 },
             },
             ["card_id", "to_column_id"],
@@ -1910,6 +1951,7 @@ _FLOW_METRICS = [
     "distribution",
     "scatter",
     "cfd",
+    "rework",
 ]
 
 
@@ -1975,6 +2017,7 @@ _BOARD_POLICY_FIELDS = (
     "name",
     "description",
     "confirm_moves",
+    "allow_rework",
     "count_envelope_in_metrics",
     "wip_min",
     "wip_max",
@@ -2335,8 +2378,9 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         "One flow metric of a board: throughput (period, rolling), aging (WIP age per "
         "card), blockers, demand (per project, demand type, value area, due dates), "
         "flow-efficiency, littles-law, distribution or scatter (metric_kind: customer, "
-        "system or discovery lead time), cfd (interval). Series come trimmed to the last "
-        "max_points.",
+        "system or discovery lead time), cfd (interval) or rework (rework rate: delivered "
+        "items sent back at least once, by column and reason). Series come trimmed to the "
+        "last max_points.",
         {
             "board_id": {"type": "string"},
             "metric": {"type": "string", "enum": _FLOW_METRICS},
@@ -2412,12 +2456,14 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
     (
         "update_board",
         "Change a board's policies: name, description, whole-flow WIP, SLE (days and "
-        "percentile), confirm_moves and whether the envelope counts in the metrics.",
+        "percentile), confirm_moves, allow_rework (a move back becomes a recorded "
+        "rework) and whether the envelope counts in the metrics.",
         {
             "board_id": _ID,
             "name": {"type": "string"},
             "description": {"type": "string"},
             "confirm_moves": {"type": "boolean"},
+            "allow_rework": {"type": "boolean"},
             "count_envelope_in_metrics": {"type": "boolean"},
             "wip_min": _WIP,
             "wip_max": _WIP,

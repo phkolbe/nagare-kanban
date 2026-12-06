@@ -17,7 +17,8 @@ import type { Cartao, CartaoDetalhe, Coluna, SegmentoVisao } from '../../api/tip
 import { useAvisos } from '../../componentes/Avisos'
 import { useT } from '../../i18n'
 import { useAlterarQuadro, useMover, useQuadro, useVisao } from '../quadro/consultas'
-import { FILTROS_VAZIOS, ordenarColunas, validarDestino } from '../quadro/regras'
+import { DevolverCartao } from '../quadro/DevolverCartao'
+import { FILTROS_VAZIOS, ordenarColunas, regrasDo, validarDestino } from '../quadro/regras'
 import { ConfirmarMovimento } from '../quadro/TelaQuadro'
 import { useCartao } from './acoes'
 import { ConteudoDoCartao, CopiarLink } from './GavetaCartao'
@@ -68,6 +69,7 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
   const mover = useMover(c.board_id)
   const alterarQuadro = useAlterarQuadro(c.board_id)
   const [confirmar, setConfirmar] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
+  const [devolver, setDevolver] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
 
   useEffect(() => {
     const antes = document.title
@@ -90,14 +92,15 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
   const pedirMovimento = (alvo: Cartao, destinoId: string) => {
     const destino = colunas.find((x) => x.id === destinoId)
     if (!destino) return
-    const veredito = validarDestino(alvo, destinoId, colunas, v.wip)
+    const veredito = validarDestino(alvo, destinoId, colunas, v.wip, regrasDo(q))
     // Como no quadro: WIP cheio vai ao servidor (a vaga pode ter liberado); o resto a tela ja barra.
     const doWip = veredito.motivo === 'mover.coluna_cheia' || veredito.motivo === 'mover.grupo_cheio'
     if (veredito.estado === 'invalido' && veredito.motivo && !doWip) {
       avisar(t(veredito.motivo), 'erro')
       return
     }
-    if (q.confirm_moves) setConfirmar({ cartao: alvo, destino })
+    if (veredito.devolucao) setDevolver({ cartao: alvo, destino })
+    else if (q.confirm_moves) setConfirmar({ cartao: alvo, destino })
     else mover.mutate({ cartao: alvo, destino: destinoId })
   }
 
@@ -135,6 +138,18 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
             setConfirmar(null)
             if (naoPerguntar) alterarQuadro.mutate({ confirm_moves: false })
             mover.mutate({ cartao: alvo, destino: destino.id })
+          }}
+        />
+      )}
+      {devolver && (
+        <DevolverCartao
+          cartao={devolver.cartao}
+          destino={devolver.destino}
+          fechar={() => setDevolver(null)}
+          devolver={(devolucao) => {
+            const { cartao: alvo, destino } = devolver
+            setDevolver(null)
+            mover.mutate({ cartao: alvo, destino: destino.id, devolucao })
           }}
         />
       )}

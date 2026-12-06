@@ -7,13 +7,19 @@ sino existe; os quadros dos produtos da Pampufa (modulo Tarefas) nao geram aviso
     Alguem bloqueou o cartao: avisa o responsavel; sem responsavel (ou com um inativo), o
     master e os administradores (R28). Quem bloqueou nunca e avisado do proprio bloqueio.
 ``card_over_sle``
-    O cartao comprometido e nao entregue passou do SLE do quadro, contando a idade desde a
-    criacao, como o selo (R31). Uma vez por cartao (``card_sle_notices``); os que ja tinham
+    O cartao comprometido e nao entregue passou do SLE do quadro, contando a idade desde o
+    primeiro compromisso, como o selo e o SLE do quadro (NGK-132, 06/12/2026; ate entao, desde a
+    criacao, R31). Uma vez por cartao (``card_sle_notices``); os que ja tinham
     passado quando o aviso entrou no ar ficaram marcados sem aviso pela migracao (R30). Quem
     recebe: como no bloqueio. A conferencia e um laco no ``lifespan`` (:func:`sle_loop`).
 ``comment_mention``
     ``@Nome`` num comentario, escolhido na lista da tela (R29): a tela manda os ids escolhidos
     e so e avisado quem tem o ``@Nome`` no texto. Quem escreveu nao se avisa.
+``wip_exceeded``
+    Um cartao entrou acima de um limite de WIP (coluna, grupo ou fluxo) com ``wip_policy =
+    signal`` (DV4, NGK-132): avisa o master, os administradores e o responsavel pelo cartao,
+    nunca quem moveu (Paulo, 06/12/2026). Um aviso por episodio: so o movimento que tira o
+    limite do normal avisa; os seguintes, com o limite ainda estourado, nao.
 
 O titulo e o texto saem na lingua de quem recebe (a escolhida, senao o padrao do login local).
 O link e a pagina do cartao no Nagare sozinho (``/card/<chave>``, sob ``/nagare``).
@@ -46,9 +52,11 @@ __all__ = [
     "KIND_BLOCKED",
     "KIND_MENTION",
     "KIND_OVER_SLE",
+    "KIND_WIP_EXCEEDED",
     "check_sle",
     "notify_blocked",
     "notify_mentions",
+    "notify_wip_exceeded",
     "purge_loop",
     "purge_read",
     "sle_loop",
@@ -57,6 +65,7 @@ __all__ = [
 KIND_BLOCKED = "card_blocked"
 KIND_OVER_SLE = "card_over_sle"
 KIND_MENTION = "comment_mention"
+KIND_WIP_EXCEEDED = "wip_exceeded"
 
 #: Quem gerencia o quadro do Nagare sozinho e recebe o aviso do cartao sem responsavel (R28).
 MANAGER_ROLES = ("master", "administrator")
@@ -190,6 +199,58 @@ async def notify_mentions(
     )
 
 
+async def notify_wip_exceeded(
+    s: AsyncSession,
+    card: dict[str, Any],
+    board: dict[str, Any] | None,
+    actor: dict[str, Any],
+    breach: dict[str, Any],
+) -> int:
+    """Aviso de WIP estourado (DV4): master, administradores e o responsavel, menos quem moveu."""
+    if not _counts(board, card):
+        return 0
+    recipients = await _managers(s) + await _people(
+        s, [card["assignee_id"]] if card.get("assignee_id") else []
+    )
+    who = actor.get("name") or actor.get("email") or "?"
+    scope = breach.get("scope")
+    name, count, maximum = breach.get("name") or "?", breach.get("count"), breach.get("max")
+
+    def title() -> str:
+        if scope == "group":
+            return _(
+                "Group {name} is over its WIP limit ({count}/{max})",
+                name=name,
+                count=count,
+                max=maximum,
+            )
+        if scope == "flow":
+            return _(
+                "The flow of {name} is over its WIP limit ({count}/{max})",
+                name=name,
+                count=count,
+                max=maximum,
+            )
+        return _(
+            "{name} is over its WIP limit ({count}/{max})", name=name, count=count, max=maximum
+        )
+
+    return _send(
+        s,
+        recipients,
+        kind=KIND_WIP_EXCEEDED,
+        card=card,
+        title=title,
+        body=lambda: _(
+            "{key} entered over the limit, moved by {name} — {title}",
+            key=card["key"],
+            name=who,
+            title=card.get("title") or "",
+        ),
+        skip=actor.get("id"),
+    )
+
+
 async def check_sle(sessions: async_sessionmaker[AsyncSession], now: str | None = None) -> int:
     """Uma rodada: avisa cada cartao que passou do SLE desde a ultima (R26, R30, R31).
 
@@ -203,7 +264,7 @@ async def check_sle(sessions: async_sessionmaker[AsyncSession], now: str | None 
                     Card.id,
                     Card.key,
                     Card.title,
-                    Card.created_at,
+                    Card.committed_at,
                     Card.assignee_id,
                     Board.sle_days,
                 )
@@ -224,7 +285,8 @@ async def check_sle(sessions: async_sessionmaker[AsyncSession], now: str | None 
         noticed = 0
         managers: list[dict[str, Any]] | None = None
         for row in rows:
-            age = seconds_between(row.created_at, moment)
+            # NGK-132: from the first commitment (never rewritten), like the badge.
+            age = seconds_between(row.committed_at, moment)
             if age is None or age <= int(row.sle_days) * 86_400:
                 continue
             s.add(CardSleNotice(card_id=row.id, notified_at=moment))

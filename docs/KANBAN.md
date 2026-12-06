@@ -52,7 +52,7 @@ tool *does* insist on is that those policies be **explicit** and that the system
 | Practice | What it means | Where it lives in the product |
 |---|---|---|
 | **Visualise** | Make invisible knowledge work visible: the items, their state, their type, their risk. | The board: upstream/downstream segments, column groups, service-class stripes, blocked flags, aging dots. |
-| **Limit WIP** | Cap the number of items in progress so the system pulls instead of pushes. | Per-column, per-group and whole-flow WIP limits, enforced by the API at move time. |
+| **Limit WIP** | Cap the number of items in progress so the system pulls instead of pushes. | Per-column, per-group and whole-flow WIP limits: signalled by default, enforced by the API when the product's WIP policy is `block`. |
 | **Manage flow** | Watch the *work*, not the workers. Find and drain queues; reduce variability; shorten lead time. | Flow efficiency, aging WIP, CFD, blocker Pareto, Little's Law coherence. |
 | **Make policies explicit** | Write down what "ready", "done", "expedite" actually mean so decisions stop being personal. | Column descriptions, WIP limits, classes of service, SLE, the commitment point, the movement rules the API enforces. |
 | **Implement feedback loops** | Cadences at different frequencies: daily flow, delivery planning, operations review. | The metrics dashboard and the simulator are the raw material for the replenishment, delivery and operations reviews. |
@@ -298,15 +298,27 @@ and the KMM dashboard will tell you so.
 A pull system has one defining property: **work enters a step only when that step signals
 capacity.** Nagare implements pull through three mechanisms.
 
-1. **WIP maxima are enforced at move time.** A move into a column at its limit is
-   rejected with `wip_limit_exceeded`, naming which policy broke (column, group or
-   flow) and the current count. The tool does not warn — it declines. A limit that can
-   be clicked past is decoration.
-2. **Forward-only movement.** Cards move forward in the flow. There is no "drag it back
-   to Analysis to make the board look better". A backward move requires an
-   administrator, an explicit `force`, and it is recorded as `is_backward` with an audit
-   entry. Doing rework? Say so, in a comment or a new card — do not silently rewind the
-   history that your metrics are computed from.
+1. **WIP maxima are a visible signal (DV4, 06/12/2026).** A move over a limit passes,
+   but never silently: the card carries a *WIP+* mark while the limit stays exceeded, the
+   column header (or group band) turns to alert, the history records which limit and the
+   count, REP-13 lists it as a policy exception, and the people who run the board get one
+   bell notice per episode. The reasoning: a hard block pushes people to work around the
+   tool (moving the card later, keeping work off the board), which corrupts the data the
+   metrics depend on; a loud, recorded exception keeps the board truthful and puts the
+   conversation where it belongs — in the replenishment and the daily meeting. A product
+   that wants the hard stop sets its **WIP policy** to `block` (DV5): then the move is
+   rejected with `wip_limit_exceeded`, naming which policy broke (column, group or flow)
+   and the current count, and only an expedite passes a full column.
+2. **Forward movement, rework on purpose.** Cards move forward in the flow. There is no
+   "drag it back to Analysis to make the board look better". A board can **allow rework**
+   (DV6, off by default): then sending a card back is a recorded rework, with a category
+   (defect, acceptance not met, requirement changed or missing, technical impediment,
+   other) and the person's reason, and it feeds the **rework rate**. It never rewinds the
+   clock: `committed_at` and `delivered_at` are stamped once, so lead time, age and the
+   SLE keep counting from the first commitment, and a delivered card never goes back
+   (open a new card for what was found). Without `allow_rework`, a backward move requires
+   an administrator, an explicit `force`, and it is recorded as `is_backward` with an
+   audit entry.
 3. **Replenishment across the commitment point** is an explicit act, not a side effect
    of somebody being idle.
 
@@ -413,11 +425,15 @@ nothing from ML5.
 wait time, inflates flow efficiency, corrupts the CFD, and quietly deletes the evidence
 of a quality problem.
 
-**What Nagare does:** rejects the move with `backward_move_blocked`. A master or
-administrator can pass `force: true`, which records `is_backward = 1` plus an audit
-entry — so a genuine correction is possible but never invisible. Rework is better
-modelled as a *new* card with `demand_type = failure`, which then shows up as failure
-demand, where it belongs.
+**What Nagare does:** by default rejects the move with `backward_move_blocked`. A master
+or administrator can pass `force: true`, which records `is_backward = 1` plus an audit
+entry — so a genuine correction is possible but never invisible. A board that allows
+rework (DV6) turns the move back into an explicit, categorised rework: the history keeps
+every pass through every column (the time spent in each pass adds up, and the CFD counts
+the furthest stage a card has reached, so it never dips), the clock stays anchored on the
+first commitment, and the rework rate makes the quality problem visible instead of
+deleting it. Work found after delivery is still a *new* card, with
+`demand_type = failure`, which shows up as failure demand, where it belongs.
 
 The same harm comes from redrawing the board under live work: re-kinding, removing or
 reordering columns rewrites what every recorded interval meant. So on a **product

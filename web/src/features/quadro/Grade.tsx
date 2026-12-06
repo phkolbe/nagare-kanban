@@ -49,6 +49,7 @@ import {
   lugarAoSoltar,
   lugarPeloTeclado,
   ordenarColunas,
+  regrasDo,
   temMarcaDaClasse,
   validarDestino,
   type Destino,
@@ -158,9 +159,9 @@ export function Grade({
   const destino: Record<string, Destino> = useMemo(() => {
     if (!arrastado) return {}
     return Object.fromEntries(
-      colunas.map((c) => [c.id, validarDestino(arrastado, c.id, todasColunas, visao.wip)]),
+      colunas.map((c) => [c.id, validarDestino(arrastado, c.id, todasColunas, visao.wip, regrasDo(quadro))]),
     )
-  }, [arrastado, colunas, todasColunas, visao.wip])
+  }, [arrastado, colunas, todasColunas, visao.wip, quadro])
 
   const porColuna = useMemo(() => {
     const mapa = new Map<string, Cartao[]>()
@@ -299,7 +300,8 @@ export function Grade({
             return (
               <div
                 key={`${faixa.inicio}-${faixa.grupoId ?? 'livre'}`}
-                className={`ng-grupo${grupo ? '' : ' vazio'}`}
+                className={`ng-grupo${grupo ? '' : ' vazio'}${celula?.state === 'over' ? ' acima-do-wip' : ''}`}
+                title={celula?.state === 'over' ? t('quadro.coluna_acima_do_wip') : undefined}
                 style={{
                   gridColumn: `${faixa.inicio + 1} / span ${faixa.tamanho}`,
                   gridRow: 2,
@@ -416,9 +418,9 @@ function CabecalhoColuna({
   return (
     <div
       data-coluna={indice}
-      className={`ng-cabecalho${recolhida ? ' recolhida' : ''}${destino ? ` alvo-${destino.estado}` : ''}`}
+      className={`ng-cabecalho${recolhida ? ' recolhida' : ''}${destino ? ` alvo-${destino.estado}` : ''}${wip?.state === 'over' ? ' acima-do-wip' : ''}`}
       style={{ gridColumn: indice + 1, gridRow: 3, borderTopColor: coluna.color ?? undefined }}
-      title={coluna.description ?? undefined}
+      title={[coluna.description, wip?.state === 'over' ? t('quadro.coluna_acima_do_wip') : null].filter(Boolean).join(' — ') || undefined}
     >
       <button
         type="button"

@@ -18,7 +18,9 @@ definition of column ordering, WIP evaluation and event writing.
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -33,6 +35,7 @@ from ..card_types import check_type, default_type, product_types
 from ..cases import CASE_FIELDS, case_values
 from ..config import (
     CARD_SIZES,
+    DEFAULT_WIP_POLICY,
     DEMAND_TYPES,
     SERVICE_CLASSES,
 )
@@ -84,9 +87,10 @@ from ..schemas import (
     TaskOut,
     TaskUpdate,
 )
+from ..settings import wip_policy
 from ..sqltypes import day_of
 from ..tenancy import in_product, product_for_new_rows, project_key_for, same_product
-from .boards import next_card_key
+from .boards import next_card_key, over_wip_active
 
 router = APIRouter(tags=["cards"])
 
@@ -103,6 +107,7 @@ __all__ = [
     "load_board",
     "movement_select",
     "next_card_key",
+    "over_wip_active",
     "record_event",
     "require_card_write",
     "router",
@@ -546,6 +551,35 @@ def _wip_conflict(
     )
 
 
+@dataclass
+class WipCheck:
+    """What :func:`assert_wip_room` found for one write (DV4/DV5, NGK-132).
+
+    ``breaches`` are the limits the write passes, ``{scope, id, name, count, max, episode}``
+    with ``count`` after the write and ``episode`` true when this write starts the excess (the
+    scope was within its limit before it): that is when the bell warns, once per episode.
+    ``override`` says the write went over a limit (written on the movement for REP-13).
+    """
+
+    policy: str = DEFAULT_WIP_POLICY
+    override: bool = False
+    warnings: list[str] = dataclasses.field(default_factory=list)
+    breaches: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+
+
+def _breach(
+    scope: str, scope_id: str, name: str, current: int, projected: int, maximum: int
+) -> dict[str, Any]:
+    return {
+        "scope": scope,
+        "id": scope_id,
+        "name": name,
+        "count": projected,
+        "max": maximum,
+        "episode": current <= maximum,
+    }
+
+
 async def assert_wip_room(
     s: AsyncSession,
     board: dict[str, Any],
@@ -555,37 +589,44 @@ async def assert_wip_room(
     origin_group_id: str | None = None,
     was_in_flight: bool = False,
     will_be_in_flight: bool = False,
-) -> tuple[bool, list[str]]:
-    """SPEC §6.6: may one more card enter ``target``? Raises 409 ``wip_limit_exceeded``.
+) -> WipCheck:
+    """SPEC §6.6 with DV4/DV5: may one more card enter ``target``, and over which limits?
 
     The one WIP rule for every way a card lands in a column — a move, a new card, a
     demand, an opened envelope, a card restored from the archive. Call it after
-    :func:`lock_board`. ``expedite`` bypasses the column maximum only (the override
-    and its warning are returned); the group and the whole flow always hold.
+    :func:`lock_board`. The product's ``wip_policy`` decides: ``signal`` (the default since
+    NGK-132) lets the write through and returns the limits it passes, for the caller to
+    signal (:func:`signal_wip`); ``block`` raises 409 ``wip_limit_exceeded``, except that
+    ``expedite`` passes the column maximum (the group and the whole flow always hold).
     ``origin_group_id`` is the group the card leaves (none for a new card), and the
     two ``in_flight`` flags say whether the card counts in the flow WIP (committed,
     not delivered) before and after.
     """
-    wip_override = False
-    warnings: list[str] = []
+    check = WipCheck(policy=await wip_policy(s, board.get("product_id")))
+    block = check.policy == "block"
 
-    # -- column policy (expedite may bypass this one only) --------------
+    # -- column policy (expedite may bypass this one only, under ``block``) ----
     column_current = await _column_count(s, target["id"])
     if _breaches(column_current, column_current + 1, target.get("wip_max")):
-        if service_class != "expedite":
+        maximum = int(target["wip_max"])
+        if block and service_class != "expedite":
             raise _wip_conflict(
                 "column",
                 target["name"],
                 column_current,
-                int(target["wip_max"]),
+                maximum,
                 {"column_id": target["id"], "service_class": service_class},
             )
-        wip_override = True
-        warnings.append(
-            f"Expedite override: {_wip_quote(target['name'])} is at its WIP maximum "
-            f"({column_current}/{target['wip_max']}) and now holds "
-            f"{column_current + 1}."
+        check.breaches.append(
+            _breach(
+                "column", target["id"], target["name"], column_current, column_current + 1, maximum
+            )
         )
+        if block:
+            check.warnings.append(
+                f"Expedite override: {_wip_quote(target['name'])} is at its WIP maximum "
+                f"({column_current}/{maximum}) and now holds {column_current + 1}."
+            )
 
     # -- group policy ---------------------------------------------------
     group_id = target.get("group_id")
@@ -595,12 +636,23 @@ async def assert_wip_room(
             group_current = await _group_count(s, board["id"], group_id)
             projected = group_current + (0 if origin_group_id == group_id else 1)
             if _breaches(group_current, projected, group.get("wip_max")):
-                raise _wip_conflict(
-                    "group",
-                    group["name"],
-                    group_current,
-                    int(group["wip_max"]),
-                    {"group_id": group_id, "column_id": target["id"]},
+                if block:
+                    raise _wip_conflict(
+                        "group",
+                        group["name"],
+                        group_current,
+                        int(group["wip_max"]),
+                        {"group_id": group_id, "column_id": target["id"]},
+                    )
+                check.breaches.append(
+                    _breach(
+                        "group",
+                        group_id,
+                        group["name"],
+                        group_current,
+                        projected,
+                        int(group["wip_max"]),
+                    )
                 )
 
     # -- whole-flow policy ----------------------------------------------
@@ -608,14 +660,69 @@ async def assert_wip_room(
         flow_current = await flow_count(s, board["id"])
         projected = flow_current + (int(will_be_in_flight) - int(was_in_flight))
         if _breaches(flow_current, projected, board.get("wip_max")):
-            raise _wip_conflict(
-                "flow",
-                board["name"],
-                flow_current,
-                int(board["wip_max"]),
-                {"board_id": board["id"], "column_id": target["id"]},
+            if block:
+                raise _wip_conflict(
+                    "flow",
+                    board["name"],
+                    flow_current,
+                    int(board["wip_max"]),
+                    {"board_id": board["id"], "column_id": target["id"]},
+                )
+            check.breaches.append(
+                _breach(
+                    "flow",
+                    board["id"],
+                    board["name"],
+                    flow_current,
+                    projected,
+                    int(board["wip_max"]),
+                )
             )
-    return wip_override, warnings
+
+    check.override = bool(check.breaches)
+    if not block:
+        for item in check.breaches:
+            check.warnings.append(
+                f"Over the {item['scope']} WIP limit on {_wip_quote(item['name'])} "
+                f"({item['count']}/{item['max']}): let through and signalled."
+            )
+    return check
+
+
+def breaches_out(check: WipCheck) -> list[dict[str, Any]] | None:
+    """The breaches as written on ``card_movements.wip_breaches`` (no episode flag)."""
+    return [
+        {k: item[k] for k in ("scope", "id", "name", "count", "max")} for item in check.breaches
+    ] or None
+
+
+async def signal_wip(
+    s: AsyncSession,
+    check: WipCheck,
+    card: dict[str, Any],
+    board: dict[str, Any],
+    actor: dict[str, Any],
+    at: str,
+) -> None:
+    """DV4: the history line for each limit passed and, once per episode, the bell.
+
+    In the caller's transaction. ``card`` needs ``id``, ``board_id``, ``key``, ``title``,
+    ``product_id`` and ``assignee_id``. The mark on the card is the caller's ``over_wip``.
+    """
+    for item in check.breaches:
+        record_event(
+            s,
+            card,
+            "updated",
+            actor_id=actor.get("id"),
+            field="wip_exceeded",
+            old_value=item["scope"],
+            new_value=f"{item['name']} ({item['count']}/{item['max']})",
+            at=at,
+        )
+    for item in check.breaches:
+        if item["episode"]:
+            await avisos.notify_wip_exceeded(s, card, board, actor, item)
 
 
 async def wip_status(
@@ -1169,7 +1276,7 @@ async def create_card(
 
     # A new card enters its column like a move does: same WIP policies, same lock.
     await lock_board(s, board["id"])
-    await assert_wip_room(
+    check = await assert_wip_room(
         s,
         board,
         target,
@@ -1210,6 +1317,7 @@ async def create_card(
             delivered_at=delivered_at,
             archived=False,
             created_by=user["id"],
+            over_wip=check.override,
             **case,
         )
     )
@@ -1229,6 +1337,8 @@ async def create_card(
             note=None,
             is_backward=False,
             source="api" if user.get("role") == "system" else "ui",
+            wip_override=check.override,
+            wip_breaches=breaches_out(check),
         )
     )
     record_event(
@@ -1239,6 +1349,21 @@ async def create_card(
         field="column",
         new_value=target["name"],
         at=now,
+    )
+    await signal_wip(
+        s,
+        check,
+        {
+            "id": card_id,
+            "board_id": board["id"],
+            "key": key,
+            "title": payload.title,
+            "product_id": board["product_id"],
+            "assignee_id": assignee_id,
+        },
+        board,
+        user,
+        now,
     )
     await s.commit()
 
@@ -1439,13 +1564,15 @@ async def update_card(
         )
         if column is not None:
             await lock_board(s, board["id"])
-            await assert_wip_room(
+            check = await assert_wip_room(
                 s,
                 board,
                 column,
                 service_class=values.get("service_class", row.get("service_class")),
                 will_be_in_flight=bool(row.get("committed_at")) and not row.get("delivered_at"),
             )
+            values["over_wip"] = check.override
+            await signal_wip(s, check, row, board, user, now)
     if values:
         await s.execute(update(Card).where(Card.id == row["id"]).values(**values))
     if values.get("archived") is True:

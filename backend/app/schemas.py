@@ -85,6 +85,7 @@ __all__ = [
     "ProjectOut",
     "ProjectStatus",
     "ProjectUpdate",
+    "ReworkCategory",
     # enums
     "Role",
     "RoleCatalogueOut",
@@ -115,6 +116,7 @@ __all__ = [
     "UserUpdate",
     "ValueArea",
     "WipCell",
+    "WipPolicy",
     "WipState",
     "WipStatusOut",
     "WorkspaceOut",
@@ -176,6 +178,12 @@ DayText = Annotated[date | datetime, AfterValidator(day_of)]
 InstantText = Annotated[datetime, AfterValidator(_instant_text)]
 
 ServiceClass = Literal["expedite", "standard", "fixed_date", "intangible"]
+#: DV5 (NGK-132): what a move over a WIP limit does in a product.
+WipPolicy = Literal["signal", "block"]
+#: DV6 (NGK-132): why a card was sent back (``config.REWORK_CATEGORIES``).
+ReworkCategory = Literal[
+    "defect", "acceptance_not_met", "requirement_changed", "technical_impediment", "other"
+]
 DemandType = Literal["value", "failure", "maintenance"]
 #: The card type: a key of the product's list (``/card-types``, PPLAT-312). The software
 #: list (feature, defect, risk, debt, compliance) is the default one.
@@ -397,6 +405,8 @@ class WorkspaceOut(Schema):
     name: str
     active_plan_id: str | None = None
     timezone: str = "UTC"
+    #: DV5 (NGK-132): the WIP policy in force for the product of the request
+    wip_policy: WipPolicy = "signal"
     updated_at: str | None = None
     plan: PlanOut | None = None
 
@@ -405,6 +415,8 @@ class WorkspaceUpdate(Schema):
     name: NonEmptyStr | None = None
     active_plan_id: str | None = None
     timezone: str | None = None
+    #: DV5: the product's own (the workspace's in the standalone Nagare)
+    wip_policy: WipPolicy | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -495,6 +507,10 @@ class BoardOut(Schema):
     source_board_id: str | None = None
     count_envelope_in_metrics: bool = False
     confirm_moves: bool = True
+    #: DV6 (NGK-132): a move back is a recorded rework, by whoever can move
+    allow_rework: bool = False
+    #: DV5 (NGK-132): the WIP policy of the board's product, read only here
+    wip_policy: WipPolicy = "signal"
     wip_min: int | None = None
     wip_max: int | None = None
     sle_days: int | None = None
@@ -522,6 +538,7 @@ class BoardCreate(Schema):
     template: Literal["default", "blank", "simple"] | None = "default"
     count_envelope_in_metrics: bool = False
     confirm_moves: bool = True
+    allow_rework: bool = False
     wip_min: Annotated[int, Field(ge=0)] | None = None
     wip_max: Annotated[int, Field(ge=0)] | None = None
     sle_days: Annotated[int, Field(gt=0)] | None = None
@@ -533,6 +550,7 @@ class BoardUpdate(Schema):
     description: str | None = None
     count_envelope_in_metrics: bool | None = None
     confirm_moves: bool | None = None
+    allow_rework: bool | None = None
     wip_min: Annotated[int, Field(ge=0)] | None = None
     wip_max: Annotated[int, Field(ge=0)] | None = None
     sle_days: Annotated[int, Field(gt=0)] | None = None
@@ -608,6 +626,8 @@ class CardOut(Schema):
     task_done: int | None = None
     age_days: float | None = None
     blocked_since: str | None = None
+    #: DV4 (NGK-132): entered its column over a WIP limit that is still exceeded
+    over_wip: bool = False
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -767,6 +787,12 @@ class MovementOut(Schema):
     from_column_name: str | None = None
     to_column_name: str | None = None
     moved_by_name: str | None = None
+    #: passed over a WIP limit, and which (DV4, NGK-132)
+    wip_override: bool = False
+    wip_breaches: list[dict[str, Any]] | None = None
+    #: a move back made as a rework (DV6, NGK-132)
+    rework_category: str | None = None
+    rework_reason: str | None = None
 
 
 class EventOut(Schema):
@@ -804,13 +830,20 @@ class MoveRequest(Schema):
     note: str | None = None
     #: master/administrator only — permits a backward move (SPEC §6.2)
     force: bool = False
+    #: DV6 (NGK-132): a move back on a board with ``allow_rework`` — both are required
+    rework_category: ReworkCategory | None = None
+    rework_reason: Annotated[str, Field(max_length=2000)] | None = None
 
 
 class MoveResult(OpenSchema):
     card: CardOut
     movement: MovementOut
-    #: true when an ``expedite`` card was allowed past a column WIP max
+    #: true when the move passed a WIP limit (signalled, or an ``expedite`` under ``block``)
     wip_override: bool = False
+    #: the limits it passed, ``[{scope, id, name, count, max}]`` (DV4, NGK-132)
+    wip_breaches: list[dict[str, Any]] = Field(default_factory=list)
+    #: a move back recorded as a rework (DV6, NGK-132)
+    is_rework: bool = False
     #: advisory messages, e.g. a ``starving`` column below its WIP min
     warnings: list[str] = Field(default_factory=list)
     wip: WipStatusOut | None = None

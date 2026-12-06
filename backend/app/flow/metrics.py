@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import math
 from bisect import bisect_right
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
@@ -40,7 +41,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import parse_iso
-from ..models import Blocker, Board, Card, Project, SimulationRun
+from ..models import Blocker, Board, Card, CardMovement, Project, SimulationRun
 from ..settings import zone as settings_zone
 from ..texts import N_, _, num
 from .intervals import (
@@ -73,6 +74,7 @@ __all__ = [
     "littles_law",
     "percentile",
     "percentile_set",
+    "rework",
     "scatter",
     "summary",
     "throughput",
@@ -466,6 +468,7 @@ class MetricsContext:
         self.records: list[CardRecord] = [self._record(flow) for flow in flows]
         self.records_by_id: dict[str, CardRecord] = {r.id: r for r in self.records}
         self._blockers: list[dict[str, Any]] = self._load_blockers(db)
+        self._reworks: list[dict[str, Any]] = self._load_reworks(db)
         self._projects: dict[str, dict[str, Any]] = {
             project.id: {
                 "id": project.id,
@@ -561,6 +564,44 @@ class MetricsContext:
             query = query.where(Card.service_class == self.service_class)
         rows = db.execute(query.order_by(Blocker.started_at, Blocker.id))
         return [dict(row._mapping) for row in rows]
+
+    def _load_reworks(self, db: Session) -> list[dict[str, Any]]:
+        """Moves back recorded as rework (DV6, NGK-132) on the filtered cards, one query."""
+        ids = set(self.records_by_id)
+        if not ids:
+            return []
+        rows = db.execute(
+            select(
+                CardMovement.card_id,
+                CardMovement.from_column_id,
+                CardMovement.to_column_id,
+                CardMovement.moved_at,
+                CardMovement.rework_category,
+                CardMovement.rework_reason,
+            )
+            .where(
+                CardMovement.board_id == self.board_id,
+                CardMovement.rework_category.is_not(None),
+            )
+            .order_by(CardMovement.moved_at, CardMovement.id)
+        )
+        return [dict(row._mapping) for row in rows if str(row.card_id) in ids]
+
+    @property
+    def rework_rows(self) -> list[dict[str, Any]]:
+        """Reworks on this board's (filtered) cards, oldest first."""
+        return self._reworks
+
+    def reworked_before(self, record: CardRecord, moment: datetime | None) -> int:
+        """How many times ``record`` was sent back up to ``moment`` (all of them when None)."""
+        count = 0
+        for row in self._reworks:
+            if str(row["card_id"]) != record.id:
+                continue
+            at = parse_iso(row.get("moved_at"))
+            if moment is None or (at is not None and at <= moment):
+                count += 1
+        return count
 
     @property
     def blocker_rows(self) -> list[dict[str, Any]]:
@@ -1095,6 +1136,18 @@ def summary(ctx: MetricsContext) -> dict[str, Any]:
             previous=_cov(previous["weekly_counts"]),
             higher_is_better=False,
         ),
+        "rework_rate": _metric(
+            _rework_rate(ctx, ctx.window_start, ctx.window_end),
+            "percent",
+            label=_("Rework rate"),
+            description=_(
+                "Delivered items that were sent back at least once (a recorded rework) before "
+                "delivery."
+            ),
+            sample_size=delivered_n,
+            previous=_rework_rate(ctx, ctx.previous_start, ctx.previous_end),
+            higher_is_better=False,
+        ),
         "littles_law_coherence": _metric(
             (avg_wip / predicted_wip) if avg_wip is not None and predicted_wip else None,
             "ratio",
@@ -1120,6 +1173,103 @@ def summary(ctx: MetricsContext) -> dict[str, Any]:
         "filters": ctx.filters(),
         "sample_size": delivered_n,
         "low_confidence": delivered_n < LOW_CONFIDENCE_SAMPLE,
+        "generated_at": _iso(ctx.now),
+    }
+
+
+def _rework_rate(ctx: MetricsContext, start: datetime, end: datetime) -> float | None:
+    """% of the items delivered in ``[start, end]`` sent back at least once before delivery."""
+    delivered = ctx.delivered_between(start, end)
+    if not delivered:
+        return None
+    reworked = sum(1 for r in delivered if ctx.reworked_before(r, r.delivered_at))
+    return _pct(reworked, len(delivered))
+
+
+#: The rework categories the Paulo chose (DV6, 06/12/2026), labelled in the caller's language.
+REWORK_LABELS: dict[str, str] = {
+    "defect": N_("Defect"),
+    "acceptance_not_met": N_("Acceptance criteria not met"),
+    "requirement_changed": N_("Requirement changed or missing"),
+    "technical_impediment": N_("Technical impediment"),
+    "other": N_("Other"),
+}
+
+
+def rework(ctx: MetricsContext) -> dict[str, Any]:
+    """The rework rate (DV6, NGK-132): delivered items sent back at least once, and the
+    reworks of the window by the column they left and by category.
+
+    A rework never rewinds the clocks: lead time and age keep counting from the first
+    commitment, time per column adds up the passes and the CFD follows the furthest stage
+    reached (``flow/intervals.py``). This only counts the moves back.
+    """
+    window_end = min(ctx.window_end, ctx.as_of)
+    delivered = ctx.delivered_between()
+    reworked = [r for r in delivered if ctx.reworked_before(r, r.delivered_at)]
+    in_window = [
+        row
+        for row in ctx.rework_rows
+        if (at := parse_iso(row.get("moved_at"))) is not None
+        and ctx.window_start <= at <= window_end
+    ]
+    by_origin: dict[str, int] = defaultdict(int)
+    by_category: dict[str, int] = defaultdict(int)
+    by_card: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in in_window:
+        by_origin[str(row.get("from_column_id"))] += 1
+        by_category[str(row.get("rework_category") or "other")] += 1
+        by_card[str(row["card_id"])].append(row)
+
+    def column_name(column_id: str) -> str:
+        return str((ctx.columns_by_id.get(column_id) or {}).get("name") or "—")
+
+    order = {c["id"]: i for i, c in enumerate(ctx.all_columns)}
+    cards = []
+    for card_id, rows in by_card.items():
+        record = ctx.records_by_id.get(card_id)
+        if record is None:
+            continue
+        last = rows[-1]
+        cards.append(
+            {
+                "card_id": card_id,
+                "card_key": record.card.get("key"),
+                "card_title": record.card.get("title"),
+                "count": len(rows),
+                "last_at": last.get("moved_at"),
+                "last_from": column_name(str(last.get("from_column_id"))),
+                "last_to": column_name(str(last.get("to_column_id"))),
+                "last_category": last.get("rework_category"),
+                "last_reason": last.get("rework_reason"),
+            }
+        )
+    cards.sort(key=lambda c: (-int(c["count"]), str(c["last_at"] or "")))
+    return {
+        "board_id": ctx.board_id,
+        "board_name": ctx.board.get("name"),
+        "allow_rework": bool(ctx.board.get("allow_rework")),
+        "delivered": len(delivered),
+        "delivered_with_rework": len(reworked),
+        "rate_pct": _pct(len(reworked), len(delivered)) if delivered else None,
+        "previous_rate_pct": _rework_rate(ctx, ctx.previous_start, ctx.previous_end),
+        "reworks": len(in_window),
+        "by_origin": sorted(
+            (
+                {"column_id": cid, "column": column_name(cid), "count": n}
+                for cid, n in by_origin.items()
+            ),
+            key=lambda item: order.get(item["column_id"], 999),
+        ),
+        "by_category": [
+            {"category": key, "label": _(REWORK_LABELS.get(key, key)), "count": by_category[key]}
+            for key in REWORK_LABELS
+            if by_category.get(key)
+        ],
+        "cards": cards,
+        "sample_size": len(delivered),
+        "low_confidence": len(delivered) < LOW_CONFIDENCE_SAMPLE,
+        "filters": ctx.filters(),
         "generated_at": _iso(ctx.now),
     }
 

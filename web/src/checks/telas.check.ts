@@ -66,6 +66,7 @@ import {
   compararNaColuna,
   contarFiltros,
   destinosAFrente,
+  destinosDoMenu,
   faixasDeGrupo,
   filtrarNaTela,
   FILTROS_VAZIOS,
@@ -80,6 +81,7 @@ import {
   situacaoDoPrazo,
   temMarcaDaClasse,
   tempoDoCartao,
+  regrasDo,
   validarDestino,
 } from '../features/quadro/regras'
 import { CATALOGOS, pt, type Chave } from '../i18n/mensagens'
@@ -347,23 +349,70 @@ confere(
   validarDestino(cartao({ envelope_state: 'sealed' }), 'a-fazer', colunas, wip({})).motivo,
   'mover.lacrado',
 )
-confere('coluna cheia recusa', validarDestino(cartao({ column_id: 'a-fazer' }), 'fazendo', colunas, wip({ fazendo: 3 })), {
+// DV5 (NGK-132): sob a politica `block` do produto vale a regra de antes.
+const barrar = { politica: 'block' as const, volta: false }
+confere('coluna cheia recusa (block)', validarDestino(cartao({ column_id: 'a-fazer' }), 'fazendo', colunas, wip({ fazendo: 3 }), barrar), {
   estado: 'invalido',
   motivo: 'mover.coluna_cheia',
 })
 confere(
-  'urgente passa na coluna cheia, com aviso',
-  validarDestino(cartao({ column_id: 'a-fazer', service_class: 'expedite' }), 'fazendo', colunas, wip({ fazendo: 3 })).estado,
-  'aviso',
+  'urgente passa na coluna cheia, com aviso (block)',
+  validarDestino(cartao({ column_id: 'a-fazer', service_class: 'expedite' }), 'fazendo', colunas, wip({ fazendo: 3 }), barrar),
+  { estado: 'aviso', motivo: 'mover.expedite_passa' },
 )
+// DV4 (NGK-132): por padrao o WIP so sinaliza; a coluna e o grupo cheios deixam passar com aviso.
+confere('coluna cheia passa e sinaliza (signal)', validarDestino(cartao({ column_id: 'a-fazer' }), 'fazendo', colunas, wip({ fazendo: 3 })), {
+  estado: 'aviso',
+  motivo: 'mover.acima_do_wip',
+})
+confere('grupo cheio passa e sinaliza (signal)', validarDestino(cartao(), 'a-fazer', colunas, wip({}, 4, 4)), {
+  estado: 'aviso',
+  motivo: 'mover.acima_do_wip',
+})
+confere('regras do quadro: padrao sinaliza e nao volta', regrasDo({}), { politica: 'signal', volta: false })
+confere('regras do quadro: block e volta', regrasDo({ wip_policy: 'block', allow_rework: true }), { politica: 'block', volta: true })
+// DV6 (NGK-132): com a volta liberada, para tras vira devolucao; entregue nao volta.
+const volta = { politica: 'signal' as const, volta: true }
+confere('volta liberada: para tras e devolucao', validarDestino(cartao({ column_id: 'fazendo' }), 'a-fazer', colunas, wip({}), volta), {
+  estado: 'aviso',
+  motivo: 'mover.devolucao',
+  devolucao: true,
+})
+confere(
+  'volta liberada: devolucao para coluna cheia continua devolucao',
+  validarDestino(cartao({ column_id: 'aguardando' }), 'fazendo', colunas, wip({ fazendo: 3 }), volta).devolucao,
+  true,
+)
+confere(
+  'volta liberada sob block: coluna cheia recusa a devolucao',
+  validarDestino(cartao({ column_id: 'aguardando' }), 'fazendo', colunas, wip({ fazendo: 3 }), { politica: 'block', volta: true }).motivo,
+  'mover.coluna_cheia',
+)
+confere(
+  'entregue nao volta (coluna de entrega)',
+  validarDestino(cartao({ column_id: 'entregue' }), 'fazendo', colunas, wip({}), volta).motivo,
+  'mover.entregue_nao_volta',
+)
+confere(
+  'entregue nao volta (data de entrega)',
+  validarDestino(cartao({ column_id: 'aguardando', delivered_at: '2026-12-01T00:00:00Z' }), 'fazendo', colunas, wip({}), volta).motivo,
+  'mover.entregue_nao_volta',
+)
+confere('volta liberada: menu mostra as anteriores', destinosDoMenu(cartao({ column_id: 'fazendo' }), colunas, volta).map((c) => c.id), [
+  'entrada',
+  'a-fazer',
+  'aguardando',
+  'entregue',
+])
+confere('entregue: menu sem devolucao', destinosDoMenu(cartao({ column_id: 'entregue' }), colunas, volta).map((c) => c.id), [])
 confere(
   'ultima vaga avisa',
   validarDestino(cartao({ column_id: 'a-fazer' }), 'fazendo', colunas, wip({ fazendo: 2 })).motivo,
   'mover.no_limite',
 )
 confere(
-  'grupo cheio recusa quem vem de fora',
-  validarDestino(cartao(), 'a-fazer', colunas, wip({}, 4, 4)).motivo,
+  'grupo cheio recusa quem vem de fora (block)',
+  validarDestino(cartao(), 'a-fazer', colunas, wip({}, 4, 4), barrar).motivo,
   'mover.grupo_cheio',
 )
 confere(

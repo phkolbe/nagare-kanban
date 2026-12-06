@@ -212,3 +212,15 @@ def columns_by_name(columns: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 def projects(db: Database) -> dict[str, dict[str, Any]]:
     """Seeded projects keyed by their short key (NGR, PAY, MOB, INF)."""
     return {row["key"]: row for row in db.q("SELECT * FROM projects")}
+
+
+@pytest.fixture()
+def wip_block(client, auth) -> Iterator[None]:
+    """DV5 (NGK-132): the workspace under ``wip_policy = block`` — the 409 of before — for the
+    test; back to the default ``signal`` afterwards."""
+    headers = auth("master")
+    changed = client.patch("/api/v1/workspace", json={"wip_policy": "block"}, headers=headers)
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["wip_policy"] == "block"
+    yield
+    client.patch("/api/v1/workspace", json={"wip_policy": "signal"}, headers=headers)

@@ -13,7 +13,7 @@ REP-06     ``late_cards``              deliveries above the 85th percentile: col
 REP-15     ``people_focus``            hours, cards worked and cards at once per person (admins)
 REP-07     ``card_list``               the cards that match free filters, chosen columns (live)
 REP-12     ``kmm_evolution``           the KMM recalculated at the end of each of 12 months
-REP-14     ``homologation_acceptance`` a column's cards: accepted, returned (``reteste:``), waiting
+REP-14     ``homologation_acceptance`` a column's cards: accepted, returned (rework), waiting
 =========  ==========================  ======================================================
 """
 
@@ -34,6 +34,7 @@ from ..flow.kmm import compute_kmm
 from ..flow.metrics import (
     _DEMAND_TYPE_LABEL,
     _VALUE_AREA_LABEL,
+    REWORK_LABELS,
     CardRecord,
     MetricsContext,
     demand,
@@ -1414,7 +1415,9 @@ async def kmm_evolution(s: AsyncSession, request: ReportRequest) -> dict[str, An
 # REP-14 acceptance in the homologation column (decision R37)
 # ---------------------------------------------------------------------------
 
-#: The tag the acceptance kit puts on the card it opens when a card is rejected (R37).
+#: The tag the acceptance kit puts on the card it opens when a card is rejected (R37). Since
+#: NGK-132 a rejection is a rework recorded on the move back (DV6); the tag still counts, for
+#: the data from before.
 RETEST_PREFIX = "reteste:"
 
 
@@ -1483,6 +1486,15 @@ def _acceptance(
             for key, created in retests.get(str(record.card.get("key") or "").casefold(), [])
             if created is None or created <= as_of
         ]
+        # DV6: the reworks that sent the card back out of this column, up to the end.
+        reworks = [
+            row
+            for row in ctx.rework_rows
+            if str(row["card_id"]) == record.id
+            and str(row.get("from_column_id")) == str(column["id"])
+            and (at := _instant(row.get("moved_at"))) is not None
+            and at <= as_of
+        ]
         seconds = sum(((leave or as_of) - come).total_seconds() for come, leave, _n in visits)
         out.append(
             {
@@ -1494,6 +1506,7 @@ def _acceptance(
                 if exited and not accepted and following
                 else None,
                 "retests": found,
+                "reworks": reworks,
                 "days": max(0.0, seconds) / DAY,
                 "days_to_accept": (exited - entered).total_seconds() / DAY
                 if accepted and exited
@@ -1519,7 +1532,7 @@ async def homologation_acceptance(s: AsyncSession, request: ReportRequest) -> di
         return {
             "cards": len(rows),
             "accepted": len(accepted),
-            "returned": sum(1 for r in rows if r["retests"]),
+            "returned": sum(1 for r in rows if r["retests"] or r["reworks"]),
             "waiting": sum(1 for r in rows if r["waiting"]),
             "median": percentile(accepted, 50) if accepted else None,
         }
@@ -1529,7 +1542,7 @@ async def homologation_acceptance(s: AsyncSession, request: ReportRequest) -> di
     def situation(row: dict[str, Any]) -> str:
         if row["accepted_at"]:
             return _("accepted")
-        if row["retests"]:
+        if row["retests"] or row["reworks"]:
             return _("returned")
         if row["waiting"]:
             return _("waiting")
@@ -1541,6 +1554,11 @@ async def homologation_acceptance(s: AsyncSession, request: ReportRequest) -> di
             "entered": _local_day(row["entered"], zone),
             "days": round(row["days"], 2),
             "situation": situation(row),
+            "returns": "; ".join(
+                f"{_(REWORK_LABELS.get(str(r.get('rework_category')), 'Other'))}: "
+                f"{r.get('rework_reason') or ''}".strip()
+                for r in row["reworks"]
+            ),
             "retests": ", ".join(row["retests"]),
             "accepted": _local_day(row["accepted_at"], zone),
         }
@@ -1597,9 +1615,10 @@ async def homologation_acceptance(s: AsyncSession, request: ReportRequest) -> di
                 note(
                     _(
                         "Homologation column: {column}. Accepted: moved from it to {delivery}. "
-                        "Returned: there is a card tagged {tag}<card key>, the way the "
-                        "acceptance kit records a rejection; a card returned and later accepted, "
-                        "or returned and still waiting, counts in both.",
+                        "Returned: sent back from it as a recorded rework, or (data from before "
+                        "the rework) there is a card tagged {tag}<card key>, the way the "
+                        "acceptance kit recorded a rejection; a card returned and later "
+                        "accepted, or returned and still waiting, counts in both.",
                         column=column.get("name"),
                         delivery=delivery_name,
                         tag=RETEST_PREFIX,
@@ -1621,6 +1640,7 @@ async def homologation_acceptance(s: AsyncSession, request: ReportRequest) -> di
                         ("entered", _("In homologation since"), "date"),
                         ("days", _("Days in homologation"), "days"),
                         ("situation", _("Situation"), "text"),
+                        ("returns", _("Returns (reason)"), "text"),
                         ("retests", _("Retest cards"), "text"),
                         ("accepted", _("Accepted on"), "date"),
                     ],

@@ -18,6 +18,7 @@ export type Painel =
   | 'demand'
   | 'littles-law'
   | 'kmm'
+  | 'rework'
 
 /** Paineis atras de `metrics_advanced` (o servidor recusa sem a flag; a tela mostra bloqueado). */
 export const AVANCADOS: ReadonlySet<Painel> = new Set(['cfd', 'scatter', 'aging', 'flow-efficiency', 'blockers', 'demand', 'littles-law'])

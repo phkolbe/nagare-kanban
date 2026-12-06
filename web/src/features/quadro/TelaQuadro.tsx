@@ -39,7 +39,8 @@ import { BotaoDeFiltros, BuscaDeCartoes, SeloDoCaso, SeloFiltrado } from './Filt
 import { Grade } from './Grade'
 import { NovoCartao } from './NovoCartao'
 import { SeloAtualizado } from './SeloAtualizado'
-import { destinosAFrente, FILTROS_VAZIOS, filtrarNaTela, gravarFiltros, lerFiltros, ordenarColunas, validarDestino } from './regras'
+import { DevolverCartao } from './DevolverCartao'
+import { destinosDoMenu, FILTROS_VAZIOS, filtrarNaTela, gravarFiltros, lerFiltros, ordenarColunas, regrasDo, validarDestino } from './regras'
 import {
   useFormatoFerramentas,
   useLigadoNoNavegador,
@@ -131,6 +132,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const [novo, setNovo] = useState<{ coluna: Coluna; classe?: ClasseServico } | null>(null)
   const [menu, setMenu] = useState<Cartao | null>(null)
   const [confirmar, setConfirmar] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
+  const [devolver, setDevolver] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
   const [estrutura, setEstrutura] = useState(false)
   const [avisoMotivo, setAvisoMotivo] = useState<string | null>(null)
   const [formato, trocarFormato] = useFormatoFerramentas()
@@ -184,12 +186,13 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const podeMover = Boolean(capacidades.manage_cards) && !q.read_only && q.kind === 'operational'
   const podePoliticas = Boolean(capacidades.manage_boards) && !q.read_only
   const todasColunas = ordenarColunas(q.columns ?? v.columns)
+  const regras = regrasDo(q)
 
   const pedirMovimento = (cartao: Cartao, destinoId: string) => {
     const destino = todasColunas.find((c) => c.id === destinoId)
     // A propria coluna e mudanca de ordem (NGK-129), nao movimento: a grade chama `reordenar`.
     if (!destino || destinoId === cartao.column_id) return
-    const veredito = validarDestino(cartao, destinoId, todasColunas, v.wip)
+    const veredito = validarDestino(cartao, destinoId, todasColunas, v.wip, regras)
     // Para tras, lacrado, mesma coluna: a regra e clara, nem vai ao servidor. WIP cheio vai:
     // o servidor tem a contagem atual (outra pessoa pode ter liberado a vaga).
     const doWip = veredito.motivo === 'mover.coluna_cheia' || veredito.motivo === 'mover.grupo_cheio'
@@ -198,7 +201,8 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       return
     }
     setAvisoMotivo(null)
-    if (q.confirm_moves) setConfirmar({ cartao, destino })
+    if (veredito.devolucao) setDevolver({ cartao, destino })
+    else if (q.confirm_moves) setConfirmar({ cartao, destino })
     else mover.mutate({ cartao, destino: destinoId })
   }
 
@@ -415,10 +419,10 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
 
       {menu && (
         <Janela titulo={t('mover.titulo', { chave: menu.key })} fechar={() => setMenu(null)} largura={420}>
-          <p className="mini">{t('mover.so_para_frente')}</p>
+          <p className="mini">{t(regras.volta ? 'mover.para_frente_ou_devolver' : 'mover.so_para_frente')}</p>
           <ul className="ng-lista-destinos">
-            {destinosAFrente(menu, todasColunas).map((coluna) => {
-              const veredito = validarDestino(menu, coluna.id, todasColunas, v.wip)
+            {destinosDoMenu(menu, todasColunas, regras).map((coluna) => {
+              const veredito = validarDestino(menu, coluna.id, todasColunas, v.wip, regras)
               return (
                 <li key={coluna.id}>
                   <button
@@ -451,6 +455,19 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
             setConfirmar(null)
             if (naoPerguntar) alterarQuadro.mutate({ confirm_moves: false })
             mover.mutate({ cartao, destino: destino.id })
+          }}
+        />
+      )}
+
+      {devolver && (
+        <DevolverCartao
+          cartao={devolver.cartao}
+          destino={devolver.destino}
+          fechar={() => setDevolver(null)}
+          devolver={(devolucao) => {
+            const { cartao, destino } = devolver
+            setDevolver(null)
+            mover.mutate({ cartao, destino: destino.id, devolucao })
           }}
         />
       )}

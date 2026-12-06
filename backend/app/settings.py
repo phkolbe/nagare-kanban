@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from .config import DEFAULT_WIP_POLICY, WIP_POLICIES
 from .models import PRODUCT_STANDALONE, ProductSettings, Workspace, as_dict
 from .tenancy import current_product
 
@@ -32,6 +33,19 @@ async def product_row(s: AsyncSession) -> dict[str, Any] | None:
 async def flag_overrides(s: AsyncSession) -> dict[str, bool]:
     row = await product_row(s)
     return {str(k): bool(v) for k, v in ((row or {}).get("flags") or {}).items()}
+
+
+async def wip_policy(s: AsyncSession, product: str | None) -> str:
+    """DV5 (NGK-132): ``signal`` or ``block`` for ``product`` (the board's), its own over the
+    workspace's. The standalone Nagare reads the workspace row only."""
+    if product and product != PRODUCT_STANDALONE:
+        own = await s.scalar(
+            select(ProductSettings.wip_policy).where(ProductSettings.product_id == product)
+        )
+        if own in WIP_POLICIES:
+            return str(own)
+    value = await s.scalar(select(Workspace.wip_policy))
+    return str(value) if value in WIP_POLICIES else DEFAULT_WIP_POLICY
 
 
 def zone_name(db: Session) -> str:

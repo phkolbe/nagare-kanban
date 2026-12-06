@@ -9,6 +9,22 @@ export type TipoDemanda = 'value' | 'failure' | 'maintenance'
 export type AreaValor = string
 export type Tamanho = 'xs' | 's' | 'm' | 'l' | 'xl'
 export type EstadoWip = 'under' | 'ok' | 'at_limit' | 'over'
+/** DV5 (NGK-132): o WIP do produto so sinaliza (padrao) ou barra o movimento. */
+export type PoliticaWip = 'signal' | 'block'
+/** DV6 (NGK-132): por que o cartao voltou. */
+export type CategoriaDevolucao =
+  | 'defect'
+  | 'acceptance_not_met'
+  | 'requirement_changed'
+  | 'technical_impediment'
+  | 'other'
+export const CATEGORIAS_DEVOLUCAO: CategoriaDevolucao[] = [
+  'defect',
+  'acceptance_not_met',
+  'requirement_changed',
+  'technical_impediment',
+  'other',
+]
 export type CategoriaBloqueio =
   | 'dependency'
   | 'external_vendor'
@@ -104,6 +120,10 @@ export interface Quadro {
   description: string | null
   kind: 'operational' | 'simulator'
   confirm_moves: boolean
+  /** DV6: a volta para tras vira devolucao registrada (com categoria e motivo). */
+  allow_rework?: boolean
+  /** DV5: a politica de WIP do produto do quadro. */
+  wip_policy?: PoliticaWip
   count_envelope_in_metrics: boolean
   wip_min: number | null
   wip_max: number | null
@@ -173,6 +193,8 @@ export interface Cartao {
   task_done: number | null
   age_days: number | null
   blocked_since: string | null
+  /** DV4: entrou acima do WIP e o limite onde ele esta continua estourado. */
+  over_wip?: boolean
 }
 
 export interface VisaoQuadro {
@@ -221,6 +243,20 @@ export interface Movimento {
   moved_by_name: string | null
   note: string | null
   is_backward: boolean
+  wip_override?: boolean
+  wip_breaches?: EstouroWip[] | null
+  rework_category?: CategoriaDevolucao | null
+  rework_reason?: string | null
+}
+
+/** Um limite que o movimento passou (DV4): coluna, grupo ou fluxo, com a contagem depois. */
+export interface EstouroWip {
+  scope: 'column' | 'group' | 'flow'
+  id: string
+  name: string
+  count: number
+  max: number
+  episode: boolean
 }
 
 export interface Evento {
@@ -254,6 +290,8 @@ export interface ResultadoMovimento {
   wip: SituacaoWip | null
   committed: boolean
   delivered: boolean
+  wip_breaches?: EstouroWip[]
+  is_rework?: boolean
 }
 
 /** Onde o cartao fica na propria coluna (NGK-129): logo antes ou logo depois de um vizinho. */

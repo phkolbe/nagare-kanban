@@ -540,6 +540,20 @@ EVENT_TYPES: tuple[str, ...] = (
     "task_completed",
 )
 WIP_STATES: tuple[str, ...] = ("under", "ok", "at_limit", "over")
+#: DV5 (NGK-132, 06/12/2026): what a move over a WIP limit does. ``signal`` passes and signals
+#: it (the default); ``block`` refuses it with 409 ``wip_limit_exceeded`` (the expedite passes a
+#: full column), the behaviour before DV4.
+WIP_POLICIES: tuple[str, ...] = ("signal", "block")
+DEFAULT_WIP_POLICY = "signal"
+#: DV6 (NGK-132, 06/12/2026): why a card was sent back, the fixed list the Paulo chose (the
+#: screens translate the key). NGK-140 keeps the idea of a list per product, to evaluate.
+REWORK_CATEGORIES: tuple[str, ...] = (
+    "defect",
+    "acceptance_not_met",
+    "requirement_changed",
+    "technical_impediment",
+    "other",
+)
 SIMULATION_KINDS: tuple[str, ...] = (
     "monte_carlo_when",
     "monte_carlo_how_many",

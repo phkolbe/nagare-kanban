@@ -217,6 +217,8 @@ html[data-theme='dark'] .alvo-aviso {
 html[data-theme='dark'] .alvo-invalido {
   background: #2a1f24;
 }
+html[data-theme='dark'] .ng-cabecalho.acima-do-wip,
+html[data-theme='dark'] .ng-grupo.acima-do-wip,
 html[data-theme='dark'] .ng-prazo.vencido,
 html[data-theme='dark'] .ng-wip.over,
 html[data-theme='dark'] .ng-bloqueio-ativo {
@@ -938,6 +940,10 @@ html[data-theme='light'] .ng-celula {
 }
 html[data-theme='light'] .ng-cabecalho {
   border-color: #b0bccb;
+}
+html[data-theme='light'] .ng-cabecalho.acima-do-wip {
+  border-left-color: var(--red);
+  border-right-color: var(--red);
 }
 html[data-theme='light'] .ng-cartao {
   border-color: #aab7c5;

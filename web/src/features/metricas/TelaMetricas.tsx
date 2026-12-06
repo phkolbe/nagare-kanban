@@ -50,6 +50,7 @@ import {
   type ValorMetrica,
 } from './consultas'
 import { buscaDoIndicador, formatarIndicador } from './formato'
+import { PainelDevolucao } from './PainelDevolucao'
 import { PainelKmm } from './PainelKmm'
 import { PainelPrevisao } from './PainelPrevisao'
 
@@ -94,6 +95,7 @@ const MAIS_INDICADORES = [
   'blocked_cards',
   'throughput_variability',
   'littles_law_coherence',
+  'rework_rate',
 ] as const
 
 type Agrupamento = 'day' | 'week' | 'month'
@@ -717,6 +719,8 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
         </PainelDe>
 
         <PainelPrevisao quadroId={quadroId} projetoId={filtros.projeto} />
+
+        <PainelDevolucao quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={ligado('rework')} />
       </div>
 
       <PainelPessoas />

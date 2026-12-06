@@ -5,13 +5,19 @@ Every rule in SPEC §6 is enforced here, in one transaction per move:
 1. forward-only against the **unified** column ordering (upstream before
    downstream), backward rejected with ``backward_move_blocked``;
 2. ``force`` by a master/administrator records ``is_backward = 1`` plus an audit
-   event;
+   event; on a board with ``allow_rework`` (DV6, NGK-132) whoever can move sends a
+   card back as a **rework**, with a category and a reason written on the movement,
+   except out of the delivery column (decision of the Paulo, 06/12/2026);
 3. entering the commitment column stamps ``committed_at`` — once, immutably;
 4. entering the delivery column stamps ``delivered_at`` — once, immutably;
 5. a sealed envelope card cannot move at all;
 6. column, group and whole-flow WIP maxima are checked *inside* the same
-   transaction as the insert, so two simultaneous moves can never both slip past
-   the same limit; ``expedite`` bypasses the **column** maximum only;
+   transaction as the insert. Under the product's ``wip_policy = signal`` (DV4/DV5,
+   the default since NGK-132) the move passes and is signalled — the card's
+   ``over_wip`` mark, a history line, ``wip_breaches`` and ``wip_override`` on the
+   movement (REP-13) and the bell once per episode; under ``block`` two simultaneous
+   moves can never both slip past the same limit and ``expedite`` bypasses the
+   **column** maximum only;
 7. WIP minima never block — they surface as ``starving`` warnings;
 8. the ``card_movements`` row carries ``seconds_in_from_column``, measured from
    the previous movement (or from card creation for the first move).
@@ -29,6 +35,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..config import REWORK_CATEGORIES
 from ..db import new_id, seconds_between, utcnow
 from ..deps import CurrentUser, get_current_user, get_session, require_flag
 from ..errors import BadRequest, Conflict, NotFound
@@ -54,6 +61,7 @@ from ..schemas import (
 from .cards import (
     assert_wip_room,
     board_columns,
+    breaches_out,
     card_payload,
     column_order,
     commitment_column,
@@ -68,6 +76,7 @@ from .cards import (
     next_position,
     record_event,
     require_card_write,
+    signal_wip,
     wip_status,
 )
 
@@ -146,6 +155,8 @@ async def move_card(
     note: str | None = None,
     force: bool = False,
     source: str | None = None,
+    rework_category: str | None = None,
+    rework_reason: str | None = None,
 ) -> dict[str, Any]:
     """Move one card forward through the flow, enforcing every SPEC §6 rule.
 
@@ -197,8 +208,46 @@ async def move_card(
             {"card_id": card["id"], "column_id": origin["id"]},
         )
 
+    commitment = commitment_column(columns)
+    delivery = delivery_column(columns)
     is_backward = order[target["id"]] < order[origin["id"]]
-    if is_backward and not (force and user.get("role") in FORCE_ROLES):
+    reason = (rework_reason or "").strip() or None
+    wants_rework = bool(rework_category or reason)
+    allow_rework = bool(board.get("allow_rework"))
+    is_rework = False
+    if is_backward and allow_rework and (wants_rework or not force):
+        # DV6: the board allows sending a card back as a recorded rework.
+        if card.get("delivered_at") or (delivery is not None and origin["id"] == delivery["id"]):
+            raise Conflict(
+                "rework_after_delivery",
+                f"{card['key']} was already delivered: a delivered card is not sent back "
+                "(open a new card for what was found).",
+                {"card_id": card["id"], "from_column_id": origin["id"]},
+            )
+        if rework_category not in REWORK_CATEGORIES or not reason:
+            raise BadRequest(
+                "Sending a card back needs a category and a reason.",
+                code="rework_reason_required",
+                details={
+                    "card_id": card["id"],
+                    "categories": list(REWORK_CATEGORIES),
+                    "rework_category": rework_category,
+                },
+            )
+        is_rework = True
+    elif wants_rework and not is_backward:
+        raise BadRequest(
+            "A rework reason only goes with a move back.",
+            code="rework_not_backward",
+            details={"card_id": card["id"], "to_column_id": target["id"]},
+        )
+    elif wants_rework and not allow_rework:
+        raise Conflict(
+            "rework_not_allowed",
+            "This board does not allow sending cards back as rework.",
+            {"card_id": card["id"], "board_id": board["id"]},
+        )
+    if is_backward and not is_rework and not (force and user.get("role") in FORCE_ROLES):
         raise Conflict(
             "backward_move_blocked",
             f"Cards flow forward only: {_quote(origin['name'])} sits after "
@@ -213,11 +262,10 @@ async def move_card(
                 "to_position": order[target["id"]],
                 "force_allowed_for": sorted(FORCE_ROLES),
                 "forced": bool(force),
+                "allow_rework": allow_rework,
             },
         )
 
-    commitment = commitment_column(columns)
-    delivery = delivery_column(columns)
     now = utcnow()
 
     # Commitment is crossing the point of no return, not merely touching one
@@ -248,7 +296,7 @@ async def move_card(
         )
 
     # -- column, group and whole-flow policies (expedite bypasses the column only)
-    wip_override, warnings = await assert_wip_room(
+    check = await assert_wip_room(
         s,
         board,
         target,
@@ -258,6 +306,7 @@ async def move_card(
         will_be_in_flight=bool(fresh["committed_at"] or will_commit)
         and not (fresh["delivered_at"] or will_deliver),
     )
+    wip_override, warnings = check.override, list(check.warnings)
 
     # -- measure the interval that is closing now ------------------------
     previous = await s.scalar(
@@ -289,11 +338,18 @@ async def move_card(
             is_backward=bool(is_backward),
             source=source or ("api" if user.get("role") == "system" else "ui"),
             wip_override=bool(wip_override),
+            wip_breaches=breaches_out(check),
+            rework_category=rework_category if is_rework else None,
+            rework_reason=reason if is_rework else None,
         )
     )
 
     position = await next_position(s, target["id"])
-    values: dict[str, Any] = {"column_id": target["id"], "position": position}
+    values: dict[str, Any] = {
+        "column_id": target["id"],
+        "position": position,
+        "over_wip": check.override,
+    }
     # committed_at / delivered_at are stamped once and never rewritten.
     if will_commit:
         values["committed_at"] = now
@@ -311,7 +367,20 @@ async def move_card(
         new_value=target["name"],
         at=now,
     )
-    if is_backward:
+    if is_rework:
+        # DV6 — the rework is the board's policy, not an exception: its own history line,
+        # with the category and the person's reason.
+        record_event(
+            s,
+            card,
+            "moved",
+            actor_id=user["id"],
+            field="rework",
+            old_value=rework_category,
+            new_value=reason,
+            at=now,
+        )
+    elif is_backward:
         # SPEC §6.2 — a forced backward move is an exception to the flow
         # policy and must be visible as such in the audit trail.
         record_event(
@@ -347,6 +416,7 @@ async def move_card(
         # A delivered providência card concludes the providência on the Pampufa
         # (NG10); the webhook is queued in this same transaction.
         await close_card(s, card, delivered=True)
+    await signal_wip(s, check, card, board, user, now)
     await s.commit()
 
     # -- post-move advisory signals -----------------------------------------
@@ -372,7 +442,12 @@ async def move_card(
             f"The flow is starving: {flow_cell['count']} in flight against a minimum of "
             f"{flow_cell['min']}."
         )
-    if is_backward:
+    if is_rework:
+        warnings.append(
+            f"Sent back as rework ({origin['name']} → {target['name']}); the lead time keeps "
+            "counting from the first commitment."
+        )
+    elif is_backward:
         warnings.append(
             f"Backward move recorded against flow policy and flagged in the audit trail "
             f"({origin['name']} → {target['name']})."
@@ -411,6 +486,8 @@ async def move_card(
         "seconds_in_from_column": seconds_in_from_column,
         "duration_in_from_column": humanize_seconds(seconds_in_from_column),
         "is_backward": bool(is_backward),
+        "is_rework": is_rework,
+        "wip_breaches": breaches_out(check) or [],
     }
 
 
@@ -438,6 +515,8 @@ async def move(
         note=payload.note,
         force=payload.force,
         source=payload.source,
+        rework_category=payload.rework_category,
+        rework_reason=payload.rework_reason,
     )
 
 

@@ -1682,15 +1682,18 @@ PT: dict[str, str] = {
         "fim dele."
     ),
     (
-        "Homologation column: {column}. Accepted: moved from it to {delivery}. Returned: there "
-        "is a card tagged {tag}<card key>, the way the acceptance kit records a rejection; a "
-        "card returned and later accepted, or returned and still waiting, counts in both."
+        "Homologation column: {column}. Accepted: moved from it to {delivery}. Returned: sent "
+        "back from it as a recorded rework, or (data from before the rework) there is a card "
+        "tagged {tag}<card key>, the way the acceptance kit recorded a rejection; a card "
+        "returned and later accepted, or returned and still waiting, counts in both."
     ): (
-        "Coluna de homologação: {column}. Aceito: saiu dela para {delivery}. Devolvido: há um "
-        "cartão com a etiqueta {tag}<chave do cartão>, o jeito como o kit de aceite registra "
-        "uma reprovação; o cartão devolvido e depois aceito, ou devolvido e ainda esperando, "
-        "conta nos dois."
+        "Coluna de homologação: {column}. Aceito: saiu dela para {delivery}. Devolvido: voltou "
+        "dela como devolução registrada ou (dados de antes da devolução) há um cartão com a "
+        "etiqueta {tag}<chave do cartão>, o jeito como o kit de aceite registrava uma "
+        "reprovação; o cartão devolvido e depois aceito, ou devolvido e ainda esperando, conta "
+        "nos dois."
     ),
+    "Returns (reason)": "Devoluções (motivo)",
     "No card was in the homologation column in this period.": (
         "Nenhum cartão esteve na coluna de homologação neste período."
     ),
@@ -1703,4 +1706,25 @@ PT: dict[str, str] = {
     "Days in homologation": "Dias na homologação",
     "Retest cards": "Cartões de reteste",
     "Accepted on": "Aceito em",
+    # NGK-132: WIP como sinal e volta como retrabalho (DV4-DV6)
+    "Acceptance criteria not met": "Critério de aceite não atendido",
+    "Requirement changed or missing": "Requisito mudou ou faltou",
+    "Technical impediment": "Impedimento técnico",
+    "Rework rate": "Taxa de devolução",
+    "Delivered items that were sent back at least once (a recorded rework) before delivery.": (
+        "Itens entregues que voltaram ao menos uma vez (devolução registrada) antes da entrega."
+    ),
+    "rework allowed": "volta como retrabalho",
+    "on": "ligada",
+    "off": "desligada",
+    "{name} is over its WIP limit ({count}/{max})": "{name} passou do WIP ({count}/{max})",
+    "Group {name} is over its WIP limit ({count}/{max})": (
+        "O grupo {name} passou do WIP ({count}/{max})"
+    ),
+    "The flow of {name} is over its WIP limit ({count}/{max})": (
+        "O fluxo de {name} passou do WIP ({count}/{max})"
+    ),
+    "{key} entered over the limit, moved by {name} — {title}": (
+        "{key} entrou acima do limite, movido por {name} — {title}"
+    ),
 }

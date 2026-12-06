@@ -227,6 +227,7 @@ def test_an_administrator_may_also_force_a_backward_move(client, auth, flow_boar
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_column_wip_limit_rejects_the_move_naming_the_column_policy(
     client, master, flow_board
 ) -> None:
@@ -249,6 +250,7 @@ def test_column_wip_limit_rejects_the_move_naming_the_column_policy(
     assert error["details"]["max"] == 1
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_group_wip_limit_rejects_the_move_naming_the_group_policy(
     client, master, flow_board
 ) -> None:
@@ -275,6 +277,7 @@ def test_group_wip_limit_rejects_the_move_naming_the_group_policy(
     assert error["details"]["max"] == 2
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_flow_wip_limit_rejects_the_move_naming_the_flow_policy(client, master, flow_board) -> None:
     backlog = col_id(flow_board, "Backlog")
     in_progress = col_id(flow_board, "In Progress")
@@ -295,6 +298,7 @@ def test_flow_wip_limit_rejects_the_move_naming_the_flow_policy(client, master, 
     assert error["details"]["max"] == 1
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_expedite_bypasses_only_the_column_wip_maximum(client, master, flow_board) -> None:
     backlog = col_id(flow_board, "Backlog")
     in_progress = col_id(flow_board, "In Progress")
@@ -320,6 +324,7 @@ def test_expedite_bypasses_only_the_column_wip_maximum(client, master, flow_boar
     assert wip["columns"][in_progress]["state"] == "over"
 
 
+@pytest.mark.usefixtures("wip_block")
 def test_expedite_still_respects_group_and_flow_maxima(client, master, flow_board) -> None:
     """SPEC §6.6: the expedite bypass is column-scoped only."""
     backlog = col_id(flow_board, "Backlog")

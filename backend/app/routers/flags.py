@@ -33,6 +33,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import (
+    DEFAULT_WIP_POLICY,
     FLAG_BY_KEY,
     FLAG_CATEGORIES,
     FLAG_KEYS,
@@ -267,6 +268,7 @@ async def _workspace_out(s: AsyncSession) -> dict[str, Any]:
         "name": row["name"],
         "active_plan_id": plan_id,
         "timezone": own.get("timezone") or row.get("timezone") or "UTC",
+        "wip_policy": own.get("wip_policy") or row.get("wip_policy") or DEFAULT_WIP_POLICY,
         "updated_at": row.get("updated_at"),
         "plan": _plan_out(plan_row) if plan_row else None,
         "flags": await effective_flags(s),
@@ -543,15 +545,19 @@ async def update_workspace(
         changes["name"] = payload.name.strip()
     if payload.timezone is not None:
         changes["timezone"] = payload.timezone.strip() or "UTC"
+    if payload.wip_policy is not None:
+        # DV5 (NGK-132): the company's policy — master and administrator, like the time zone.
+        changes["wip_policy"] = payload.wip_policy
 
     product = own_product()
-    if product and ("active_plan_id" in changes or "timezone" in changes):
-        # D46: plan and time zone are the product's own; the name stays the workspace's.
+    own_fields = ("active_plan_id", "timezone", "wip_policy")
+    if product and any(field in changes for field in own_fields):
+        # D46: plan, time zone and WIP policy are the product's own; the name stays the
+        # workspace's.
         own = await _product_settings(s, product)
-        if "active_plan_id" in changes:
-            own.active_plan_id = changes.pop("active_plan_id")
-        if "timezone" in changes:
-            own.timezone = changes.pop("timezone")
+        for field in own_fields:
+            if field in changes:
+                setattr(own, field, changes.pop(field))
         own.updated_at = utcnow()
         await s.commit()
 

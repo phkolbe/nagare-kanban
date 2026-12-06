@@ -43,6 +43,11 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
       const lugares = { de: e.old_value ?? '?', para: e.new_value ?? '?' }
       return coluna ? t('historico.reordenou', { ...lugares, coluna }) : t('historico.reordenou_sem_coluna', lugares)
     }
+    // DV4 (NGK-132): passou do WIP ("updated"/"wip_exceeded": o escopo e "Nome (contagem/max)").
+    if (e.event_type === 'updated' && e.field === 'wip_exceeded') {
+      const escopo = e.old_value === 'group' || e.old_value === 'flow' ? e.old_value : 'column'
+      return t('historico.acima_do_wip', { onde: `${t(`historico.wip.${escopo}`)} ${e.new_value ?? ''}` })
+    }
     return EVENTOS.has(e.event_type)
       ? t(`historico.evento.${e.event_type}` as Chave, { campo: e.field ?? '', valor: e.new_value ?? '' })
       : e.event_type
@@ -57,6 +62,10 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
         ? t(m.is_backward ? 'historico.voltou' : 'historico.moveu', { de: m.from_column_name, para: m.to_column_name ?? '' })
         : t('historico.entrou', { para: m.to_column_name ?? '' }),
       nota: m.note,
+      // DV6 (NGK-132): a devolucao conta a categoria e o motivo de quem devolveu.
+      detalhe: m.rework_category
+        ? t('historico.devolucao', { categoria: t(`devolucao.${m.rework_category}`), motivo: m.rework_reason ?? '' })
+        : null,
     })),
     ...historico.data.events
       .filter((e) => e.event_type !== 'moved')
@@ -66,6 +75,7 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
         quem: e.actor_name,
         texto: textoDoEvento(e),
         nota: null as string | null,
+        detalhe: null as string | null,
       })),
   ].sort((a, b) => b.quando.localeCompare(a.quando))
 
@@ -95,6 +105,7 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
           <div>
             {linha.texto}
             {linha.quem && <span className="mini"> — {linha.quem}</span>}
+            {linha.detalhe && <div className="mini ng-devolucao">{linha.detalhe}</div>}
             {linha.nota && <div className="mini">“{linha.nota}”</div>}
           </div>
         </li>

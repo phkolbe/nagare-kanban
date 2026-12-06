@@ -19,7 +19,7 @@ import { useAvisos } from '../../componentes/Avisos'
 import { copiar } from '../../componentes/copiar'
 import { Gaveta, Janela } from '../../componentes/Sobreposicao'
 import { useT } from '../../i18n'
-import { destinosAFrente, providenciaDo, validarDestino } from '../quadro/regras'
+import { destinosDoMenu, providenciaDo, regrasDo, validarDestino } from '../quadro/regras'
 import { BarraDoTempo, SeloDoTempo, useTempoDoCartao } from '../quadro/TempoDoCartao'
 import { AbaBloqueios } from './AbaBloqueios'
 import { useAcaoNoCartao, useCartao } from './acoes'
@@ -217,10 +217,10 @@ export function ConteudoDoCartao({
 
       {menu && (
         <Janela titulo={t('mover.titulo', { chave: c.key })} fechar={() => setMenu(false)} largura={420}>
-          <p className="mini">{t('mover.so_para_frente')}</p>
+          <p className="mini">{t(regrasDo(quadro).volta ? 'mover.para_frente_ou_devolver' : 'mover.so_para_frente')}</p>
           <ul className="ng-lista-destinos">
-            {destinosAFrente(c, colunas).map((coluna) => {
-              const veredito = validarDestino(c, coluna.id, colunas, wip)
+            {destinosDoMenu(c, colunas, regrasDo(quadro)).map((coluna) => {
+              const veredito = validarDestino(c, coluna.id, colunas, wip, regrasDo(quadro))
               return (
                 <li key={coluna.id}>
                   <button

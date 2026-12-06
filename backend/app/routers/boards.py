@@ -91,6 +91,7 @@ from ..schemas import (
     SegmentQuery,
     WipStatusOut,
 )
+from ..settings import wip_policy
 from ..tenancy import in_product, product_for_new_rows
 
 router = APIRouter(tags=["boards"])
@@ -103,6 +104,7 @@ __all__ = [
     "decorate_card",
     "next_card_key",
     "normalize_structure",
+    "over_wip_active",
     "require_structure_role",
     "require_structure_write",
     "router",
@@ -530,10 +532,12 @@ def record_wip_changes(
     REP-13; in the caller's transaction. Returns how many were kept."""
     now = utcnow()
     kept = 0
-    for field in ("wip_min", "wip_max"):
-        if field not in fields:
+    for field in ("wip_min", "wip_max", "allow_rework"):
+        if field not in fields or (field == "allow_rework" and scope != "board"):
             continue
         old, new = target.get(field), fields[field]
+        if field == "allow_rework":
+            old, new = int(bool(old)), int(bool(new))
         if (None if old is None else int(old)) == (None if new is None else int(new)):
             continue
         s.add(
@@ -928,6 +932,19 @@ def _cell(count: int, wip_min: Any, wip_max: Any, label: str | None = None) -> d
     return {"count": count, "min": minimum, "max": maximum, "state": state, "label": label}
 
 
+def over_wip_active(
+    card: dict[str, Any], status: dict[str, Any], column: dict[str, Any] | None
+) -> bool:
+    """DV4: the card's "over WIP" mark — it entered over a limit (``over_wip``) and its
+    column, its group or the whole flow is still over the maximum."""
+    if not card.get("over_wip"):
+        return False
+    cells = [status.get("columns", {}).get(card.get("column_id"), {}), status.get("flow", {})]
+    if column is not None and column.get("group_id"):
+        cells.append(status.get("groups", {}).get(column["group_id"], {}))
+    return any(cell.get("state") == "over" for cell in cells)
+
+
 async def board_wip_status(
     s: AsyncSession,
     board: dict[str, Any],
@@ -1257,6 +1274,7 @@ async def _board_out(
     """Board row plus (optionally) its groups, columns and card count."""
     out = dict(board)
     out["card_count"] = await _card_count(s, board["id"])
+    out["wip_policy"] = await wip_policy(s, board.get("product_id"))
     # What the screens need to offer only the edits the lock allows (NG13, N2).
     out["product_board"] = is_product_board(board)
     out["flow_locked"] = await flow_locked(s, board)
@@ -1476,6 +1494,7 @@ async def create_board(
         description=payload.description,
         count_envelope_in_metrics=bool(payload.count_envelope_in_metrics),
         confirm_moves=bool(payload.confirm_moves),
+        allow_rework=bool(payload.allow_rework),
         wip_min=payload.wip_min,
         wip_max=payload.wip_max,
         sle_days=payload.sle_days,
@@ -1497,6 +1516,7 @@ async def create_board_from_template(
     description: str | None = None,
     count_envelope_in_metrics: bool = False,
     confirm_moves: bool = True,
+    allow_rework: bool = False,
     wip_min: int | None = None,
     wip_max: int | None = None,
     sle_days: int | None = None,
@@ -1516,6 +1536,7 @@ async def create_board_from_template(
             source_board_id=None,
             count_envelope_in_metrics=count_envelope_in_metrics,
             confirm_moves=confirm_moves,
+            allow_rework=allow_rework,
             wip_min=wip_min if wip_min is not None else defaults["wip_min"],
             wip_max=wip_max if wip_max is not None else defaults["wip_max"],
             sle_days=sle_days if sle_days is not None else defaults["sle_days"],
@@ -1598,7 +1619,7 @@ async def update_board(
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("read_boards_metrics")),
 ) -> dict[str, Any]:
-    """Rename a board or change its WIP, SLE, envelope and confirmation policies."""
+    """Rename a board or change its WIP, SLE, envelope, confirmation and rework policies."""
     board = await get_board_or_404(s, id)
     require_structure_write(user, board)
     assert_board_writable(board)
@@ -1692,6 +1713,7 @@ async def clone_board(
             source_board_id=source["id"],
             count_envelope_in_metrics=bool(source["count_envelope_in_metrics"]),
             confirm_moves=bool(source["confirm_moves"]),
+            allow_rework=bool(source.get("allow_rework")),
             wip_min=source["wip_min"],
             wip_max=source["wip_max"],
             sle_days=source["sle_days"],
@@ -1906,6 +1928,9 @@ async def board_view(
     )
 
     wip = await board_wip_status(s, board, columns=columns, groups=groups)
+    by_column = {c["id"]: c for c in columns}
+    for card in cards:
+        card["over_wip"] = over_wip_active(card, wip, by_column.get(card["column_id"]))
     commitment = next((c["id"] for c in columns if c["is_commitment_point"]), None)
     delivery = next((c["id"] for c in columns if c["is_delivery_point"]), None)
 

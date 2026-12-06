@@ -281,8 +281,12 @@ Found by searching every `code=` / `Conflict(...)` / `ApiError(...)` in `backend
 | 404 | `board_not_found`, `column_not_found`, `group_not_found`, `card_not_found`, `project_not_found`, `user_not_found`, `task_not_found`, `comment_not_found`, `flag_not_found`, `plan_not_found`, `run_not_found`, `providencia_not_found`, `card_type_not_found`, `time_not_found`, `notification_not_found` | throughout | Lookups; boards, cards and projects also accept their human key (slug, `NGR-104`, `NGR`) |
 | 404 | `not_found` | `main.py` catch-all | No API route for that method and path |
 | 405 | `method_not_allowed` | Starlette | Wrong verb on a real path |
-| 409 | `backward_move_blocked` | `movements.py` | Move against the flow without an allowed `force` |
-| 409 | `wip_limit_exceeded` | `cards.assert_wip_room` (moves, new cards, demands, opened envelopes, unarchiving) | Column/group/flow maximum would break (`details.policy`) |
+| 409 | `backward_move_blocked` | `movements.py` | Move against the flow without an allowed `force`, on a board without `allow_rework` (`details.allow_rework`) |
+| 409 | `wip_limit_exceeded` | `cards.assert_wip_room` (moves, new cards, demands, opened envelopes, unarchiving) | Only under the product's `wip_policy: block` (DV5): column/group/flow maximum would break (`details.policy`). Under the default `signal` the write passes and is signalled (§10) |
+| 400 | `rework_reason_required` | `movements.py` | A move back on a board with `allow_rework` without a valid `rework_category` or with an empty `rework_reason` (`details.categories`) |
+| 400 | `rework_not_backward` | `movements.py` | `rework_category`/`rework_reason` on a forward move |
+| 409 | `rework_after_delivery` | `movements.py` | A delivered card (or one in the delivery column) sent back as rework |
+| 409 | `rework_not_allowed` | `movements.py` | `rework_category`/`rework_reason` on a board without `allow_rework` |
 | 409 | `envelope_sealed` / `envelope_already_opened` / `envelope_column_missing` | `movements.py`, `projects.py` | Envelope state conflicts |
 | 409 | `card_archived` / `card_moved_elsewhere` / `same_column_move` / `reorder_neighbor_elsewhere` | `movements.py`, `boards.py`, `horas.py` | Move and reorder preconditions; hours on an archived card |
 | 409 | `card_type_name_taken` / `card_type_last_active` / `card_type_in_use` | `card_types.py` | Card type guardrails (§9.1) |
@@ -496,7 +500,7 @@ the platform the shell reads the effective flags from `GET /auth/me`.
 | `POST /plans` | `{name, slug, price_month, price_year, currency, tier_order, description, flags[], is_active}` | master | `409 plan_slug_taken`, `400 unknown_flag` |
 | `PATCH /plans/{plan_id}` | any subset | master | Cannot deactivate the active plan (`409 active_plan_locked`) |
 | `GET /workspace` | — | any | Workspace, active plan, effective flags, plan list |
-| `PATCH /workspace` | `{name?, active_plan_id?, timezone?}` | `manage_users`; switching `active_plan_id` is master-only (`403 plan_change_forbidden`), a retired plan → `400 plan_inactive` | Re-gates every flag in the same response. With `X-Produto` of a Pampufa product, the plan and the time zone are stored as that product's own (§3); the name stays the workspace's |
+| `PATCH /workspace` | `{name?, active_plan_id?, timezone?, wip_policy?}` | `manage_users`; switching `active_plan_id` is master-only (`403 plan_change_forbidden`), a retired plan → `400 plan_inactive`; `wip_policy` ∈ `signal`, `block` (else `422`) | Re-gates every flag in the same response. With `X-Produto` of a Pampufa product, the plan, the time zone and the WIP policy are stored as that product's own (§3); the name stays the workspace's. `wip_policy` (DV5, NGK-132): `signal` (default) lets a write over the WIP pass and signals it; `block` is the rule of before (`409 wip_limit_exceeded`, expedite passes a full column) |
 
 `GET /workspace` (and the `PATCH` answer) reports the settings in force for the product of
 the request: its own plan and time zone over the workspace's.
@@ -514,9 +518,9 @@ workspace runs on **Enterprise** with every flag on (NG15).
 |---|---|---|---|
 | `GET /boards` | `?kind=operational\|simulator&q=&archived=` | any | — |
 | `GET /boards/templates` | — | any | — |
-| `POST /boards` | `{name, description?, kind, template?, count_envelope_in_metrics?, confirm_moves?, wip_min?, wip_max?, sle_days?, sle_percentile?}` | master/administrator; `kind=simulator` also `simulator` | `simulator` for `kind=simulator` |
+| `POST /boards` | `{name, description?, kind, template?, count_envelope_in_metrics?, confirm_moves?, allow_rework?, wip_min?, wip_max?, sle_days?, sle_percentile?}` | master/administrator; `kind=simulator` also `simulator` | `simulator` for `kind=simulator` |
 | `GET /boards/{id}` | — | any | — |
-| `PATCH /boards/{id}` | any subset of `{name, description, count_envelope_in_metrics, confirm_moves, wip_min, wip_max, sle_days, sle_percentile, archived}` | structure role | — |
+| `PATCH /boards/{id}` | any subset of `{name, description, count_envelope_in_metrics, confirm_moves, allow_rework, wip_min, wip_max, sle_days, sle_percentile, archived}` | structure role | — |
 | `DELETE /boards/{id}` | `?hard=true` | archive: structure role; hard delete: master only. The board that receives a product's providências cannot be archived (here or by `PATCH archived: true`) → `409 board_linked_to_product`; one that ever received them cannot be hard-deleted → `409 board_has_link_history` | — |
 | `POST /boards/{id}/clone` | `{name, kind (default simulator), copy_cards}` | as `POST /boards` | `simulator` for `kind=simulator` |
 | `GET /boards/{id}/view` | `?segment=upstream\|downstream\|unified` + `project_id, service_class, assignee_id, column_id, tag, q, is_blocked, demand_type, value_area, size, due_before, envelope_state, case_id, archived` | any | `unified_flow` for `segment=unified` |
@@ -615,7 +619,8 @@ breakdown by `envelope_state` and by flow position, plus the project's `cards[]`
 operational board (`400 board_id_required` when there are several). Opening an envelope
 is a real move into the first upstream non-envelope column and returns the same
 `MoveResult` as `POST /cards/{id}/move` (§10). A new demand and an opened envelope obey
-the WIP maxima like a move (`409 wip_limit_exceeded`).
+the WIP maxima like a move: signalled under `wip_policy: signal`, `409 wip_limit_exceeded`
+under `block`.
 
 `ProjectOut` also carries `client_name`, `external_url` and `managed_elsewhere`: a project
 kept by another service (the SR GJ's Projeto, created through
@@ -714,19 +719,21 @@ in `GET /boards/{id}/version` (§7) and in the Hours and Project status reports 
 
 | Rule | Behaviour |
 |---|---|
-| Forward only, in the unified order (all upstream before all downstream) | `409 backward_move_blocked` |
+| Forward only, in the unified order (all upstream before all downstream) | `409 backward_move_blocked`, unless the board has `allow_rework` (below) |
+| Back as rework (DV6), boards with `allow_rework` | Anyone who can move sends the card to an earlier column with `rework_category` ∈ `defect`, `acceptance_not_met`, `requirement_changed`, `technical_impediment`, `other` and a non-empty `rework_reason` (else `400 rework_reason_required`). The movement keeps both fields and `is_backward: true`; a `moved`/`rework` event (category → reason); `is_rework: true` in the result. A delivered card does not go back (`409 rework_after_delivery`). `committed_at`/`delivered_at` are never rewritten, so lead time and age keep counting from the first commitment |
 | `force: true` | Only `master`/`administrator`; records `is_backward` and a `backward_override` event |
 | Entering the commitment column | Stamps `committed_at` once |
 | Entering the delivery column | Stamps `delivered_at` once; a providência card queues the delivery webhook in the same transaction (§14.3) |
 | Sealed envelope | `409 envelope_sealed` |
-| Column / group / flow WIP maximum | Checked inside the write transaction → `409 wip_limit_exceeded` (`details.policy`) |
-| `expedite` | Bypasses the **column** maximum only; reported as `wip_override: true` |
+| Column / group / flow WIP maximum, `wip_policy: signal` (default, DV4) | The move **passes**. The card is marked `over_wip` (shown while that column, group or flow is still over), the movement keeps `wip_override: true` and `wip_breaches: [{scope, id, name, count, max}]`, the history gets an `updated`/`wip_exceeded` event per limit (`old_value` = scope, `new_value` = `Name (count/max)`), REP-13 counts it, `warnings[]` says which limit, and the bell notifies the board's masters/administrators and the assignee (`wip_exceeded`) once per episode — when the limit goes from within to over, not again while it stays over. The same applies to new cards, demands, opened envelopes and unarchiving |
+| Column / group / flow WIP maximum, `wip_policy: block` | Checked inside the write transaction → `409 wip_limit_exceeded` (`details.policy`) |
+| `expedite` under `block` | Bypasses the **column** maximum only; reported as `wip_override: true` |
 | WIP minimum | Never blocks; `warnings: ["... is starving ..."]` |
 | `seconds_in_from_column` | From the previous movement (or creation) |
 
 | Method & path | Query / body | Flag |
 |---|---|---|
-| `POST /cards/{card_id}/move` | `{to_column_id, note?, force?, source?}` → `MoveResult` | — |
+| `POST /cards/{card_id}/move` | `{to_column_id, note?, force?, source?, rework_category?, rework_reason?}` → `MoveResult` (adds `wip_breaches[]` and `is_rework`) | — |
 | `POST /cards/{card_id}/reorder` | `{before_card_id}` or `{after_card_id}` (exactly one, a card of the same column, id or key) → `{card, column_id, from_rank, to_rank, changed, order}` | — |
 | `GET /cards/{card_id}/history` | `?order=asc\|desc` — merged movements + events, `timeline[]` with readable labels, per-column `dwell[]`, `totals` | `card_history` |
 | `GET /cards/{card_id}/movements` | raw movement rows | — |
@@ -782,6 +789,7 @@ language (§4.1).
 | `GET /boards/{id}/metrics/blockers` | — | `metrics_advanced` |
 | `GET /boards/{id}/metrics/demand` | — | `metrics_advanced` |
 | `GET /boards/{id}/metrics/littles-law` | — | `metrics_advanced` |
+| `GET /boards/{id}/metrics/rework` | — | `metrics_basic` |
 | `GET /boards/{id}/metrics/kmm` | — | `kmm_dashboard` |
 | `GET /boards/{id}/metrics/forecast` | `?question=when\|how_many&backlog_size=&days=&sample_weeks=` (does **not** take the common filters) | `monte_carlo` (§11.1) |
 | `GET /metrics/people` | `?from=&to=` only (§11.2) | — |
@@ -789,6 +797,12 @@ language (§4.1).
 `summary` returns `{board_id, from, to, metrics: {<kpi>: {value, unit, trend_pct,
 sample_size, previous_value, low_confidence, label, higher_is_better}}, percentiles:
 {p50, p70, p85, p95}, filters}`; any sample under 8 is flagged `low_confidence`.
+`summary` also carries `rework_rate` (DV6): the share of cards delivered in the period that
+were sent back at least once before delivery (lower is better). `rework` details it:
+`delivered`, `delivered_with_rework`, `rate_pct`, `previous_rate_pct`, `reworks` (moves back
+in the period), `by_origin` (column left), `by_category` and `cards[]` (key, times, the last
+category, reason, from and to). A rework never restarts lead time, age, aging, Monte Carlo
+or the SLE notice: they all anchor on the first commitment.
 `littles-law` returns `avg_wip`, `throughput_per_week`, the average lead times,
 `predicted_wip`, `coherence_ratio`, arrivals/departures and a plain-language `verdict`.
 `demand` returns the class-of-service mix over deliveries and over arrivals, demand type
@@ -910,7 +924,7 @@ no `X-Produto`, so it works in the standalone product (`nagare`).
 | `list_cards` | `GET /cards` | Full filter set; one page of `limit` (≤ 500, default 50) from `offset`, asked to the server; `truncated` and `next_offset` when more remain (NGK-124) |
 | `get_card` | `GET /cards/{id}` (+ `/history` with `include_history`) | |
 | `create_card` | `POST /cards` | |
-| `move_card` | `POST /cards/{id}/move` | Surfaces `wip_override` / `committed` / `delivered` / `warnings` |
+| `move_card` | `POST /cards/{id}/move` | Surfaces `wip_override` / `wip_breaches` / `committed` / `delivered` / `is_rework` / `warnings`; takes `rework_category` / `rework_reason` |
 | `open_envelope` | `POST /cards/{id}/open-envelope` | |
 | `list_projects` | `GET /projects` | |
 | `create_demand` | `POST /projects/{id}/demands` | |
@@ -1168,14 +1182,14 @@ length.
 | `risks` | REP-05 | `board_id` (required) | `reports` | Blocker causes by weight, blocked time, cards blocked now, recurring causes |
 | `waiting` | REP-11 | `board_id` (required) | `reports` | Time in each column, flow efficiency, the column that holds the flow most |
 | `forecast_review` | REP-09 | `board_id` (required) | `reports` | Registered forecasts against the real deliveries: hit rate at 85%, the forecasts open in the period, calibration per level (§15.2) |
-| `policy_exceptions` | REP-13 | `board_id` (required) | `reports` | Expedite cards that passed a WIP limit, WIP limit changes, class-of-service changes — only what happened after `ng_0008` (R14) |
+| `policy_exceptions` | REP-13 | `board_id` (required) | `reports` | Cards that passed a WIP limit (expedite, or any card under `wip_policy: signal`), `allow_rework` switched on or off, WIP limit changes, class-of-service changes — only what happened after `ng_0008` (R14) |
 | `demand_capacity` | REP-08 | `board_id` (required) | `reports` | Wave 4: arrivals (cards entering the flow) against deliveries week by week and the stock (arrived, not delivered) at the end of each week; the mix by demand type and class of service; the failure demand share; KPIs against the previous period |
 | `fixed_dates` | REP-10 | `board_id` (required) | `reports` | Wave 4: fixed-date cards delivered in the period on time or late (late = delivered after the end of the due day in the product's time zone), by client (the card's SR Adv client, else its project's) and by project, the late ones, and the open fixed-date cards overdue or due in the next 14 days at the end of the period |
 | `late_cards` | REP-06 | `board_id` (required) | `reports` | Wave 4, for the retrospective: the cards delivered in the period with a lead time above the 85th percentile of the period's deliveries (with fewer than 5 deliveries, above the board's SLE, said in a note; no SLE, no list), each with its lead time, the days in each column of the flow (all visits) and its blockers |
 | `people_focus` | REP-15 | `board_id` (required) | `reports` | Wave 4, **master and administrators only** (R16; others get `403 report_admin_only` and the catalogue shows it `available: false`): per person, in alphabetical order, the hours logged on the board's cards, the cards worked (assigned while in progress, or with hours) and how many cards at the same time (average and maximum of the cards in progress assigned to them at the end of each day, the assignee read from the card's history). Focus and overload, never a ranking |
 | `card_list` | REP-07 | scope `cards`: `board_id` optional (none = every operational board) | `reports` | Wave 4, **read live only** (never issued nor scheduled: `400 report_not_issuable`): the cards created (`date_field=created`, default) or delivered (`date_field=delivered`) in the period, filtered by `board_id`, `project_id`, `client` (the card's SR Adv client, else its project's), `service_class`, `tag` and `column_id`; `fields` chooses the table columns (`card`, `board`, `column`, `project`, `client`, `service_class`, `demand_type`, `card_type`, `assignee`, `tags`, `created`, `committed`, `delivered`, `due_date`, `lead_time`, `age`, `blocked`; unknown keys are ignored, none = the default set). At most 2000 rows (a note says how many were left out). Saved filters: `preferences.saved_card_lists` (§4) |
 | `kmm_evolution` | REP-12 | `board_id` (required) | `reports` | Wave 4 (decision R38): the board's KMM level **recalculated** month by month for the 12 months ending with the month the period ends in — at the end of each month, `compute_kmm` over the 90 days before it, as the Metrics would have shown it then (the workspace counts are today's) — with the overall readiness, the practices met, and the practices met or lost from one month to the next; months before the board (or its first card) existed are marked so. About 1 s for 12 months on the 245-card seeded board |
-| `homologation_acceptance` | REP-14 | `board_id` (required) + `column_id` (optional: the homologation column; default the column right before the delivery column) | `reports` | Wave 4 (decision R37): the cards that were in the homologation column during the period, as they stood at its end — time there, **accepted** (left it into the delivery column), **returned** (some card of the product carries the tag `reteste:<card key>`, case ignored, the way the acceptance kit records a rejection; a card returned and later accepted, or returned and still there, counts in both), **still waiting** (still in the column), or moved to another column; KPIs against the previous period and the median days to acceptance |
+| `homologation_acceptance` | REP-14 | `board_id` (required) + `column_id` (optional: the homologation column; default the column right before the delivery column) | `reports` | Wave 4 (decision R37): the cards that were in the homologation column during the period, as they stood at its end — time there, **accepted** (left it into the delivery column), **returned** (sent back from the homologation column as a rework, DV6, or — for older data — some card of the product carries the tag `reteste:<card key>`, case ignored, the way the acceptance kit records a rejection; the *Returns (reason)* column gives the rework categories; a card returned and later accepted, or returned and still there, counts in both), **still waiting** (still in the column), or moved to another column; KPIs against the previous period and the median days to acceptance |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
 spreadsheet reads, so the numbers are the same in both:
@@ -1329,14 +1343,15 @@ at: there is no way back to unread). A background round (every
 number of notices per person.
 
 Notices are written in the caller's transaction. Since NGK-126 (29/11/2026, decisions
-R26–R31 of the Reports plan, module `backend/app/avisos.py`) three kinds exist, **only for
+R26–R31 of the Reports plan, module `backend/app/avisos.py`) these kinds exist, **only for
 cards of operational boards of the standalone Nagare** (product `nagare`; the Pampufa
 products' boards never notify):
 
 | `kind` | When | Who gets it |
 |---|---|---|
 | `card_blocked` | `POST /cards/{id}/block` | The assignee; with none (or an inactive one), every active master and administrator. Never the person who blocked |
-| `card_over_sle` | A background round (every `NAGARE_SLE_INTERVALO` seconds, default 600) finds a committed, undelivered, non-archived card whose age since creation passed the board's `sle_days` | As above. Once per card (table `card_sle_notices`, `ng_0010`); the cards already past the SLE when `ng_0010` ran were marked without a notice |
+| `card_over_sle` | A background round (every `NAGARE_SLE_INTERVALO` seconds, default 600) finds a committed, undelivered, non-archived card whose age since its first commitment (`committed_at`, NGK-132) passed the board's `sle_days` | As above. Once per card (table `card_sle_notices`, `ng_0010`); the cards already past the SLE when `ng_0010` ran were marked without a notice |
+| `wip_exceeded` | A write passes a column, group or flow WIP maximum under `wip_policy: signal` (NGK-132) | The board's active masters and administrators plus the assignee; never the person who moved. Once per episode (the limit went from within to over) |
 | `comment_mention` | `POST /cards/{id}/comments` with `mentions: [user ids]` | Each listed active person whose `@Name` is in the comment's text; never the author |
 | `report_scheduled` | A report schedule issued its report (§15.3) | The schedule's owner; the menu's Reports item counts these |
 

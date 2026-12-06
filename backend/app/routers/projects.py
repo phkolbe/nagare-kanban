@@ -61,7 +61,7 @@ from .boards import (
     next_card_key,
     select_cards,
 )
-from .cards import assert_wip_room, lock_board
+from .cards import assert_wip_room, breaches_out, lock_board, signal_wip
 
 router = APIRouter(tags=["projects"])
 
@@ -452,11 +452,14 @@ async def create_demand(
         else await default_type(s, board["product_id"])
     )
     await lock_board(s, board["id"])
+    check = None
     if not sealed:
         # Opened at once, the demand lands in a real column: the WIP policies hold.
-        await assert_wip_room(s, board, column, service_class=payload.service_class)
+        check = await assert_wip_room(s, board, column, service_class=payload.service_class)
+    over = bool(check and check.override)
     now = utcnow()
     card_id = new_id()
+    key = await next_card_key(s, project["key"], board["product_id"])
     s.add(
         Card(
             id=card_id,
@@ -464,7 +467,7 @@ async def create_demand(
             board_id=board["id"],
             column_id=column["id"],
             project_id=project["id"],
-            key=await next_card_key(s, project["key"], board["product_id"]),
+            key=key,
             title=payload.title,
             description=payload.description,
             service_class=payload.service_class,
@@ -485,6 +488,7 @@ async def create_demand(
             delivered_at=None,
             archived=False,
             created_by=user.get("id"),
+            over_wip=over,
         )
     )
     await s.flush()
@@ -503,6 +507,8 @@ async def create_demand(
             note="Demand captured" if sealed else "Demand captured and opened immediately",
             is_backward=False,
             source="api",
+            wip_override=over,
+            wip_breaches=breaches_out(check) if check else None,
         )
     )
     s.add(
@@ -531,6 +537,22 @@ async def create_demand(
                 new_value="opened",
                 created_at=now,
             )
+        )
+    if check is not None:
+        await signal_wip(
+            s,
+            check,
+            {
+                "id": card_id,
+                "board_id": board["id"],
+                "key": key,
+                "title": payload.title,
+                "product_id": board["product_id"],
+                "assignee_id": None,
+            },
+            board,
+            user,
+            now,
         )
     await s.commit()
     return await _card_out(s, card_id)
@@ -597,7 +619,7 @@ async def open_envelope(
             {"card_id": card["id"], "opened_at": fresh.get("opened_at")},
         )
     in_flight = bool(card["committed_at"]) and not card["delivered_at"]
-    wip_override, _ = await assert_wip_room(
+    check = await assert_wip_room(
         s,
         board,
         target,
@@ -623,6 +645,7 @@ async def open_envelope(
         "opened_at": now,
         "column_id": target["id"],
         "position": await _next_position(s, target["id"]),
+        "over_wip": check.override,
     }
     if committed and not card["committed_at"]:
         values["committed_at"] = now
@@ -641,7 +664,8 @@ async def open_envelope(
         note="Envelope opened",
         is_backward=False,
         source="api",
-        wip_override=bool(wip_override),
+        wip_override=check.override,
+        wip_breaches=breaches_out(check),
     )
     s.add(movement)
     s.add(
@@ -657,15 +681,12 @@ async def open_envelope(
             created_at=now,
         )
     )
+    await signal_wip(s, check, card, board, user, now)
     await s.commit()
 
     fresh = await _card_out(s, card["id"])
-    warnings: list[str] = []
-    if wip_override:
-        warnings.append(
-            f"“{target['name']}” is at its WIP limit; the expedite class of service "
-            "was allowed past it."
-        )
+    warnings: list[str] = list(check.warnings)
+    wip_override = check.override
     if target["wip_min"] is not None:
         occupancy = await _occupancy(s, target["id"])
         if occupancy < int(target["wip_min"]):
