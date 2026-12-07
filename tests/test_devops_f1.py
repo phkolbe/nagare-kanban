@@ -372,6 +372,20 @@ def test_descartar_proposta(client, master, integracao, quadro) -> None:
     assert client.get(f"{API}/cards/{card['id']}/proposals", headers=master).json() == []
 
 
+def test_avanco_com_cartao_adiante_nao_propoe_nada(client, master, integracao, quadro) -> None:
+    """DV19: a correção mergeada com o cartão já adiante da coluna não propõe devolução."""
+    regra(client, master, quadro, "change_merged", "In Progress", "propose")
+    regra(client, master, quadro, "deployment_succeeded", "In Progress", environment_key="hml")
+    client.patch(f"{API}/boards/{quadro['id']}", json={"allow_rework": True}, headers=master)
+    card = novo(client, master, quadro, "Review")
+    r = enviar(client, integracao, merge(card["key"])).json()["results"][0]
+    assert r["result"] == "accepted" and r["moved"] == [] and r["proposed"] == []
+    r = enviar(client, integracao, deploy(card["key"], "hml")).json()["results"][0]
+    assert r["moved"] == [] and r["proposed"] == []
+    assert client.get(f"{API}/cards/{card['id']}/proposals", headers=master).json() == []
+    assert onde(client, master, card) == "Review"
+
+
 def test_regra_para_tras_so_propoe_devolucao(client, master, integracao, quadro) -> None:
     regra(client, master, quadro, "pipeline_failed", "In Progress")
     client.patch(f"{API}/boards/{quadro['id']}", json={"allow_rework": True}, headers=master)

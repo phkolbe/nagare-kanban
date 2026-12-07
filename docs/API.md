@@ -1479,7 +1479,10 @@ Triggers: `branch_created`, `change_opened`, `change_merged`, `pipeline_succeede
 - `auto`: the move, by the system identity, through `move_card` — roles, the flow lock,
   forward only and the WIP policy hold. Under `wip_policy: block` a full column turns it
   into a `wait_slot` proposal, and the server makes that move when a slot opens;
-- a rule whose column is **behind** the card only ever proposes a `rework` (DV3);
+- a rule whose column is **behind** the card only ever proposes a `rework` (DV3), and only
+  for a failure (`pipeline_failed`, `deployment_failed`); a progress event for a card
+  already past the column — a fix merged while the card is in homologation — does nothing
+  (DV19);
 - moving a card past a proposal's column makes the proposal `obsolete`.
 
 ### 17.6 Readiness

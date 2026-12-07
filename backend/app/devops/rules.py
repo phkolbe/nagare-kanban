@@ -1,7 +1,8 @@
 """Event -> column rules and proposals (plano DevOps §4.5, DV3).
 
 The event proposes; moving by itself is a column's explicit policy (``mode = auto``),
-always forward. A rule pointing back only ever proposes a rework (DV3, DV6). An automatic
+always forward. A rule pointing back only ever proposes a rework (DV3, DV6), and only for a
+failure (DV19: a progress event for a card already further on does nothing). An automatic
 move goes through :func:`~backend.app.routers.movements.move_card` with the system
 identity, so every board rule holds as for a person or the MCP (§3.6): roles, the flow
 lock, forward-only and the WIP policy — under ``block`` a full column turns the move
@@ -24,6 +25,11 @@ from ..texts import _
 from .canonical import Normalized
 
 log = logging.getLogger("nagare.devops")
+
+#: DV19 (Paulo, 06/12/2026): only a failure points a card back. A progress event (branch,
+#: PR, merge, green pipeline, good deploy) for a card already past the rule's column — a fix
+#: committed while the card is in homologation — leaves the card alone.
+REWORK_TRIGGERS = frozenset({"pipeline_failed", "deployment_failed"})
 
 __all__ = [
     "after_move",
@@ -162,6 +168,8 @@ async def apply_event(
             continue
         detail = _detail(n)
         if order[target] < order[current]:
+            if n.trigger not in REWORK_TRIGGERS:
+                continue  # DV19: the card is already further on
             # Never back by itself (DV3): at most a proposed rework.
             if await _open_proposal(
                 s,
