@@ -1,25 +1,32 @@
-/** Telas pesadas (graficos, simulador, administracao) carregadas so quando abertas. */
+/**
+ * Telas carregadas so quando abertas (graficos, simulador, administracao, Reports e, desde o NGK-127, projetos,
+ * regras, consolidado e o editor da estrutura): o bloco inicial fica com o quadro e o cartao.
+ */
 
-import { lazy, Suspense, type ComponentType } from 'react'
+import { lazy, Suspense, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { Carregando } from '@pampufa/ui'
 
-function sobDemanda(carregar: () => Promise<{ default: ComponentType }>) {
-  const Tela = lazy(carregar)
-  return function TelaSobDemanda() {
+function sobDemanda<C extends ComponentType<any>>(carregar: () => Promise<C>, espera: ReactNode = <Carregando texto="…" />) {
+  const Tela = lazy(() => carregar().then((c) => ({ default: c })))
+  return function TelaSobDemanda(props: ComponentProps<C>) {
     return (
-      <Suspense fallback={<Carregando texto="…" />}>
-        <Tela />
+      <Suspense fallback={espera}>
+        <Tela {...props} />
       </Suspense>
     )
   }
 }
 
-export const TelaMetricas = sobDemanda(() => import('../features/metricas/TelaMetricas').then((m) => ({ default: m.TelaMetricas })))
-export const TelaSimulador = sobDemanda(() => import('../features/simulador/TelaSimulador').then((m) => ({ default: m.TelaSimulador })))
-export const TelaRelatorios = sobDemanda(() => import('../features/relatorios/TelaRelatorios').then((m) => ({ default: m.TelaRelatorios })))
-export const TelaEmitidos = sobDemanda(() => import('../features/relatorios/TelaEmitidos').then((m) => ({ default: m.TelaEmitidos })))
-export const TelaAgendamentos = sobDemanda(() =>
-  import('../features/relatorios/TelaAgendamentos').then((m) => ({ default: m.TelaAgendamentos })),
-)
-export const PaginaDoCliente = sobDemanda(() => import('../features/relatorios/PaginaDoCliente').then((m) => ({ default: m.PaginaDoCliente })))
-export const TelaAdmin = sobDemanda(() => import('../features/admin/TelaAdmin').then((m) => ({ default: m.TelaAdmin })))
+export const TelaMetricas = sobDemanda(() => import('../features/metricas/TelaMetricas').then((m) => m.TelaMetricas))
+export const TelaSimulador = sobDemanda(() => import('../features/simulador/TelaSimulador').then((m) => m.TelaSimulador))
+export const TelaRelatorios = sobDemanda(() => import('../features/relatorios/TelaRelatorios').then((m) => m.TelaRelatorios))
+export const TelaEmitidos = sobDemanda(() => import('../features/relatorios/TelaEmitidos').then((m) => m.TelaEmitidos))
+export const TelaAgendamentos = sobDemanda(() => import('../features/relatorios/TelaAgendamentos').then((m) => m.TelaAgendamentos))
+export const PaginaDoCliente = sobDemanda(() => import('../features/relatorios/PaginaDoCliente').then((m) => m.PaginaDoCliente))
+export const TelaAdmin = sobDemanda(() => import('../features/admin/TelaAdmin').then((m) => m.TelaAdmin))
+export const TelaProjetos = sobDemanda(() => import('../features/projetos/TelaProjetos').then((m) => m.TelaProjetos))
+export const TelaProjeto = sobDemanda(() => import('../features/projetos/TelaProjeto').then((m) => m.TelaProjeto))
+export const TelaRegras = sobDemanda(() => import('../features/regras/TelaRegras').then((m) => m.TelaRegras))
+export const TelaConsolidado = sobDemanda(() => import('../features/consolidado/TelaConsolidado').then((m) => m.TelaConsolidado))
+// Janela sobre o quadro: enquanto carrega, nada (o quadro continua na tela).
+export const EditorEstrutura = sobDemanda(() => import('../features/estrutura/EditorEstrutura').then((m) => m.EditorEstrutura), null)

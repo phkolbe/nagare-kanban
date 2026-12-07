@@ -15,6 +15,8 @@ import {
   TelaAgendamentos,
   TelaEmitidos,
   TelaMetricas,
+  TelaProjeto,
+  TelaProjetos,
   TelaRelatorios,
   TelaSimulador,
 } from '../app/telasSobDemanda'
@@ -22,8 +24,6 @@ import { ProvedorAvisos } from '../componentes/Avisos'
 import { DicaDeSiglas } from '../componentes/DicaDeSiglas'
 import { NaoEncontrada } from '../componentes/NaoEncontrada'
 import { PaginaCartao, PaginaCartaoDoProduto } from '../features/cartao/PaginaCartao'
-import { TelaProjeto } from '../features/projetos/TelaProjeto'
-import { TelaProjetos } from '../features/projetos/TelaProjetos'
 import { TelaQuadro } from '../features/quadro/TelaQuadro'
 import { ProvedorIdioma } from '../i18n'
 import { rotaDoLinkAntigo } from './linksAntigos'

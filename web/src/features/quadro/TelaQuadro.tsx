@@ -22,7 +22,7 @@ import { mensagemDeErro, useT } from '../../i18n'
 import { SEM_CASO, vinculoDoCartao, type VinculoDoCaso } from '../cartao/casos'
 import { GavetaCartao } from '../cartao/GavetaCartao'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
-import { EditorEstrutura } from '../estrutura/EditorEstrutura'
+import { EditorEstrutura } from '../../app/telasSobDemanda'
 import { SeletorDaMarca } from './SeletorDaMarca'
 import {
   useAlterarQuadro,

@@ -3,17 +3,13 @@ import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { Carregando, EmConstrucao, PRODUTO_PAMPUFA, RotaDeProduto, useAuth, useProduto } from '@pampufa/ui'
 
 import { ProvedorNagare } from './app/contexto'
-import { TelaMetricas } from './app/telasSobDemanda'
+import { TelaConsolidado, TelaMetricas, TelaProjeto, TelaProjetos, TelaRegras } from './app/telasSobDemanda'
 import { AjudaDeAtalhos, useAtalhos } from './componentes/Atalhos'
 import { ProvedorAvisos } from './componentes/Avisos'
 import { DicaDeSiglas } from './componentes/DicaDeSiglas'
 import { NaoEncontrada } from './componentes/NaoEncontrada'
 import { PaginaCartao } from './features/cartao/PaginaCartao'
-import { TelaConsolidado } from './features/consolidado/TelaConsolidado'
-import { TelaProjeto } from './features/projetos/TelaProjeto'
-import { TelaProjetos } from './features/projetos/TelaProjetos'
 import { TelaQuadro } from './features/quadro/TelaQuadro'
-import { TelaRegras } from './features/regras/TelaRegras'
 import { ProvedorIdioma } from './i18n'
 
 /**
