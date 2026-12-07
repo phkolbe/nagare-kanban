@@ -15,8 +15,8 @@ import { eficienciaDoCartao } from '../features/cartao/eficiencia'
 import { janela } from '../features/metricas/consultas'
 import { buscaDoIndicador, formatarIndicador, valorKmm } from '../features/metricas/formato'
 import { filtrarDaCaixa, opcoesDaCaixa, proximoIndice, textoDeBusca } from '../componentes/listaComFiltro'
-import { itensDePessoas, itensDeProjetos, itensDeQuadros, itensDoTrocadorDeQuadro, podeCriarProjeto } from '../features/projetos/listas'
-import type { Projeto, Quadro } from '../api/tipos'
+import { itensDePessoas, itensDeProjetos, itensDeQuadros, itensDoTrocadorDeQuadro, podeCriarProjeto, projetoInicial } from '../features/projetos/listas'
+import type { Projeto, Quadro, Vinculo } from '../api/tipos'
 import { melhorLinha, rebalancear } from '../features/simulador/tipos'
 import { eixoRedondo, passoRedondo } from '../graficos/escalas'
 import { rotaDoLinkAntigo } from '../sozinho/linksAntigos'
@@ -686,6 +686,23 @@ confere('periodo padrao: do dia 1 a hoje', periodoPadrao(new Date(2026, 10, 6)),
     'novo projeto pelo +: gere quadros, usa projetos e nao e cadastro de fora',
     [podeCriarProjeto(eu(true), null), podeCriarProjeto(eu(false), null), podeCriarProjeto(eu(true, false), null), podeCriarProjeto(eu(true), { projects_new_url: 'https://x' })],
     [true, false, false, false],
+  )
+  // PPLAT-453: o cartao novo criado dentro de um modulo ja traz o projeto do modulo.
+  const vinculoDe = (project_id: string) => ({ link: { project_id } }) as Pick<Vinculo, 'link'>
+  const multi = { flags: { multi_project: true } }
+  confere(
+    'cartao novo: projeto do modulo quando o vinculo existe e o projeto esta ativo',
+    [
+      projetoInicial(multi, vinculoDe('a'), projetos),
+      projetoInicial(null, vinculoDe('c'), projetos),
+      projetoInicial(multi, vinculoDe('b'), projetos),
+      projetoInicial(multi, vinculoDe('z'), projetos),
+      projetoInicial(multi, vinculoDe('a'), undefined),
+      projetoInicial(multi, { link: null }, projetos),
+      projetoInicial(multi, undefined, projetos),
+      projetoInicial({ flags: { multi_project: false } }, vinculoDe('a'), projetos),
+    ],
+    ['a', 'c', '', '', '', '', '', ''],
   )
 
   const filtros = { projeto: 'p1', classe: 'expedite' as const, segmento: 'unified' as const }

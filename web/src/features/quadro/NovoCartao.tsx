@@ -18,7 +18,7 @@ import { SEM_CASO, vinculoDoCaso, type VinculoDoCaso } from '../cartao/casos'
 import { SeletorDeCaso, useCaso } from '../cartao/SeletorDeCaso'
 import { opcoesDeTipo, tipoInicial } from '../cartao/tiposDeCartao'
 import { FormProjeto } from '../projetos/FormProjeto'
-import { itensDeProjetos, podeCriarProjeto } from '../projetos/listas'
+import { itensDeProjetos, podeCriarProjeto, projetoInicial } from '../projetos/listas'
 import { useProjetos, useRecarregarQuadro, useTiposDeCartao, useVinculo } from './consultas'
 
 export function NovoCartao({
@@ -42,7 +42,8 @@ export function NovoCartao({
   const vinculo = useVinculo()
   const recarregar = useRecarregarQuadro()
   const [titulo, setTitulo] = useState('')
-  const [projeto, setProjeto] = useState('')
+  // null ate a pessoa mexer no campo: vale o projeto do modulo (PPLAT-453), que chega depois.
+  const [projeto, setProjeto] = useState<string | null>(null)
   // "+" ao lado da lista (09/11/2026): null fechado; texto, aberto com a sugestao de nome.
   const [novoProjeto, setNovoProjeto] = useState<string | null>(null)
   const [classeEscolhida, setClasse] = useState<ClasseServico>(classe ?? 'standard')
@@ -51,6 +52,7 @@ export function NovoCartao({
   const [tipo, setTipo] = useState('')
   const [caso, setCaso] = useState<VinculoDoCaso>(casoInicial ?? SEM_CASO)
   const tipoMostrado = tipo || tipoInicial(tipos.data?.items)
+  const projetoMostrado = projeto ?? projetoInicial(eu, vinculo.data, projetos.data?.items)
   // Quadro filtrado por um caso que ainda nao tem cartao: o nome e o cliente vem do SR Adv.
   const doFiltro = useCaso(caso.case_id, Boolean(caso.case_id && !caso.case_label))
   useEffect(() => {
@@ -64,7 +66,7 @@ export function NovoCartao({
           board_id: quadroId,
           column_id: coluna.id,
           title: titulo.trim(),
-          project_id: projeto || null,
+          project_id: projetoMostrado || null,
           service_class: classeEscolhida,
           // Sem a lista ainda: o servidor poe o primeiro tipo do produto.
           value_area: tipos.data ? tipoMostrado : undefined,
@@ -110,8 +112,8 @@ export function NovoCartao({
         {eu?.flags.multi_project !== false && (
           <CaixaDeLista
             rotulo={t('cartao.campo.projeto')}
-            itens={itensDeProjetos(projetos.data?.items ?? [], projeto)}
-            valor={projeto}
+            itens={itensDeProjetos(projetos.data?.items ?? [], projetoMostrado)}
+            valor={projetoMostrado}
             aoMudar={setProjeto}
             vazio={t('cartao.sem_projeto')}
             aoIncluir={podeCriarProjeto(eu, vinculo.data) ? setNovoProjeto : undefined}

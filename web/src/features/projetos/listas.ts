@@ -37,6 +37,21 @@ export function itensDePessoas(
 }
 
 /**
+ * O projeto que o cartao novo ja traz (PPLAT-453): dentro de um modulo (ex.: SR Adv), o projeto
+ * do vinculo do produto ("Tarefas · SR Adv"), se esta na lista e nao arquivado. No Nagare
+ * sozinho (sem vinculo), no produto sem projetos ou com a lista ainda carregando: sem projeto.
+ */
+export function projetoInicial(
+  eu: Pick<Eu, 'flags'> | null | undefined,
+  vinculo: Pick<Vinculo, 'link'> | null | undefined,
+  projetos: Pick<Projeto, 'id' | 'archived'>[] | null | undefined,
+): string {
+  const id = vinculo?.link?.project_id
+  if (!id || eu?.flags.multi_project === false) return ''
+  return projetos?.some((p) => p.id === id && !p.archived) ? id : ''
+}
+
+/**
  * O "+" ao lado do campo de projeto: quem gere quadros, no produto que usa projetos e cujos
  * projetos nao sao cadastrados em outro modulo (GJ-1: la o "Novo projeto" leva para fora).
  */
