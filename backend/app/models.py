@@ -212,6 +212,13 @@ class Board(Base):
     #: readiness query (plano DevOps §4.6); empty means the delivery column. No foreign key:
     #: columns already point at boards, and a cycle would trouble the table ordering.
     ready_column_id: Mapped[str | None] = mapped_column(Id)
+    #: NGK-134 (ng_0014, DVO-06, DV23): hours a wait may last before it becomes a blocker —
+    #: a red pipeline, a PR without review, a pending approval. Empty switches that one off.
+    wait_pipeline_hours: Mapped[int | None] = mapped_column(Integer, default=4, server_default="4")
+    wait_review_hours: Mapped[int | None] = mapped_column(Integer, default=24, server_default="24")
+    wait_approval_hours: Mapped[int | None] = mapped_column(
+        Integer, default=24, server_default="24"
+    )
 
 
 class ColumnGroup(Base):
@@ -697,6 +704,9 @@ class Blocker(Base):
     started_at: Mapped[str] = mapped_column(Instant, nullable=False)
     ended_at: Mapped[str | None] = mapped_column(Instant)
     created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    #: NGK-134 (ng_0014): ``devops`` when a wait turned into this blocker by itself (DVO-06,
+    #: DVO-08); empty when a person blocked the card.
+    origin: Mapped[str | None] = mapped_column(String(20))
 
 
 class Comment(Base):
@@ -930,7 +940,20 @@ class WebhookOutbox(Base):
 # DevOps integration, F1 (NGK-133, plano-integracao-devops §4)
 # ---------------------------------------------------------------------------
 
-INTEGRATION_SOURCES = ("github", "gitlab", "azure_devops", "bitbucket", "generic", "cli")
+INTEGRATION_SOURCES = (
+    "github",
+    "gitlab",
+    "azure_devops",
+    "bitbucket",
+    "generic",
+    "cli",
+    # F2 (NGK-134): the independent CI/CD tools.
+    "jenkins",
+    "argocd",
+    "flux",
+    "tekton",
+    "spinnaker",
+)
 LINK_KINDS = (
     "branch",
     "pr",
@@ -1019,6 +1042,7 @@ class DevopsEvent(Base):
         CheckConstraint("result IN ('accepted','unlinked')", name="result"),
         Index("idx_devops_events_time", "product_id", "time"),
         Index("idx_devops_events_received", "received_at"),
+        Index("idx_devops_events_link", "product_id", "link_key"),
     )
 
     id: Mapped[str] = _id()
@@ -1035,6 +1059,10 @@ class DevopsEvent(Base):
     card_keys: Mapped[list[Any]] = mapped_column(Json, nullable=False, default=list)
     summary: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
     raw: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    #: NGK-134 (ng_0014): ``<link kind>|<external id>`` of what the event is about (the PR,
+    #: the branch, the deploy...), so a work item found later without a card can take its
+    #: events along when someone links it (DVO-07).
+    link_key: Mapped[str | None] = mapped_column(String(340))
 
 
 class DevopsEventCard(Base):
@@ -1179,6 +1207,129 @@ class OutboundSubscription(Base):
     created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
     last_delivery_at: Mapped[str | None] = mapped_column(Instant)
     last_error: Mapped[str | None] = mapped_column(Text)
+
+
+# ---------------------------------------------------------------------------
+# DevOps integration, F2 (NGK-134, plano-integracao-devops §6, DVO-04 to DVO-08)
+# ---------------------------------------------------------------------------
+
+WAIT_KINDS = ("pipeline", "review", "approval", "dependency")
+WORK_ITEM_KINDS = ("pr", "branch", "deployment")
+DEPENDENCY_KINDS = ("card", "pr", "deployment")
+
+
+class CardDependency(Base):
+    """A card depends on something another team or repository delivers (DVO-08).
+
+    ``card``: another card of the product (another board), done when it is delivered;
+    ``pr``: a PR of a repository (``repository`` + ``number``), done when it is merged;
+    ``deployment``: a service deployed to an environment (``environment`` + ``service``,
+    optionally a ``version``), done with the first good deploy after it was declared. The
+    event (or a person) resolves it, and its ``dependency`` blocker lets go by itself.
+    """
+
+    __tablename__ = "card_dependencies"
+    __table_args__ = (
+        CheckConstraint(_in("kind", DEPENDENCY_KINDS), name="kind"),
+        CheckConstraint("state IN ('open','resolved')", name="state"),
+        Index("idx_card_dependencies_card", "card_id", "state"),
+        Index("idx_card_dependencies_target", "target_card_id", "state"),
+        Index("idx_card_dependencies_open", "product_id", "kind", "state"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    card_id: Mapped[str] = _fk("cards.id", "CASCADE", nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    target_card_id: Mapped[str | None] = _fk("cards.id", "SET NULL")
+    repository: Mapped[str | None] = mapped_column(String(300))
+    number: Mapped[str | None] = mapped_column(String(50))
+    environment: Mapped[str | None] = mapped_column(String(40))
+    service: Mapped[str | None] = mapped_column(String(200))
+    version: Mapped[str | None] = mapped_column(String(200))
+    label: Mapped[str] = mapped_column(String(500), nullable=False)
+    url: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="open")
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    resolved_at: Mapped[str | None] = mapped_column(Instant)
+    resolved_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    resolved_event_id: Mapped[str | None] = _fk("devops_events.id", "SET NULL")
+
+
+class DevopsWait(Base):
+    """Invisible waiting made visible (DVO-06, DVO-08): a red pipeline, a PR without review,
+    a pending approval, an open dependency.
+
+    The event that starts it opens the row; the one that resolves it closes it. When it
+    lasts longer than the board's limit (or, for a dependency, once the card is committed)
+    it becomes the card's blocker, one at a time (Paulo, 07/12/2026): ``blocker_id`` is
+    that blocker, which starts when the wait started. ``released`` = a person unblocked it
+    by hand, and it does not block again.
+    """
+
+    __tablename__ = "devops_waits"
+    __table_args__ = (
+        CheckConstraint(_in("kind", WAIT_KINDS), name="kind"),
+        CheckConstraint("state IN ('open','resolved','released')", name="state"),
+        Index("idx_devops_waits_card", "card_id", "state"),
+        Index("idx_devops_waits_open", "state", "started_at"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    card_id: Mapped[str] = _fk("cards.id", "CASCADE", nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    #: what is waited on: ``pipeline@branch``, the PR, the approval, the dependency id
+    subject: Mapped[str] = mapped_column(String(340), nullable=False)
+    title: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="open")
+    started_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    resolved_at: Mapped[str | None] = mapped_column(Instant)
+    blocker_id: Mapped[str | None] = _fk("blockers.id", "SET NULL")
+    event_id: Mapped[str | None] = _fk("devops_events.id", "SET NULL")
+    resolved_event_id: Mapped[str | None] = _fk("devops_events.id", "SET NULL")
+    dependency_id: Mapped[str | None] = _fk("card_dependencies.id", "CASCADE")
+
+
+class WorkItem(Base):
+    """A PR, branch or deploy the tools told about, with or without a card (DVO-07).
+
+    ``card_id`` is set once any of its events named a card (or a person linked it);
+    without it the item is in the product's **No card** box until someone creates a card,
+    links one or ignores it (``resolution``).
+    """
+
+    __tablename__ = "devops_work_items"
+    __table_args__ = (
+        UniqueConstraint("product_id", "link_key"),
+        CheckConstraint(_in("kind", WORK_ITEM_KINDS), name="kind"),
+        CheckConstraint(
+            "resolution IS NULL OR resolution IN ('linked','carded','ignored')",
+            name="resolution",
+        ),
+        Index("idx_work_items_box", "product_id", "card_id", "resolution", "last_event_at"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    link_key: Mapped[str] = mapped_column(String(340), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(300), nullable=False)
+    title: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    repository: Mapped[str | None] = mapped_column(String(300))
+    state: Mapped[str | None] = mapped_column(String(30))
+    environment: Mapped[str | None] = mapped_column(String(40))
+    actor: Mapped[str | None] = mapped_column(String(200))
+    first_seen_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    last_event_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    events: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    card_id: Mapped[str | None] = _fk("cards.id", "SET NULL")
+    resolution: Mapped[str | None] = mapped_column(String(10))
+    resolved_at: Mapped[str | None] = mapped_column(Instant)
+    resolved_by: Mapped[str | None] = _fk("users.id", "SET NULL")
 
 
 # ---------------------------------------------------------------------------

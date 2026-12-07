@@ -814,12 +814,114 @@ async def hours(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+async def _dependency_map(
+    s: AsyncSession, product: dict[str, Any], request: ReportRequest
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """NGK-134 (DVO-08): the product's dependencies — open now, or resolved in the period —
+    as a board-to-board map and as the list of open ones."""
+    from ..deps import is_flag_effective
+    from ..models import CardDependency
+
+    if not await is_flag_effective(s, "devops_dependencies"):
+        return [], []
+    start, end = request.period.window
+    first, last = start.strftime("%Y-%m-%dT%H:%M:%SZ"), end.strftime("%Y-%m-%dT%H:%M:%SZ")
+    deps = (
+        await s.scalars(
+            select(CardDependency).where(
+                *in_product(CardDependency),
+                (CardDependency.state == "open")
+                | ((CardDependency.resolved_at >= first) & (CardDependency.resolved_at <= last)),
+            )
+        )
+    ).all()
+    if not deps:
+        return [], []
+    ids = {d.card_id for d in deps} | {d.target_card_id for d in deps if d.target_card_id}
+    cards = {
+        row.id: row
+        for row in (
+            await s.execute(
+                select(Card.id, Card.key, Card.title, Board.name.label("board"))
+                .join(Board, Board.id == Card.board_id)
+                .where(Card.id.in_(ids))
+            )
+        ).all()
+    }
+    now = parse_iso(utcnow())
+    kind_label = {
+        "card": _("Card of another board"),
+        "pr": _("PR of another repository"),
+        "deployment": _("Deploy"),
+    }
+    edges: dict[tuple[str, str], dict[str, Any]] = {}
+    open_rows: list[dict[str, Any]] = []
+    for dep in deps:
+        mine = cards.get(dep.card_id)
+        if mine is None:
+            continue
+        target = cards.get(dep.target_card_id) if dep.target_card_id else None
+        where = (
+            target.board
+            if target is not None
+            else (dep.repository or dep.environment or kind_label[dep.kind])
+        )
+        since = parse_iso(dep.created_at)
+        until = parse_iso(dep.resolved_at) or now
+        days = (until - since).total_seconds() / DAY if since and until else 0.0
+        edge = edges.setdefault(
+            (mine.board, str(where)),
+            {
+                "from": f"{product['name']} · {mine.board}",
+                "to": str(where),
+                "kind": kind_label[dep.kind],
+                "open": 0,
+                "resolved": 0,
+                "days": [],
+            },
+        )
+        edge["open" if dep.state == "open" else "resolved"] += 1
+        edge["days"].append(days)
+        if dep.state == "open":
+            open_rows.append(
+                {
+                    "card": {"key": mine.key, "title": mine.title},
+                    "board": mine.board,
+                    "depends_on": dep.label,
+                    "kind": kind_label[dep.kind],
+                    "days": round(days, 1),
+                }
+            )
+    map_rows = [
+        {
+            **{k: v for k, v in edge.items() if k != "days"},
+            "avg_days": round(sum(edge["days"]) / len(edge["days"]), 1) if edge["days"] else None,
+        }
+        for edge in sorted(edges.values(), key=lambda e: (-e["open"], e["from"], e["to"]))
+    ]
+    open_rows.sort(key=lambda r: -r["days"])
+    return map_rows, open_rows
+
+
 async def portfolio(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
     home = current_product()
     rows: list[dict[str, Any]] = []
+    dependency_map: list[dict[str, Any]] = []
+    dependency_open: list[dict[str, Any]] = []
     try:
         for product in await products_for(s, request.user):
             set_current_product(product["id"])
+            edges, waiting = await _dependency_map(
+                s,
+                {
+                    "name": (product.get("project") or {}).get("name")
+                    or product.get("name")
+                    or product["id"]
+                },
+                request,
+            )
+            dependency_map += edges
+            dependency_open += waiting
             if product.get("board"):
                 boards = [await get_board_or_404(s, product["board"]["id"])]
                 names = {
@@ -879,6 +981,54 @@ async def portfolio(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
         ("aging", _("Past the 85th percentile"), "count"),
         ("blocked", _("Blocked now"), "count"),
     ]
+    sections = [
+        section(
+            "products",
+            _("Products side by side"),
+            [table(columns, rows, empty=_("No product to show."))],
+            description=_(
+                "Every product your profile opens. Open a product to read its delivery review."
+            ),
+        )
+    ]
+    if dependency_map:
+        # NGK-134 (DVO-08): who waits on whom, between teams and repositories.
+        sections.append(
+            section(
+                "dependencies",
+                _("Dependency map"),
+                [
+                    table(
+                        [
+                            ("from", _("Board"), "text"),
+                            ("to", _("Depends on"), "text"),
+                            ("kind", _("Kind"), "text"),
+                            ("open", _("Open"), "count"),
+                            ("resolved", _("Resolved in the period"), "count"),
+                            ("avg_days", _("Average wait"), "days"),
+                        ],
+                        dependency_map,
+                        title=_("Board to board"),
+                    ),
+                    table(
+                        [
+                            ("card", _("Card"), "card"),
+                            ("board", _("Board"), "text"),
+                            ("depends_on", _("Depends on"), "text"),
+                            ("kind", _("Kind"), "text"),
+                            ("days", _("Waiting"), "days"),
+                        ],
+                        dependency_open,
+                        title=_("Open dependencies"),
+                        empty=_("No open dependency."),
+                    ),
+                ],
+                description=_(
+                    "Cards waiting on another board, repository or deploy: open now or "
+                    "resolved in the period."
+                ),
+            )
+        )
     return _document(
         "portfolio",
         "REP-04",
@@ -886,16 +1036,7 @@ async def portfolio(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
         None,
         request,
         {},
-        [
-            section(
-                "products",
-                _("Products side by side"),
-                [table(columns, rows, empty=_("No product to show."))],
-                description=_(
-                    "Every product your profile opens. Open a product to read its delivery review."
-                ),
-            )
-        ],
+        sections,
     )
 
 

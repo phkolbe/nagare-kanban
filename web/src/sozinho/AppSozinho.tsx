@@ -18,6 +18,7 @@ import {
   TelaProjeto,
   TelaProjetos,
   TelaRelatorios,
+  TelaSemCartao,
   TelaSimulador,
 } from '../app/telasSobDemanda'
 import { ProvedorAvisos } from '../componentes/Avisos'
@@ -108,6 +109,9 @@ function Rotas() {
             <Route path="reports/:modelo" element={<TelaRelatorios />} />
             <Route path="simulator" element={<TelaSimulador />} />
             <Route path="simulator/:quadroId" element={<TelaSimulador />} />
+            {/* F2 DevOps (NGK-134): a caixa Sem cartao do quadro. */}
+            <Route path="no-card" element={<TelaSemCartao />} />
+            <Route path="no-card/:quadroId" element={<TelaSemCartao />} />
             <Route path="admin" element={<Navigate to="users" replace />} />
             <Route path="admin/:aba" element={<TelaAdmin />} />
             {/* A pagina do cartao pela chave (24/11/2026); com o produto da Pampufa na frente. */}

@@ -3,7 +3,7 @@ import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { Carregando, EmConstrucao, PRODUTO_PAMPUFA, RotaDeProduto, useAuth, useProduto } from '@pampufa/ui'
 
 import { ProvedorNagare } from './app/contexto'
-import { TelaConsolidado, TelaMetricas, TelaProjeto, TelaProjetos, TelaRegras } from './app/telasSobDemanda'
+import { TelaConsolidado, TelaMetricas, TelaProjeto, TelaProjetos, TelaRegras, TelaSemCartao } from './app/telasSobDemanda'
 import { AjudaDeAtalhos, useAtalhos } from './componentes/Atalhos'
 import { ProvedorAvisos } from './componentes/Avisos'
 import { DicaDeSiglas } from './componentes/DicaDeSiglas'
@@ -34,6 +34,8 @@ export function AppPlataforma() {
           <Route path="tarefas/metricas" element={<TelaMetricas />} />
           <Route path="tarefas/metricas/:quadroId" element={<TelaMetricas />} />
           <Route path="tarefas/regras" element={<TelaRegras />} />
+          <Route path="tarefas/sem-cartao" element={<TelaSemCartao />} />
+          <Route path="tarefas/sem-cartao/:quadroId" element={<TelaSemCartao />} />
           {/* A pagina do cartao pela chave (24/11/2026): /grupo-sr/sr-adv/tarefas/cartao/SRADV-101. */}
           <Route path="tarefas/cartao/:chave" element={<PaginaCartao />} />
           <Route path="tarefas/*" element={<NaoEncontrada />} />

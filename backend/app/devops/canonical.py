@@ -146,6 +146,7 @@ _TYPES: dict[str, tuple[str, str | None]] = {
     "dev.cdevents.incident.resolved": ("incident", None),
     "dev.nagare.ext.approval.requested": ("approval", None),
     "dev.nagare.ext.approval.granted": ("approval", None),
+    "dev.nagare.ext.approval.rejected": ("approval", None),
     "dev.nagare.ext.vulnerability.found": ("vulnerability", None),
     "dev.nagare.ext.vulnerability.fixed": ("vulnerability", None),
     "dev.nagare.ext.feature.released": ("feature", None),
@@ -198,6 +199,14 @@ class Normalized:
     actor_kind: str | None = None
     explicit_keys: list[str] = field(default_factory=list)
     product: str | None = None
+    #: NGK-134 (DVO-04): when a run started (a finished event may carry it), which attempt
+    #: of the same run it is, and the tests that failed then passed (flaky)
+    started_at: str | None = None
+    attempt: int | None = None
+    flaky: list[str] = field(default_factory=list)
+    #: a review's verdict (``approved``, ``changes_requested``...) and a draft PR
+    review_state: str | None = None
+    draft: bool = False
 
     def texts(self) -> list[Any]:
         """Where a card key may be written (§4.4): branch, title, body, commit messages."""
@@ -230,6 +239,11 @@ class Normalized:
             "actor": self.actor,
             "actor_kind": self.actor_kind,
             "trigger": self.trigger,
+            "started_at": self.started_at,
+            "attempt": self.attempt,
+            "flaky": self.flaky[:50],
+            "review_state": self.review_state,
+            "draft": self.draft or None,
         }
         return {key: value for key, value in data.items() if value not in (None, [], "")}
 
@@ -240,6 +254,28 @@ def _version(value: Any) -> str | None:
         # A package URL (pkg:oci/nagare@v1.4.2?...) — the version is after the "@".
         text = text.split("@", 1)[1].split("?", 1)[0]
     return text
+
+
+def _attempt(value: Any) -> int | None:
+    try:
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return number if 0 < number < 10_000 else None
+
+
+def _names(value: Any) -> list[str]:
+    """A list of names from a list (of names or ``{"name": ...}``) or a comma-separated text."""
+    if isinstance(value, str):
+        value = [part for part in value.split(",") if part.strip()]
+    if not isinstance(value, list):
+        return []
+    out = []
+    for item in value[:100]:
+        name = _text(item, 300)
+        if name:
+            out.append(name.strip())
+    return out
 
 
 def normalize(event: dict[str, Any], env_map: Mapping[str, Any] | None = None) -> Normalized:
@@ -316,6 +352,11 @@ def normalize(event: dict[str, Any], env_map: Mapping[str, Any] | None = None) -
         actor_kind=_text(event.get("nagareactorkind"), 10),
         explicit_keys=keys_in(explicit) if explicit else [],
         product=_text(event.get("nagareproduct"), 40),
+        started_at=_iso(content.get("started_at") or content.get("startedAt")),
+        attempt=_attempt(content.get("attempt") or content.get("runAttempt")),
+        flaky=_names(content.get("flaky")),
+        review_state=_text(content.get("state") if kind == "change" else None, 40),
+        draft=bool(content.get("draft")) if kind == "change" else False,
     )
 
 

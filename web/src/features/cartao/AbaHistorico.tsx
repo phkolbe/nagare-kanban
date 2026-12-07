@@ -1,4 +1,7 @@
-/** Linha do tempo do cartao: movimentos e eventos (flag `card_history`). */
+/**
+ * Linha do tempo do cartao: movimentos e eventos (flag `card_history`). Com `devops_dev_feedback`
+ * (F2, NGK-134), a barra de eficiencia ganha a fatia da esteira, dentro do trabalho.
+ */
 
 import { useQuery } from '@tanstack/react-query'
 import { Carregando, ErroDeApi } from '@pampufa/ui'
@@ -6,7 +9,8 @@ import { Carregando, ErroDeApi } from '@pampufa/ui'
 import { useNagare } from '../../app/contexto'
 import { chaves, nagare } from '../../api/nagare'
 import type { CartaoDetalhe, Coluna, Historico } from '../../api/tipos'
-import { eficienciaDoCartao } from './eficiencia'
+import { comEsteira, eficienciaDoCartao } from './eficiencia'
+import { useEsteira } from '../devops/consultas'
 import { useT, type Chave } from '../../i18n'
 
 const EVENTOS = new Set([
@@ -23,12 +27,13 @@ const EVENTOS = new Set([
 ])
 
 export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colunas: Coluna[] }) {
-  const { t, dataHora, numero } = useT()
+  const { t, dataHora, numero, eu } = useT()
   const produto = useNagare().produto
   const historico = useQuery({
     queryKey: chaves.historico(produto, cartao.id),
     queryFn: () => nagare<Historico>(produto, `/cards/${cartao.id}/history`),
   })
+  const esteira = useEsteira(cartao.id, eu?.flags.devops_dev_feedback === true)
   if (historico.isPending) return <Carregando texto={t('comum.carregando')} />
   if (historico.isError) return <ErroDeApi erro={historico.error} />
 
@@ -80,9 +85,13 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
   ].sort((a, b) => b.quando.localeCompare(a.quando))
 
   if (linhas.length === 0) return <p className="mini">{t('historico.vazio')}</p>
-  const ef = eficienciaDoCartao(historico.data.movements, colunas, cartao.column_id, Boolean(cartao.delivered_at), Date.now())
+  // A esteira conta como trabalho (o % nao muda): so separa a fatia dentro do trabalho.
+  const ef = comEsteira(
+    eficienciaDoCartao(historico.data.movements, colunas, cartao.column_id, Boolean(cartao.delivered_at), Date.now()),
+    esteira.data?.pipeline_seconds,
+  )
   const dias = (s: number) => numero(s / 86_400, 1)
-  const total = ef.trabalhoS + ef.esperaS + ef.envelopeS || 1
+  const total = ef.trabalhoS + ef.esteiraS + ef.esperaS + ef.envelopeS || 1
   return (
     <>
       {ef.pct !== null && (
@@ -90,11 +99,14 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
           <div className="ng-subtitulo">{t('historico.eficiencia', { pct: numero(ef.pct, 0) })}</div>
           <div className="ng-barra-eficiencia" aria-hidden="true">
             <span className="trabalho" style={{ width: `${(ef.trabalhoS / total) * 100}%` }} />
+            {ef.esteiraS > 0 && <span className="esteira" style={{ width: `${(ef.esteiraS / total) * 100}%` }} />}
             <span className="espera" style={{ width: `${(ef.esperaS / total) * 100}%` }} />
             <span className="envelope" style={{ width: `${(ef.envelopeS / total) * 100}%` }} />
           </div>
-          <p className="mini">
-            {t('historico.tempos', { trabalho: dias(ef.trabalhoS), espera: dias(ef.esperaS), envelope: dias(ef.envelopeS) })}
+          <p className="mini" title={ef.esteiraS > 0 ? t('historico.esteira_dica') : undefined}>
+            {ef.esteiraS > 0
+              ? t('historico.tempos_esteira', { trabalho: dias(ef.trabalhoS), esteira: dias(ef.esteiraS), espera: dias(ef.esperaS), envelope: dias(ef.envelopeS) })
+              : t('historico.tempos', { trabalho: dias(ef.trabalhoS), espera: dias(ef.esperaS), envelope: dias(ef.envelopeS) })}
           </p>
         </div>
       )}

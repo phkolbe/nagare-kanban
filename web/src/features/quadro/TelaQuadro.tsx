@@ -22,6 +22,7 @@ import { mensagemDeErro, useT } from '../../i18n'
 import { SEM_CASO, vinculoDoCartao, type VinculoDoCaso } from '../cartao/casos'
 import { GavetaCartao } from '../cartao/GavetaCartao'
 import { usePedirProposta } from '../devops/AceitarProposta'
+import { ContadorSemCartao } from '../devops/ContadorSemCartao'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
 import { EditorEstrutura } from '../../app/telasSobDemanda'
 import { SeletorDaMarca } from './SeletorDaMarca'
@@ -325,6 +326,8 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
           </span>
         )}
         <SeloDoCaso filtros={filtros} cartoes={cartoes} />
+        {/* F2 DevOps (NGK-134): "N sem cartao", so com algo pendente. */}
+        {flags.devops_unlinked_work === true && <ContadorSemCartao quadroId={quadroId} />}
         {!(formato === 'bar' && barraAberta) && (
           <SeloFiltrado filtros={filtros} total={cartoes.length} segmentado={segmentado} limpar={limparTudo} />
         )}

@@ -132,6 +132,10 @@ _BLOCKER_CATEGORY_LABEL = {
     "compliance": N_("Compliance"),
     "environment": N_("Environment"),
     "other": N_("Other"),
+    # NGK-134 (DVO-06): the waits the delivery tools turn into blockers.
+    "pipeline": N_("Pipeline"),
+    "review": N_("Review"),
+    "approval": N_("Approval"),
 }
 
 _PERIOD_TITLE = {"day": N_("Day"), "week": N_("Week"), "month": N_("Month")}

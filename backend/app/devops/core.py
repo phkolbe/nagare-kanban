@@ -247,6 +247,7 @@ async def ingest(
     apply_rules: bool = True,
 ) -> list[dict[str, Any]]:
     """Take a request's events for ``integration``; one result per event (§4.3)."""
+    from . import unlinked, waits
     from .rules import apply_event  # rules move cards through the movements router
 
     product = integration["product_id"]
@@ -290,6 +291,8 @@ async def ingest(
         )
         result = "accepted" if cards else "unlinked"
         row_id = new_id()
+        spec = _link_for(n)
+        link_key = f"{spec[0]}|{spec[1][:300]}"[:340] if spec else None
         try:
             async with s.begin_nested():
                 s.add(
@@ -308,6 +311,7 @@ async def ingest(
                         card_keys=[key for _, key in cards],
                         summary=n.summary(),
                         raw=raw,
+                        link_key=link_key,
                     )
                 )
                 await s.flush()
@@ -319,6 +323,8 @@ async def ingest(
             s.add(DevopsEventCard(event_id=row_id, card_id=card_id))
             await _upsert_link(s, product, card_id, n, row_id)
         await _deployment(s, product, n, row_id, [card_id for card_id, _ in cards])
+        # NGK-134 (DVO-07): the PR, branch or deploy, with or without a card.
+        await unlinked.record_item(s, product, n, spec, [cid for cid, _ in cards])
         row = await s.get(Integration, integration["id"])
         if row is not None:
             row.last_event_at = started
@@ -329,6 +335,10 @@ async def ingest(
             observability.DEVOPS_LAG.observe(lag)
         entry = _result(raw, result, None)
         entry["cards"] = [key for _, key in cards]
+        # NGK-134: the waits the event opens or resolves (DVO-06), and the dependencies of
+        # any card it may satisfy (DVO-08, the event of another team names no card here).
+        await waits.on_event(s, n, row_id, [card_id for card_id, _ in cards], product)
+        await waits.dependencies_on_event(s, n, row_id, product)
         if apply_rules and cards and n.trigger:
             moved, proposed = await apply_event(
                 s, n, row_id, [card_id for card_id, _ in cards], integration

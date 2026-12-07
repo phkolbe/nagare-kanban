@@ -470,10 +470,15 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
               include_envelope?: boolean
               interpretation?: string
               by_column?: { column_name: string; avg_days_per_card: number; share_of_lead_time_pct: number; kind: string }[]
+              /** NGK-134 (DVO-04): CI time inside the touch time; only with `devops_dev_feedback`. */
+              pipeline_days?: number
+              pipeline_share_of_touch_pct?: number | null
             }
             const entregues = d.sample_size || 1
+            const esteira = meta.pipeline_days ?? 0
             const series = [
               { chave: 'touch', rotulo: t('metricas.toque'), cor: 'var(--green)' },
+              ...(esteira > 0 ? [{ chave: 'pipeline', rotulo: t('metricas.esteira'), cor: 'var(--ng-esteira, #5b8def)' }] : []),
               { chave: 'wait', rotulo: t('metricas.espera'), cor: 'var(--amber)' },
               ...(meta.include_envelope ? [{ chave: 'envelope', rotulo: t('metricas.envelope'), cor: 'var(--gold)' }] : []),
             ]
@@ -499,11 +504,15 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                     {
                       rotulo: t('metricas.item_medio'),
                       segmentos: [
-                        { chave: 'touch', valor: (meta.touch_days ?? 0) / entregues },
+                        { chave: 'touch', valor: ((meta.touch_days ?? 0) - esteira) / entregues },
+                        ...(esteira > 0 ? [{ chave: 'pipeline', valor: esteira / entregues }] : []),
                         { chave: 'wait', valor: (meta.wait_days ?? 0) / entregues },
                         ...(meta.include_envelope ? [{ chave: 'envelope', valor: (meta.envelope_days ?? 0) / entregues }] : []),
                       ],
-                      nota: t('metricas.toque_pct', { pct: numero(meta.flow_efficiency ?? 0, 0) }),
+                      nota:
+                        esteira > 0
+                          ? `${t('metricas.toque_pct', { pct: numero(meta.flow_efficiency ?? 0, 0) })} · ${t('metricas.esteira_pct', { pct: numero(meta.pipeline_share_of_touch_pct ?? 0, 0) })}`
+                          : t('metricas.toque_pct', { pct: numero(meta.flow_efficiency ?? 0, 0) }),
                     },
                   ]}
                 />

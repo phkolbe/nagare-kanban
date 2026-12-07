@@ -280,7 +280,8 @@ def test_the_bell_lists_and_marks_a_persons_notices(client, auth, users, db) -> 
         "test",
         "A test notice",
         "/reports",
-        "2026-11-24T12:00:00Z",
+        # now, so it is on the first page whatever other tests notified the master of
+        datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     )
     listing = client.get(f"{API}/notifications", headers=master).json()
     assert listing["unread"] >= 1

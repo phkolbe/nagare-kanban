@@ -29,7 +29,14 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..deps import CurrentUser, get_board_or_404, get_session, require_capability, require_flag
+from ..deps import (
+    CurrentUser,
+    get_board_or_404,
+    get_session,
+    is_flag_effective,
+    require_capability,
+    require_flag,
+)
 from ..errors import BadRequest
 from ..flow import forecast
 from ..flow.kmm import compute_kmm
@@ -257,7 +264,27 @@ async def get_flow_efficiency(
     user: CurrentUser = Depends(require_capability("read_boards_metrics")),
 ) -> dict[str, Any]:
     """Aggregate flow efficiency plus the per-column wait-time Pareto."""
-    return flow_efficiency_metric(await _ctx(s, id, filters))
+    result = flow_efficiency_metric(await _ctx(s, id, filters))
+    # NGK-134 (DVO-04): the "pipeline" slice — CI time inside the touch time. It stays touch
+    # time in the efficiency (Paulo, 07/12/2026); the slice only shows its cost.
+    if await is_flag_effective(s, "devops_dev_feedback"):
+        from ..devops.feedback import pipeline_seconds
+
+        meta = result.setdefault("meta", {})
+        per_card = meta.get("per_card") or []
+        seconds = await pipeline_seconds(s, [str(c["card_id"]) for c in per_card])
+        total = 0.0
+        for card in per_card:
+            touch = float(card.get("touch_days") or 0) * 86400.0
+            value = min(seconds.get(str(card["card_id"]), 0.0), touch)
+            card["pipeline_days"] = round(value / 86400.0, 3)
+            total += value
+        touch_total = float(meta.get("touch_days") or 0) * 86400.0
+        meta["pipeline_days"] = round(total / 86400.0, 2)
+        meta["pipeline_share_of_touch_pct"] = (
+            round(total / touch_total * 100.0, 1) if touch_total > 0 else None
+        )
+    return result
 
 
 @router.get(

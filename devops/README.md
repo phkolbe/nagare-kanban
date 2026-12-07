@@ -68,7 +68,18 @@ python nagare.py event send --file evento.json
 
 # Prontidão: sai com 0 se todos estão prontos, 1 se não (o pipeline decide)
 python nagare.py readiness NGK-1 NGK-2
+
+# O fluxo do cartão dentro do PR (F2, NGK-134): sempre sai com 0, nunca reprova
+python nagare.py pr-status                 # um comentário único no PR, atualizado a cada execução
+python nagare.py pr-status --modo check    # um status informativo em vez do comentário
+python nagare.py pr-status --modo stdout --cards NGK-1
 ```
+
+O `pr-status` acha sozinho o CI (GitHub Actions, GitLab CI, Azure Pipelines, Bitbucket
+Pipelines), o número do PR e as chaves (branch, título, descrição, último commit) e usa o
+token do próprio pipeline: `GITHUB_TOKEN` (com `pull-requests: write`, ou `checks: write`
+no modo check), `GITLAB_TOKEN`, `SYSTEM_ACCESSTOKEN` ou `BITBUCKET_TOKEN`. Se o Nagare ou a
+ferramenta não responderem, ele só avisa no stderr.
 
 Em todos os `event`, `--dry-run` imprime o JSON sem mandar. `--json` imprime a resposta
 crua da API. Erro HTTP, de rede ou de git sai com código 2 e a mensagem da API no stderr.

@@ -115,6 +115,27 @@ import {
   urlDoHook,
 } from '../features/devops/entrega'
 import type { Ambiente, AmbienteDoCartao, EntregaDoCartao, Proposta, VinculoDeEntrega } from '../api/tipos'
+import { comEsteira } from '../features/cartao/eficiencia'
+import {
+  acoesDoItem,
+  camposDosLimites,
+  chaveDigitada,
+  chaveDoTipoDeEspera,
+  commitCurto,
+  corDaEspera,
+  corpoDaDependencia,
+  corpoDosLimites,
+  duracaoCurta,
+  FORM_DE_DEPENDENCIA_VAZIO,
+  mostrarContador,
+  nomeDaEspera,
+  nomeDoItem,
+  ordenarDependencias,
+  textoDaCobertura,
+  textoDaEspera,
+  textoDoLimite,
+} from '../features/devops/ondeEspera'
+import { CATEGORIAS_BLOQUEIO, FONTES_INTEGRACAO, TIPOS_DE_DEPENDENCIA, TIPOS_DE_ESPERA, type Dependencia } from '../api/tipos'
 
 let falhas = 0
 let total = 0
@@ -1242,6 +1263,189 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
       { ambiente: false, branch: true },
     ],
   )
+}
+
+// ----------------------------------------------------------------- F2 DevOps (NGK-134): onde o dev espera
+{
+  const pt = traducao('pt-BR')
+  const en = traducao('en')
+  confere(
+    'duracao curta em pt e en',
+    [duracaoCurta(30, pt), duracaoCurta(720, pt), duracaoCurta(3 * 3600, pt), duracaoCurta(3 * 3600 + 300, en), duracaoCurta(2 * 86_400 + 4 * 3600, pt), duracaoCurta(86_400, en), duracaoCurta(null, pt)],
+    ['< 1 min', '12 min', '3 h', '3 h 5 min', '2 d 4 h', '1 d', '—'],
+  )
+  confere(
+    'limite da espera: horas, desligado (null) e na hora (dependencia)',
+    [textoDoLimite(4, pt), textoDoLimite(null, pt), textoDoLimite(0, pt), textoDoLimite(null, en), textoDoLimite(0, en)],
+    ['4 h', 'desligado', 'na hora', 'off', 'at once'],
+  )
+  confere(
+    'linha da espera: aberta conta ha quanto tempo; resolvida, quanto durou',
+    [
+      textoDaEspera({ state: 'open', seconds: 5 * 3600, limit_hours: 4 }, pt),
+      textoDaEspera({ state: 'resolved', seconds: 1800, limit_hours: null }, pt),
+      textoDaEspera({ state: 'open', seconds: 600, limit_hours: 24 }, en),
+    ],
+    ['esperando há 5 h · limite: 4 h', 'durou 30 min · limite: desligado', 'waiting for 10 min · limit: 24 h'],
+  )
+  confere(
+    'nome e tipo da espera; cor: bloqueando, aberta, resolvida, solta',
+    [
+      nomeDaEspera({ kind: 'review', title: 'PR 12', subject: 'org/repo#12' }, pt),
+      nomeDaEspera({ kind: 'review', title: null, subject: 'org/repo#12' }, pt),
+      nomeDaEspera({ kind: 'pipeline', title: null, subject: null }, pt),
+      [
+        corDaEspera({ state: 'open', blocking: true }),
+        corDaEspera({ state: 'open', blocking: false }),
+        corDaEspera({ state: 'resolved', blocking: false }),
+        corDaEspera({ state: 'released', blocking: false }),
+      ],
+    ],
+    ['PR 12', 'org/repo#12', 'Esteira vermelha', ['vermelho', 'amarelo', 'verde', 'cinza']],
+  )
+  confere('commit curto', [commitCurto('a1b2c3d4e5f6a7b8'), commitCurto('v1.2'), commitCurto(null)], ['a1b2c3d', 'v1.2', null])
+
+  // a fatia da esteira no Historico: sai do trabalho, limitada a ele; o % nao muda
+  const base = { trabalhoS: 3 * 86_400, esperaS: 2 * 86_400, envelopeS: 0, pct: 60 }
+  confere(
+    'fatia da esteira: dentro do trabalho, limitada a ele, % igual',
+    [comEsteira(base, 86_400), comEsteira(base, 10 * 86_400), comEsteira(base, null)],
+    [
+      { trabalhoS: 2 * 86_400, esperaS: 2 * 86_400, envelopeS: 0, pct: 60, esteiraS: 86_400 },
+      { trabalhoS: 0, esperaS: 2 * 86_400, envelopeS: 0, pct: 60, esteiraS: 3 * 86_400 },
+      { ...base, esteiraS: 0 },
+    ],
+  )
+
+  // Depende de: o corpo por tipo, os obrigatorios e os formatos
+  const form = FORM_DE_DEPENDENCIA_VAZIO
+  confere(
+    'dependencia de cartao: a chave em maiusculas; sem chave, falta',
+    [corpoDaDependencia({ ...form, chave: ' ngk-12 ' }).corpo, corpoDaDependencia(form).erros],
+    [{ kind: 'card', card_key: 'NGK-12' }, { chave: 'falta' }],
+  )
+  confere(
+    'dependencia de PR: repositorio e numero (so digitos, aceita #); link http/https',
+    [
+      corpoDaDependencia({ ...form, tipo: 'pr', repositorio: 'org/api', numero: '#42', url: 'https://git/x/42', chave: 'IGNORADA' }).corpo,
+      corpoDaDependencia({ ...form, tipo: 'pr', repositorio: '', numero: '4a2', url: 'ftp://x' }).erros,
+    ],
+    [
+      { kind: 'pr', repository: 'org/api', number: '42', url: 'https://git/x/42' },
+      { repositorio: 'falta', numero: 'numero', url: 'url' },
+    ],
+  )
+  confere(
+    'dependencia de deploy: ambiente obrigatorio; servico, versao e descricao opcionais',
+    [
+      corpoDaDependencia({ ...form, tipo: 'deployment', ambiente: 'hml', servico: 'pagamentos', versao: '2.1', rotulo: 'API de pagamentos' }).corpo,
+      corpoDaDependencia({ ...form, tipo: 'deployment' }).erros,
+    ],
+    [{ kind: 'deployment', environment: 'hml', service: 'pagamentos', version: '2.1', label: 'API de pagamentos' }, { ambiente: 'falta' }],
+  )
+  const dep = (id: string, state: Dependencia['state'], created_at: string): Dependencia => ({
+    id,
+    side: 'depends_on',
+    card_id: 'c1',
+    card_key: 'NGK-1',
+    card_title: null,
+    kind: 'pr',
+    label: id,
+    url: null,
+    target_card: null,
+    repository: null,
+    number: null,
+    environment: null,
+    service: null,
+    version: null,
+    state,
+    created_at,
+    resolved_at: null,
+    resolved_by_event: false,
+  })
+  confere(
+    'dependencias: abertas primeiro, as mais antigas primeiro',
+    ordenarDependencias([dep('r', 'resolved', '2026-12-01'), dep('b', 'open', '2026-12-03'), dep('a', 'open', '2026-12-02')]).map((d) => d.id),
+    ['a', 'b', 'r'],
+  )
+
+  // Sem cartao
+  confere('contador so com algo pendente', [mostrarContador(3), mostrarContador(0), mostrarContador(undefined)], [true, false, false])
+  confere(
+    'nome do item: titulo, senao o identificador',
+    [nomeDoItem({ title: ' Ajuste ', external_id: 'org/api#7' }), nomeDoItem({ title: null, external_id: 'feature/x' })],
+    ['Ajuste', 'feature/x'],
+  )
+  confere(
+    'acoes do item: pendente cria, liga e ignora; ignorado restaura; com cartao, nada',
+    [acoesDoItem({ card_id: null, resolution: null }), acoesDoItem({ card_id: null, resolution: 'ignored' }), acoesDoItem({ card_id: 'c1', resolution: 'linked' })],
+    [['criar', 'ligar', 'ignorar'], ['restaurar'], []],
+  )
+  confere(
+    '% do trabalho com cartao; sem item, traco',
+    [
+      textoDaCobertura({ with_card: 3, total: 4, pct: 75 }, pt.numero),
+      textoDaCobertura({ with_card: 2, total: 3, pct: 66.7 }, en.numero),
+      textoDaCobertura({ with_card: 0, total: 0, pct: null }, pt.numero),
+    ],
+    ['75%', '66.7%', '—'],
+  )
+  confere('chave digitada em maiusculas', chaveDigitada('  ngk-134 '), 'NGK-134')
+
+  // limites de espera
+  const limites = {
+    board_id: 'q1',
+    pipeline_hours: 4,
+    review_hours: null,
+    approval_hours: 48,
+    defaults: { pipeline_hours: 4, review_hours: 24, approval_hours: 24 },
+  }
+  const campos = camposDosLimites(limites)
+  confere('limites no formulario: desligado traz o padrao para religar', campos, {
+    pipeline: { horas: '4', desligado: false },
+    review: { horas: '24', desligado: true },
+    approval: { horas: '48', desligado: false },
+  })
+  confere('limites no corpo do PUT: null quando desligado', corpoDosLimites(campos).corpo, { pipeline_hours: 4, review_hours: null, approval_hours: 48 })
+  confere(
+    'limites fora de 1 a 720 ou quebrados nao vao',
+    [
+      corpoDosLimites({ ...campos, pipeline: { horas: '0', desligado: false }, approval: { horas: '721', desligado: false } }).erros,
+      corpoDosLimites({ ...campos, pipeline: { horas: '1.5', desligado: false } }).erros,
+      corpoDosLimites({ ...campos, pipeline: { horas: 'abc', desligado: true } }).erros,
+    ],
+    [['pipeline', 'approval'], ['pipeline'], null],
+  )
+
+  // os textos que as telas montam pelo nome existem nas duas linguas
+  const montadas: string[] = [
+    ...TIPOS_DE_ESPERA.map((k) => chaveDoTipoDeEspera(k)),
+    ...['open', 'resolved', 'released'].map((k) => `espera.estado.${k}`),
+    ...TIPOS_DE_DEPENDENCIA.map((k) => `dependencia.tipo.${k}`),
+    ...['open', 'resolved'].map((k) => `dependencia.estado.${k}`),
+    ...['pr', 'branch', 'deployment'].map((k) => `semcartao.tipo.${k}`),
+    ...['pipeline', 'review', 'approval'].map((k) => `limites.${k}`),
+    ...CATEGORIAS_BLOQUEIO.map((c) => `bloqueio.categoria.${c}`),
+    ...FONTES_INTEGRACAO.flatMap((f) => [`devops.fonte.${f}`, `devops.fonte.${f}.dica`]),
+    ...['devops_dev_feedback', 'devops_unlinked_work', 'devops_dependencies'].flatMap((f) => [`flag.${f}`, `flag.${f}.dica`]),
+    'metricas.esteira',
+    'metricas.esteira_pct',
+  ]
+  confere(
+    'textos montados pelo nome (tipos, estados, categorias, fontes, flags)',
+    montadas.filter((chave) => !(chave in CATALOGOS['pt-BR'] && chave in CATALOGOS.en)),
+    [],
+  )
+  confere('categoria nova do bloqueio', [pt.t('bloqueio.categoria.review'), en.t('bloqueio.categoria.approval')], ['Revisão', 'Approval'])
+  confere(
+    'fatia da esteira nas metricas',
+    [pt.t('metricas.esteira_pct', { pct: 30 }), en.t('metricas.esteira_pct', { pct: 30 })],
+    ['esteira: 30% do toque', 'pipeline: 30% of touch time'],
+  )
+  confere('rota da tela Sem cartao nos dois modos', [montarRota('sozinho', 'nagare', 'sem-cartao/q1'), montarRota('plataforma', 'sr-adv', 'sem-cartao/q1')], [
+    '/no-card/q1',
+    '/sr-adv/tarefas/sem-cartao/q1',
+  ])
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

@@ -3,6 +3,9 @@
  * implantado, os vinculos (PR, branch, commit, esteira, deploy...), as propostas abertas com
  * "Mover" e "Descartar" e a linha do tempo dos eventos. Sem dado nenhum, conta como ligar uma
  * integracao.
+ *
+ * F2 (NGK-134): com `devops_dev_feedback`, as secoes Esteira e Esperas; com `devops_dependencies`,
+ * Depende de (ver `EntregaF2.tsx`). Elas aparecem mesmo sem dado de entrega.
  */
 
 import { useState } from 'react'
@@ -27,6 +30,7 @@ import {
   textoDoAmbiente,
   tiposPresentes,
 } from '../devops/entrega'
+import { SecaoDependencias, SecaoEsperas, SecaoEsteira } from './EntregaF2'
 
 export function AbaEntrega({
   cartao,
@@ -37,6 +41,7 @@ export function AbaEntrega({
   cartao: CartaoDetalhe
   quadro: Quadro
   colunas: Coluna[]
+  /** Tambem quem inclui, resolve e remove dependencias (F2). */
   podeMover: boolean
 }) {
   const { t, idioma, dataHora, eu } = useT()
@@ -45,6 +50,18 @@ export function AbaEntrega({
   const proposta = usePedirProposta(quadro.id, quadro, colunas)
   const descartar = useDescartarProposta(quadro.id)
   const [tipo, setTipo] = useState<TipoDeVinculo | ''>('')
+  // F2 (NGK-134): as secoes novas, cada uma com a sua flag.
+  const f2 = (
+    <>
+      {eu?.flags.devops_dev_feedback === true && (
+        <>
+          <SecaoEsteira cartao={cartao} />
+          <SecaoEsperas cartao={cartao} />
+        </>
+      )}
+      {eu?.flags.devops_dependencies === true && <SecaoDependencias cartao={cartao} editavel={podeMover} />}
+    </>
+  )
 
   if (entrega.isPending) return <Carregando texto={t('comum.carregando')} />
   if (entrega.isError) return <ErroDeApi erro={entrega.error} />
@@ -52,13 +69,16 @@ export function AbaEntrega({
 
   if (entregaVazia(d)) {
     return (
-      <div className="ng-entrega-vazia">
-        <p className="mini">{t('entrega.vazio', { chave: cartao.key })}</p>
-        {modo === 'sozinho' && eu?.capabilities.manage_boards && (
-          <p className="mini">
-            <Link to={rota('admin/devops')}>{t('entrega.vazio_admin')}</Link>
-          </p>
-        )}
+      <div className="ng-entrega">
+        <div className="ng-entrega-vazia ng-entrega-secao">
+          <p className="mini">{t('entrega.vazio', { chave: cartao.key })}</p>
+          {modo === 'sozinho' && eu?.capabilities.manage_boards && (
+            <p className="mini">
+              <Link to={rota('admin/devops')}>{t('entrega.vazio_admin')}</Link>
+            </p>
+          )}
+        </div>
+        {f2}
       </div>
     )
   }
@@ -132,6 +152,8 @@ export function AbaEntrega({
           </ul>
         </section>
       )}
+
+      {f2}
 
       {d.links.length > 0 && (
         <section className="ng-entrega-secao">

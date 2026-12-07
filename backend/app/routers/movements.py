@@ -443,6 +443,11 @@ async def move_card(
     # NGK-133: proposals this card passed close, and a move waiting for a slot in the
     # column just freed is made (wip_policy = block).
     await devops_rules.after_move(s, board, card["id"], origin["id"])
+    # NGK-134: a delivered card frees who depended on it; a card that crossed the commitment
+    # point gets its dependency blockers (DVO-08).
+    from ..devops import waits as devops_waits
+
+    await devops_waits.after_move(s, card["id"])
 
     # -- post-move advisory signals -----------------------------------------
     status = await wip_status(s, board, columns)

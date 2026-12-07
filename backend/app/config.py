@@ -133,6 +133,10 @@ class Settings:
     devops_retention_days: int = field(
         default_factory=lambda: _env_int("NAGARE_DEVOPS_RETENCAO_DIAS", 90)
     )
+    #: Seconds between rounds of the DevOps waits that turn into blockers (NGK-134, DVO-06).
+    devops_wait_interval_s: int = field(
+        default_factory=lambda: _env_int("NAGARE_DEVOPS_ESPERAS_INTERVALO", 300)
+    )
     #: Where the standalone Nagare's screens live, ``/nagare`` included (19/10/2026): the
     #: base of the card links outside the platform.
     public_url: str = field(
@@ -424,6 +428,31 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "name": "Outbound webhooks",
         "description": "The Nagare's own events to pipelines and team chats (CloudEvents, Slack, Teams, Google Chat).",
         "min_plan": "team",
+        "category": "devops",
+        "off_in_products": True,
+    },
+    # F2 (NGK-134, DV22 of 07/12/2026).
+    {
+        "key": "devops_dev_feedback",
+        "name": "Where the developer waits",
+        "description": "CI time on the card, the card's SLE and class inside the PR, and red pipelines, unreviewed PRs and pending approvals turned into blockers.",
+        "min_plan": "team",
+        "category": "devops",
+        "off_in_products": True,
+    },
+    {
+        "key": "devops_unlinked_work",
+        "name": "Work without a card",
+        "description": "PRs, branches and deploys without a card key: the No card box, the share of work with a card and the real WIP.",
+        "min_plan": "business",
+        "category": "devops",
+        "off_in_products": True,
+    },
+    {
+        "key": "devops_dependencies",
+        "name": "Dependencies between teams",
+        "description": "A card depends on a PR or deploy of another repository or on a card of another board, blocked until it is done; the dependency map in the Portfolio.",
+        "min_plan": "enterprise",
         "category": "devops",
         "off_in_products": True,
     },

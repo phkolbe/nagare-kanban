@@ -248,6 +248,10 @@ BlockerCategory = Literal[
     "compliance",
     "environment",
     "other",
+    # NGK-134 (DVO-06): the waits the delivery tools reveal; a person may pick them too.
+    "pipeline",
+    "review",
+    "approval",
 ]
 
 
@@ -777,6 +781,10 @@ class BlockerOut(Schema):
     ended_at: str | None = None
     created_by: str | None = None
     duration_seconds: float | None = None
+    #: NGK-134: ``devops`` for a blocker a wait opened by itself (DVO-06, DVO-08)
+    origin: str | None = None
+    #: and that wait: ``{"kind", "subject", "title", "url", "state"}``
+    wait: dict[str, Any] | None = None
 
 
 class BlockRequest(Schema):

@@ -2,17 +2,24 @@
  * F1 DevOps (NGK-133): consultas e acoes da entrega do cartao (aba Entrega e selos do quadro) e
  * da Administracao › DevOps, pelo contrato da API (`/cards/{id}/delivery`, `/proposals`,
  * `/integrations`, `/environments`, `/boards/{id}/event-rules`, `/subscriptions`).
+ * F2 (NGK-134): `/cards/{id}/ci`, `/cards/{id}/waits`, `/cards/{id}/dependencies`,
+ * `/boards/{id}/wait-limits` e `/unlinked-work`.
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 
 import { useNagare } from '../../app/contexto'
-import { chaves, nagare } from '../../api/nagare'
+import { chaves, consulta, nagare } from '../../api/nagare'
 import type {
   Ambiente,
   Assinatura,
+  CaixaSemCartao,
+  DependenciasDoCartao,
   EntregaDoCartao,
+  Espera,
+  EsteiraDoCartao,
   Integracao,
+  LimitesDeEspera,
   Proposta,
   RegraDeEvento,
   ResultadoMovimento,
@@ -102,7 +109,7 @@ export function useAssinaturas(ligada = true) {
   return useQuery({ queryKey: chaves.assinaturas(produto), queryFn: () => nagare<Assinatura[]>(produto, '/subscriptions'), enabled: ligada })
 }
 
-type Metodo = 'POST' | 'PATCH' | 'DELETE'
+type Metodo = 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /**
  * Uma gravacao da Administracao › DevOps: chama a API, refaz a lista (`refazer`) e avisa. O
@@ -120,5 +127,88 @@ export function useGravarDevops<T = unknown>(refazer: (produto: string) => Query
     },
     onError: (erro) => avisar(mensagemDeErro(erro, t), 'erro'),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: refazer(produto) }),
+  })
+}
+
+// ----------------------------------------------------------------- F2 (NGK-134): onde o dev espera
+
+/** A secao Esteira da aba Entrega e a fatia da esteira no Historico (flag `devops_dev_feedback`). */
+export function useEsteira(cartaoId: string, ligada = true) {
+  const produto = useNagare().produto
+  return useQuery({
+    queryKey: chaves.esteira(produto, cartaoId),
+    queryFn: () => nagare<EsteiraDoCartao>(produto, `/cards/${encodeURIComponent(cartaoId)}/ci`),
+    enabled: ligada,
+  })
+}
+
+/** A secao Esperas da aba Entrega (flag `devops_dev_feedback`). */
+export function useEsperas(cartaoId: string, ligada = true) {
+  const produto = useNagare().produto
+  return useQuery({
+    queryKey: chaves.esperas(produto, cartaoId),
+    queryFn: () => nagare<Espera[]>(produto, `/cards/${encodeURIComponent(cartaoId)}/waits`),
+    enabled: ligada,
+  })
+}
+
+/** A secao Depende de da aba Entrega (flag `devops_dependencies`). */
+export function useDependencias(cartaoId: string, ligada = true) {
+  const produto = useNagare().produto
+  return useQuery({
+    queryKey: chaves.dependencias(produto, cartaoId),
+    queryFn: () => nagare<DependenciasDoCartao>(produto, `/cards/${encodeURIComponent(cartaoId)}/dependencies`),
+    enabled: ligada,
+  })
+}
+
+/** Os limites de espera de um quadro (Administracao › DevOps). */
+export function useLimitesDeEspera(quadroId: string) {
+  const produto = useNagare().produto
+  return useQuery({
+    queryKey: chaves.limitesDeEspera(produto, quadroId),
+    queryFn: () => nagare<LimitesDeEspera>(produto, `/boards/${encodeURIComponent(quadroId)}/wait-limits`),
+    enabled: Boolean(quadroId),
+  })
+}
+
+/** O "N sem cartao" da barra do quadro (flag `devops_unlinked_work`). */
+export function useContagemSemCartao(ligada = true) {
+  const produto = useNagare().produto
+  return useQuery({
+    queryKey: chaves.contagemSemCartao(produto),
+    queryFn: () => nagare<{ pending: number }>(produto, '/unlinked-work/count'),
+    enabled: ligada,
+    staleTime: 60_000,
+  })
+}
+
+/** A caixa Sem cartao, com o WIP real do quadro de onde a tela foi aberta. */
+export function useCaixaSemCartao(quadroId: string, ignorados: boolean) {
+  const produto = useNagare().produto
+  return useQuery({
+    queryKey: chaves.caixaSemCartao(produto, quadroId, ignorados),
+    queryFn: () => nagare<CaixaSemCartao>(produto, `/unlinked-work${consulta({ board_id: quadroId, ignored: ignorados })}`),
+    placeholderData: (anterior) => anterior,
+  })
+}
+
+/**
+ * Uma acao num item Sem cartao (criar cartao, ligar, ignorar, restaurar): refaz a caixa, o
+ * contador e o quadro (o cartao novo cai no Backlog). O aviso de sucesso fica com quem chamou.
+ */
+export function useAcaoSemCartao<T = unknown>(quadroId: string) {
+  const produto = useNagare().produto
+  const queryClient = useQueryClient()
+  const avisar = useAvisos()
+  const { t } = useT()
+  const recarregar = useRecarregarQuadro()
+  return useMutation({
+    mutationFn: ({ caminho, corpo }: { caminho: string; corpo?: unknown }) => nagare<T>(produto, caminho, { metodo: 'POST', corpo: corpo ?? {} }),
+    onError: (erro) => avisar(mensagemDeErro(erro, t), 'erro'),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: chaves.semCartao(produto) })
+      recarregar(quadroId)
+    },
   })
 }

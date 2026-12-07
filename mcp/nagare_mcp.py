@@ -2176,6 +2176,40 @@ def tool_list_integrations(client: NagareClient, args: dict[str, Any]) -> dict[s
     return {"integrations": [_pick(i, *_INTEGRATION_FIELDS) for i in rows]}
 
 
+# F2 DevOps (NGK-134): where the developer waits — read only.
+
+
+def tool_get_card_ci(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card = _require(args, "card")
+    out: dict[str, Any] = {"card": card, "ci": client.get(f"/cards/{_q(card)}/ci")}
+    waits = client.get(f"/cards/{_q(card)}/waits")
+    out["waits"] = waits if isinstance(waits, list) else []
+    return out
+
+
+def tool_list_unlinked_work(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    params: dict[str, Any] = {}
+    if args.get("board"):
+        params["board_id"] = str(args["board"])
+    if args.get("ignored"):
+        params["ignored"] = "true"
+    if args.get("days"):
+        params["days"] = int(args["days"])
+    return client.get("/unlinked-work", params or None)
+
+
+def tool_list_card_dependencies(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card = args.get("card")
+    if card:
+        found = client.get(f"/cards/{_q(str(card))}/dependencies")
+        return {"card": card, **(found if isinstance(found, dict) else {})}
+    state = str(args.get("state") or "open")
+    if state not in ("open", "resolved", "all"):
+        raise ToolError("state is open, resolved or all.")
+    items = client.get("/dependencies", {"state": state})
+    return {"dependencies": items if isinstance(items, list) else _items(items)}
+
+
 _ID = {"type": "string"}
 _PAGE_PROPS = {
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Page size."},
@@ -2671,6 +2705,42 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         {},
         [],
         tool_list_integrations,
+    ),
+    (
+        "get_card_ci",
+        "Read only: a card's CI time (wall-clock time with a pipeline running), time in "
+        "the red, reruns, flaky tests and its last runs, plus what it waits on (red "
+        "pipeline, PR without review, pending approval, dependency) and whether that wait "
+        "already blocks it. Needs the devops_dev_feedback feature.",
+        {"card": _CARD_ID},
+        ["card"],
+        tool_get_card_ci,
+    ),
+    (
+        "list_unlinked_work",
+        "Read only: the No card box — PRs, branches and deploys the delivery tools told "
+        "about that no card names — with the share of the work that has a card and, for "
+        "a board, the real WIP (cards in progress plus open PRs without a card) against "
+        "the declared WIP. Needs the devops_unlinked_work feature.",
+        {
+            "board": {"type": "string", "description": "Board id or slug, for the real WIP."},
+            "ignored": {"type": "boolean", "description": "List the ignored items instead."},
+            "days": {"type": "integer", "minimum": 1, "maximum": 365},
+        },
+        [],
+        tool_list_unlinked_work,
+    ),
+    (
+        "list_card_dependencies",
+        "Read only: what a card depends on (a PR or deploy of another repository, a card "
+        "of another board) and which cards depend on it; without a card, the product's "
+        "dependencies (open by default). Needs the devops_dependencies feature.",
+        {
+            "card": _CARD_ID,
+            "state": {"type": "string", "enum": ["open", "resolved", "all"]},
+        },
+        [],
+        tool_list_card_dependencies,
     ),
 ]
 

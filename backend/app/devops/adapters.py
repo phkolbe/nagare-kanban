@@ -2,8 +2,10 @@
 
 Only the standard library, like ``mcp/nagare_mcp.py``: the same functions run embedded in
 the Nagare (``POST /hooks/{integration}/{source}``), and can be copied into the relay or a
-CI step (NGK-141). Each translator takes the request headers and the decoded JSON body and
-returns a list of CloudEvents 1.0 dicts whose ``data`` follows CDEvents
+CI step (NGK-141). F1 brought the Git platforms (GitHub, GitLab, Azure DevOps, Bitbucket);
+F2 (NGK-134) the independent CI/CD tools (Jenkins, Argo CD, Flux, Tekton, Spinnaker).
+Each translator takes the request headers and the decoded JSON body and returns a list
+of CloudEvents 1.0 dicts whose ``data`` follows CDEvents
 (``{"subject": {"id": ..., "content": {...}}}``). Events the Nagare does not use become an
 empty list (the hook still answers 202).
 
@@ -633,11 +635,334 @@ def _bitbucket(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[st
     return []
 
 
+# ---------------------------------------------------------------------------
+# F2 (NGK-134, DV9): the independent CI/CD tools — Jenkins, Argo CD, Flux, Tekton, Spinnaker.
+# They know nothing of the card: the key comes from the branch, the commit message, or an
+# explicit ``cards`` (a build parameter, an annotation, a label) that becomes the
+# ``nagarecardkeys`` extension.
+# ---------------------------------------------------------------------------
+
+
+def _keys_ext(value: Any) -> dict[str, str]:
+    if isinstance(value, list):
+        value = ",".join(str(v) for v in value if v)
+    return {"nagarecardkeys": str(value)} if value else {}
+
+
+def _short(sha: Any) -> str | None:
+    text = str(sha or "").strip()
+    return text or None
+
+
+def _jenkins(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """The Notification plugin's JSON (``{"name", "build": {"phase", "status", "scm"...}}``),
+    the same shape a pipeline's ``httpRequest`` step can send."""
+    build = body.get("build") or {}
+    job = str(body.get("name") or body.get("display_name") or "")
+    number = str(build.get("number") or "")
+    phase = str(build.get("phase") or "").upper()
+    if not job or not number or phase not in ("STARTED", "COMPLETED", "FINALIZED"):
+        return []
+    if phase == "FINALIZED" and build.get("status") is None:
+        return []
+    scm = build.get("scm") or {}
+    params = build.get("parameters") or {}
+    branch = _branch(str(scm.get("branch") or params.get("BRANCH_NAME") or "") or None)
+    if branch and branch.startswith("origin/"):
+        branch = branch[len("origin/") :]
+    commits = [
+        {"id": c.get("id") or c.get("commitId"), "message": c.get("msg") or c.get("message")}
+        for c in scm.get("changes") or []
+        if isinstance(c, dict)
+    ]
+    started = phase == "STARTED"
+    status = str(build.get("status") or "").upper()
+    outcome = None
+    if not started:
+        outcome = {
+            "SUCCESS": "success",
+            "FAILURE": "failure",
+            "UNSTABLE": "failure",
+            "ABORTED": "cancel",
+            "NOT_BUILT": "cancel",
+        }.get(status, "error")
+    # COMPLETED and FINALIZED tell the same end: one event per build end.
+    event_id = f"jenkins/{job}#{number}:{'start' if started else 'end'}"
+    stamp = build.get("timestamp")
+    started_at = None
+    if isinstance(stamp, int | float) and stamp > 0:
+        started_at = datetime.fromtimestamp(stamp / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return [
+        cloudevent(
+            type_="dev.cdevents.pipelinerun." + ("started" if started else "finished") + _V,
+            source=f"jenkins/{job}",
+            event_id=event_id,
+            subject_id=f"{job}#{number}",
+            content={
+                "pipelineName": job,
+                "outcome": outcome,
+                "url": build.get("full_url") or build.get("url"),
+                "branch": branch,
+                "commit": _short(scm.get("commit")),
+                "commits": commits,
+                "repository": {"id": scm.get("url")} if scm.get("url") else None,
+                "started_at": started_at,
+                "title": f"{job} #{number}",
+            },
+            extensions=_keys_ext(params.get("NAGARE_CARDS") or params.get("cards")),
+        )
+    ]
+
+
+def _argocd(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """An Argo CD Notifications webhook. Either the whole ``app`` (``{{toJson .app}}``) or
+    the flat template of docs/API.md §17.10 (``app``, ``phase``, ``revision``...)."""
+    app = body.get("app")
+    if isinstance(app, dict):
+        meta = app.get("metadata") or {}
+        status = app.get("status") or {}
+        operation = status.get("operationState") or {}
+        spec = app.get("spec") or {}
+        labels = meta.get("labels") or {}
+        annotations = meta.get("annotations") or {}
+        name = str(meta.get("name") or "")
+        phase = str(operation.get("phase") or "")
+        revision = (operation.get("syncResult") or {}).get("revision") or (
+            status.get("sync") or {}
+        ).get("revision")
+        finished = operation.get("finishedAt")
+        environment = labels.get("nagare.dev/environment") or (spec.get("destination") or {}).get(
+            "namespace"
+        )
+        repo = (spec.get("source") or {}).get("repoURL")
+        version = annotations.get("nagare.dev/version") or revision
+        cards = annotations.get("nagare.dev/cards")
+        url = body.get("url")
+    else:
+        name = str(body.get("app") or "")
+        phase = str(body.get("phase") or "")
+        revision = body.get("revision")
+        finished = body.get("finishedAt") or body.get("finished_at")
+        environment = body.get("environment") or body.get("namespace")
+        repo = body.get("repo")
+        version = body.get("version") or revision
+        cards = body.get("cards")
+        url = body.get("url")
+    if not name or phase not in ("Succeeded", "Failed", "Error"):
+        return []
+    outcome = "success" if phase == "Succeeded" else "failure"
+    return [
+        cloudevent(
+            type_="dev.cdevents.service.deployed" + _V,
+            source=f"argocd/{name}",
+            event_id=f"argocd/{name}/{revision or '-'}/{phase}/{finished or _digest(body)}",
+            subject_id=name,
+            time=finished,
+            content={
+                "environment": {"id": environment} if environment else None,
+                "artifactId": version,
+                "commit": _short(revision),
+                "outcome": outcome,
+                "url": url,
+                "repository": {"id": repo} if repo else None,
+                "description": body.get("message"),
+            },
+            extensions=_keys_ext(cards),
+        )
+    ]
+
+
+_FLUX_OK = {
+    "ReconciliationSucceeded",
+    "InstallSucceeded",
+    "UpgradeSucceeded",
+    "TestSucceeded",
+}
+
+
+def _flux(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """A Flux notification-controller event (provider ``generic`` or ``generic-hmac``). The
+    Alert's ``eventMetadata`` may name the ``environment`` and the ``cards``."""
+    obj = body.get("involvedObject") or {}
+    name = str(obj.get("name") or "")
+    kind = str(obj.get("kind") or "")
+    if not name or kind not in ("Kustomization", "HelmRelease"):
+        return []
+    severity = str(body.get("severity") or "info")
+    reason = str(body.get("reason") or "")
+    if severity == "error":
+        outcome = "failure"
+    elif reason in _FLUX_OK:
+        outcome = "success"
+    else:
+        return []
+    meta = body.get("metadata") or {}
+    revision = str(meta.get("revision") or "")
+    commit = revision.rsplit(":", 1)[-1] if ":" in revision else None
+    environment = meta.get("environment") or obj.get("namespace")
+    return [
+        cloudevent(
+            type_="dev.cdevents.service.deployed" + _V,
+            source=f"flux/{obj.get('namespace') or '-'}/{kind}/{name}",
+            event_id=f"flux/{_digest(body)}",
+            subject_id=name,
+            time=body.get("timestamp"),
+            content={
+                "environment": {"id": environment} if environment else None,
+                "artifactId": meta.get("version") or revision or None,
+                "commit": commit,
+                "outcome": outcome,
+                "description": body.get("message"),
+            },
+            extensions=_keys_ext(meta.get("cards")),
+        )
+    ]
+
+
+def _tekton(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """Tekton Pipelines' CloudEvents (``dev.tekton.event.pipelinerun.*.v1``), binary (the
+    ``ce-*`` headers) or structured. Tekton's own CDEvents (``dev.cdevents.*``) go to the
+    generic endpoint as they are."""
+    type_ = _h(headers, "ce-type") or str(body.get("type") or "")
+    data = body.get("data") if isinstance(body.get("data"), dict) and body.get("type") else body
+    run = (data or {}).get("pipelineRun") or (data or {}).get("taskRun")
+    if not isinstance(run, dict) or not type_.startswith("dev.tekton.event."):
+        return []
+    step = type_.split(".")[4] if len(type_.split(".")) > 4 else ""
+    if step == "started":
+        outcome, cd_type = None, "pipelinerun.started"
+    elif step in ("successful", "failed"):
+        outcome = "success" if step == "successful" else "failure"
+        cd_type = "pipelinerun.finished"
+    else:
+        return []
+    meta = run.get("metadata") or {}
+    labels = meta.get("labels") or {}
+    annotations = meta.get("annotations") or {}
+    status = run.get("status") or {}
+    params = {
+        str(p.get("name")): p.get("value")
+        for p in ((run.get("spec") or {}).get("params") or [])
+        if isinstance(p, dict)
+    }
+    pipeline = (
+        labels.get("tekton.dev/pipeline") or labels.get("tekton.dev/task") or meta.get("name")
+    )
+    uid = str(meta.get("uid") or meta.get("name") or _digest(body))
+    event_id = _h(headers, "ce-id") or str(body.get("id") or "") or f"tekton/{uid}/{step}"
+    return [
+        cloudevent(
+            type_="dev.cdevents." + cd_type + _V,
+            source=_h(headers, "ce-source") or str(body.get("source") or "tekton"),
+            event_id=event_id,
+            subject_id=uid,
+            time=status.get("completionTime") or status.get("startTime"),
+            content={
+                "pipelineName": pipeline,
+                "outcome": outcome,
+                "branch": params.get("revision-branch")
+                or params.get("branch")
+                or annotations.get("nagare.dev/branch"),
+                "commit": _short(params.get("revision") or params.get("git-revision")),
+                "started_at": status.get("startTime"),
+                "title": meta.get("name"),
+            },
+            extensions=_keys_ext(annotations.get("nagare.dev/cards") or params.get("cards")),
+        )
+    ]
+
+
+def _spinnaker(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """Spinnaker's Echo webhook (``details.type`` = ``orca:pipeline:starting|complete|
+    failed``). A pipeline whose trigger parameters name an ``environment`` is a deploy;
+    any other is a pipeline run."""
+    details = body.get("details") or {}
+    kind = str(details.get("type") or "")
+    if not kind.startswith("orca:pipeline:"):
+        return []
+    step = kind.rsplit(":", 1)[-1]
+    content = body.get("content") or {}
+    execution = content.get("execution") or {}
+    trigger = execution.get("trigger") or {}
+    params = trigger.get("parameters") or {}
+    application = str(details.get("application") or execution.get("application") or "")
+    name = str(execution.get("name") or application or "pipeline")
+    execution_id = str(execution.get("id") or content.get("executionId") or _digest(body))
+    environment = params.get("environment") or params.get("env")
+    version = params.get("version") or (trigger.get("buildInfo") or {}).get("number")
+    commit = (trigger.get("hash") or params.get("commit")) or None
+    cards = params.get("cards") or params.get("NAGARE_CARDS")
+    started = execution.get("startTime")
+    ended = execution.get("endTime")
+    as_iso = lambda ms: (  # noqa: E731 - a local formatter
+        datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if isinstance(ms, int | float) and ms > 0
+        else None
+    )
+    if step == "starting":
+        if environment:
+            return []  # a deploy is told by its end
+        return [
+            cloudevent(
+                type_="dev.cdevents.pipelinerun.started" + _V,
+                source=f"spinnaker/{application}",
+                event_id=f"spinnaker/{execution_id}/start",
+                subject_id=execution_id,
+                time=as_iso(started),
+                content={"pipelineName": name, "commit": _short(commit), "title": name},
+                extensions=_keys_ext(cards),
+            )
+        ]
+    if step not in ("complete", "failed"):
+        return []
+    outcome = "success" if step == "complete" else "failure"
+    if environment:
+        return [
+            cloudevent(
+                type_="dev.cdevents.service.deployed" + _V,
+                source=f"spinnaker/{application}",
+                event_id=f"spinnaker/{execution_id}/{step}",
+                subject_id=application,
+                time=as_iso(ended),
+                content={
+                    "environment": {"id": environment},
+                    "artifactId": version,
+                    "commit": _short(commit),
+                    "outcome": outcome,
+                    "description": name,
+                },
+                extensions=_keys_ext(cards),
+            )
+        ]
+    return [
+        cloudevent(
+            type_="dev.cdevents.pipelinerun.finished" + _V,
+            source=f"spinnaker/{application}",
+            event_id=f"spinnaker/{execution_id}/{step}",
+            subject_id=execution_id,
+            time=as_iso(ended),
+            content={
+                "pipelineName": name,
+                "outcome": outcome,
+                "commit": _short(commit),
+                "started_at": as_iso(started),
+                "title": name,
+            },
+            extensions=_keys_ext(cards),
+        )
+    ]
+
+
 TRANSLATORS: dict[str, Callable[[Mapping[str, str], dict[str, Any]], list[dict[str, Any]]]] = {
     "github": _github,
     "gitlab": _gitlab,
     "azure_devops": _azure,
     "bitbucket": _bitbucket,
+    "jenkins": _jenkins,
+    "argocd": _argocd,
+    "flux": _flux,
+    "tekton": _tekton,
+    "spinnaker": _spinnaker,
 }
 
 

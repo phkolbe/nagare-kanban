@@ -46,6 +46,8 @@ TRANSLATED_MODULES: tuple[str, ...] = (
     "devops/core.py",
     "devops/rules.py",
     "devops/outbound.py",
+    "devops/waits.py",
+    "devops/feedback.py",
 )
 MARKERS = {"_": 1, "N_": 1, "_n": 2}  # function -> how many leading args are catalog keys
 

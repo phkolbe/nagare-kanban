@@ -1765,4 +1765,28 @@ PT: dict[str, str] = {
     ),
     "{key} is blocked: {reason}": "{key} está bloqueado: {reason}",
     "{key} is no longer blocked": "{key} não está mais bloqueado",
+    # NGK-134 (F2 DevOps): onde o dev espera.
+    "Pipeline": "Esteira",
+    "Review": "Revisão",
+    "Approval": "Aprovação",
+    "Pipeline {name} is red": "Pipeline {name} vermelho",
+    "PR #{number} waiting for review: {title}": "PR #{number} esperando revisão: {title}",
+    "Approval pending: {name}": "Aprovação pendente: {name}",
+    "Depends on {label}": "Depende de {label}",
+    "Information only: the Nagare never fails a PR.": ("Só informa: o Nagare nunca reprova um PR."),
+    "Card of another board": "Cartão de outro quadro",
+    "PR of another repository": "PR de outro repositório",
+    "Deploy": "Deploy",
+    "Dependency map": "Mapa de dependências",
+    "Cards waiting on another board, repository or deploy: open now or resolved in the period.": (
+        "Cartões que dependem de outro quadro, repositório ou deploy: abertas agora ou "
+        "resolvidas no período."
+    ),
+    "Board to board": "De quadro para quadro",
+    "Open dependencies": "Dependências abertas",
+    "No open dependency.": "Nenhuma dependência aberta.",
+    "Depends on": "Depende de",
+    "Resolved in the period": "Resolvidas no período",
+    "Average wait": "Espera média",
+    "Waiting": "Esperando",
 }

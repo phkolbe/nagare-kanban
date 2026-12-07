@@ -34,6 +34,10 @@ export type CategoriaBloqueio =
   | 'compliance'
   | 'environment'
   | 'other'
+  // NGK-134 (DVO-06): as esperas que as ferramentas mostram; a pessoa tambem pode escolher.
+  | 'pipeline'
+  | 'review'
+  | 'approval'
 export type SituacaoProjeto = 'discovery' | 'active' | 'on_hold' | 'done' | 'cancelled'
 export type Idioma = 'pt-BR' | 'en'
 
@@ -52,6 +56,9 @@ export const CATEGORIAS_BLOQUEIO: CategoriaBloqueio[] = [
   'compliance',
   'environment',
   'other',
+  'pipeline',
+  'review',
+  'approval',
 ]
 export const SITUACOES_PROJETO: SituacaoProjeto[] = ['discovery', 'active', 'on_hold', 'done', 'cancelled']
 
@@ -226,6 +233,10 @@ export interface Bloqueio {
   started_at: string
   ended_at: string | null
   duration_seconds: number | null
+  /** NGK-134 (DVO-06/08): `devops` quando uma espera virou este bloqueio sozinha (automatico). */
+  origin?: 'devops' | null
+  /** A espera por tras do bloqueio automatico (tipo, o que, link). */
+  wait?: EsperaDoBloqueio | null
 }
 
 export interface Comentario {
@@ -495,8 +506,32 @@ export interface ListaDeCasos {
 // ----------------------------------------------------------------- F1 DevOps (NGK-133)
 // Contrato: flags `devops_events` e `devops_outbound`; datas em ISO UTC.
 
-export type FonteIntegracao = 'github' | 'gitlab' | 'azure_devops' | 'bitbucket' | 'generic' | 'cli'
-export const FONTES_INTEGRACAO: FonteIntegracao[] = ['github', 'gitlab', 'azure_devops', 'bitbucket', 'generic', 'cli']
+export type FonteIntegracao =
+  | 'github'
+  | 'gitlab'
+  | 'azure_devops'
+  | 'bitbucket'
+  | 'generic'
+  | 'cli'
+  // F2 (NGK-134): as ferramentas de CI/CD independentes, pelo cabecalho `X-Nagare-Token`.
+  | 'jenkins'
+  | 'argocd'
+  | 'flux'
+  | 'tekton'
+  | 'spinnaker'
+export const FONTES_INTEGRACAO: FonteIntegracao[] = [
+  'github',
+  'gitlab',
+  'azure_devops',
+  'bitbucket',
+  'generic',
+  'cli',
+  'jenkins',
+  'argocd',
+  'flux',
+  'tekton',
+  'spinnaker',
+]
 export type EscopoIntegracao = 'events:write' | 'readiness:read'
 export const ESCOPOS_INTEGRACAO: EscopoIntegracao[] = ['events:write', 'readiness:read']
 
@@ -678,4 +713,161 @@ export interface TesteDaAssinatura {
   ok: boolean
   status: number | null
   error: string | null
+}
+
+// ----------------------------------------------------------------- F2 DevOps (NGK-134)
+// Contrato: flags `devops_dev_feedback` (esteira, esperas, limites), `devops_unlinked_work`
+// (Sem cartao) e `devops_dependencies` (Depende de); datas em ISO UTC.
+
+/** Uma execucao da esteira (`GET /cards/{id}/ci`, as ultimas 20, a mais recente primeiro). */
+export interface ExecucaoDaEsteira {
+  name: string
+  run: string | null
+  branch: string | null
+  commit: string | null
+  outcome: string | null
+  url: string | null
+  started_at: string | null
+  finished_at: string | null
+  attempt: number | null
+  seconds: number | null
+}
+
+/** `GET /cards/{id}/ci` (DVO-04): tempo de esteira, no vermelho, reexecucoes e instaveis. */
+export interface EsteiraDoCartao {
+  pipeline_seconds: number
+  red_seconds: number
+  red_now: boolean
+  runs_total: number
+  reruns: number
+  flaky: string[]
+  runs: ExecucaoDaEsteira[]
+}
+
+export type TipoDeEspera = 'pipeline' | 'review' | 'approval' | 'dependency'
+export const TIPOS_DE_ESPERA: TipoDeEspera[] = ['pipeline', 'review', 'approval', 'dependency']
+
+/** `GET /cards/{id}/waits` (DVO-06): o que o cartao espera; as abertas primeiro. */
+export interface Espera {
+  id: string
+  kind: TipoDeEspera
+  subject: string | null
+  title: string | null
+  url: string | null
+  state: 'open' | 'resolved' | 'released'
+  started_at: string
+  resolved_at: string | null
+  seconds: number
+  /** Horas ate virar bloqueio; `null` = desligado (nunca bloqueia); 0 = na hora (dependencia). */
+  limit_hours: number | null
+  blocking: boolean
+  blocker_id: string | null
+  dependency_id: string | null
+}
+
+/** A espera que vem no bloqueio automatico do detalhe do cartao. */
+export interface EsperaDoBloqueio {
+  kind: TipoDeEspera
+  subject: string | null
+  title: string | null
+  url: string | null
+  state?: string | null
+  started_at?: string | null
+}
+
+/** `GET/PUT /boards/{id}/wait-limits`: horas (1 a 720) ou `null` (desligado). */
+export interface LimitesDeEspera {
+  board_id: string
+  pipeline_hours: number | null
+  review_hours: number | null
+  approval_hours: number | null
+  defaults: { pipeline_hours: number; review_hours: number; approval_hours: number }
+}
+
+export type TipoSemCartao = 'pr' | 'branch' | 'deployment'
+export type ResolucaoSemCartao = 'linked' | 'carded' | 'ignored'
+
+/** Um PR, branch ou deploy que nenhum cartao nomeia (DVO-07). */
+export interface ItemSemCartao {
+  id: string
+  kind: TipoSemCartao
+  external_id: string
+  title: string | null
+  url: string | null
+  repository: string | null
+  state: string | null
+  environment: string | null
+  actor: string | null
+  first_seen_at: string
+  last_event_at: string
+  events: number
+  card_id: string | null
+  card_key: string | null
+  resolution: ResolucaoSemCartao | null
+  resolved_at: string | null
+}
+
+/** O WIP real do quadro: cartoes em andamento mais os PRs abertos sem cartao. */
+export interface WipReal {
+  board_id: string
+  board_name: string | null
+  cards_in_progress: number
+  open_prs_without_card: number
+  real: number
+  declared: number | null
+  over: boolean
+}
+
+/** `GET /unlinked-work`: a caixa Sem cartao. */
+export interface CaixaSemCartao {
+  items: ItemSemCartao[]
+  pending: number
+  by_kind: Record<TipoSemCartao, number>
+  days: number
+  coverage: { with_card: number; total: number; pct: number | null }
+  wip: WipReal | null
+}
+
+export type TipoDeDependencia = 'card' | 'pr' | 'deployment'
+export const TIPOS_DE_DEPENDENCIA: TipoDeDependencia[] = ['card', 'pr', 'deployment']
+
+/** Uma dependencia (DVO-08); `side` diz se o cartao depende dela ou se ela o espera. */
+export interface Dependencia {
+  id: string
+  side: 'depends_on' | 'blocking'
+  card_id: string
+  card_key: string | null
+  card_title: string | null
+  kind: TipoDeDependencia
+  label: string
+  url: string | null
+  target_card: { id: string; key: string; title: string; board_id: string; board_name: string; delivered: boolean } | null
+  repository: string | null
+  number: string | null
+  environment: string | null
+  service: string | null
+  version: string | null
+  state: 'open' | 'resolved'
+  created_at: string
+  resolved_at: string | null
+  resolved_by_event: boolean
+}
+
+/** `GET /cards/{id}/dependencies`. */
+export interface DependenciasDoCartao {
+  depends_on: Dependencia[]
+  blocking: Dependencia[]
+}
+
+/** O corpo de `POST /cards/{id}/dependencies`. */
+export interface NovaDependencia {
+  kind: TipoDeDependencia
+  card_key?: string
+  repository?: string
+  number?: string
+  environment?: string
+  service?: string
+  version?: string
+  url?: string
+  label?: string
 }

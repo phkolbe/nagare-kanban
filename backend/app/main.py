@@ -85,6 +85,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 database.sessions, settings.webhook_interval_s, settings.devops_retention_days
             )
         )
+    # NGK-134: the DevOps waits that turn into blockers (DVO-06, DVO-08).
+    waiter: asyncio.Task[None] | None = None
+    if app.state.devops_waits_enabled:
+        from .devops.waits import wait_loop
+
+        waiter = asyncio.create_task(wait_loop(database.sessions, settings.devops_wait_interval_s))
     # NGK-126: the "passed the SLE" notices of the standalone Nagare's bell.
     sle_checker: asyncio.Task[None] | None = None
     if app.state.sle_checks_enabled:
@@ -106,7 +112,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        for task in (sender, outsider, sle_checker, purger, scheduler):
+        for task in (sender, outsider, waiter, sle_checker, purger, scheduler):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -164,6 +170,7 @@ def create_app(
     schedules_enabled: bool = True,
     notice_purge_enabled: bool = True,
     devops_outbound_enabled: bool = True,
+    devops_waits_enabled: bool = True,
 ) -> FastAPI:
     """Build the application. ``database_url`` lets tests point at their own database."""
     app = FastAPI(
@@ -196,6 +203,8 @@ def create_app(
     app.state.notice_purge_enabled = notice_purge_enabled
     #: ... and the DevOps subscriptions' round (``devops.outbound.deliver_outbound``, NGK-133).
     app.state.devops_outbound_enabled = devops_outbound_enabled
+    #: ... and the DevOps waits' round (``devops.waits.check_waits``, NGK-134).
+    app.state.devops_waits_enabled = devops_waits_enabled
 
     app.add_middleware(
         CORSMiddleware,

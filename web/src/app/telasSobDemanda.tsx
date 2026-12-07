@@ -28,5 +28,7 @@ export const TelaProjetos = sobDemanda(() => import('../features/projetos/TelaPr
 export const TelaProjeto = sobDemanda(() => import('../features/projetos/TelaProjeto').then((m) => m.TelaProjeto))
 export const TelaRegras = sobDemanda(() => import('../features/regras/TelaRegras').then((m) => m.TelaRegras))
 export const TelaConsolidado = sobDemanda(() => import('../features/consolidado/TelaConsolidado').then((m) => m.TelaConsolidado))
+// F2 DevOps (NGK-134): a caixa Sem cartao, aberta pelo contador da barra do quadro.
+export const TelaSemCartao = sobDemanda(() => import('../features/devops/TelaSemCartao').then((m) => m.TelaSemCartao))
 // Janela sobre o quadro: enquanto carrega, nada (o quadro continua na tela).
 export const EditorEstrutura = sobDemanda(() => import('../features/estrutura/EditorEstrutura').then((m) => m.EditorEstrutura), null)

@@ -58,7 +58,35 @@ router = APIRouter(tags=["devops"])
 
 EVENTS = "devops_events"
 OUTBOUND = "devops_outbound"
-_HOOK_SOURCES = ("github", "gitlab", "azure_devops", "bitbucket", "generic")
+_HOOK_SOURCES = (
+    "github",
+    "gitlab",
+    "azure_devops",
+    "bitbucket",
+    "generic",
+    # F2 (NGK-134): the independent CI/CD tools.
+    "jenkins",
+    "argocd",
+    "flux",
+    "tekton",
+    "spinnaker",
+)
+#: Tools that cannot sign a body send the integration's secret as ``X-Nagare-Token`` (or
+#: sign like the generic hook); Flux's ``generic-hmac`` provider signs as ``X-Signature``.
+_TOKEN_SOURCES = ("jenkins", "argocd", "flux", "tekton", "spinnaker")
+_Source = Literal[
+    "github",
+    "gitlab",
+    "azure_devops",
+    "bitbucket",
+    "generic",
+    "cli",
+    "jenkins",
+    "argocd",
+    "flux",
+    "tekton",
+    "spinnaker",
+]
 _CLOCK_SKEW_S = 300
 
 
@@ -140,7 +168,7 @@ def _product() -> str:
 
 class IntegrationIn(_In):
     name: str = Field(min_length=1, max_length=200)
-    source: Literal["github", "gitlab", "azure_devops", "bitbucket", "generic", "cli"]
+    source: _Source
     scopes: list[Literal["events:write", "readiness:read"]] | None = None
     env_map: dict[str, str] | None = None
 
@@ -439,6 +467,12 @@ def _hook_ok(source: str, secret: str, body: bytes, request: Request) -> bool:
             except (ValueError, UnicodeDecodeError):
                 return False
         return bool(given) and hmac.compare_digest(secret, given)
+    if source in _TOKEN_SOURCES:
+        token = headers.get("x-nagare-token") or ""
+        if token:
+            return hmac.compare_digest(secret, token)
+        if source == "flux" and headers.get("x-signature"):
+            return core.verify_signature(secret, body, headers.get("x-signature"))
     # generic: the Nagare's own signature, over "<timestamp>.<body>", fresh.
     stamp = headers.get("x-nagare-timestamp") or ""
     if not stamp.isdigit() or abs(_time.time() - int(stamp)) > _CLOCK_SKEW_S:
@@ -486,6 +520,13 @@ async def post_hook(
             except (UnicodeDecodeError, json.JSONDecodeError):
                 raise EventError("invalid_json", "The body is not valid JSON.") from None
             events = translate(source, request.headers, payload)
+            if (
+                source == "tekton"
+                and not events
+                and request.headers.get("ce-type", "").startswith("dev.cdevents.")
+            ):
+                # Tekton's own CDEvents (binary mode) need no translation.
+                events = parse_request(body, request.headers)
     except EventError as error:
         raise ApiError(error.code, str(error), status=400) from None
     return {"results": await core.ingest(s, integration, events)}

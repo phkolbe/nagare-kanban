@@ -38,3 +38,17 @@ export function eficienciaDoCartao(
     pct: total > 0 ? (soma.activity / total) * 100 : null,
   }
 }
+
+export interface EficienciaComEsteira extends Eficiencia {
+  /** O tempo de esteira dentro do trabalho (NGK-134, DVO-04); o `trabalhoS` fica sem ele. */
+  esteiraS: number
+}
+
+/**
+ * A fatia "esteira" (flag `devops_dev_feedback`): o tempo de CI do cartao, limitado ao tempo de
+ * trabalho, sai do trabalho e vira uma fatia propria. A esteira conta como trabalho: o % nao muda.
+ */
+export function comEsteira(ef: Eficiencia, esteiraSegundos: number | null | undefined): EficienciaComEsteira {
+  const esteiraS = Math.min(Math.max(0, esteiraSegundos ?? 0), ef.trabalhoS)
+  return { ...ef, trabalhoS: ef.trabalhoS - esteiraS, esteiraS }
+}

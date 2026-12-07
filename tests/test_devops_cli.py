@@ -1,6 +1,7 @@
 """CLI ``devops/nagare.py`` (NGK-133, F1 DevOps): eventos do git, deploy, pipeline, envio
 pronto e prontidão, num repositório git temporário e contra um servidor HTTP de mentira
-que registra as chamadas (``http.server`` numa thread)."""
+que registra as chamadas (``http.server`` numa thread). NGK-134 (F2): ``pr-status``, com o
+mesmo servidor fazendo as vezes da API do GitHub em ``/gh``."""
 
 from __future__ import annotations
 
@@ -42,6 +43,19 @@ _LIMPAR = (
     "BUILD_ID",
     "CLAUDECODE",
     "CI",
+    # pr-status: o CI em que a suíte roda não pode vazar para os testes.
+    "GITHUB_ACTIONS",
+    "GITHUB_EVENT_PATH",
+    "GITHUB_REF",
+    "GITHUB_HEAD_REF",
+    "GITHUB_SHA",
+    "GITHUB_REPOSITORY",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "GITHUB_API_URL",
+    "GITLAB_CI",
+    "TF_BUILD",
+    "BITBUCKET_BUILD_NUMBER",
 )
 
 
@@ -104,6 +118,8 @@ class _Api:
         self.readiness: dict[str, Any] = {"ready": True, "cards": [], "reasons": []}
         self.erro: tuple[int, dict[str, Any]] | None = None
         self.url = ""
+        self.pr_status: dict[str, Any] = {"cards": [], "note": ""}
+        self.comentarios: list[dict[str, Any]] = []
 
     def eventos(self) -> list[dict[str, Any]]:
         saida: list[dict[str, Any]] = []
@@ -150,15 +166,24 @@ def _handler(api: _Api) -> type[BaseHTTPRequestHandler]:
                 self._answer(200, api.last_deployment)
             elif path == "/api/v1/readiness":
                 self._answer(200, api.readiness)
+            elif path == "/api/v1/pr-status":
+                self._answer(200, api.pr_status)
+            elif path.startswith("/gh/") and path.endswith("/comments"):
+                self._answer(200, api.comentarios)
             else:
                 self._answer(404, {"error": {"code": "not_found", "message": path}})
 
         def do_POST(self) -> None:
             length = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(length).decode("utf-8"))
-            self._record(body)
+            path = self._record(body)
             if api.erro:
                 self._answer(*api.erro)
+                return
+            if path.startswith("/gh/"):
+                if path.endswith("/comments"):
+                    api.comentarios.append({"id": 100 + len(api.comentarios), **body})
+                self._answer(201, {"id": 1})
                 return
             events = body if isinstance(body, list) else [body]
             results = []
@@ -175,6 +200,16 @@ def _handler(api: _Api) -> type[BaseHTTPRequestHandler]:
                     }
                 )
             self._answer(202, {"results": results})
+
+        def do_PATCH(self) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            path = self._record(body)
+            comment_id = int(path.rsplit("/", 1)[-1])
+            for comentario in api.comentarios:
+                if comentario["id"] == comment_id:
+                    comentario.update(body)
+            self._answer(200, {"id": comment_id})
 
     return Handler
 
@@ -550,6 +585,118 @@ def test_readiness_nao_pronto_sai_com_1(capsys, conectado) -> None:
 
     code, out, _ = _rodar(capsys, "readiness", "NGK-1", "--json")
     assert code == 1 and json.loads(out)["ready"] is False
+
+
+# ---------------------------------------------------------------------------
+# pr-status (NGK-134, DVO-05): sempre neutro
+# ---------------------------------------------------------------------------
+
+_PR_STATUS = {
+    "cards": [
+        {
+            "key": "NGK-7",
+            "found": True,
+            "title": "Tela de login",
+            "url": "https://nagare/card/NGK-7",
+            "column": "Em construção",
+            "service_class": "standard",
+            "age_days": 5.2,
+            "sle_days": 7,
+            "sle_pct": 74.3,
+            "sle_level": "watch",
+            "blocked": True,
+            "blocker": {"reason": "Pipeline ci@main vermelho", "automatic": True},
+            "waits": [{"kind": "pipeline"}],
+        },
+        {"key": "NGK-99", "found": False},
+    ],
+    "note": "Só informa: o Nagare nunca reprova um PR.",
+}
+
+
+@pytest.fixture()
+def no_github(conectado: _Api, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Api:
+    evento = tmp_path / "evento.json"
+    evento.write_text(
+        json.dumps(
+            {
+                "pull_request": {
+                    "number": 7,
+                    "title": "NGK-7 tela de login",
+                    "head": {"ref": "feature/ngk-7", "sha": "abc123"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(evento))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "dono/repo")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghs_teste")
+    monkeypatch.setenv("GITHUB_API_URL", conectado.url.replace("/api/v1", "/gh"))
+    conectado.pr_status = _PR_STATUS
+    return conectado
+
+
+def test_pr_status_comenta_uma_vez_e_depois_atualiza(capsys, no_github, repo) -> None:
+    code, out, _ = _rodar(capsys, "pr-status", "--repo", str(repo))
+    assert code == 0
+    assert "comentário criado (NGK-7)" in out
+    pedido = next(c for c in no_github.calls if c["path"] == "/api/v1/pr-status")
+    assert pedido["query"] == {"cards": "NGK-7"}
+    assert len(no_github.comentarios) == 1
+    corpo = no_github.comentarios[0]["body"]
+    assert corpo.startswith(cli.PR_MARKER)
+    assert "[NGK-7](https://nagare/card/NGK-7)" in corpo
+    assert "74% de 7 d (atenção)" in corpo
+    assert "Padrão" in corpo and "5,2 d" in corpo
+    assert "bloqueado: Pipeline ci@main vermelho (automático)" in corpo
+    assert "| NGK-99 | não encontrado |" in corpo
+    assert "nunca reprova" in corpo
+    gh = [c for c in no_github.calls if c["path"].startswith("/gh/")]
+    assert gh[0]["authorization"] == "Bearer ghs_teste"
+
+    code, out, _ = _rodar(capsys, "pr-status", "--repo", str(repo))
+    assert code == 0 and "comentário atualizado" in out
+    assert len(no_github.comentarios) == 1
+    assert no_github.calls[-1]["method"] == "PATCH"
+
+
+def test_pr_status_check_e_neutro(capsys, no_github, repo) -> None:
+    code, out, _ = _rodar(capsys, "pr-status", "--modo", "check", "--cards", "ngk-7")
+    assert code == 0 and "check neutro" in out
+    check = no_github.calls[-1]
+    assert check["path"] == "/gh/repos/dono/repo/check-runs"
+    assert check["body"]["conclusion"] == "neutral"
+    assert check["body"]["head_sha"] == "abc123"
+    assert check["body"]["output"]["title"] == "NGK-7 Em construção · SLE 74% · bloqueado"
+
+
+def test_pr_status_nunca_reprova(capsys, no_github, repo, monkeypatch) -> None:
+    # o Nagare fora do ar: avisa e sai com 0
+    no_github.erro = (503, {"error": {"code": "down", "message": "fora"}})
+    code, _out, err = _rodar(capsys, "pr-status", "--repo", str(repo))
+    assert code == 0 and "o PR segue sem o status" in err
+    # sem token do GitHub: avisa e sai com 0
+    no_github.erro = None
+    monkeypatch.delenv("GITHUB_TOKEN")
+    code, _, err = _rodar(capsys, "pr-status", "--repo", str(repo))
+    assert code == 0 and "não consegui escrever no PR" in err
+    # sem chave nenhuma: nada a fazer
+    monkeypatch.delenv("GITHUB_EVENT_PATH")
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    code, _, err = _rodar(capsys, "pr-status", "--repo", str(repo))
+    assert code == 0 and "nenhuma chave" in err
+
+
+def test_pr_status_fora_do_ci_imprime(capsys, conectado) -> None:
+    conectado.pr_status = _PR_STATUS
+    code, out, err = _rodar(capsys, "pr-status", "--cards", "NGK-7,NGK-99")
+    assert code == 0
+    assert "não reconheci o CI" in err
+    assert out.startswith(cli.PR_MARKER)
+    code, out, _ = _rodar(capsys, "pr-status", "--cards", "NGK-7", "--json")
+    assert json.loads(out)["cards"][0]["sle_pct"] == 74.3
 
 
 def test_erro_http_mostra_a_mensagem_da_api_e_sai_com_2(capsys, conectado) -> None:

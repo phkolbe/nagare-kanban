@@ -65,6 +65,7 @@ from ..models import (
     CardTask,
     ColumnGroup,
     Comment,
+    DevopsWait,
     ProductLink,
     Project,
     User,
@@ -1003,11 +1004,29 @@ async def _tasks(s: AsyncSession, card_id: str) -> list[dict[str, Any]]:
     return [as_dict(row) or {} for row in rows]
 
 
+async def _with_waits(s: AsyncSession, blockers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """NGK-134: an automatic blocker carries the wait behind it (kind, what, link)."""
+    ids = [b["id"] for b in blockers if b.get("origin")]
+    if not ids:
+        return blockers
+    waits = {
+        w.blocker_id: {
+            "kind": w.kind,
+            "subject": w.subject,
+            "title": w.title,
+            "url": w.url,
+            "state": w.state,
+        }
+        for w in await s.scalars(select(DevopsWait).where(DevopsWait.blocker_id.in_(ids)))
+    }
+    return [{**b, "wait": waits.get(b["id"])} for b in blockers]
+
+
 async def _blockers(s: AsyncSession, card_id: str) -> list[dict[str, Any]]:
     rows = await s.scalars(
         select(Blocker).where(Blocker.card_id == card_id).order_by(Blocker.started_at)
     )
-    return [as_dict(row) or {} for row in rows]
+    return await _with_waits(s, [as_dict(row) or {} for row in rows])
 
 
 async def _comments(s: AsyncSession, card_id: str) -> list[dict[str, Any]]:
@@ -1879,6 +1898,11 @@ async def unblock_card(
         at=now,
     )
     await outbound.card_unblocked(s, row, board, user)
+    await s.commit()
+    # NGK-134: a wait behind an automatic blocker does not block again; the next one may.
+    from ..devops import waits as devops_waits
+
+    await devops_waits.release_by_person(s, [b["id"] for b in open_blockers], row["id"])
     await s.commit()
     closed = as_dict(await s.get(Blocker, open_blockers[0]["id"], populate_existing=True)) or {}
     return _blocker_payload(closed, now)

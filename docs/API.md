@@ -1394,7 +1394,8 @@ dismissing a proposal: whoever may move the card (the move runs through the usua
 | `POST /integrations/{id}/rotate` | — | `{integration, token, secret}`; the old pair stops working |
 | `DELETE /integrations/{id}` | — | `{ok: true}` (revoked: `is_active=false`, `revoked_at`) |
 
-`source`: `github`, `gitlab`, `azure_devops`, `bitbucket`, `generic` or `cli`. `scopes`:
+`source`: `github`, `gitlab`, `azure_devops`, `bitbucket`, `generic` or `cli`, and since
+the F2 `jenkins`, `argocd`, `flux`, `tekton` and `spinnaker` (§17.14). `scopes`:
 `events:write`, `readiness:read` (both by default). `env_map` translates the tool's
 environment names to the product's keys (`{"production": "prod"}`). `Integration` =
 `{id, product_id, name, source, scopes, env_map, token_prefix, hook_url, is_active,
@@ -1522,8 +1523,8 @@ retries are those of §14.3, unchanged.
 
 `devops/nagare.py` (standard library only): `event git`, `event deploy --env --version
 --cards auto|KEYS --result`, `event pipeline`, `event send --file`, `readiness KEYS`
-(exit 0 ready, 1 not). Variables `NAGARE_URL` and `NAGARE_TOKEN`. See
-[devops/README.md](../devops/README.md).
+(exit 0 ready, 1 not) and, since the F2, `pr-status` (§17.11). Variables `NAGARE_URL` and
+`NAGARE_TOKEN`. See [devops/README.md](../devops/README.md).
 
 ### 17.9 CI actions and the nagare-relay (F1b, NGK-141, 07/12/2026)
 
@@ -1581,6 +1582,136 @@ inside the integrator's network:
   only from the environment; a config file holding a token is refused.
 
 Commands: `run`, `flush` (exit 1 if the queue did not empty), `poll`, `status`, `check`.
+
+### 17.10 F2: where the developer waits (NGK-134, 07/12/2026)
+
+Router `backend/app/routers/devops_f2.py`, modules `backend/app/devops/waits.py`,
+`feedback.py` and `unlinked.py`, migration `ng_0014` (tables `devops_waits`,
+`devops_work_items`, `card_dependencies`; columns `boards.wait_*_hours`,
+`blockers.origin`, `devops_events.link_key`). Plan `plano-integracao-devops.md` §6
+(DVO-04 to DVO-08).
+
+**Flags** (category `devops`, `off_in_products` like the F1): `devops_dev_feedback` (Team)
+— CI time, waits that block, wait limits, `pr-status`; `devops_unlinked_work` (Business) —
+the No card box; `devops_dependencies` (Enterprise) — dependencies and the portfolio's
+dependency map. Off → `403 feature_disabled`.
+
+**Waits become blockers (DVO-06).** An event names a wait on the cards it links to:
+
+| Wait | Opens on | Resolves on | Category | Default limit |
+|---|---|---|---|---|
+| `pipeline` | `pipelinerun.finished` with `failure`/`error` (per pipeline name and branch) | the same pipeline finishing `success` | `pipeline` | 4 h |
+| `review` | `change.created` (not `draft`) | `change.reviewed`, `.merged`, `.abandoned` of the same PR | `review` | 24 h |
+| `approval` | `dev.nagare.ext.approval.requested` | `.granted` or `.rejected` | `approval` | 24 h |
+| `dependency` | a declared dependency (§17.13) | the PR merged, the deploy out, the card delivered | `dependency` | at once, only once the card is committed |
+
+Rules (Paulo, 07/12/2026): limits are wall-clock hours, per board, and `null` turns a kind
+off (the wait shows, never blocks). A wait past its limit becomes a blocker (`origin:
+"devops"`, the category above) that **counts from the start of the wait**. One blocker at
+a time: a card already blocked (by hand or by another wait) queues the wait, which takes
+over when the blocker ends, counting from that end — never twice, and a manual blocker is
+never touched. The resolving event closes the blocker by itself (the `unblocked` event
+and the outbound `dev.nagare.card.unblocked` as usual). Unblocking an automatic blocker by
+hand releases its wait: it does not block again (the next wait does). Delivered cards get
+no blockers. A background round every `NAGARE_DEVOPS_ESPERAS_INTERVALO` seconds (default
+300) promotes the waits whose limit passed.
+
+| Method & path | Answer |
+|---|---|
+| `GET /cards/{id}/waits` | `[{id, kind, subject, title, url, state: open\|resolved\|released, started_at, resolved_at, seconds, limit_hours, blocking, blocker_id, dependency_id}]` |
+| `GET /boards/{id}/wait-limits` | `{board_id, pipeline_hours, review_hours, approval_hours, defaults}` |
+| `PUT /boards/{id}/wait-limits` | body `{pipeline_hours, review_hours, approval_hours}` (1–720 or `null`), `manage_boards`; the new limits apply at once |
+
+The card's `blockers[]` carry `origin` (`"devops"` or `null`) and, for an automatic one,
+`wait: {kind, subject, title, url, started_at}`. Blocker categories gain `pipeline`,
+`review` and `approval`.
+
+**CI time on the card (DVO-04).** `GET /cards/{id}/ci` → `{pipeline_seconds, red_seconds,
+red_now, runs_total, reruns, flaky, runs}`: wall-clock time with a pipeline running
+(the union of the runs, `pipelinerun.started` to `.finished`, or `content.started_at`),
+time in the red (the union of the pipeline waits), reruns (`content.attempt` − 1, plus
+further runs of the same pipeline on one commit), flaky (a pipeline that failed then
+passed on one commit, plus the names a `testsuiterun` or pipeline event lists in
+`content.flaky`) and the last 20 runs. `GET /boards/{id}/metrics/flow-efficiency` adds
+`meta.pipeline_days`, `meta.pipeline_share_of_touch_pct` and `per_card[].pipeline_days`:
+the "pipeline" slice is CI time **inside the touch time** — it stays work, so the
+efficiency does not change.
+
+### 17.11 F2: the card's flow inside the PR (DVO-05)
+
+`GET /pr-status?cards=KEY-1,KEY-2` — with a token (`readiness:read`) or a person →
+`{cards: [{key, found, title, url, board, column, service_class, committed, delivered,
+age_days, sle_days, sle_percentile, sle_pct, sle_level, blocked, blocker: {reason,
+category, since, automatic} | null, waits}], note}`. `sle_level`: `on_track`, `watch`,
+`at_risk`, `breached`, `met`, `not_committed` or `unknown`.
+
+The CLI step `python nagare.py pr-status` finds the CI (GitHub Actions, GitLab CI, Azure
+Pipelines, Bitbucket Pipelines), the PR and its keys (branch, title, description, last
+commit; or `--cards`), and writes **one comment** on the PR, updated on every run (a
+`<!-- nagare:pr-status -->` marker), with each card's column, class, age, % of the SLE
+and blocker. `--modo check` writes an informative status instead (a GitHub check run with
+conclusion `neutral`; GitLab commit status `success`; Azure PR status `notApplicable`;
+Bitbucket build status `SUCCESSFUL`); `--modo stdout` only prints. It uses the pipeline's
+own token: `GITHUB_TOKEN`, `GITLAB_TOKEN`, `SYSTEM_ACCESSTOKEN` or `BITBUCKET_TOKEN`. It is
+**always neutral**: it never fails the PR and exits 0 even when the Nagare or the tool
+does not answer (a warning on stderr).
+
+### 17.12 F2: work without a card (DVO-07)
+
+Every PR, branch and deploy the tools tell about becomes a work item; the ones no card
+names are the **No card** box (the last 30 days, or still open).
+
+| Method & path | Body | Answer |
+|---|---|---|
+| `GET /unlinked-work?board_id=&ignored=&days=` | — | `{items, pending, by_kind, days, coverage: {with_card, total, pct}, wip}` |
+| `GET /unlinked-work/count` | — | `{pending}` (the board bar's "N without a card") |
+| `POST /unlinked-work/{id}/link` | `{card_id}` or `{card_key}` | `{item, events}`; the item's events join the card (links, waits) |
+| `POST /unlinked-work/{id}/card` | `{board_id, title?}` | `201 {item, card, events}`; the card lands in the board's first column (Backlog) |
+| `POST /unlinked-work/{id}/ignore` · `/restore` | — | the item (`manage_cards`); ignored items leave the box and the coverage |
+
+Item = `{id, kind: pr|branch|deployment, external_id, title, url, repository, state,
+environment, actor, first_seen_at, last_event_at, events, card_id, card_key, resolution:
+null|linked|carded|ignored, resolved_at}`. `wip` (with `board_id`) = `{board_id,
+board_name, cards_in_progress, open_prs_without_card, real, declared, over}`: the real WIP
+is the cards past the commitment point plus the open PRs without a card, against the
+board's limit (or the sum of its columns' limits).
+
+### 17.13 F2: dependencies (DVO-08)
+
+| Method & path | Body | Answer |
+|---|---|---|
+| `GET /cards/{id}/dependencies` | — | `{depends_on: [Dependency], blocking: [Dependency]}` |
+| `POST /cards/{id}/dependencies` | `{kind: card\|pr\|deployment, card_key?, repository?, number?, environment?, service?, version?, url?, label?}` | `201 Dependency`; `409 dependency_exists`, `400 dependency_self` |
+| `POST /dependencies/{id}/resolve` | — | `Dependency` (by hand) |
+| `DELETE /dependencies/{id}` | — | `{ok: true}` |
+| `GET /dependencies?state=open\|resolved\|all` | — | the product's dependencies |
+
+`card` needs `card_key` (a card of any board of the product), `pr` needs `repository` and
+`number`, `deployment` needs `environment` (and optionally `service`, `version`). A
+dependency resolves by itself when the PR is merged (`change.merged` with that number and
+repository), the deploy goes out (`service.deployed` success in that environment, of that
+service and version, after the dependency was declared) or the other card is delivered.
+While open on a committed card it is a `dependency` blocker; before the commitment point it
+only shows. The portfolio report (REP-04) gains the section `dependencies`: the
+board-to-board map (open, resolved in the period, average wait) and the open ones.
+
+### 17.14 F2: Jenkins, Argo CD, Flux, Tekton and Spinnaker
+
+`POST /hooks/{integration_id}/{source}` for the new sources, checked by
+`X-Nagare-Token: <secret>` (Flux may sign instead: `X-Signature: sha256=HMAC(secret,
+body)`, the `generic-hmac` provider). The card keys come from the branch and commit
+messages, or from an explicit list:
+
+| Source | What it sends | Becomes | Card keys |
+|---|---|---|---|
+| `jenkins` | the Notification plugin JSON (`{name, build: {number, phase, status, full_url, scm, parameters}}`) | `pipelinerun.started`/`.finished` (`UNSTABLE` → failure, `ABORTED` → cancel) | parameter `NAGARE_CARDS` |
+| `argocd` | Argo CD Notifications: `{"app": {{toJson .app}}}` or the flat `{app, phase, revision, finishedAt, environment, version, cards, url}` | `service.deployed` on `Succeeded`, `Failed`, `Error` | annotation `nagare.dev/cards`; environment from the label `nagare.dev/environment` or the namespace |
+| `flux` | notification-controller events of a `Kustomization` or `HelmRelease` | `service.deployed` (`ReconciliationSucceeded`, `Install/Upgrade/TestSucceeded`; `severity: error` → failure) | Alert `eventMetadata`: `cards`, `environment`, `version` |
+| `tekton` | Tekton CloudEvents `dev.tekton.event.pipelinerun\|taskrun.started\|successful\|failed.v1`, binary or structured | `pipelinerun.started`/`.finished` | annotation `nagare.dev/cards` or param `cards` |
+| `spinnaker` | Echo webhook `orca:pipeline:starting\|complete\|failed` | a deploy when the trigger parameters have `environment`, otherwise a pipeline run | parameter `cards` |
+
+Tekton's own CDEvents (`dev.cdevents.*`) may go to `POST /events` or to the tekton hook
+as they are.
 
 ---
 

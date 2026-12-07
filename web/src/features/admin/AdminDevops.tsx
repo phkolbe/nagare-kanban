@@ -2,6 +2,8 @@
  * Administracao › DevOps (F1 DevOps, NGK-133; flag `devops_events`, capacidade `manage_boards`):
  * integracoes (token e segredo mostrados uma vez), ambientes em ordem, regras evento → coluna por
  * quadro e, com a flag `devops_outbound`, as assinaturas de saida (a ponte da Pampufa so leitura).
+ * F2 (NGK-134): com a flag `devops_dev_feedback`, os limites de espera por quadro; as fontes novas
+ * (Jenkins, Argo CD, Flux, Tekton, Spinnaker) no seletor das integracoes.
  * So no Nagare sozinho: na plataforma nao ha Administracao.
  */
 
@@ -25,6 +27,7 @@ import {
   type FormatoAssinatura,
   type GatilhoDeRegra,
   type Integracao,
+  type LimitesDeEspera,
   type IntegracaoComSegredo,
   type ModoDaRegra,
   type RegraDeEvento,
@@ -35,8 +38,9 @@ import { copiar } from '../../componentes/copiar'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
 import { useT, type Chave } from '../../i18n'
-import { useAmbientes, useAssinaturas, useGravarDevops, useIntegracoes, useRegrasDeEvento } from '../devops/consultas'
+import { useAmbientes, useAssinaturas, useGravarDevops, useIntegracoes, useLimitesDeEspera, useRegrasDeEvento } from '../devops/consultas'
 import { camposDoGatilho, lerMapaDeAmbientes, textoDoMapa, trocarPosicao, urlDoHook } from '../devops/entrega'
+import { camposDosLimites, corpoDosLimites, TIPOS_DE_LIMITE, type CampoDeLimite, type TipoDeLimite } from '../devops/ondeEspera'
 import { useProjetos, useQuadro, useQuadros } from '../quadro/consultas'
 import { ordenarColunas } from '../quadro/regras'
 
@@ -47,6 +51,7 @@ export function AdminDevops() {
       <Integracoes />
       <Ambientes />
       <RegrasDoQuadro />
+      {eu?.flags.devops_dev_feedback === true && <LimitesDoQuadro />}
       {eu?.flags.devops_outbound === true && <Assinaturas />}
     </>
   )
@@ -820,6 +825,104 @@ function FormRegra({
         </fieldset>
       </form>
     </Janela>
+  )
+}
+
+// ----------------------------------------------------------------- limites de espera (F2, NGK-134)
+
+/** Quantas horas cada espera dura antes de virar bloqueio, por quadro (DVO-06). */
+function LimitesDoQuadro() {
+  const { t } = useT()
+  const quadros = useQuadros()
+  const [escolhido, setEscolhido] = useState('')
+  const quadroId = escolhido || quadros.data?.items.find((q) => !q.archived)?.id || ''
+  const quadro = useQuadro(quadroId)
+  const limites = useLimitesDeEspera(quadroId)
+  return (
+    <Secao
+      titulo={t('limites.titulo')}
+      dica={t('limites.dica')}
+      acoes={
+        <select aria-label={t('devops.quadro')} value={quadroId} onChange={(e) => setEscolhido(e.target.value)}>
+          {(quadros.data?.items ?? [])
+            .filter((q) => !q.archived)
+            .map((q) => (
+              <option key={q.id} value={q.id}>
+                {q.name}
+              </option>
+            ))}
+        </select>
+      }
+    >
+      {quadros.isPending || (quadroId && limites.isPending) ? (
+        <Carregando texto={t('comum.carregando')} />
+      ) : limites.isError ? (
+        <ErroDeApi erro={limites.error} />
+      ) : !quadroId || !limites.data ? (
+        <Vazio titulo={t('devops.sem_quadro')} />
+      ) : (
+        <FormLimites key={`${quadroId}-${JSON.stringify(limites.data)}`} limites={limites.data} leitura={Boolean(quadro.data?.read_only)} />
+      )}
+    </Secao>
+  )
+}
+
+function FormLimites({ limites, leitura }: { limites: LimitesDeEspera; leitura: boolean }) {
+  const { t } = useT()
+  const gravar = useGravarDevops<LimitesDeEspera>((produto) => chaves.limitesDeEspera(produto, limites.board_id))
+  const [campos, setCampos] = useState(() => camposDosLimites(limites))
+  const lido = corpoDosLimites(campos)
+  const mudar = (tipo: TipoDeLimite, campo: Partial<CampoDeLimite>) => setCampos((atual) => ({ ...atual, [tipo]: { ...atual[tipo], ...campo } }))
+  return (
+    <form
+      id="form-limites"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (lido.corpo) gravar.mutate({ caminho: `/boards/${encodeURIComponent(limites.board_id)}/wait-limits`, metodo: 'PUT', corpo: lido.corpo })
+      }}
+    >
+      {leitura && <Aviso tipo="info">{t('quadro.aviso_so_leitura')}</Aviso>}
+      <div className="ng-limites-espera">
+        {TIPOS_DE_LIMITE.map((tipo) => {
+          const campo = campos[tipo]
+          const invalido = Boolean(lido.erros?.includes(tipo))
+          return (
+            <fieldset key={tipo} className="campo">
+              <legend>{t(`limites.${tipo}` as Chave)}</legend>
+              <span className="ng-limite-linha">
+                <input
+                  type="number"
+                  min={1}
+                  max={720}
+                  step={1}
+                  inputMode="numeric"
+                  aria-label={`${t(`limites.${tipo}` as Chave)} — ${t('limites.horas')}`}
+                  aria-invalid={invalido || undefined}
+                  value={campo.horas}
+                  disabled={campo.desligado || leitura}
+                  onChange={(e) => mudar(tipo, { horas: e.target.value })}
+                />
+                <span className="mini">h</span>
+                <label className="ng-alternar">
+                  <input type="checkbox" checked={campo.desligado} disabled={leitura} onChange={(e) => mudar(tipo, { desligado: e.target.checked })} />
+                  {t('limites.desligado')}
+                </label>
+              </span>
+              <small className="mini">{t('limites.padrao', { n: limites.defaults[`${tipo}_hours`] })}</small>
+              {invalido && <small className="erro-campo">{t('limites.invalido')}</small>}
+            </fieldset>
+          )
+        })}
+      </div>
+      {!leitura && (
+        <div className="acoes">
+          <button className="btn sm" type="submit" disabled={!lido.corpo || gravar.isPending}>
+            {t('comum.salvar')}
+          </button>
+        </div>
+      )}
+    </form>
   )
 }
 

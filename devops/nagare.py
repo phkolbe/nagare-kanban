@@ -19,6 +19,13 @@ Comandos
     ``event pipeline``  ``pipelinerun.started`` / ``.finished``
     ``event send``      um CloudEvent pronto (ou um lote) de um arquivo
     ``readiness``       a prontidão dos cartões; sai com 0 se prontos, 1 se não
+    ``pr-status``       escreve no PR a idade, o % do SLE, a classe e o bloqueio (F2, NGK-134)
+
+``pr-status`` é sempre neutro: nunca reprova o PR e sai com 0 mesmo quando algo falha.
+Por padrão mantém um comentário único no PR (atualizado a cada execução); ``--modo check``
+escreve um status informativo. Ele acha o CI sozinho (GitHub Actions, GitLab CI, Azure
+Pipelines, Bitbucket Pipelines) e usa o token do próprio pipeline: ``GITHUB_TOKEN``,
+``GITLAB_TOKEN``, ``SYSTEM_ACCESSTOKEN`` ou ``BITBUCKET_TOKEN``.
 
 Códigos de saída: 0 ok, 1 não pronto (``readiness``), 2 erro (HTTP, rede, git, uso).
 """
@@ -733,6 +740,395 @@ def cmd_readiness(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# pr-status (F2, NGK-134, DVO-05): o fluxo do cartão dentro do PR. Sempre neutro: nunca
+# reprova o PR e sai com 0 mesmo quando algo falha (só avisa no stderr).
+# ---------------------------------------------------------------------------
+
+PR_MARKER = "<!-- nagare:pr-status -->"
+CLASS_LABEL = {
+    "expedite": "Urgente",
+    "standard": "Padrão",
+    "fixed_date": "Data fixa",
+    "intangible": "Intangível",
+}
+LEVEL_LABEL = {
+    "on_track": "no prazo",
+    "watch": "atenção",
+    "at_risk": "em risco",
+    "breached": "estourado",
+    "met": "cumprido",
+    "unknown": "sem SLE",
+    "not_committed": "não comprometido",
+}
+WAIT_LABEL = {
+    "pipeline": "pipeline vermelho",
+    "review": "PR sem revisão",
+    "approval": "aprovação pendente",
+    "dependency": "dependência",
+}
+
+
+def detect_provider() -> str | None:
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return "github"
+    if os.environ.get("GITLAB_CI"):
+        return "gitlab"
+    if os.environ.get("TF_BUILD"):
+        return "azure"
+    if os.environ.get("BITBUCKET_BUILD_NUMBER"):
+        return "bitbucket"
+    return None
+
+
+def _github_event() -> dict[str, Any]:
+    path = os.environ.get("GITHUB_EVENT_PATH")
+    if not path:
+        return {}
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def pr_context(args: argparse.Namespace, provider: str | None) -> dict[str, Any]:
+    """Número, título, branch, commit e repositório do PR: dos argumentos ou do CI."""
+    env = os.environ.get
+    ctx: dict[str, Any] = {"number": None, "title": "", "body": "", "branch": "", "sha": None}
+    if provider == "github":
+        pr = _github_event().get("pull_request") or {}
+        ref = env("GITHUB_REF") or ""
+        match = re.match(r"refs/pull/(\d+)/", ref)
+        ctx.update(
+            number=pr.get("number") or (match.group(1) if match else None),
+            title=pr.get("title") or "",
+            body=pr.get("body") or "",
+            branch=(pr.get("head") or {}).get("ref") or env("GITHUB_HEAD_REF") or "",
+            sha=(pr.get("head") or {}).get("sha") or env("GITHUB_SHA"),
+            repo=env("GITHUB_REPOSITORY"),
+        )
+    elif provider == "gitlab":
+        ctx.update(
+            number=env("CI_MERGE_REQUEST_IID"),
+            title=env("CI_MERGE_REQUEST_TITLE") or "",
+            body=env("CI_MERGE_REQUEST_DESCRIPTION") or "",
+            branch=env("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME") or env("CI_COMMIT_REF_NAME") or "",
+            sha=env("CI_COMMIT_SHA"),
+            repo=env("CI_PROJECT_ID"),
+        )
+    elif provider == "azure":
+        source = env("SYSTEM_PULLREQUEST_SOURCEBRANCH") or env("BUILD_SOURCEBRANCH") or ""
+        ctx.update(
+            number=env("SYSTEM_PULLREQUEST_PULLREQUESTID"),
+            branch=source.removeprefix("refs/heads/"),
+            sha=env("SYSTEM_PULLREQUEST_SOURCECOMMITID") or env("BUILD_SOURCEVERSION"),
+            repo=env("BUILD_REPOSITORY_ID"),
+        )
+    elif provider == "bitbucket":
+        workspace, slug = env("BITBUCKET_WORKSPACE"), env("BITBUCKET_REPO_SLUG")
+        ctx.update(
+            number=env("BITBUCKET_PR_ID"),
+            branch=env("BITBUCKET_BRANCH") or "",
+            sha=env("BITBUCKET_COMMIT"),
+            repo=f"{workspace}/{slug}" if workspace and slug else None,
+        )
+    for name in ("number", "title", "branch", "sha"):
+        value = getattr(args, f"pr_{name}", None)
+        if value:
+            ctx[name] = value
+    if args.pr_repo:
+        ctx["repo"] = args.pr_repo
+    return ctx
+
+
+def pr_card_keys(args: argparse.Namespace, ctx: dict[str, Any]) -> list[str]:
+    if args.cards:
+        return [k.strip().upper() for k in args.cards.split(",") if k.strip()]
+    texts = [ctx.get("branch") or "", ctx.get("title") or "", ctx.get("body") or ""]
+    with contextlib.suppress(CliError):
+        if is_repo(args.repo):
+            texts.append(git(args.repo, "log", "-1", "--format=%B"))
+    return card_keys(texts)
+
+
+def _pct(value: Any) -> str:
+    try:
+        return str(round(float(value)))
+    except (TypeError, ValueError):
+        return "?"
+
+
+def _days(value: Any) -> str:
+    return "-" if value is None else f"{_fmt_days(value)} d"
+
+
+def pr_markdown(status: dict[str, Any]) -> str:
+    """O comentário (ou o resumo do check): uma linha por cartão."""
+    lines = [
+        PR_MARKER,
+        "### Nagare · fluxo do cartão",
+        "",
+        "| Cartão | Coluna | Classe | Idade | SLE | Bloqueio |",
+        "|---|---|---|---|---|---|",
+    ]
+    for card in status.get("cards") or []:
+        if not card.get("found"):
+            lines.append(f"| {card.get('key')} | não encontrado | - | - | - | - |")
+            continue
+        title = str(card.get("title") or "").replace("|", "\\|")
+        link = f"[{card['key']}]({card['url']})" if card.get("url") else card["key"]
+        sle = "-"
+        if card.get("sle_days") is not None and card.get("sle_pct") is not None:
+            level = LEVEL_LABEL.get(card.get("sle_level"), card.get("sle_level"))
+            sle = f"{_pct(card['sle_pct'])}% de {card['sle_days']} d ({level})"
+        elif card.get("sle_level"):
+            sle = LEVEL_LABEL.get(card["sle_level"], card["sle_level"])
+        blocked = "-"
+        blocker = card.get("blocker")
+        if blocker:
+            reason = str(blocker.get("reason") or "").replace("|", "\\|")
+            blocked = f"bloqueado: {reason}" + (" (automático)" if blocker.get("automatic") else "")
+        waits = [
+            WAIT_LABEL.get(w.get("kind"), w.get("kind"))
+            for w in card.get("waits") or []
+            if not (blocker and blocker.get("automatic"))
+        ]
+        if waits and not blocker:
+            blocked = "esperando: " + ", ".join(waits)
+        lines.append(
+            f"| {link} {title} | {card.get('column') or '-'} | "
+            f"{CLASS_LABEL.get(card.get('service_class'), card.get('service_class'))} | "
+            f"{_days(card.get('age_days'))} | {sle} | {blocked} |"
+        )
+    lines += ["", "_Só informa: o Nagare nunca reprova um PR._"]
+    return "\n".join(lines)
+
+
+def pr_summary(status: dict[str, Any]) -> str:
+    """Uma linha (a descrição do status check)."""
+    parts = []
+    for card in status.get("cards") or []:
+        if not card.get("found"):
+            continue
+        bit = f"{card['key']} {card.get('column') or ''}".strip()
+        if card.get("sle_pct") is not None:
+            bit += f" · SLE {_pct(card['sle_pct'])}%"
+        if card.get("blocked"):
+            bit += " · bloqueado"
+        parts.append(bit)
+    return ("; ".join(parts) or "nenhum cartão do Nagare")[:250]
+
+
+def http_json(method: str, url: str, headers: dict[str, str], body: Any = None) -> Any:
+    """Chamada à ferramenta do PR com o token do próprio pipeline."""
+    data = None
+    headers = {"Accept": "application/json", "User-Agent": f"nagare-cli/{VERSION}", **headers}
+    if body is not None:
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, headers=headers, method=method)
+    timeout = float(os.environ.get("NAGARE_TIMEOUT") or 30)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read()
+    except urllib.error.HTTPError as exc:
+        with exc:
+            raw = exc.read()
+        raise CliError(f"HTTP {exc.code} em {method} {url}: {raw[:300]!r}") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise CliError(f"não consegui falar com {url} ({exc})") from None
+    return json.loads(raw.decode("utf-8")) if raw else {}
+
+
+def _token(*names: str) -> str:
+    for name in names:
+        value = os.environ.get(name)
+        if value:
+            return value
+    raise CliError(f"defina {' ou '.join(names)} com o token do pipeline")
+
+
+def _find(items: Any, text_of: Any) -> Any:
+    for item in items if isinstance(items, list) else []:
+        if PR_MARKER in str(text_of(item) or ""):
+            return item
+    return None
+
+
+def _write_github(ctx: dict[str, Any], mode: str, status: dict[str, Any]) -> str:
+    api = (os.environ.get("GITHUB_API_URL") or "https://api.github.com").rstrip("/")
+    headers = {
+        "Authorization": f"Bearer {_token('GITHUB_TOKEN', 'GH_TOKEN')}",
+        "Accept": "application/vnd.github+json",
+    }
+    repo = ctx.get("repo")
+    if not repo:
+        raise CliError("sem o repositório (GITHUB_REPOSITORY ou --repo-name)")
+    if mode == "check":
+        if not ctx.get("sha"):
+            raise CliError("sem o commit do PR (--sha)")
+        body = {
+            "name": "Nagare",
+            "head_sha": ctx["sha"],
+            "status": "completed",
+            "conclusion": "neutral",
+            "output": {"title": pr_summary(status), "summary": pr_markdown(status)},
+        }
+        http_json("POST", f"{api}/repos/{repo}/check-runs", headers, body)
+        return "check neutro"
+    number = ctx["number"]
+    base = f"{api}/repos/{repo}/issues"
+    found = _find(
+        http_json("GET", f"{base}/{number}/comments?per_page=100", headers), lambda c: c.get("body")
+    )
+    text = pr_markdown(status)
+    if found:
+        http_json("PATCH", f"{base}/comments/{found['id']}", headers, {"body": text})
+        return "comentário atualizado"
+    http_json("POST", f"{base}/{number}/comments", headers, {"body": text})
+    return "comentário criado"
+
+
+def _write_gitlab(ctx: dict[str, Any], mode: str, status: dict[str, Any]) -> str:
+    api = (os.environ.get("CI_API_V4_URL") or "https://gitlab.com/api/v4").rstrip("/")
+    headers = {"PRIVATE-TOKEN": _token("GITLAB_TOKEN", "NAGARE_GITLAB_TOKEN")}
+    project = urllib.parse.quote(str(ctx.get("repo") or ""), safe="")
+    if not project:
+        raise CliError("sem o projeto (CI_PROJECT_ID ou --repo-name)")
+    if mode == "check":
+        if not ctx.get("sha"):
+            raise CliError("sem o commit do MR (--sha)")
+        body = {"state": "success", "name": "Nagare", "description": pr_summary(status)}
+        http_json("POST", f"{api}/projects/{project}/statuses/{ctx['sha']}", headers, body)
+        return "status informativo"
+    base = f"{api}/projects/{project}/merge_requests/{ctx['number']}/notes"
+    found = _find(http_json("GET", f"{base}?per_page=100", headers), lambda n: n.get("body"))
+    text = pr_markdown(status)
+    if found:
+        http_json("PUT", f"{base}/{found['id']}", headers, {"body": text})
+        return "comentário atualizado"
+    http_json("POST", base, headers, {"body": text})
+    return "comentário criado"
+
+
+def _write_azure(ctx: dict[str, Any], mode: str, status: dict[str, Any]) -> str:
+    collection = (os.environ.get("SYSTEM_COLLECTIONURI") or "").rstrip("/")
+    project = urllib.parse.quote(os.environ.get("SYSTEM_TEAMPROJECT") or "", safe="")
+    if not (collection and project and ctx.get("repo")):
+        raise CliError("sem SYSTEM_COLLECTIONURI, SYSTEM_TEAMPROJECT ou o repositório")
+    headers = {"Authorization": f"Bearer {_token('SYSTEM_ACCESSTOKEN')}"}
+    base = (
+        f"{collection}/{project}/_apis/git/repositories/{ctx['repo']}/pullRequests/{ctx['number']}"
+    )
+    version = "api-version=7.1"
+    if mode == "check":
+        body = {
+            "state": "notApplicable",
+            "description": pr_summary(status),
+            "context": {"name": "nagare", "genre": "nagare"},
+        }
+        http_json("POST", f"{base}/statuses?{version}", headers, body)
+        return "status informativo"
+    threads = http_json("GET", f"{base}/threads?{version}", headers)
+    found = None
+    for thread in (threads or {}).get("value") or []:
+        comment = (thread.get("comments") or [{}])[0]
+        if PR_MARKER in str(comment.get("content") or ""):
+            found = (thread["id"], comment.get("id") or 1)
+            break
+    text = pr_markdown(status)
+    if found:
+        url = f"{base}/threads/{found[0]}/comments/{found[1]}?{version}"
+        http_json("PATCH", url, headers, {"content": text})
+        return "comentário atualizado"
+    body = {
+        "comments": [{"parentCommentId": 0, "content": text, "commentType": 1}],
+        "status": "closed",
+    }
+    http_json("POST", f"{base}/threads?{version}", headers, body)
+    return "comentário criado"
+
+
+def _write_bitbucket(ctx: dict[str, Any], mode: str, status: dict[str, Any]) -> str:
+    api = (os.environ.get("NAGARE_BITBUCKET_API") or "https://api.bitbucket.org/2.0").rstrip("/")
+    headers = {"Authorization": f"Bearer {_token('BITBUCKET_TOKEN', 'NAGARE_BITBUCKET_TOKEN')}"}
+    repo = ctx.get("repo")
+    if not repo:
+        raise CliError("sem BITBUCKET_WORKSPACE/BITBUCKET_REPO_SLUG ou --repo-name")
+    if mode == "check":
+        if not ctx.get("sha"):
+            raise CliError("sem o commit do PR (--sha)")
+        body = {
+            "key": "NAGARE",
+            "state": "SUCCESSFUL",
+            "name": "Nagare",
+            "description": pr_summary(status),
+            "url": next(
+                (c["url"] for c in status.get("cards") or [] if c.get("url")),
+                "https://nagare.app",
+            ),
+        }
+        http_json(
+            "POST", f"{api}/repositories/{repo}/commit/{ctx['sha']}/statuses/build", headers, body
+        )
+        return "status informativo"
+    base = f"{api}/repositories/{repo}/pullrequests/{ctx['number']}/comments"
+    page = http_json("GET", f"{base}?pagelen=100", headers)
+    found = _find((page or {}).get("values"), lambda c: (c.get("content") or {}).get("raw"))
+    text = pr_markdown(status)
+    if found:
+        http_json("PUT", f"{base}/{found['id']}", headers, {"content": {"raw": text}})
+        return "comentário atualizado"
+    http_json("POST", base, headers, {"content": {"raw": text}})
+    return "comentário criado"
+
+
+PR_WRITERS = {
+    "github": _write_github,
+    "gitlab": _write_gitlab,
+    "azure": _write_azure,
+    "bitbucket": _write_bitbucket,
+}
+
+
+def cmd_pr_status(args: argparse.Namespace) -> int:
+    """Escreve no PR a idade, o % do SLE, a classe e o bloqueio dos cartões. Sai com 0
+    sempre (o passo é informativo: nunca reprova o PR); problemas viram aviso."""
+    provider = None if args.provider == "auto" else args.provider
+    provider = provider or detect_provider()
+    ctx = pr_context(args, provider)
+    keys = pr_card_keys(args, ctx)
+    if not keys:
+        warn("nenhuma chave de cartão no branch, no título ou no último commit; nada a escrever")
+        return 0
+    try:
+        api = make_api(args)
+        assert api is not None
+        status = api.call("GET", "/pr-status", params={"cards": ",".join(keys)})
+    except CliError as exc:
+        warn(f"o Nagare não respondeu ({exc}); o PR segue sem o status")
+        return 0
+    if args.json:
+        out(json.dumps(status, indent=2, ensure_ascii=False))
+        return 0
+    mode = args.mode
+    if mode == "stdout" or provider is None:
+        if provider is None and mode != "stdout":
+            warn("não reconheci o CI (GitHub, GitLab, Azure, Bitbucket); imprimindo o status")
+        out(pr_markdown(status))
+        return 0
+    if mode == "comment" and not ctx.get("number"):
+        warn("não é um PR (sem o número); nada a comentar")
+        return 0
+    try:
+        done = PR_WRITERS[provider](ctx, mode, status)
+    except (CliError, KeyError, ValueError) as exc:
+        warn(f"não consegui escrever no PR ({exc})")
+        return 0
+    out(f"pr-status: {done} ({', '.join(keys)})")
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # linha de comando
 # ---------------------------------------------------------------------------
 
@@ -814,6 +1210,36 @@ def build_parser() -> argparse.ArgumentParser:
     p_ready.add_argument("cards", nargs="*", help="chaves: NGK-1 NGK-2 (ou NGK-1,NGK-2)")
     p_ready.add_argument("--deployment", help="id de um deploy em vez das chaves")
     p_ready.set_defaults(func=cmd_readiness)
+
+    p_pr = commands.add_parser(
+        "pr-status",
+        parents=[common],
+        help="escreve no PR o fluxo dos cartões (sempre neutro: nunca reprova)",
+    )
+    p_pr.add_argument("--cards", help="NGK-1,NGK-2 (padrão: do branch, do título e do commit)")
+    p_pr.add_argument(
+        "--modo",
+        dest="mode",
+        choices=["comment", "check", "stdout"],
+        default="comment",
+        help="comment (padrão: um comentário único), check (status informativo) ou stdout",
+    )
+    p_pr.add_argument(
+        "--provedor",
+        dest="provider",
+        choices=["auto", "github", "gitlab", "azure", "bitbucket"],
+        default="auto",
+        help="a ferramenta do PR (padrão: a do CI em que roda)",
+    )
+    p_pr.add_argument("--pr", dest="pr_number", help="número do PR (padrão: o do CI)")
+    p_pr.add_argument("--titulo", dest="pr_title", help="título do PR (padrão: o do CI)")
+    p_pr.add_argument("--branch", dest="pr_branch", help="branch do PR (padrão: a do CI)")
+    p_pr.add_argument("--sha", dest="pr_sha", help="commit do PR, para --modo check")
+    p_pr.add_argument(
+        "--repo-name", dest="pr_repo", help="dono/repo, id do projeto ou do repositório"
+    )
+    p_pr.add_argument("--repo", default=".", help="pasta do repositório (padrão: a atual)")
+    p_pr.set_defaults(func=cmd_pr_status)
     return parser
 
 
