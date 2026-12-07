@@ -12,14 +12,18 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal, TypeVar
 
 from pydantic import (
-    AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
+    TypeAdapter,
+    ValidationError,
+    WithJsonSchema,
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from .sqltypes import day_of
 
@@ -165,17 +169,39 @@ ColumnKind = Literal["envelope", "queue", "activity", "done"]
 ProjectStatus = Literal["discovery", "active", "on_hold", "done", "cancelled"]
 
 
-def _instant_text(value: datetime) -> str:
-    return value.isoformat()
+_DAY_INPUT: TypeAdapter[date | datetime] = TypeAdapter(date | datetime)
+_INSTANT_INPUT: TypeAdapter[datetime] = TypeAdapter(datetime)
+
+
+def _parsed(adapter: TypeAdapter[Any], value: Any) -> Any:
+    """``value`` validated by ``adapter``; its first error re-raised as this field's own."""
+    try:
+        return adapter.validate_python(value)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        raise PydanticCustomError(first["type"], first["msg"]) from None
+
+
+def _day_text(value: Any) -> Any:
+    return day_of(_parsed(_DAY_INPUT, value))
+
+
+def _instant_text(value: Any) -> Any:
+    return _parsed(_INSTANT_INPUT, value).isoformat()
 
 
 #: A calendar day from the client: ``2026-11-30``, or a timestamp whose date part (in its
 #: own offset) is the day. Validated as a date so a malformed value (``30/11/2026``) is a
-#: 422; the handler then sees the ISO day as text, as the ``Day`` columns hold it.
-DayText = Annotated[date | datetime, AfterValidator(day_of)]
-#: A moment from the client, validated as a datetime (422 when malformed) and handed on
-#: as ISO text with the offset it came with (no offset: UTC, as ``Instant`` reads it).
-InstantText = Annotated[datetime, AfterValidator(_instant_text)]
+#: 422; the field then holds the ISO day as text, as the ``Day`` columns hold it — typed
+#: ``str`` so what the model holds and what it serialises agree (NGK-128).
+DayText = Annotated[
+    str, BeforeValidator(_day_text), WithJsonSchema({"type": "string", "format": "date"})
+]
+#: A moment from the client, validated as a datetime (422 when malformed) and held as ISO
+#: text with the offset it came with (no offset: UTC, as ``Instant`` reads it).
+InstantText = Annotated[
+    str, BeforeValidator(_instant_text), WithJsonSchema({"type": "string", "format": "date-time"})
+]
 
 ServiceClass = Literal["expedite", "standard", "fixed_date", "intangible"]
 #: DV5 (NGK-132): what a move over a WIP limit does in a product.
