@@ -731,7 +731,7 @@ async def close_card(s: AsyncSession, card: dict[str, Any], *, delivered: bool) 
     await s.execute(
         update(ExternalRef).where(ExternalRef.id == ref["id"]).values(state=state, closed_at=now)
     )
-    enqueue_webhook(
+    await enqueue_webhook(
         s,
         EVENT_DELIVERED if delivered else EVENT_ARCHIVED,
         ref["product_id"],
@@ -853,7 +853,7 @@ async def swap_product_project(
                     .values(card_id=new_card["id"])
                 )
                 # The Pampufa keeps the card's key and link: tell it where the card went.
-                enqueue_webhook(
+                await enqueue_webhook(
                     s,
                     EVENT_MOVED,
                     product_id,

@@ -21,6 +21,7 @@ import { SeletorIdioma } from '../../componentes/SeletorIdioma'
 import { mensagemDeErro, useT } from '../../i18n'
 import { SEM_CASO, vinculoDoCartao, type VinculoDoCaso } from '../cartao/casos'
 import { GavetaCartao } from '../cartao/GavetaCartao'
+import { usePedirProposta } from '../devops/AceitarProposta'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
 import { EditorEstrutura } from '../../app/telasSobDemanda'
 import { SeletorDaMarca } from './SeletorDaMarca'
@@ -127,6 +128,8 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const mover = useMover(quadroId)
   const reordenar = useReordenar(quadroId)
   const alterarQuadro = useAlterarQuadro(quadroId)
+  // F1 DevOps (NGK-133): o selo "pronto para puxar" move com as mesmas perguntas do arrastar.
+  const proposta = usePedirProposta(quadroId, quadro.data, ordenarColunas(quadro.data?.columns ?? visao.data?.columns ?? []))
 
   const [recolhidas, setRecolhidas] = useState(() => lerRecolhidas(quadroId))
   const [novo, setNovo] = useState<{ coluna: Coluna; classe?: ClasseServico } | null>(null)
@@ -398,6 +401,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
             mover: pedirMovimento,
             reordenar: (cartao, lugar) => reordenar.mutate({ cartao, lugar }),
             novoCartao: (coluna, classe) => setNovo({ coluna, classe }),
+            aceitarProposta: proposta.pedir,
           }}
         />
       )}
@@ -471,6 +475,8 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
           }}
         />
       )}
+
+      {proposta.janela}
 
       {estrutura && <EditorEstrutura quadro={q} fechar={() => setEstrutura(false)} />}
 

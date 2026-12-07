@@ -27,7 +27,7 @@ import httpx
 from opentelemetry import trace
 from pampufa_sdk.auth.token import Identidade, TokenInvalido, ValidadorDeToken
 from pampufa_sdk.servicos import ClienteDeServico, ErroDeIntegracao
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -35,7 +35,7 @@ from . import observability
 from .config import Settings
 from .db import add_days, advisory_lock, iso, new_id, parse_iso, utcnow
 from .errors import Unauthorized
-from .models import User, WebhookOutbox
+from .models import OutboundSubscription, User, WebhookOutbox
 
 log = logging.getLogger("nagare.pampufa")
 
@@ -226,7 +226,40 @@ async def _create_identity_user(
 # ---------------------------------------------------------------------------
 
 
-def enqueue_webhook(s: AsyncSession, event: str, product_id: str, payload: dict[str, Any]) -> None:
+async def pampufa_subscription(s: AsyncSession, product_id: str) -> str:
+    """The product's ``pampufa`` subscription (NGK-133): the bridge as a subscription like
+    the others, created the first time the product needs it."""
+    found = await s.scalar(
+        select(OutboundSubscription.id).where(
+            OutboundSubscription.product_id == product_id,
+            OutboundSubscription.format == "pampufa",
+        )
+    )
+    if found:
+        return str(found)
+    sub_id = new_id()
+    s.add(
+        OutboundSubscription(
+            id=sub_id,
+            product_id=product_id,
+            name="Pampufa",
+            url=None,
+            format="pampufa",
+            secret=None,
+            event_types=[],
+            filters={},
+            is_active=True,
+            system=True,
+            created_at=utcnow(),
+        )
+    )
+    await s.flush()
+    return sub_id
+
+
+async def enqueue_webhook(
+    s: AsyncSession, event: str, product_id: str, payload: dict[str, Any]
+) -> None:
     """Write one notification in the caller's transaction (sent by :func:`webhook_loop`)."""
     now = utcnow()
     s.add(
@@ -238,8 +271,15 @@ def enqueue_webhook(s: AsyncSession, event: str, product_id: str, payload: dict[
             created_at=now,
             attempts=0,
             next_attempt_at=now,
+            subscription_id=await pampufa_subscription(s, product_id),
         )
     )
+
+
+def _bridge_rows() -> Any:
+    """Rows of the Pampufa bridge: its subscription, or none (written before ng_0013)."""
+    bridge = select(OutboundSubscription.id).where(OutboundSubscription.format == "pampufa")
+    return or_(WebhookOutbox.subscription_id.is_(None), WebhookOutbox.subscription_id.in_(bridge))
 
 
 def _backoff(attempts: int) -> timedelta:
@@ -261,7 +301,11 @@ async def deliver_pending(
         rows = (
             await s.scalars(
                 select(WebhookOutbox)
-                .where(WebhookOutbox.delivered_at.is_(None), WebhookOutbox.next_attempt_at <= now)
+                .where(
+                    WebhookOutbox.delivered_at.is_(None),
+                    WebhookOutbox.next_attempt_at <= now,
+                    _bridge_rows(),
+                )
                 .order_by(WebhookOutbox.created_at, WebhookOutbox.id)
                 .limit(limit)
                 .with_for_update(skip_locked=True)
@@ -274,7 +318,7 @@ async def deliver_pending(
         pending = await s.scalar(
             select(func.count())
             .select_from(WebhookOutbox)
-            .where(WebhookOutbox.delivered_at.is_(None))
+            .where(WebhookOutbox.delivered_at.is_(None), _bridge_rows())
         )
         observability.WEBHOOK_PENDING.set(int(pending or 0))
         await s.commit()

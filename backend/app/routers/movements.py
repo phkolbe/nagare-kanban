@@ -38,6 +38,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import REWORK_CATEGORIES
 from ..db import new_id, seconds_between, utcnow
 from ..deps import CurrentUser, get_current_user, get_session, require_flag
+from ..devops import outbound
+from ..devops import rules as devops_rules
 from ..errors import BadRequest, Conflict, NotFound
 from ..integration import close_card
 from ..models import (
@@ -157,8 +159,12 @@ async def move_card(
     source: str | None = None,
     rework_category: str | None = None,
     rework_reason: str | None = None,
+    event_id: str | None = None,
 ) -> dict[str, Any]:
     """Move one card forward through the flow, enforcing every SPEC §6 rule.
+
+    ``event_id`` (NGK-133) names the DevOps event behind the move — an automatic event rule
+    or a proposal a person accepted; the history says so.
 
     Returns the :class:`~backend.app.schemas.MoveResult` payload: the updated
     card, the movement row that was written, the recomputed WIP status for the
@@ -341,6 +347,7 @@ async def move_card(
             wip_breaches=breaches_out(check),
             rework_category=rework_category if is_rework else None,
             rework_reason=reason if is_rework else None,
+            event_id=event_id,
         )
     )
 
@@ -417,7 +424,25 @@ async def move_card(
         # (NG10); the webhook is queued in this same transaction.
         await close_card(s, card, delivered=True)
     await signal_wip(s, check, card, board, user, now)
+    # NGK-133: the Nagare's own events to the product's subscriptions, in this transaction.
+    await outbound.card_moved(
+        s,
+        card=card,
+        board=board,
+        columns=columns,
+        origin=origin,
+        target=target,
+        actor=user,
+        committed=bool(will_commit),
+        delivered=bool(will_deliver),
+        rework=(rework_category, reason) if is_rework else None,
+        breaches=breaches_out(check) or [],
+        at=now,
+    )
     await s.commit()
+    # NGK-133: proposals this card passed close, and a move waiting for a slot in the
+    # column just freed is made (wip_policy = block).
+    await devops_rules.after_move(s, board, card["id"], origin["id"])
 
     # -- post-move advisory signals -----------------------------------------
     status = await wip_status(s, board, columns)

@@ -82,6 +82,19 @@ WEBHOOKS = Counter(
     ["event", "outcome"],
     registry=REGISTRY,
 )
+#: NGK-133 (plano DevOps §4.3): events received from the delivery tools, and how late.
+DEVOPS_EVENTS = Counter(
+    "nagare_devops_events_total",
+    "DevOps events received by integration source, event type and result",
+    ["source", "type", "result"],
+    registry=REGISTRY,
+)
+DEVOPS_LAG = Histogram(
+    "nagare_devops_ingest_lag_seconds",
+    "Seconds between a DevOps event's own time and its arrival",
+    buckets=(1, 5, 15, 60, 300, 900, 3600, 21600, 86400),
+    registry=REGISTRY,
+)
 
 
 def tracer() -> trace.Tracer:

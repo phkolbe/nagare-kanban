@@ -25,11 +25,12 @@ import { AbaBloqueios } from './AbaBloqueios'
 import { useAcaoNoCartao, useCartao } from './acoes'
 import { AbaComentarios } from './AbaComentarios'
 import { AbaDetalhes } from './AbaDetalhes'
+import { AbaEntrega } from './AbaEntrega'
 import { AbaHoras } from './AbaHoras'
 import { AbaHistorico } from './AbaHistorico'
 import { AbaTarefas } from './AbaTarefas'
 
-type Aba = 'detalhes' | 'tarefas' | 'horas' | 'historico' | 'bloqueios' | 'comentarios'
+type Aba = 'detalhes' | 'tarefas' | 'horas' | 'historico' | 'entrega' | 'bloqueios' | 'comentarios'
 
 export function GavetaCartao({
   cartaoId,
@@ -132,6 +133,8 @@ export function ConteudoDoCartao({
     'tarefas',
     'horas',
     ...(eu?.flags.card_history !== false ? (['historico'] as const) : []),
+    // F1 DevOps (NGK-133): so com a flag ligada (desligada nos produtos da Pampufa, DV11).
+    ...(eu?.flags.devops_events === true ? (['entrega'] as const) : []),
     'bloqueios',
     'comentarios',
   ]
@@ -203,6 +206,7 @@ export function ConteudoDoCartao({
             {t(`cartao.aba.${nome}`)}
             {nome === 'tarefas' && c.tasks.length > 0 && ` (${c.tasks.filter((x) => x.is_done).length}/${c.tasks.length})`}
             {nome === 'comentarios' && c.comments.length > 0 && ` (${c.comments.length})`}
+            {nome === 'entrega' && c.delivery?.proposal && <span className="ng-aba-marca" title={t('entrega.tem_proposta')}> •</span>}
           </button>
         ))}
       </div>
@@ -211,6 +215,7 @@ export function ConteudoDoCartao({
         {aba === 'tarefas' && <AbaTarefas cartao={c} editavel={editavel} />}
         {aba === 'horas' && <AbaHoras cartao={c} editavel={editavel} />}
         {aba === 'historico' && <AbaHistorico cartao={c} colunas={colunas} />}
+        {aba === 'entrega' && <AbaEntrega cartao={c} quadro={quadro} colunas={colunas} podeMover={editavel && !lacrado} />}
         {aba === 'bloqueios' && <AbaBloqueios cartao={c} editavel={editavel} />}
         {aba === 'comentarios' && <AbaComentarios cartao={c} podeComentar={Boolean(eu?.capabilities.manage_cards)} />}
       </div>

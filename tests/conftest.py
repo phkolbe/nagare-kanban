@@ -96,6 +96,7 @@ def app(database_url: str):
         sle_checks_enabled=False,
         schedules_enabled=False,
         notice_purge_enabled=False,
+        devops_outbound_enabled=False,
     )
 
 

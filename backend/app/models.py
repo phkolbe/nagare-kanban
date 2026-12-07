@@ -47,16 +47,25 @@ __all__ = [
     "BoardColumn",
     "Card",
     "CardEvent",
+    "CardLink",
     "CardMovement",
     "CardSleNotice",
     "CardTask",
     "CardType",
     "ColumnGroup",
     "Comment",
+    "Deployment",
+    "DevopsEvent",
+    "DevopsEventCard",
+    "Environment",
+    "EventProposal",
+    "EventRule",
     "ExternalRef",
     "FeatureFlag",
     "ForecastRecord",
+    "Integration",
     "Notification",
+    "OutboundSubscription",
     "Plan",
     "ProductLink",
     "ProductLinkHistory",
@@ -199,6 +208,10 @@ class Board(Base):
     allow_rework: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    #: NGK-133 (ng_0013): the column a card must reach (or pass) to count as accepted in the
+    #: readiness query (plano DevOps §4.6); empty means the delivery column. No foreign key:
+    #: columns already point at boards, and a cycle would trouble the table ordering.
+    ready_column_id: Mapped[str | None] = mapped_column(Id)
 
 
 class ColumnGroup(Base):
@@ -423,6 +436,10 @@ class CardMovement(Base):
     #: the category (``REWORK_CATEGORIES``) and the person's text. Null on every other move.
     rework_category: Mapped[str | None] = mapped_column(String(30))
     rework_reason: Mapped[str | None] = mapped_column(Text)
+    #: NGK-133 (ng_0013): the DevOps event that moved the card (an automatic rule) or whose
+    #: proposal a person accepted; the history says "moved by event ...". No foreign key
+    #: (SQLite adds the column in place); the event row may be gone, the text stays.
+    event_id: Mapped[str | None] = mapped_column(Id)
 
 
 class WipLimitChange(Base):
@@ -902,6 +919,265 @@ class WebhookOutbox(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     next_attempt_at: Mapped[str] = mapped_column(Instant, nullable=False)
     delivered_at: Mapped[str | None] = mapped_column(Instant)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    #: NGK-133 (ng_0013): the subscription this row goes to. The Pampufa bridge is the
+    #: product's ``pampufa`` subscription (same body, same retries); empty means the Pampufa,
+    #: as every row written before the migration.
+    subscription_id: Mapped[str | None] = mapped_column(Id)
+
+
+# ---------------------------------------------------------------------------
+# DevOps integration, F1 (NGK-133, plano-integracao-devops §4)
+# ---------------------------------------------------------------------------
+
+INTEGRATION_SOURCES = ("github", "gitlab", "azure_devops", "bitbucket", "generic", "cli")
+LINK_KINDS = (
+    "branch",
+    "pr",
+    "commit",
+    "pipeline",
+    "deployment",
+    "incident",
+    "vulnerability",
+    "feature_flag",
+    "dependency",
+)
+RULE_TRIGGERS = (
+    "branch_created",
+    "change_opened",
+    "change_merged",
+    "pipeline_succeeded",
+    "pipeline_failed",
+    "deployment_succeeded",
+    "deployment_failed",
+)
+SUBSCRIPTION_FORMATS = ("cloudevents", "slack", "teams", "google_chat", "pampufa")
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({','.join(repr(v) for v in values)})"
+
+
+class Integration(Base):
+    """A tool that sends events to one product, with its own token and HMAC secret (§4.3).
+
+    The token (``ngi_...``) is shown once and kept only as a SHA-256 digest; the secret
+    signs the tool's native webhooks and has to be kept as given to check them. The Nagare
+    never keeps a credential **of the tool** (DV8): what it holds was made here.
+    """
+
+    __tablename__ = "integrations"
+    __table_args__ = (
+        UniqueConstraint("product_id", "name"),
+        CheckConstraint(_in("source", INTEGRATION_SOURCES), name="source"),
+        Index("idx_integrations_token", "token_hash"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    source: Mapped[str] = mapped_column(String(20), nullable=False)
+    token_prefix: Mapped[str] = mapped_column(String(20), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    secret: Mapped[str] = mapped_column(String(200), nullable=False)
+    scopes: Mapped[list[Any]] = mapped_column(Json, nullable=False, default=list)
+    #: the tool's environment names to the product's keys (``{"production": "prod"}``)
+    env_map: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    last_event_at: Mapped[str | None] = mapped_column(Instant)
+    revoked_at: Mapped[str | None] = mapped_column(Instant)
+
+
+class Environment(Base):
+    """Where a product's software runs, in pipeline order, with the production mark."""
+
+    __tablename__ = "environments"
+    __table_args__ = (UniqueConstraint("product_id", "key"),)
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    key: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_production: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    url: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+
+
+class DevopsEvent(Base):
+    """One event received, once per ``source`` + ``id`` (at least once, idempotent, §3).
+
+    ``summary`` keeps for good what the Nagare uses; ``raw`` is the payload as it came and
+    is cleared after ``NAGARE_DEVOPS_RETENCAO_DIAS`` (90, decision of 06/12/2026).
+    """
+
+    __tablename__ = "devops_events"
+    __table_args__ = (
+        UniqueConstraint("product_id", "source", "event_id"),
+        CheckConstraint("result IN ('accepted','unlinked')", name="result"),
+        Index("idx_devops_events_time", "product_id", "time"),
+        Index("idx_devops_events_received", "received_at"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    integration_id: Mapped[str | None] = _fk("integrations.id", "SET NULL")
+    source: Mapped[str] = mapped_column(String(500), nullable=False)
+    event_id: Mapped[str] = mapped_column(String(300), nullable=False)
+    type: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    subject: Mapped[str | None] = mapped_column(String(500))
+    time: Mapped[str] = mapped_column(Instant, nullable=False)
+    received_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    result: Mapped[str] = mapped_column(String(20), nullable=False)
+    card_keys: Mapped[list[Any]] = mapped_column(Json, nullable=False, default=list)
+    summary: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    raw: Mapped[dict[str, Any] | None] = mapped_column(Json)
+
+
+class DevopsEventCard(Base):
+    """Which cards an event names (or inherits, a deploy): the card's Delivery timeline."""
+
+    __tablename__ = "devops_event_cards"
+    __table_args__ = (Index("idx_devops_event_cards_card", "card_id"),)
+
+    event_id: Mapped[str] = mapped_column(
+        Id, ForeignKey("devops_events.id", ondelete="CASCADE"), primary_key=True
+    )
+    card_id: Mapped[str] = mapped_column(
+        Id, ForeignKey("cards.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class CardLink(Base):
+    """What of the delivery chain a card is tied to: branch, PR, commit, pipeline, deploy."""
+
+    __tablename__ = "card_links"
+    __table_args__ = (
+        UniqueConstraint("card_id", "kind", "external_id"),
+        CheckConstraint(_in("kind", LINK_KINDS), name="kind"),
+        Index("idx_card_links_card", "card_id"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    card_id: Mapped[str] = _fk("cards.id", "CASCADE", nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(300), nullable=False)
+    title: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str | None] = mapped_column(String(30))
+    environment: Mapped[str | None] = mapped_column(String(40))
+    first_seen_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    last_event_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    last_event_id: Mapped[str | None] = _fk("devops_events.id", "SET NULL")
+
+
+class Deployment(Base):
+    """A deploy to an environment, with the cards it carried (DORA comes in F3)."""
+
+    __tablename__ = "deployments"
+    __table_args__ = (
+        CheckConstraint("result IN ('success','failure','rolledback')", name="result"),
+        Index("idx_deployments_env_time", "product_id", "environment_key", "deployed_at"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    environment_id: Mapped[str | None] = _fk("environments.id", "SET NULL")
+    environment_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    service: Mapped[str | None] = mapped_column(String(200))
+    version: Mapped[str | None] = mapped_column(String(200))
+    commit: Mapped[str | None] = mapped_column(String(100))
+    result: Mapped[str] = mapped_column(String(20), nullable=False, default="success")
+    deployed_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    actor: Mapped[str | None] = mapped_column(String(200))
+    url: Mapped[str | None] = mapped_column(Text)
+    card_ids: Mapped[list[Any]] = mapped_column(Json, nullable=False, default=list)
+    event_id: Mapped[str | None] = _fk("devops_events.id", "SET NULL")
+
+
+class EventRule(Base):
+    """When [event] -> [column], proposing (the default) or moving by itself (DV3)."""
+
+    __tablename__ = "event_rules"
+    __table_args__ = (
+        CheckConstraint(_in("trigger", RULE_TRIGGERS), name="trigger"),
+        CheckConstraint("mode IN ('propose','auto')", name="mode"),
+        Index("idx_event_rules_board", "board_id", "position"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    board_id: Mapped[str] = _fk("boards.id", "CASCADE", nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    trigger: Mapped[str] = mapped_column(String(30), nullable=False)
+    environment_key: Mapped[str | None] = mapped_column(String(40))
+    branch: Mapped[str | None] = mapped_column(String(200))
+    column_id: Mapped[str] = _fk("columns.id", "CASCADE", nullable=False)
+    mode: Mapped[str] = mapped_column(String(10), nullable=False, default="propose")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+
+
+class EventProposal(Base):
+    """Ready to pull -> column: the person moves with one click (DV3).
+
+    ``rework`` is a move back, only ever proposed; ``wait_slot`` is an automatic move held
+    by a full column under ``wip_policy = block``, made by the server when a slot opens.
+    """
+
+    __tablename__ = "event_proposals"
+    __table_args__ = (
+        CheckConstraint("kind IN ('forward','rework','wait_slot')", name="kind"),
+        CheckConstraint("state IN ('open','accepted','dismissed','obsolete')", name="state"),
+        Index("idx_event_proposals_card", "card_id", "state"),
+        Index("idx_event_proposals_column", "to_column_id", "state"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    card_id: Mapped[str] = _fk("cards.id", "CASCADE", nullable=False)
+    rule_id: Mapped[str | None] = _fk("event_rules.id", "SET NULL")
+    event_id: Mapped[str | None] = _fk("devops_events.id", "SET NULL")
+    to_column_id: Mapped[str] = _fk("columns.id", "CASCADE", nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="forward")
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="open")
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    resolved_at: Mapped[str | None] = mapped_column(Instant)
+    resolved_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+
+
+class OutboundSubscription(Base):
+    """Who hears the Nagare's own events (§4.7): a URL, a format and filters.
+
+    ``format = pampufa`` is the Pampufa bridge (``system``): delivered with the Nagare's
+    service token to the platform, as the outbox always did.
+    """
+
+    __tablename__ = "outbound_subscriptions"
+    __table_args__ = (
+        CheckConstraint(_in("format", SUBSCRIPTION_FORMATS), name="format"),
+        Index("idx_subscriptions_product", "product_id", "is_active"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    url: Mapped[str | None] = mapped_column(Text)
+    format: Mapped[str] = mapped_column(String(20), nullable=False, default="cloudevents")
+    secret: Mapped[str | None] = mapped_column(String(200))
+    event_types: Mapped[list[Any]] = mapped_column(Json, nullable=False, default=list)
+    filters: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    last_delivery_at: Mapped[str | None] = mapped_column(Instant)
     last_error: Mapped[str | None] = mapped_column(Text)
 
 

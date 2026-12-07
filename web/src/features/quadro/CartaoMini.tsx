@@ -7,12 +7,13 @@
  */
 
 import { useDraggable, useDroppable } from '@dnd-kit/core'
-import type { KeyboardEvent, MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent, SyntheticEvent } from 'react'
 import { useHref } from 'react-router-dom'
 
 import { useNagare } from '../../app/contexto'
-import type { Cartao, ClasseServico, MarcaDaClasse } from '../../api/tipos'
+import type { Cartao, ClasseServico, MarcaDaClasse, Proposta } from '../../api/tipos'
 import { useT } from '../../i18n'
+import { ambienteAtual, seloDaProposta, seloDoAmbiente } from '../devops/entrega'
 import { ICONE_DA_CLASSE, providenciaDo, situacaoDoPrazo, type Direcao } from './regras'
 import { BarraDoTempo, SeloDoTempo, useTempoDoCartao } from './TempoDoCartao'
 
@@ -63,6 +64,7 @@ export function CartaoMini({
   abrir,
   menuMover,
   reordenar,
+  aceitarProposta,
 }: {
   cartao: Cartao
   sleDias: number | null
@@ -79,6 +81,8 @@ export function CartaoMini({
   menuMover: () => void
   /** Muda a ordem na coluna pelo teclado (Alt+setas, Alt+Shift+setas; NGK-129). */
   reordenar?: (direcao: Direcao) => void
+  /** F1 DevOps (NGK-133): o clique no selo "pronto para puxar"; sem ele (leitor), so o selo. */
+  aceitarProposta?: (proposta: Proposta) => void
 }) {
   const { t, data } = useT()
   const { rotaDoCartao } = useNagare()
@@ -239,6 +243,7 @@ export function CartaoMini({
         </div>
       )}
       {!lacrado && <div className="ng-titulo">{cartao.title}</div>}
+      {cartao.delivery && <SelosDeEntrega cartao={cartao} aceitar={aceitarProposta} />}
       {!lacrado && !compacto && (
         <div className="ng-cartao-pe">
           {cartao.project_key && (
@@ -287,5 +292,53 @@ export function MarcaDaClasseNoCartao({ classe, marca }: { classe: ClasseServico
     <span className={`ng-marca-classe selo classe-${classe}`} title={t('cartao.classe_dica', { classe: nome })}>
       {nome}
     </span>
+  )
+}
+
+/** Nao deixa o clique no botao do selo abrir a gaveta, seguir o link nem comecar o arrasto. */
+function segurar(e: SyntheticEvent) {
+  e.stopPropagation()
+}
+
+/**
+ * F1 DevOps (NGK-133): o ambiente atual ("hml desde 03/12") e a proposta aberta ("pronto para
+ * puxar → Na homologação" com o botao de mover; "esperando vaga" sem botao).
+ */
+function SelosDeEntrega({ cartao, aceitar }: { cartao: Cartao; aceitar?: (proposta: Proposta) => void }) {
+  const tr = useT()
+  const { t } = tr
+  const ambiente = ambienteAtual(cartao.delivery)
+  const proposta = cartao.delivery?.proposal ?? null
+  const selo = seloDaProposta(proposta)
+  if (!ambiente && !selo) return null
+  return (
+    <div className="ng-cartao-entrega">
+      {ambiente && (
+        <span className={`ng-sinal ng-selo-ambiente${ambiente.is_production ? ' producao' : ''}`} title={t('entrega.selo_ambiente_dica', { ambiente: ambiente.name, quando: tr.dataHora(ambiente.since) })}>
+          {seloDoAmbiente(ambiente, tr)}
+        </span>
+      )}
+      {selo && proposta && (
+        <span className={`ng-sinal ng-selo-proposta ${selo.tom}`} title={proposta.reason ?? undefined}>
+          {t(selo.texto, { coluna: proposta.to_column_name })}
+          {selo.botao && aceitar && (
+            <button
+              type="button"
+              className="ng-selo-botao"
+              aria-label={t('entrega.mover_para', { chave: cartao.key, coluna: proposta.to_column_name })}
+              onPointerDown={segurar}
+              onKeyDown={segurar}
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                aceitar(proposta)
+              }}
+            >
+              {t(selo.botao)}
+            </button>
+          )}
+        </span>
+      )}
+    </div>
   )
 }

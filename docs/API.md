@@ -55,7 +55,8 @@ document follows the code. The decisions behind that work are in the Obsidian va
 14. [Integration with the Pampufa platform](#14-integration-with-the-pampufa-platform)
 15. [Reports (standalone)](#15-reports-standalone)
 16. [Notifications: the standalone bell](#16-notifications-the-standalone-bell)
-17. [Appendix: implementation notes](#17-appendix-implementation-notes)
+17. [DevOps integration (F1)](#17-devops-integration-f1-ngk-133-06122026)
+18. [Appendix: implementation notes](#18-appendix-implementation-notes)
 
 ---
 
@@ -1100,6 +1101,8 @@ Delivery rounds run every **`NAGARE_WEBHOOK_INTERVALO`** seconds (default 5), up
 notifications per round. A notification the Pampufa does not accept is retried with
 backoff (5s, doubling, at most 10 minutes) until it is confirmed; `attempts` and
 `last_error` stay on the row. The loop runs only when `NAGARE_PAMPUFA_URL` is set.
+Since NGK-133 these rows belong to the product's `pampufa` outbound subscription
+(§17.7); the body and the sender are the same.
 
 **`card_url`** — the link the Pampufa shows for a card (`card.url` above, and
 `cartao_url` in `cartao.movido`): the card's own page, by its key (24/11/2026, §9):
@@ -1361,7 +1364,162 @@ report (`/reports/issued/<id>`) for `report_scheduled`.
 
 ---
 
-## 17. Appendix: implementation notes
+## 17. DevOps integration (F1, NGK-133, 06/12/2026)
+
+Router `backend/app/routers/devops.py`, package `backend/app/devops/` (`canonical.py`,
+`adapters.py`, `core.py`, `rules.py`, `outbound.py`), migration `ng_0013`. The plan is
+`plano-integracao-devops.md` (§3, §4, §7, §8) in the Obsidian vault. The Nagare only
+**sees and manages the flow**: it never runs a deploy, and it keeps no credential of the
+tools (what it holds was made here: the integration token and secret).
+
+**Flags** (category `devops`, plan Team): `devops_events` — ingestion, integrations,
+environments, the Delivery tab, the board badges, event rules, proposals and readiness;
+`devops_outbound` — the outbound subscriptions. Both are on in the standalone Nagare and
+**off in every Pampufa product** until the product switches them on (`off_in_products`,
+DV11). Off → `403 feature_disabled` and no `delivery` on the cards.
+
+**Who may.** Integrations, environments (writes), event rules, the readiness column and
+subscriptions: capability `manage_boards` (master, administrator). The Delivery tab, the
+badges, the environments list and the rules list: whoever reads the board. Accepting or
+dismissing a proposal: whoever may move the card (the move runs through the usual
+`move_card`, so every board rule holds).
+
+### 17.1 Integrations and tokens
+
+| Method & path | Body | Answer |
+|---|---|---|
+| `GET /integrations` | — | `[Integration]` (never the token or the secret) |
+| `POST /integrations` | `{name, source, scopes?, env_map?}` | `201 {integration, token, secret}` — shown **once** |
+| `PATCH /integrations/{id}` | `{name?, scopes?, env_map?, is_active?}` | `Integration` |
+| `POST /integrations/{id}/rotate` | — | `{integration, token, secret}`; the old pair stops working |
+| `DELETE /integrations/{id}` | — | `{ok: true}` (revoked: `is_active=false`, `revoked_at`) |
+
+`source`: `github`, `gitlab`, `azure_devops`, `bitbucket`, `generic` or `cli`. `scopes`:
+`events:write`, `readiness:read` (both by default). `env_map` translates the tool's
+environment names to the product's keys (`{"production": "prod"}`). `Integration` =
+`{id, product_id, name, source, scopes, env_map, token_prefix, hook_url, is_active,
+created_at, last_event_at, events_total, revoked_at}`. The token (`ngi_…`) is kept only as
+a SHA-256 digest; 600 requests a minute per integration (`429 rate_limited`).
+
+### 17.2 Environments
+
+`GET /environments` (in pipeline order) · `POST /environments` `{key, name, position?,
+is_production?, url?}` → `201` · `PATCH /environments/{id}` · `DELETE /environments/{id}`.
+`key` is lowercase (`hml`, `prod`), unique per product (`409 environment_key_taken`).
+
+### 17.3 Sending events
+
+| Method & path | Auth | Answer |
+|---|---|---|
+| `POST /events` | `Authorization: Bearer ngi_…` (`events:write`) | `202 {results}` |
+| `POST /hooks/{integration_id}/{source}` | the tool's own signature (below) | `202 {results}` |
+| `GET /events/last-deployment?environment=&service=` | token (`events:write`) | `{deployment: {id, environment, service, version, commit, result, deployed_at, actor, url, cards} \| null}` — the last good deploy, for the CLI's `--cards auto` |
+
+`POST /events` takes a CloudEvent 1.0 (structured JSON, `application/cloudevents+json` or
+`application/json`), the binary mode (`ce-*` headers, the body is `data`) or a batch
+(`application/cloudevents-batch+json` or a JSON list, at most 100); the body is at most
+1 MB (`413 payload_too_large`). One result per event:
+`{id, result: accepted|duplicate|unlinked|rejected, reason, cards, moved, proposed}`.
+An event is kept once per `source` + `id` (repeating is safe). Card keys come from the
+`nagarecardkeys` extension or are read in the branch, title, body and commit messages.
+
+Types read (CDEvents, any `.x.y.z` version suffix): `branch.created`, `change.created`,
+`change.merged`, `change.abandoned`, `change.reviewed`, `pipelinerun.started`,
+`pipelinerun.finished`, `service.deployed`, `service.upgraded`, `service.rolledback`,
+`incident.detected`, `incident.resolved`, and `dev.nagare.ext.*` (linked only).
+Extensions: `nagarecardkeys`, `nagareproduct`, `nagareactor`, `nagareactorkind`
+(`human` | `agent` | `bot`).
+
+**Native webhooks** (the URL is the integration's `hook_url`; the path's `source` must be
+the integration's): GitHub `X-Hub-Signature-256`, Bitbucket `X-Hub-Signature(-256)` (HMAC-SHA256
+of the body with the secret); GitLab `X-Gitlab-Token` = the secret; Azure DevOps Basic auth
+whose password is the secret (or `X-Nagare-Token`); `generic` (a CloudEvent) is signed
+`X-Nagare-Signature-256: sha256=HMAC(secret, "<X-Nagare-Timestamp>.<body>")`, the timestamp
+within 5 minutes. A wrong signature → `401 invalid_signature`.
+
+The raw payload is cleared after **`NAGARE_DEVOPS_RETENCAO_DIAS`** days (default 90); the
+summary the Nagare uses stays.
+
+### 17.4 The card: Delivery tab, badges, proposals
+
+- `GET /cards/{id or key}/delivery` → `{environments: [{key, name, is_production, url,
+  since, version, result}], links: [{id, kind, external_id, title, url, state,
+  environment, first_seen_at, last_event_at}], timeline: [{id, time, type, kind, title,
+  url, actor, actor_kind, integration}], proposals: [Proposal]}`.
+- `GET /boards/{id}/view` and `GET /cards/{id}` carry `delivery: {environments: [{key,
+  name, since, is_production, version}], proposal: Proposal | null}` per card (only the
+  environments with a good deploy; `null` without data or with the flag off).
+- `GET /cards/{id}/proposals` → the open proposals. `Proposal` = `{id, card_id, card_key,
+  to_column_id, to_column_name, kind: forward|rework|wait_slot, state, reason, event_type,
+  created_at}`.
+- `POST /proposals/{id}/accept` `{rework_category?, rework_reason?}` → the move result
+  (as `POST /cards/{id}/move`), under the person's name, the movement noting the event.
+  `rework` needs a category and a reason (`400 rework_reason_required`); `wait_slot` is
+  made by the server (`409 proposal_waits_slot`); a closed one → `409 proposal_closed`.
+- `POST /proposals/{id}/dismiss` → `{ok: true}`.
+
+### 17.5 Event rules
+
+`GET /boards/{id}/event-rules` · `POST /boards/{id}/event-rules` `{trigger, column_id,
+mode: propose|auto, environment_key?, branch?, is_active?, position?}` → `201` ·
+`PATCH /event-rules/{id}` · `DELETE /event-rules/{id}` ·
+`POST /boards/{id}/event-rules/suggested` (adds the plan's suggestions the board lacks;
+running it again adds nothing) · `PUT /boards/{id}/ready-column` `{column_id | null}`.
+
+Triggers: `branch_created`, `change_opened`, `change_merged`, `pipeline_succeeded`,
+`pipeline_failed`, `deployment_succeeded`, `deployment_failed`. For each linked card the
+**first** active matching rule of its board (by `position`) applies:
+
+- `propose` (the default): an open proposal, the "ready to pull" badge;
+- `auto`: the move, by the system identity, through `move_card` — roles, the flow lock,
+  forward only and the WIP policy hold. Under `wip_policy: block` a full column turns it
+  into a `wait_slot` proposal, and the server makes that move when a slot opens;
+- a rule whose column is **behind** the card only ever proposes a `rework` (DV3);
+- moving a card past a proposal's column makes the proposal `obsolete`.
+
+### 17.6 Readiness
+
+`GET /readiness?cards=KEY-1,KEY-2` or `?deployment=<id>` — with a token (`readiness:read`)
+or a person who reads the board → `{ready, cards: [{key, column, accepted, blocked,
+open_rework, linked_incidents, sle: {age_days, sle_days, breached}}], reasons}`.
+"Accepted" = the card reached (or passed) the board's `ready_column_id`, or its delivery
+column when none was chosen. The Nagare only answers; the pipeline decides.
+
+### 17.7 Outbound subscriptions (`devops_outbound`)
+
+`GET /subscriptions` · `POST /subscriptions` `{name, url, format, event_types?, filters?}`
+→ `201 {subscription, secret}` (a secret only for `cloudevents`) · `PATCH` · `DELETE` ·
+`POST /subscriptions/{id}/test` → `{ok, status, error}` (sends `dev.nagare.ping`).
+`format`: `cloudevents`, `slack`, `teams` (Adaptive Card), `google_chat`; `filters`:
+`{board_id, project_id, service_class}`; `event_types` empty = all of them.
+`Subscription` = `{id, name, url, format, event_types, filters, is_active, system,
+created_at, last_delivery_at, last_error, pending}`.
+
+Events the Nagare publishes: `dev.nagare.card.committed`, `.moved`, `.blocked`,
+`.unblocked`, `.reworked`, `.accepted`, `.delivered`, `dev.nagare.wip.exceeded`,
+`dev.nagare.sle.breached` — each written to the outbox in the same transaction as the
+change, a structured CloudEvent whose `data` has `card` (with `url`), `from`, `to`,
+`actor` and a human `summary`. CloudEvents deliveries carry `X-Nagare-Event`,
+`X-Nagare-Delivery`, `X-Nagare-Timestamp` and
+`X-Nagare-Signature-256: sha256=HMAC(secret, "<timestamp>.<body>")`. A background round
+(every `NAGARE_WEBHOOK_INTERVALO` seconds, with or without the Pampufa) posts them,
+retrying with backoff (at most one hour); an event nobody accepted for three days is
+dropped and `last_error` says why.
+
+**The Pampufa bridge** is the product's `pampufa` subscription (`system: true`, read only):
+created by `ng_0013` for every linked product and on first need; its body, credential and
+retries are those of §14.3, unchanged.
+
+### 17.8 The CLI
+
+`devops/nagare.py` (standard library only): `event git`, `event deploy --env --version
+--cards auto|KEYS --result`, `event pipeline`, `event send --file`, `readiness KEYS`
+(exit 0 ready, 1 not). Variables `NAGARE_URL` and `NAGARE_TOKEN`. See
+[devops/README.md](../devops/README.md).
+
+---
+
+## 18. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 

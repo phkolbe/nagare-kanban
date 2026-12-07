@@ -13,6 +13,11 @@ report client links, schedules, the bell and every flow metric; and administrati
 workspace read only). Each tool is one REST call, so the role of the signed-in person
 decides what it may do. ``python nagare_mcp.py --print-tools`` lists all of them.
 
+Since NGK-133 (F1 DevOps, 06/12/2026) it reads the delivery side too, read only: a
+card's Delivery tab (environments, links, timeline, proposals), the readiness of a set
+of cards and the DevOps integrations. Sending events belongs to the CLI
+(``devops/nagare.py``) and the API, not to the MCP.
+
 Dependency-free by design: only ``json``, ``sys``, ``os`` and ``urllib.request``
 from the standard library. No MCP SDK, no HTTP client library. It speaks
 JSON-RPC 2.0 over newline-delimited stdio, protocol version ``2024-11-05``.
@@ -2124,6 +2129,53 @@ def tool_get_workspace_settings(client: NagareClient, args: dict[str, Any]) -> d
     return out
 
 
+# -- delivery (NGK-133, F1 DevOps; read only) ---------------------------------
+
+#: What an integration shows; the token and the HMAC secret never come back (they are
+#: shown once, at creation), but a field like them is dropped here all the same.
+_INTEGRATION_FIELDS = (
+    "id",
+    "product_id",
+    "name",
+    "source",
+    "scopes",
+    "env_map",
+    "token_prefix",
+    "hook_url",
+    "is_active",
+    "created_at",
+    "last_event_at",
+    "events_total",
+    "revoked_at",
+)
+
+
+def tool_list_card_delivery(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card = _require(args, "card")
+    delivery = client.get(f"/cards/{_q(card)}/delivery")
+    out: dict[str, Any] = {"card": card}
+    for key in ("environments", "links", "timeline", "proposals"):
+        value = delivery.get(key) if isinstance(delivery, dict) else None
+        out[key] = value if isinstance(value, list) else []
+    return out
+
+
+def tool_get_readiness(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    raw = args.get("cards")
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    keys = [str(k).strip().upper() for k in raw or [] if str(k).strip()]
+    if not keys:
+        raise ToolError("Pass the card keys in cards, e.g. ['NGK-1', 'NGK-2'].")
+    return client.get("/readiness", {"cards": ",".join(keys)})
+
+
+def tool_list_integrations(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    items = client.get("/integrations")
+    rows = items if isinstance(items, list) else _items(items)
+    return {"integrations": [_pick(i, *_INTEGRATION_FIELDS) for i in rows]}
+
+
 _ID = {"type": "string"}
 _PAGE_PROPS = {
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Page size."},
@@ -2584,6 +2636,41 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         {},
         [],
         tool_get_workspace_settings,
+    ),
+    (
+        "list_card_delivery",
+        "Read only: a card's Delivery tab — the environments it is deployed to (version, "
+        "since when, result), its links (PRs, branches, commits, pipelines, deployments, "
+        "incidents), the timeline of DevOps events and the open move proposals. Needs the "
+        "devops_events feature (403 feature_disabled otherwise).",
+        {"card": _CARD_ID},
+        ["card"],
+        tool_list_card_delivery,
+    ),
+    (
+        "get_readiness",
+        "Read only: are these cards ready to ship? Returns ready (true only when every "
+        "card reached the board's readiness column), each card's column, acceptance, "
+        "blocks, open rework, linked incidents and SLE age, and the reasons it is not ready.",
+        {
+            "cards": {
+                "type": "array",
+                "items": {"type": "string"},
+                "minItems": 1,
+                "description": "Card keys, e.g. ['NGK-1', 'NGK-2'].",
+            }
+        },
+        ["cards"],
+        tool_get_readiness,
+    ),
+    (
+        "list_integrations",
+        "Read only: the DevOps integrations of the product (name, source tool, scopes, "
+        "environment map, token prefix, webhook URL, active, last event, event count). "
+        "Tokens and secrets are never returned. Administrators only.",
+        {},
+        [],
+        tool_list_integrations,
     ),
 ]
 

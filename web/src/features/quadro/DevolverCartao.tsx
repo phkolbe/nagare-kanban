@@ -20,15 +20,18 @@ export function DevolverCartao({
   destino,
   fechar,
   devolver,
+  motivoInicial = '',
 }: {
   cartao: Cartao
   destino: Coluna
   fechar: () => void
   devolver: (devolucao: Devolucao) => void
+  /** A devolucao proposta por evento (F1 DevOps, NGK-133) ja vem com o motivo da proposta. */
+  motivoInicial?: string
 }) {
   const { t } = useT()
   const [categoria, setCategoria] = useState<CategoriaDevolucao | ''>('')
-  const [motivo, setMotivo] = useState('')
+  const [motivo, setMotivo] = useState(motivoInicial)
   const pronto = categoria !== '' && motivo.trim() !== ''
   const enviar = () => {
     if (categoria === '' || !pronto) return

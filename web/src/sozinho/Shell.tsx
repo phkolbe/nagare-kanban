@@ -196,6 +196,11 @@ export function ShellSozinho() {
                       </button>
                     </>
                   )}
+                  {capacidades.manage_boards && eu?.flags?.devops_events === true && (
+                    <button type="button" role="menuitem" onClick={() => navegar(montarRota('sozinho', PRODUTO_SOZINHO, 'admin/devops'))}>
+                      {t('admin.devops')}
+                    </button>
+                  )}
                   <button type="button" role="menuitem" onClick={() => setAjuda(true)}>
                     {t('atalhos.titulo')}
                   </button>

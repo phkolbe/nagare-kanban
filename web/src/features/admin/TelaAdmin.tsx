@@ -1,6 +1,7 @@
 /**
  * Administracao do Nagare sozinho (paridade com a tela antiga; na plataforma, pessoas e papeis
  * sao da Pampufa): usuarios, matriz de papeis (`rbac_advanced`), flags e planos (so o master).
+ * Desde o F1 DevOps (NGK-133), a aba DevOps: integracoes, ambientes, regras e assinaturas.
  */
 
 import { useEffect, useState } from 'react'
@@ -15,6 +16,7 @@ import { useAvisos } from '../../componentes/Avisos'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
 import { mensagemDeErro, useT, type Chave } from '../../i18n'
+import { AdminDevops } from './AdminDevops'
 import { iniciaisDe } from '../quadro/CartaoMini'
 import { travaDoUsuario } from './travas'
 
@@ -69,7 +71,7 @@ interface Espaco {
   plans: Plano[]
 }
 
-type Aba = 'usuarios' | 'papeis' | 'flags' | 'planos'
+type Aba = 'usuarios' | 'papeis' | 'flags' | 'planos' | 'devops'
 
 export function TelaAdmin() {
   // Na URL o nome vem em ingles (`users`, `roles`, `plans`, 19/10/2026).
@@ -77,11 +79,18 @@ export function TelaAdmin() {
   const { t, eu } = useT()
   const { rota } = useNagare()
   const capacidades = eu?.capabilities ?? {}
-  const abas: { chave: Aba; pode: boolean }[] = [
+  // F1 DevOps (NGK-133): quem administra os quadros; travada tambem com a flag desligada.
+  const devopsLigada = eu?.flags.devops_events === true
+  const abas: { chave: Aba; pode: boolean; motivo?: Chave }[] = [
     { chave: 'usuarios', pode: Boolean(capacidades.manage_users) },
     { chave: 'papeis', pode: Boolean(capacidades.manage_users) },
     { chave: 'flags', pode: Boolean(capacidades.manage_plans_flags) },
     { chave: 'planos', pode: Boolean(capacidades.manage_plans_flags) },
+    {
+      chave: 'devops',
+      pode: Boolean(capacidades.manage_boards) && devopsLigada,
+      motivo: capacidades.manage_boards && !devopsLigada ? 'devops.flag_desligada' : undefined,
+    },
   ]
   const atual = abas.find((a) => a.chave === aba)
   if (!atual) return <Navigate to={rota('admin/usuarios')} replace />
@@ -95,20 +104,22 @@ export function TelaAdmin() {
               {t(`admin.${a.chave}` as Chave)}
             </NavLink>
           ) : (
-            <span key={a.chave} className="ng-aba-bloqueada" title={t('menu.bloqueado_papel')} aria-disabled="true">
+            <span key={a.chave} className="ng-aba-bloqueada" title={t(a.motivo ?? 'menu.bloqueado_papel')} aria-disabled="true">
               🔒 {t(`admin.${a.chave}` as Chave)}
             </span>
           ),
         )}
       </nav>
       {!atual.pode ? (
-        <Aviso tipo="alerta">{t('menu.bloqueado_papel')}</Aviso>
+        <Aviso tipo="alerta">{t(atual.motivo ?? 'menu.bloqueado_papel')}</Aviso>
       ) : aba === 'usuarios' ? (
         <Usuarios />
       ) : aba === 'papeis' ? (
         <Papeis />
       ) : aba === 'flags' ? (
         <Flags />
+      ) : aba === 'devops' ? (
+        <AdminDevops />
       ) : (
         <Planos />
       )}

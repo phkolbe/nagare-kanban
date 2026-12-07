@@ -134,10 +134,11 @@ wins over `.env`):
 | `NAGARE_PAMPUFA_URL` | empty | The `pampufa` service; empty means standalone (Pampufa tokens refused) |
 | `NAGARE_PAMPUFA_EMISSOR` / `NAGARE_PAMPUFA_JWKS_URL` | `pampufa` / `<url>/.well-known/jwks.json` | How Pampufa tokens are validated |
 | `NAGARE_PAMPUFA_CLIENTE_ID` / `NAGARE_PAMPUFA_CLIENTE_SEGREDO` | `nagare` / empty | The Nagare's service credential at the Pampufa |
-| `NAGARE_WEBHOOK_INTERVALO` | `5` | Seconds between webhook delivery rounds |
+| `NAGARE_WEBHOOK_INTERVALO` | `5` | Seconds between webhook delivery rounds (the Pampufa bridge and the DevOps subscriptions) |
 | `NAGARE_SLE_INTERVALO` | `600` | Seconds between the bell's "passed the SLE" rounds |
 | `NAGARE_AVISOS_LIDOS_DIAS` / `NAGARE_AVISOS_LIMPEZA_INTERVALO` | `30` / `3600` | The bell's read notices are deleted this many days after being read; seconds between cleanup rounds (NGK-130) |
 | `NAGARE_AGENDA_INTERVALO` | `60` | Seconds between the rounds of the Reports' schedules |
+| `NAGARE_DEVOPS_RETENCAO_DIAS` | `90` | Days the raw payload of a DevOps event is kept; the summary stays (NGK-133) |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`): a product's card links to its Tarefas module |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for the other card links |
 | `NAGARE_AMBIENTE` | `dev` | `dev`, `teste` or anything else (homologation, production): outside `dev`/`teste` the development secret and the demo seed are refused |
@@ -182,6 +183,7 @@ Added since the v1 contract, mostly at the request of the products of the platfo
 | **The card's own page** | Every card has a page by its key — `/nagare/card/<KEY>`, `/nagare/<produto>/card/<KEY>`, `/grupo-sr/<produto>/tarefas/cartao/<KEY>` — which is also the link the Pampufa receives. |
 | **A board that keeps itself current** | The screens poll `GET /boards/{id}/version` (~10 s) and reload only when something changed. |
 | **Paginated lists** | Every list answers `{items, total, has_more}`; `limit`/`offset` are optional, and without a `limit` a list answers everything, as before, so no client breaks (NGK-124, [docs/API.md §1.4](docs/API.md#14-lists-and-pagination-ngk-124-30112026)). |
+| **DevOps events (F1)** | The pipeline tells the board where each card is: CloudEvents/CDEvents through `POST /events` or the native webhooks of GitHub, GitLab, Azure DevOps and Bitbucket, linked to the card by its key. The card's **Delivery** tab shows environments, PRs, deploys and a timeline; the board shows deploy badges and a "ready to pull" proposal; event rules propose or move cards (always under the board's rules: WIP, forward only, rework only proposed); `GET /readiness` answers whether cards may go on; outbound subscriptions publish the Nagare's own events signed (CloudEvents) or to Slack, Teams and Google Chat. CLI in [devops/](devops/README.md). Flags `devops_events` and `devops_outbound` (Team; off in the Pampufa products until switched on); [docs/API.md §17](docs/API.md#17-devops-integration-f1-ngk-133-06122026). |
 | **The standalone bell** | `/notifications`: a person's notices, unread count, mark read. Cards of standalone boards notify when blocked, when they pass the board's SLE and when someone is `@`mentioned in a comment (NGK-126); a scheduled report tells its owner when it was issued (NGK-121). |
 
 ### Inside the Pampufa

@@ -34,6 +34,7 @@ import {
   type Coluna,
   type LugarNaColuna,
   type MarcaDaClasse,
+  type Proposta,
   type Quadro,
   type VisaoQuadro,
 } from '../../api/tipos'
@@ -113,6 +114,8 @@ export interface AcoesDaGrade {
   /** Muda o cartao de lugar na propria coluna (NGK-129). */
   reordenar: (cartao: Cartao, lugar: LugarNaColuna) => void
   novoCartao: (coluna: Coluna, classe?: ClasseServico) => void
+  /** F1 DevOps (NGK-133): o clique no selo da proposta (com as perguntas do arrastar). */
+  aceitarProposta?: (cartao: Cartao, proposta: Proposta) => void
 }
 
 export function Grade({
@@ -374,6 +377,7 @@ export function Grade({
                       abrir={() => abrir(cartao)}
                       menuMover={() => acoes.menuMover(cartao)}
                       reordenar={podeMover ? (direcao) => reordenarPeloTeclado(cartao, direcao) : undefined}
+                      aceitarProposta={podeMover && acoes.aceitarProposta ? (proposta) => acoes.aceitarProposta?.(cartao, proposta) : undefined}
                     />
                   ))}
                 </Celula>

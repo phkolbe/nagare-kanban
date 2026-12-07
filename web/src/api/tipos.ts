@@ -195,6 +195,8 @@ export interface Cartao {
   blocked_since: string | null
   /** DV4: entrou acima do WIP e o limite onde ele esta continua estourado. */
   over_wip?: boolean
+  /** F1 DevOps (NGK-133): onde esta implantado e a proposta aberta; `null` sem a flag ou sem dado. */
+  delivery?: EntregaNoQuadro | null
 }
 
 export interface VisaoQuadro {
@@ -488,4 +490,192 @@ export interface CasoDoSrAdv {
 export interface ListaDeCasos {
   itens: CasoDoSrAdv[]
   proximo: number | null
+}
+
+// ----------------------------------------------------------------- F1 DevOps (NGK-133)
+// Contrato: flags `devops_events` e `devops_outbound`; datas em ISO UTC.
+
+export type FonteIntegracao = 'github' | 'gitlab' | 'azure_devops' | 'bitbucket' | 'generic' | 'cli'
+export const FONTES_INTEGRACAO: FonteIntegracao[] = ['github', 'gitlab', 'azure_devops', 'bitbucket', 'generic', 'cli']
+export type EscopoIntegracao = 'events:write' | 'readiness:read'
+export const ESCOPOS_INTEGRACAO: EscopoIntegracao[] = ['events:write', 'readiness:read']
+
+export interface Integracao {
+  id: string
+  product_id: string
+  name: string
+  source: FonteIntegracao
+  scopes: EscopoIntegracao[]
+  /** Nome do ambiente na ferramenta -> chave do ambiente no Nagare. */
+  env_map: Record<string, string>
+  token_prefix: string
+  hook_url: string
+  is_active: boolean
+  created_at: string
+  last_event_at: string | null
+  events_total: number
+  revoked_at: string | null
+}
+
+/** Criacao e rotacao: o token e o segredo aparecem uma vez so. */
+export interface IntegracaoComSegredo {
+  integration: Integracao
+  token: string
+  secret: string
+}
+
+export interface Ambiente {
+  id: string
+  key: string
+  name: string
+  position: number
+  is_production: boolean
+  url: string | null
+}
+
+export type TipoDeVinculo =
+  | 'pr'
+  | 'branch'
+  | 'commit'
+  | 'pipeline'
+  | 'deployment'
+  | 'incident'
+  | 'vulnerability'
+  | 'feature_flag'
+  | 'dependency'
+
+export interface AmbienteDoCartao {
+  key: string
+  name: string
+  is_production: boolean
+  url: string | null
+  since: string | null
+  version: string | null
+  result: 'success' | 'failure' | null
+}
+
+export interface VinculoDeEntrega {
+  id: string
+  kind: TipoDeVinculo
+  external_id: string
+  title: string | null
+  url: string | null
+  state: string | null
+  environment: string | null
+  first_seen_at: string
+  last_event_at: string
+}
+
+export interface EventoDeEntrega {
+  id: string
+  time: string
+  type: string
+  kind: string
+  title: string
+  url: string | null
+  actor: string | null
+  actor_kind: 'human' | 'agent' | 'bot' | null
+  integration: string | null
+}
+
+export type TipoDeProposta = 'forward' | 'rework' | 'wait_slot'
+
+export interface Proposta {
+  id: string
+  card_id: string
+  card_key: string
+  to_column_id: string
+  to_column_name: string
+  kind: TipoDeProposta
+  state: string
+  reason: string | null
+  event_type: string | null
+  created_at: string
+}
+
+/** `GET /cards/{id}/delivery`: a aba Entrega. */
+export interface EntregaDoCartao {
+  environments: AmbienteDoCartao[]
+  links: VinculoDeEntrega[]
+  timeline: EventoDeEntrega[]
+  proposals: Proposta[]
+}
+
+/** O resumo que vem em cada cartao do quadro (so os ambientes com deploy de sucesso). */
+export interface EntregaNoQuadro {
+  environments: { key: string; name: string; since: string | null; is_production: boolean }[]
+  proposal: Proposta | null
+}
+
+export type GatilhoDeRegra =
+  | 'branch_created'
+  | 'change_opened'
+  | 'change_merged'
+  | 'pipeline_succeeded'
+  | 'pipeline_failed'
+  | 'deployment_succeeded'
+  | 'deployment_failed'
+export const GATILHOS_DE_REGRA: GatilhoDeRegra[] = [
+  'branch_created',
+  'change_opened',
+  'change_merged',
+  'pipeline_succeeded',
+  'pipeline_failed',
+  'deployment_succeeded',
+  'deployment_failed',
+]
+export type ModoDaRegra = 'propose' | 'auto'
+
+export interface RegraDeEvento {
+  id: string
+  board_id: string
+  trigger: GatilhoDeRegra
+  environment_key: string | null
+  branch: string | null
+  column_id: string
+  column_name: string
+  mode: ModoDaRegra
+  is_active: boolean
+  position: number
+}
+
+export type FormatoAssinatura = 'cloudevents' | 'slack' | 'teams' | 'google_chat' | 'pampufa'
+/** Os formatos que a tela cria (o `pampufa` e a ponte do sistema, so leitura). */
+export const FORMATOS_ASSINATURA: FormatoAssinatura[] = ['cloudevents', 'slack', 'teams', 'google_chat']
+export const TIPOS_PUBLICADOS = [
+  'dev.nagare.card.committed',
+  'dev.nagare.card.moved',
+  'dev.nagare.card.blocked',
+  'dev.nagare.card.unblocked',
+  'dev.nagare.card.reworked',
+  'dev.nagare.card.accepted',
+  'dev.nagare.card.delivered',
+  'dev.nagare.wip.exceeded',
+  'dev.nagare.sle.breached',
+] as const
+
+export interface Assinatura {
+  id: string
+  name: string
+  url: string
+  format: FormatoAssinatura
+  event_types: string[]
+  filters: { board_id: string | null; project_id: string | null; service_class: ClasseServico | null }
+  is_active: boolean
+  system: boolean
+  created_at: string
+  last_delivery_at: string | null
+  last_error: string | null
+  pending: number
+}
+
+export interface AssinaturaComSegredo {
+  subscription: Assinatura
+  secret: string
+}
+
+export interface TesteDaAssinatura {
+  ok: boolean
+  status: number | null
+  error: string | null
 }

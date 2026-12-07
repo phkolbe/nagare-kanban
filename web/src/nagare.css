@@ -1941,3 +1941,190 @@ a.ng-indicador.clicavel:focus-visible {
     background: none;
   }
 }
+
+/* ----------------------------------------------------------------- F1 DevOps (NGK-133) */
+/* Selos do cartao no quadro: o ambiente atual e a proposta aberta, no estilo da marca WIP+. */
+.ng-cartao-entrega {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.ng-selo-ambiente,
+.ng-selo-proposta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ng-selo-ambiente {
+  color: var(--green);
+}
+.ng-selo-ambiente.producao {
+  color: var(--gold-texto);
+}
+.ng-selo-proposta.puxar {
+  color: var(--navy);
+  background: color-mix(in srgb, var(--navy) 8%, transparent);
+}
+.ng-selo-proposta.devolver {
+  color: var(--red);
+}
+.ng-selo-proposta.vaga {
+  color: var(--amber);
+  font-weight: 600;
+}
+.ng-selo-botao {
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--navy);
+  color: var(--card);
+  font: inherit;
+  cursor: pointer;
+}
+.ng-selo-proposta.puxar .ng-selo-botao {
+  background: var(--navy);
+}
+.ng-selo-proposta.devolver .ng-selo-botao {
+  background: var(--red);
+}
+.ng-selo-botao:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 1px;
+}
+.ng-aba-marca {
+  color: var(--navy);
+  font-weight: 700;
+}
+/* Aba Entrega */
+.ng-entrega-secao + .ng-entrega-secao {
+  margin-top: 14px;
+}
+.ng-ambientes,
+.ng-propostas,
+.ng-vinculos {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.ng-ambientes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ng-ambiente {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12.5px;
+}
+.ng-ambiente.ok {
+  border-color: var(--green);
+  color: var(--green);
+}
+.ng-ambiente.falhou {
+  border-color: var(--red);
+  color: var(--red);
+}
+.ng-ambiente.nao {
+  color: var(--muted);
+}
+.ng-ambiente.atual {
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+  font-weight: 600;
+}
+.ng-ambiente a {
+  color: inherit;
+  text-decoration: none;
+}
+.ng-proposta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--navy);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--navy) 6%, transparent);
+}
+.ng-proposta.devolver {
+  border-left-color: var(--red);
+  background: color-mix(in srgb, var(--red) 6%, transparent);
+}
+.ng-proposta.vaga {
+  border-left-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+}
+.ng-proposta .acoes {
+  margin: 0;
+}
+.ng-filtro-vinculos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.ng-vinculos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.ng-vinculo-tipo {
+  min-width: 64px;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.ng-vinculo-nome {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ng-vinculos time {
+  margin-left: auto;
+}
+/* Administracao › DevOps */
+.ng-devops-secao .ng-barra {
+  flex-wrap: wrap;
+}
+.ng-devops-secao h2 {
+  margin: 0;
+}
+.ng-copiar-valor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ng-copiar-valor input {
+  flex: 1;
+  min-width: 0;
+}
+.ng-hook {
+  overflow-wrap: anywhere;
+}
+.ng-tabela tr.ng-inativa td {
+  color: var(--muted);
+}
+.ng-ordem {
+  white-space: nowrap;
+}

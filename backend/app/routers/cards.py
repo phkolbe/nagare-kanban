@@ -46,9 +46,12 @@ from ..deps import (
     can_write_board,
     get_current_user,
     get_session,
+    is_flag_effective,
     require_board_write,
     require_board_write_target,
 )
+from ..devops import core as devops_core
+from ..devops import outbound
 from ..errors import BadRequest, Conflict, Forbidden, NotFound
 from ..integration import close_card, directory_user
 from ..models import (
@@ -1394,6 +1397,10 @@ async def get_card(
 
     intervals = await dwell_intervals(s, row, by_id, now)
     data = card_payload(row, now=now, board=board)
+    if await is_flag_effective(s, "devops_events"):
+        data["delivery"] = (
+            await devops_core.card_delivery_badges(s, row["product_id"], [row["id"]])
+        ).get(row["id"])
     data.update(
         {
             "tasks": [_task_payload(task) for task in await _tasks(s, row["id"])],
@@ -1829,6 +1836,7 @@ async def block_card(
     )
     # NGK-126: o aviso no sino vai na mesma transacao do bloqueio.
     await avisos.notify_blocked(s, row, board, user, payload.reason)
+    await outbound.card_blocked(s, row, board, user, payload.reason)
     await s.commit()
     return _blocker_payload(as_dict(blocker) or {}, now)
 
@@ -1845,7 +1853,7 @@ async def unblock_card(
 ) -> dict[str, Any]:
     """Close every open blocker on the card and clear the flag."""
     row = await fetch_card(s, card_id)
-    await require_card_write(s, user, row)
+    board = await require_card_write(s, user, row)
     open_blockers = await _open_blockers(s, row["id"])
     if not open_blockers:
         raise Conflict(
@@ -1870,6 +1878,7 @@ async def unblock_card(
         old_value=open_blockers[0]["reason"],
         at=now,
     )
+    await outbound.card_unblocked(s, row, board, user)
     await s.commit()
     closed = as_dict(await s.get(Blocker, open_blockers[0]["id"], populate_existing=True)) or {}
     return _blocker_payload(closed, now)

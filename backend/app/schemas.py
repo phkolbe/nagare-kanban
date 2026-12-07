@@ -537,6 +537,8 @@ class BoardOut(Schema):
     allow_rework: bool = False
     #: DV5 (NGK-132): the WIP policy of the board's product, read only here
     wip_policy: WipPolicy = "signal"
+    #: NGK-133: where a card counts as accepted for readiness (empty: the delivery column)
+    ready_column_id: str | None = None
     wip_min: int | None = None
     wip_max: int | None = None
     sle_days: int | None = None
@@ -654,6 +656,8 @@ class CardOut(Schema):
     blocked_since: str | None = None
     #: DV4 (NGK-132): entered its column over a WIP limit that is still exceeded
     over_wip: bool = False
+    #: NGK-133: where the card is deployed and its open proposal (``devops_events`` on)
+    delivery: dict[str, Any] | None = None
 
     @field_validator("tags", mode="before")
     @classmethod

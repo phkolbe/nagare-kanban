@@ -1,0 +1,99 @@
+# nagare (CLI de eventos DevOps)
+
+Manda ao Nagare Kanban os eventos da esteira (commits em `main`, deploys, pipelines) e
+consulta a prontidão dos cartões. É o F1 da integração DevOps (NGK-133). Os eventos são
+CloudEvents 1.0 com tipo e corpo CDEvents; o Nagare liga cada evento ao cartão pela chave
+(`NGK-123`) e move ou propõe o movimento conforme as regras do quadro.
+
+## Instalação
+
+Um arquivo só, com a biblioteca padrão do Python 3.10 ou mais novo. Copie
+`devops/nagare.py` para o runner (ou rode direto do repositório):
+
+```bash
+python devops/nagare.py --help
+```
+
+## Variáveis
+
+| Variável | Para quê |
+|---|---|
+| `NAGARE_URL` | Base da API com o prefixo, ex.: `https://sr03:8443/nagare/api/v1` |
+| `NAGARE_TOKEN` | Token da integração (`ngi_…`), mostrado uma vez na criação. Guarde no gerenciador de senhas, nunca no repositório |
+| `NAGARE_SOURCE` | O `source` dos eventos (padrão `nagare-cli/<dono/repositório>`) |
+| `NAGARE_CA_BUNDLE` | PEM da autoridade de um certificado próprio (ou `--insecure`, que não confere) |
+| `NAGARE_TIMEOUT` | Segundos por chamada (padrão 30) |
+| `NAGARE_ACTOR` | Quem fez o deploy ou rodou a esteira (padrão: o login do CI ou o e-mail do git) |
+
+## Comandos
+
+```bash
+# Um change.merged por commit novo de main (desde o último enviado, guardado em
+# .git/nagare-cli.json; na primeira vez, só o último commit). Reenviar é seguro: o id
+# do evento é <repositório>/<sha> e o Nagare descarta o repetido.
+python nagare.py event git [--since <sha>] [--branch main] [--repo <pasta>]
+
+# Deploy num ambiente. --cards auto pergunta ao Nagare o último deploy do ambiente e
+# tira as chaves do git log entre aquele commit e o HEAD.
+python nagare.py event deploy --env hml --version 1.4.2 --cards auto
+python nagare.py event deploy --env prod --cards NGK-1,NGK-2 --result failure
+python nagare.py event deploy --env hml --result rolledback
+
+# Esteira
+python nagare.py event pipeline --name ci --status started
+python nagare.py event pipeline --name ci --status finished --outcome success --url https://…
+
+# Um CloudEvent pronto (objeto) ou um lote (lista)
+python nagare.py event send --file evento.json
+
+# Prontidão: sai com 0 se todos estão prontos, 1 se não (o pipeline decide)
+python nagare.py readiness NGK-1 NGK-2
+```
+
+Em todos os `event`, `--dry-run` imprime o JSON sem mandar. `--json` imprime a resposta
+crua da API. Erro HTTP, de rede ou de git sai com código 2 e a mensagem da API no stderr.
+
+Saída de um deploy:
+
+```text
+cartões: NGK-2
+1 evento enviado: 1 aceito
+  deploy em hml (1.4.2) · aceito · NGK-2 · moveu NGK-2 para Na homologação
+```
+
+Saída da prontidão:
+
+```text
+Pronto para publicar: não
+  NGK-1 · Na homologação · não aceito · SLE 9,1 de 7 dias (estourado)
+Motivos:
+  - NGK-1 ainda não foi aceito (falta chegar em Concluído)
+```
+
+## Como o `nagare-kanban` alimenta o quadro NGK
+
+Decisão do Paulo (06/12/2026): o próprio repositório alimenta o quadro NGK do Nagare da
+homologação de casa por esta máquina, com uma integração `cli` criada na tela de
+integrações (escopos `events:write` e `readiness:read`).
+
+1. **Depois de cada commit em `main`**, na pasta do repositório:
+
+   ```bash
+   python devops/nagare.py event git
+   ```
+
+   O commit com a chave do cartão (`… (NGK-133)`) liga ao cartão e dispara a regra de
+   merge (por padrão, propõe Aguardando publicação). Commit com
+   `Co-Authored-By: Claude` vai como feito por agente.
+
+2. **No passo de implantar a homologação de casa**, depois da fumaça:
+
+   ```bash
+   python devops/nagare.py event deploy --env hml --version <tag> --cards auto
+   ```
+
+   Os cartões citados nos commits desde o último deploy em `hml` ganham o selo do
+   ambiente e seguem a regra de deploy (por padrão, vão para Na homologação).
+
+`NAGARE_URL=https://sr03:8443/nagare/api/v1` e o `NAGARE_TOKEN` da integração ficam no
+ambiente da sessão; o token vem do gerenciador de senhas.

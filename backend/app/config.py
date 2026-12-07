@@ -128,6 +128,11 @@ class Settings:
     schedule_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_AGENDA_INTERVALO", 60)
     )
+    #: Days the raw payload of a DevOps event is kept (NGK-133, decision of 06/12/2026);
+    #: the summary the Nagare uses stays for good.
+    devops_retention_days: int = field(
+        default_factory=lambda: _env_int("NAGARE_DEVOPS_RETENCAO_DIAS", 90)
+    )
     #: Where the standalone Nagare's screens live, ``/nagare`` included (19/10/2026): the
     #: base of the card links outside the platform.
     public_url: str = field(
@@ -404,6 +409,24 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "min_plan": "enterprise",
         "category": "metrics",
     },
+    # DevOps (NGK-133, plano DevOps §8): on in the standalone Nagare, off in every Pampufa
+    # product until someone switches it on there (DV11, ``off_in_products``).
+    {
+        "key": "devops_events",
+        "name": "DevOps events",
+        "description": "Events from the delivery tools: integrations, environments, the card's Delivery tab, event rules and the readiness query.",
+        "min_plan": "team",
+        "category": "devops",
+        "off_in_products": True,
+    },
+    {
+        "key": "devops_outbound",
+        "name": "Outbound webhooks",
+        "description": "The Nagare's own events to pipelines and team chats (CloudEvents, Slack, Teams, Google Chat).",
+        "min_plan": "team",
+        "category": "devops",
+        "off_in_products": True,
+    },
 ]
 
 FLAG_KEYS: tuple[str, ...] = tuple(f["key"] for f in FEATURE_FLAGS)
@@ -417,6 +440,7 @@ FLAG_CATEGORIES: tuple[str, ...] = (
     "metrics",
     "forecasting",
     "integration",
+    "devops",
     "administration",
 )
 

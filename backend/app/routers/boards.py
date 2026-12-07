@@ -50,6 +50,7 @@ from ..deps import (
     require_flag,
     require_roles,
 )
+from ..devops import core as devops_core
 from ..errors import BadRequest, Conflict, Forbidden, NotFound
 from ..models import (
     Blocker,
@@ -1931,6 +1932,13 @@ async def board_view(
     by_column = {c["id"]: c for c in columns}
     for card in cards:
         card["over_wip"] = over_wip_active(card, wip, by_column.get(card["column_id"]))
+    # NGK-133: deploy badges and the open proposal, two queries for the whole board.
+    if cards and await is_flag_effective(s, "devops_events"):
+        badges = await devops_core.card_delivery_badges(
+            s, board["product_id"], [card["id"] for card in cards]
+        )
+        for card in cards:
+            card["delivery"] = badges.get(card["id"])
     commitment = next((c["id"] for c in columns if c["is_commitment_point"]), None)
     delivery = next((c["id"] for c in columns if c["is_delivery_point"]), None)
 

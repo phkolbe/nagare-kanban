@@ -87,6 +87,7 @@ CATEGORY_LABELS: dict[str, str] = {
     "metrics": "Metrics & analytics",
     "forecasting": "Forecasting & simulation",
     "integration": "Integrations",
+    "devops": "DevOps",
     "administration": "Administration",
     "general": "General",
 }

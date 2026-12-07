@@ -32,6 +32,7 @@ from . import __version__, observability
 from .avisos import purge_loop, sle_loop
 from .config import settings
 from .db import Database, migrate
+from .devops.outbound import outbound_loop
 from .errors import ApiError, install_error_handlers
 from .models import User
 from .pampufa import PampufaGateway, webhook_loop
@@ -75,6 +76,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             webhook_loop(database.sessions, app.state.pampufa, settings.webhook_interval_s)
         )
         log.info("Pampufa integration on — %s", settings.pampufa_url or "test double")
+    # NGK-133: the DevOps subscriptions (webhooks, chat) and the raw events' retention; with
+    # or without the Pampufa.
+    outsider: asyncio.Task[None] | None = None
+    if app.state.devops_outbound_enabled:
+        outsider = asyncio.create_task(
+            outbound_loop(
+                database.sessions, settings.webhook_interval_s, settings.devops_retention_days
+            )
+        )
     # NGK-126: the "passed the SLE" notices of the standalone Nagare's bell.
     sle_checker: asyncio.Task[None] | None = None
     if app.state.sle_checks_enabled:
@@ -96,7 +106,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        for task in (sender, sle_checker, purger, scheduler):
+        for task in (sender, outsider, sle_checker, purger, scheduler):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -153,6 +163,7 @@ def create_app(
     sle_checks_enabled: bool = True,
     schedules_enabled: bool = True,
     notice_purge_enabled: bool = True,
+    devops_outbound_enabled: bool = True,
 ) -> FastAPI:
     """Build the application. ``database_url`` lets tests point at their own database."""
     app = FastAPI(
@@ -183,6 +194,8 @@ def create_app(
     app.state.schedules_enabled = schedules_enabled
     #: ... and the cleanup of the read notices (``avisos.purge_read``, NGK-130).
     app.state.notice_purge_enabled = notice_purge_enabled
+    #: ... and the DevOps subscriptions' round (``devops.outbound.deliver_outbound``, NGK-133).
+    app.state.devops_outbound_enabled = devops_outbound_enabled
 
     app.add_middleware(
         CORSMiddleware,

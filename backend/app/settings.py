@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from .config import DEFAULT_WIP_POLICY, WIP_POLICIES
+from .config import DEFAULT_WIP_POLICY, FEATURE_FLAGS, WIP_POLICIES
 from .models import PRODUCT_STANDALONE, ProductSettings, Workspace, as_dict
 from .tenancy import current_product
 
@@ -31,8 +31,13 @@ async def product_row(s: AsyncSession) -> dict[str, Any] | None:
 
 
 async def flag_overrides(s: AsyncSession) -> dict[str, bool]:
+    """The product's own switches. A flag marked ``off_in_products`` (the DevOps ones, DV11)
+    starts off in a Pampufa product until the product switches it on."""
     row = await product_row(s)
-    return {str(k): bool(v) for k, v in ((row or {}).get("flags") or {}).items()}
+    own = {str(k): bool(v) for k, v in ((row or {}).get("flags") or {}).items()}
+    if own_product() is None:
+        return own
+    return {**{f["key"]: False for f in FEATURE_FLAGS if f.get("off_in_products")}, **own}
 
 
 async def wip_policy(s: AsyncSession, product: str | None) -> str:

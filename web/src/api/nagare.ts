@@ -53,6 +53,12 @@ export const chaves = {
   regras: (produto: string) => ['pampufa', produto, 'nagare', 'regras'] as const,
   tipos: (produto: string) => ['nagare', produto, 'tipos'] as const,
   casos: (produto: string, termo: string) => ['sr-adv', produto, 'casos', termo] as const,
+  /** F1 DevOps (NGK-133): a aba Entrega fica sob o cartao (refeita quando o cartao muda). */
+  entrega: (produto: string, cartaoId: string) => ['nagare', produto, 'cartao', cartaoId, 'entrega'] as const,
+  integracoes: (produto: string) => ['nagare', produto, 'devops', 'integracoes'] as const,
+  ambientes: (produto: string) => ['nagare', produto, 'devops', 'ambientes'] as const,
+  regrasDeEvento: (produto: string, quadroId: string) => ['nagare', produto, 'devops', 'regras', quadroId] as const,
+  assinaturas: (produto: string) => ['nagare', produto, 'devops', 'assinaturas'] as const,
 }
 
 /** Regras por tipo de providencia: API do pampufa, dono da ponte (NG9). */

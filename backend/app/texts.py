@@ -1727,4 +1727,42 @@ PT: dict[str, str] = {
     "{key} entered over the limit, moved by {name} — {title}": (
         "{key} entrou acima do limite, movido por {name} — {title}"
     ),
+    # NGK-133: integração DevOps (linha do tempo, prontidão, regras, saída)
+    "Pipeline {name} started": "Pipeline {name} começou",
+    "Pipeline {name} passed": "Pipeline {name} passou",
+    "Pipeline {name} failed": "Pipeline {name} falhou",
+    "Opened {label}: {title}": "Abriu {label}: {title}",
+    "Merged {label}: {title}": "Merge de {label}: {title}",
+    "Closed {label}: {title}": "Fechou {label}: {title}",
+    "Reviewed {label}: {title}": "Revisou {label}: {title}",
+    "Branch {name}": "Ramo {name}",
+    "Rolled back in {env}": "Rollback em {env}",
+    "Deploy to {env} failed": "Deploy em {env} falhou",
+    "Deployed to {env} ({version})": "Deploy em {env} ({version})",
+    "Deployed to {env}": "Deploy em {env}",
+    "{key} does not exist in this product": "{key} não existe neste produto",
+    "{key} has not been accepted yet (it must reach {column})": (
+        "{key} ainda não foi aceito (falta chegar em {column})"
+    ),
+    "{key} is blocked": "{key} está bloqueado",
+    "{key} has a rework proposed": "{key} tem devolução proposta",
+    "{key} has an open incident": "{key} tem incidente aberto",
+    "Event {detail} points back to {column}": "O evento {detail} aponta de volta para {column}",
+    "Ready to pull: {detail}": "Pronto para puxar: {detail}",
+    "Moved when a slot opened (event rule)": "Movido quando abriu vaga (regra de evento)",
+    "Moved by event {detail}": "Movido pelo evento {detail}",
+    "Waiting for a slot in {column}: {detail}": "Esperando vaga em {column}: {detail}",
+    "{key} moved to {column}": "{key} foi para {column}",
+    "Test message from the Nagare: this subscription works": (
+        "Mensagem de teste do Nagare: esta assinatura funciona"
+    ),
+    "{key} was committed": "{key} entrou no compromisso",
+    "{key} went back to {column} (rework)": "{key} voltou para {column} (devolução)",
+    "{key} was accepted": "{key} foi aceito",
+    "{key} was delivered": "{key} foi entregue",
+    "WIP limit exceeded when {key} moved to {column}": (
+        "WIP estourado quando {key} foi para {column}"
+    ),
+    "{key} is blocked: {reason}": "{key} está bloqueado: {reason}",
+    "{key} is no longer blocked": "{key} não está mais bloqueado",
 }

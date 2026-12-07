@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from . import texts
 from .db import iso, parse_iso, seconds_between, utcnow
+from .devops import outbound
 from .models import PRODUCT_STANDALONE, Board, Card, CardSleNotice, Notification, User, as_dict
 from .texts import _
 
@@ -266,6 +267,11 @@ async def check_sle(sessions: async_sessionmaker[AsyncSession], now: str | None 
                     Card.title,
                     Card.committed_at,
                     Card.assignee_id,
+                    Card.board_id,
+                    Card.project_id,
+                    Card.product_id,
+                    Card.service_class,
+                    Board.name.label("board_name"),
                     Board.sle_days,
                 )
                 .join(Board, Board.id == Card.board_id)
@@ -306,6 +312,22 @@ async def check_sle(sessions: async_sessionmaker[AsyncSession], now: str | None 
                     "{key} passed the board's SLE ({days} days)", key=key, days=d
                 ),
                 body=lambda t=row.title: t,
+            )
+            # NGK-133: the subscriptions hear it too (devops_outbound).
+            await outbound.sle_breached(
+                s,
+                {
+                    "id": row.id,
+                    "key": row.key,
+                    "title": row.title,
+                    "board_id": row.board_id,
+                    "project_id": row.project_id,
+                    "product_id": row.product_id,
+                    "service_class": row.service_class,
+                },
+                {"id": row.board_id, "name": row.board_name},
+                days,
+                moment,
             )
             noticed += 1
         await s.commit()

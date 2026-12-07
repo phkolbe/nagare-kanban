@@ -1,0 +1,214 @@
+/**
+ * A aba Entrega do cartao (F1 DevOps, NGK-133; flag `devops_events`): onde o cartao esta
+ * implantado, os vinculos (PR, branch, commit, esteira, deploy...), as propostas abertas com
+ * "Mover" e "Descartar" e a linha do tempo dos eventos. Sem dado nenhum, conta como ligar uma
+ * integracao.
+ */
+
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Carregando, ErroDeApi, Tag } from '@pampufa/ui'
+
+import { useNagare } from '../../app/contexto'
+import type { CartaoDetalhe, Coluna, EventoDeEntrega, Quadro, TipoDeVinculo } from '../../api/tipos'
+import { useT } from '../../i18n'
+import { usePedirProposta } from '../devops/AceitarProposta'
+import { useDescartarProposta, useEntrega } from '../devops/consultas'
+import {
+  ambienteAtualDaAba,
+  chaveDoEstado,
+  chaveDoTipo,
+  corDoEstado,
+  entregaVazia,
+  filtrarVinculos,
+  linhaDoTempo,
+  propostasAbertas,
+  seloDaProposta,
+  textoDoAmbiente,
+  tiposPresentes,
+} from '../devops/entrega'
+
+export function AbaEntrega({
+  cartao,
+  quadro,
+  colunas,
+  podeMover,
+}: {
+  cartao: CartaoDetalhe
+  quadro: Quadro
+  colunas: Coluna[]
+  podeMover: boolean
+}) {
+  const { t, idioma, dataHora, eu } = useT()
+  const { modo, rota } = useNagare()
+  const entrega = useEntrega(cartao.id)
+  const proposta = usePedirProposta(quadro.id, quadro, colunas)
+  const descartar = useDescartarProposta(quadro.id)
+  const [tipo, setTipo] = useState<TipoDeVinculo | ''>('')
+
+  if (entrega.isPending) return <Carregando texto={t('comum.carregando')} />
+  if (entrega.isError) return <ErroDeApi erro={entrega.error} />
+  const d = entrega.data
+
+  if (entregaVazia(d)) {
+    return (
+      <div className="ng-entrega-vazia">
+        <p className="mini">{t('entrega.vazio', { chave: cartao.key })}</p>
+        {modo === 'sozinho' && eu?.capabilities.manage_boards && (
+          <p className="mini">
+            <Link to={rota('admin/devops')}>{t('entrega.vazio_admin')}</Link>
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  const atual = ambienteAtualDaAba(d.environments)
+  const abertas = propostasAbertas(d.proposals)
+  const tipos = tiposPresentes(d.links)
+  const filtro = tipos.some((x) => x.tipo === tipo) ? tipo : ''
+  const vinculos = filtrarVinculos(d.links, filtro)
+  const eventos = linhaDoTempo(d.timeline)
+  const quemFez = (e: EventoDeEntrega) =>
+    [e.actor && (e.actor_kind && e.actor_kind !== 'human' ? `${e.actor} (${t(`entrega.ator.${e.actor_kind}`)})` : e.actor), e.integration]
+      .filter(Boolean)
+      .join(' · ')
+
+  return (
+    <div className="ng-entrega">
+      <section className="ng-entrega-secao">
+        <h3 className="ng-subtitulo">{t('entrega.ambientes')}</h3>
+        {d.environments.length === 0 ? (
+          <p className="mini">{t('entrega.sem_ambientes')}</p>
+        ) : (
+          <ul className="ng-ambientes">
+            {d.environments.map((a) => (
+              <li
+                key={a.key}
+                className={`ng-ambiente ${!a.since ? 'nao' : a.result === 'failure' ? 'falhou' : 'ok'}${atual?.key === a.key ? ' atual' : ''}`}
+                title={atual?.key === a.key ? t('entrega.ambiente_atual') : undefined}
+              >
+                <span>{textoDoAmbiente(a, { t, idioma })}</span>
+                {a.url && (
+                  <a href={a.url} target="_blank" rel="noreferrer" title={t('entrega.abrir_ambiente', { ambiente: a.name })} aria-label={t('entrega.abrir_ambiente', { ambiente: a.name })}>
+                    ↗
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {abertas.length > 0 && (
+        <section className="ng-entrega-secao">
+          <h3 className="ng-subtitulo">{t('entrega.propostas')}</h3>
+          <ul className="ng-propostas">
+            {abertas.map((p) => {
+              const selo = seloDaProposta(p)
+              if (!selo) return null
+              return (
+                <li key={p.id} className={`ng-proposta ${selo.tom}`}>
+                  <div>
+                    <b>{t(selo.texto, { coluna: p.to_column_name })}</b>
+                    {p.reason && <div className="mini">{p.reason}</div>}
+                    <div className="mini">{dataHora(p.created_at)}</div>
+                  </div>
+                  {podeMover && (
+                    <div className="acoes">
+                      {selo.botao && (
+                        <button type="button" className="btn sm" disabled={proposta.ocupado} onClick={() => proposta.pedir(cartao, p)}>
+                          {t(selo.botao)}
+                        </button>
+                      )}
+                      <button type="button" className="btn sm ghost" disabled={descartar.isPending} title={t('entrega.descartar_dica')} onClick={() => descartar.mutate(p)}>
+                        {t('entrega.descartar')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {d.links.length > 0 && (
+        <section className="ng-entrega-secao">
+          <h3 className="ng-subtitulo">{t('entrega.vinculos')}</h3>
+          {tipos.length > 1 && (
+            <div className="ng-filtro-vinculos" role="group" aria-label={t('entrega.filtrar_vinculos')}>
+              <Tag aoClicar={() => setTipo('')} ativo={filtro === ''}>
+                {t('entrega.todos', { n: d.links.length })}
+              </Tag>
+              {tipos.map((x) => {
+                const nome = chaveDoTipo(x.tipo)
+                return (
+                  <Tag key={x.tipo} aoClicar={() => setTipo(x.tipo)} ativo={filtro === x.tipo}>
+                    {nome ? t(nome) : x.tipo} ({x.quantos})
+                  </Tag>
+                )
+              })}
+            </div>
+          )}
+          <ul className="ng-vinculos">
+            {vinculos.map((v) => {
+              const nomeDoTipo = chaveDoTipo(v.kind)
+              const nomeDoEstado = v.state ? chaveDoEstado(v.state) : null
+              const rotulo = v.title || v.external_id
+              return (
+                <li key={v.id}>
+                  <span className="ng-vinculo-tipo">{nomeDoTipo ? t(nomeDoTipo) : v.kind}</span>
+                  <span className="ng-vinculo-nome">
+                    {v.url ? (
+                      <a href={v.url} target="_blank" rel="noreferrer">
+                        {rotulo}
+                      </a>
+                    ) : (
+                      rotulo
+                    )}
+                    {v.title && <span className="mono mini"> {v.external_id}</span>}
+                  </span>
+                  {v.state && <Tag cor={corDoEstado(v.state)}>{nomeDoEstado ? t(nomeDoEstado) : v.state}</Tag>}
+                  {v.environment && <Tag>{v.environment}</Tag>}
+                  <time className="mini" dateTime={v.last_event_at}>
+                    {dataHora(v.last_event_at)}
+                  </time>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {eventos.length > 0 && (
+        <section className="ng-entrega-secao">
+          <h3 className="ng-subtitulo">{t('entrega.linha_do_tempo')}</h3>
+          <ol className="ng-linha-do-tempo">
+            {eventos.map((e) => {
+              const quem = quemFez(e)
+              return (
+                <li key={e.id}>
+                  <time className="mini" dateTime={e.time}>
+                    {dataHora(e.time)}
+                  </time>
+                  <div>
+                    {e.url ? (
+                      <a href={e.url} target="_blank" rel="noreferrer">
+                        {e.title}
+                      </a>
+                    ) : (
+                      e.title
+                    )}
+                    {quem && <span className="mini"> — {quem}</span>}
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      )}
+      {proposta.janela}
+    </div>
+  )
+}

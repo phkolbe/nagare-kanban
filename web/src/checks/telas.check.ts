@@ -91,6 +91,30 @@ import type { CasoDoSrAdv, TipoDeCartao } from '../api/tipos'
 import { chaveDoErro, interpolar, traducao } from '../i18n/texto'
 import { deveRecarregar, marcarArrasto, quandoPuder, segundosDesde } from '../features/quadro/atualizacao'
 import { aindaRola, direcaoDaRoda, type Medidas } from '../componentes/rolagemDosPopups'
+import {
+  ambienteAtual,
+  ambienteAtualDaAba,
+  camposDoGatilho,
+  chaveDoEstado,
+  chaveDoTipo,
+  comV,
+  corDoEstado,
+  diaEMes,
+  entregaVazia,
+  filtrarVinculos,
+  lerMapaDeAmbientes,
+  linhaDoTempo,
+  ordenarVinculos,
+  propostasAbertas,
+  seloDaProposta,
+  seloDoAmbiente,
+  textoDoAmbiente,
+  textoDoMapa,
+  tiposPresentes,
+  trocarPosicao,
+  urlDoHook,
+} from '../features/devops/entrega'
+import type { Ambiente, AmbienteDoCartao, EntregaDoCartao, Proposta, VinculoDeEntrega } from '../api/tipos'
 
 let falhas = 0
 let total = 0
@@ -1002,6 +1026,204 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     'para o lado so rola o que tem rolagem lateral; Shift + roda vai para o lado',
     [aindaRola(tabela, 100, 0), aindaRola(lista, 100, 0), aindaRola({ ...tabela, scrollLeft: 600 }, 100, 0), direcaoDaRoda(0, 120, true), direcaoDaRoda(30, 120, true), direcaoDaRoda(0, 120, false)],
     [true, false, false, [120, 0], [30, 120], [0, 120]],
+  )
+}
+
+// ----------------------------------------------------------------- F1 DevOps (NGK-133): selos e aba Entrega
+{
+  const pt = traducao('pt-BR')
+  const en = traducao('en')
+  confere(
+    'dia e mes do selo na lingua da tela',
+    [diaEMes('2026-12-03T14:00:00Z', 'pt-BR', 'UTC'), diaEMes('2026-12-03T14:00:00Z', 'en', 'UTC'), diaEMes(null, 'pt-BR'), diaEMes('xx', 'pt-BR')],
+    ['03/12', '12/03', '—', '—'],
+  )
+  confere('versao com v', [comV('1.4.2'), comV('v1.4.2'), comV('abc123'), comV(null)], ['v1.4.2', 'v1.4.2', 'abc123', null])
+
+  const noQuadro = {
+    environments: [
+      { key: 'dev', name: 'Desenvolvimento', since: '2026-12-01T10:00:00Z', is_production: false },
+      { key: 'hml', name: 'Homologação', since: '2026-12-03T10:00:00Z', is_production: false },
+    ],
+    proposal: null,
+  }
+  confere(
+    'ambiente atual: o ultimo na ordem; sem data ou sem dado, nenhum',
+    [
+      ambienteAtual(noQuadro)?.key,
+      ambienteAtual({ environments: [...noQuadro.environments, { key: 'prod', name: 'Produção', since: null, is_production: true }], proposal: null })?.key,
+      ambienteAtual({ environments: [], proposal: null }),
+      ambienteAtual(null),
+    ],
+    ['hml', 'hml', null, null],
+  )
+  confere(
+    'selo do ambiente no quadro',
+    [seloDoAmbiente(noQuadro.environments[1]!, pt, 'UTC'), seloDoAmbiente(noQuadro.environments[1]!, en, 'UTC'), seloDoAmbiente({ key: 'prod', since: null }, pt)],
+    ['hml desde 03/12', 'hml since 12/03', 'prod'],
+  )
+
+  const amb = (key: string, name: string, extra: Partial<AmbienteDoCartao> = {}): AmbienteDoCartao => ({
+    key,
+    name,
+    is_production: false,
+    url: null,
+    since: null,
+    version: null,
+    result: null,
+    ...extra,
+  })
+  const hml = amb('hml', 'Homologação', { since: '2026-12-03T12:00:00Z', version: '1.4.2', result: 'success' })
+  const prod = amb('prod', 'Produção', { is_production: true })
+  const prodFalhou = amb('prod', 'Produção', { is_production: true, since: '2026-12-05T12:00:00Z', version: '1.4.3', result: 'failure' })
+  confere(
+    'selo do ambiente na aba: desde e versao; producao sem deploy com traco; falha dita',
+    [textoDoAmbiente(hml, pt, 'UTC'), textoDoAmbiente(prod, pt, 'UTC'), textoDoAmbiente(prodFalhou, pt, 'UTC'), textoDoAmbiente(hml, en, 'UTC')],
+    ['Homologação desde 03/12 · v1.4.2', 'Produção —', 'Produção: deploy falhou em 05/12 · v1.4.3', 'Homologação since 12/03 · v1.4.2'],
+  )
+  confere('ambiente atual da aba ignora o deploy que falhou', [ambienteAtualDaAba([hml, prodFalhou])?.key, ambienteAtualDaAba([prod])], ['hml', null])
+
+  const proposta = (id: string, kind: Proposta['kind'], extra: Partial<Proposta> = {}): Proposta => ({
+    id,
+    card_id: 'c1',
+    card_key: 'NGK-133',
+    to_column_id: 'col-hml',
+    to_column_name: 'Na homologação',
+    kind,
+    state: 'open',
+    reason: null,
+    event_type: null,
+    created_at: '2026-12-03T10:00:00Z',
+    ...extra,
+  })
+  confere(
+    'selo da proposta: puxar com botao, devolucao pede motivo, esperando vaga sem botao, fechada some',
+    [
+      seloDaProposta(proposta('p1', 'forward')),
+      seloDaProposta(proposta('p2', 'rework')),
+      seloDaProposta(proposta('p3', 'wait_slot')),
+      seloDaProposta(proposta('p4', 'forward', { state: 'accepted' })),
+      seloDaProposta(null),
+    ],
+    [
+      { texto: 'entrega.selo_puxar', botao: 'entrega.mover', tom: 'puxar' },
+      { texto: 'entrega.selo_devolver', botao: 'entrega.devolver', tom: 'devolver' },
+      { texto: 'entrega.selo_vaga', botao: null, tom: 'vaga' },
+      null,
+      null,
+    ],
+  )
+  confere('texto do selo puxar', pt.t('entrega.selo_puxar', { coluna: 'Na homologação' }), 'pronto para puxar → Na homologação')
+  confere(
+    'propostas abertas, as mais antigas primeiro',
+    propostasAbertas([
+      proposta('b', 'forward', { created_at: '2026-12-04T10:00:00Z' }),
+      proposta('x', 'forward', { state: 'dismissed' }),
+      proposta('a', 'rework', { created_at: '2026-12-02T10:00:00Z' }),
+    ]).map((p) => p.id),
+    ['a', 'b'],
+  )
+
+  const vinculo = (id: string, kind: VinculoDeEntrega['kind'], quando: string): VinculoDeEntrega => ({
+    id,
+    kind,
+    external_id: id,
+    title: null,
+    url: null,
+    state: null,
+    environment: null,
+    first_seen_at: quando,
+    last_event_at: quando,
+  })
+  const vinculos = [
+    vinculo('dep', 'deployment', '2026-12-03T00:00:00Z'),
+    vinculo('c1', 'commit', '2026-12-01T00:00:00Z'),
+    vinculo('pr', 'pr', '2026-12-01T00:00:00Z'),
+    vinculo('c2', 'commit', '2026-12-02T00:00:00Z'),
+  ]
+  confere('vinculos pelo tipo e, no tipo, o mais recente primeiro', ordenarVinculos(vinculos).map((v) => v.id), ['pr', 'c2', 'c1', 'dep'])
+  confere('tipos presentes com contagem', tiposPresentes(vinculos), [
+    { tipo: 'pr', quantos: 1 },
+    { tipo: 'commit', quantos: 2 },
+    { tipo: 'deployment', quantos: 1 },
+  ])
+  confere('filtro por tipo; vazio mostra todos', [filtrarVinculos(vinculos, 'commit').map((v) => v.id), filtrarVinculos(vinculos, '').length], [['c2', 'c1'], 4])
+  confere(
+    'nomes dos tipos e estados existem; o desconhecido fica como veio',
+    [
+      chaveDoTipo('pr'),
+      chaveDoTipo('novo'),
+      chaveDoEstado('merged'),
+      chaveDoEstado('queued'),
+      ['pr', 'branch', 'commit', 'pipeline', 'deployment', 'incident', 'vulnerability', 'feature_flag', 'dependency'].every((x) => chaveDoTipo(x)! in CATALOGOS.en),
+    ],
+    ['entrega.tipo.pr', null, 'entrega.estado.merged', null, true],
+  )
+  confere('cor do estado', ['merged', 'failure', 'open', 'closed', null].map(corDoEstado), ['verde', 'vermelho', 'azul', 'cinza', 'cinza'])
+  confere(
+    'linha do tempo: o mais recente em cima',
+    linhaDoTempo([
+      { id: '1', time: '2026-12-01T00:00:00Z', type: 't', kind: 'k', title: 'a', url: null, actor: null, actor_kind: null, integration: null },
+      { id: '2', time: '2026-12-03T00:00:00Z', type: 't', kind: 'k', title: 'b', url: null, actor: null, actor_kind: null, integration: null },
+    ]).map((e) => e.id),
+    ['2', '1'],
+  )
+  const vazia: EntregaDoCartao = { environments: [prod], links: [], timeline: [], proposals: [] }
+  confere(
+    'aba sem dado nenhum explica como ligar; um deploy, vinculo ou proposta aberta ja conta',
+    [
+      entregaVazia(vazia),
+      entregaVazia({ ...vazia, environments: [hml] }),
+      entregaVazia({ ...vazia, links: [vinculos[0]!] }),
+      entregaVazia({ ...vazia, proposals: [proposta('x', 'forward', { state: 'dismissed' })] }),
+      entregaVazia({ ...vazia, proposals: [proposta('y', 'forward')] }),
+    ],
+    [true, false, false, true, false],
+  )
+
+  // Administracao › DevOps
+  confere(
+    'mapa de ambientes: "nome = chave", ":" e "->"; linhas ruins numeradas',
+    [lerMapaDeAmbientes('homologacao = hml\n\nproduction: prod\nstaging -> hml'), lerMapaDeAmbientes('so-nome\nok=1\n= vazio')],
+    [
+      { mapa: { homologacao: 'hml', production: 'prod', staging: 'hml' }, erros: [] },
+      { mapa: { ok: '1' }, erros: [1, 3] },
+    ],
+  )
+  confere('mapa ida e volta', lerMapaDeAmbientes(textoDoMapa({ homologacao: 'hml', production: 'prod' })).mapa, { homologacao: 'hml', production: 'prod' })
+  confere(
+    'URL do hook com o servidor',
+    [urlDoHook('/nagare/api/v1/hooks/i1/github', 'https://nagare.exemplo/'), urlDoHook('https://outro/x', 'https://nagare.exemplo')],
+    ['https://nagare.exemplo/nagare/api/v1/hooks/i1/github', 'https://outro/x'],
+  )
+  const ambientes: Ambiente[] = [
+    { id: 'a', key: 'dev', name: 'Dev', position: 0, is_production: false, url: null },
+    { id: 'b', key: 'hml', name: 'Hml', position: 1, is_production: false, url: null },
+    { id: 'c', key: 'prod', name: 'Prod', position: 2, is_production: true, url: null },
+  ]
+  confere(
+    'subir e descer ambiente grava so as posicoes que mudam; nas pontas, nada',
+    [trocarPosicao(ambientes, 'c', -1), trocarPosicao(ambientes, 'a', -1), trocarPosicao([...ambientes].reverse(), 'a', 1)],
+    [
+      [
+        { id: 'c', position: 1 },
+        { id: 'b', position: 2 },
+      ],
+      [],
+      [
+        { id: 'b', position: 0 },
+        { id: 'a', position: 1 },
+      ],
+    ],
+  )
+  confere(
+    'filtro da regra: ambiente no deploy, branch no codigo e na esteira',
+    [camposDoGatilho('deployment_succeeded'), camposDoGatilho('change_merged'), camposDoGatilho('pipeline_failed')],
+    [
+      { ambiente: true, branch: false },
+      { ambiente: false, branch: true },
+      { ambiente: false, branch: true },
+    ],
   )
 }
 
