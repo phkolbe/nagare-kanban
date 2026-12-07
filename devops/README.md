@@ -23,6 +23,7 @@ python devops/nagare.py --help
 | `NAGARE_SOURCE` | O `source` dos eventos (padrão `nagare-cli/<dono/repositório>`) |
 | `NAGARE_CA_BUNDLE` | PEM da autoridade de um certificado próprio (ou `--insecure`, que não confere) |
 | `NAGARE_TIMEOUT` | Segundos por chamada (padrão 30) |
+| `NAGARE_LANG` | Idioma das mensagens da API, como os motivos da prontidão (padrão `pt-BR`; `en` para inglês) |
 | `NAGARE_ACTOR` | Quem fez o deploy ou rodou a esteira (padrão: o login do CI ou o e-mail do git) |
 
 ## Comandos

@@ -239,6 +239,20 @@ def test_evento_liga_ao_cartao_pela_chave_e_e_idempotente(
     assert entrega["timeline"][0]["title"] == f"Merged #12: {card['key']} pronto"
 
 
+def test_merge_sem_pr_mostra_o_commit(client, master, integracao, quadro) -> None:
+    """Commit direto na main (a CLI ou um CDEvent puro): sem número de PR, o commit nomeia."""
+    card = novo(client, master, quadro, "In Progress")
+    sha = "14ec9b0c0ffee0123456789abcdef0123456789a"
+    sem_commit = evento(
+        "dev.cdevents.change.merged.0.2.0",
+        {"_id": sha, "title": f"Tela nova ({card['key']})", "target_branch": "main"},
+    )
+    assert enviar(client, integracao, sem_commit).status_code == 202
+    entrega = client.get(f"{API}/cards/{card['key']}/delivery", headers=master).json()
+    assert entrega["timeline"][0]["title"] == f"Merged 14ec9b0c0f: Tela nova ({card['key']})"
+    assert [link["kind"] for link in entrega["links"]] == ["commit"]
+
+
 def test_lote_e_modo_binario(client, master, integracao, quadro) -> None:
     card = novo(client, master, quadro, "In Progress")
     lote = enviar(client, integracao, merge(card["key"]), merge(card["key"]))
@@ -437,6 +451,11 @@ def test_prontidao_pela_coluna_de_entrega_ou_escolhida(client, master, integraca
     token = {"Authorization": f"Bearer {integracao['token']}"}
     r = client.get(f"{API}/readiness", params={"cards": card["key"]}, headers=token).json()
     assert r["ready"] is False and r["cards"][0]["accepted"] is False and r["reasons"]
+    assert "has not been accepted yet" in r["reasons"][0]
+    # A chamada com token não tem pessoa: o Accept-Language decide (a CLI manda pt-BR).
+    pt = {**token, "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.5"}
+    r = client.get(f"{API}/readiness", params={"cards": card["key"]}, headers=pt).json()
+    assert "ainda não foi aceito" in r["reasons"][0]
     escolhe = client.put(
         f"{API}/boards/{quadro['id']}/ready-column",
         json={"column_id": coluna(quadro, "Review")},

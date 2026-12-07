@@ -11,6 +11,7 @@ Ambiente
     ``NAGARE_SOURCE``     o ``source`` dos eventos (padrão ``nagare-cli/<repositório>``)
     ``NAGARE_CA_BUNDLE``  arquivo PEM da autoridade do certificado próprio (ou ``--insecure``)
     ``NAGARE_TIMEOUT``    segundos por chamada (padrão 30)
+    ``NAGARE_LANG``       idioma das mensagens da API (padrão ``pt-BR``)
 
 Comandos
     ``event git``       um ``change.merged`` por commit novo da branch principal
@@ -333,6 +334,8 @@ class Api:
         headers = {
             "Accept": "application/json",
             "Authorization": f"Bearer {self.token}",
+            # As mensagens da API (motivos da prontidão, resultados) no idioma da CLI.
+            "Accept-Language": os.environ.get("NAGARE_LANG") or "pt-BR",
             "User-Agent": f"nagare-cli/{VERSION}",
         }
         data = None
@@ -507,6 +510,7 @@ def cmd_git(args: argparse.Namespace) -> int:
                     "description": commit["body"],
                     "branch": branch,
                     "target_branch": branch,
+                    "commit": commit["sha"],
                     "repository": repository(info),
                     "commits": [{"id": c["sha"], "message": message(c)} for c in merged],
                     "url": commit_url(info, commit["sha"]),

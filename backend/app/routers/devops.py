@@ -52,6 +52,7 @@ from ..models import (
     as_dict,
 )
 from ..tenancy import current_product, in_product, set_current_product
+from ..texts import EN, PT_BR, set_locale
 
 router = APIRouter(tags=["devops"])
 
@@ -77,7 +78,23 @@ def _bearer(request: Request) -> str | None:
     return None
 
 
-async def _integration_by_token(s: AsyncSession, token: str, scope: str) -> dict[str, Any]:
+def _header_locale(request: Request | None) -> str:
+    """A token call has no person to take the language from: the ``Accept-Language``
+    header decides (the CLI sends ``pt-BR``); without one, English, as before."""
+    header = (request.headers.get("accept-language") or "") if request is not None else ""
+    for part in header.split(","):
+        tag = part.split(";", 1)[0].strip().lower()
+        if tag.startswith("pt"):
+            return PT_BR
+        if tag.startswith("en"):
+            return EN
+    return EN
+
+
+async def _integration_by_token(
+    s: AsyncSession, token: str, scope: str, request: Request | None = None
+) -> dict[str, Any]:
+    set_locale(_header_locale(request))
     row = await s.scalar(
         select(Integration).where(
             Integration.token_hash == core.hash_token(token), Integration.is_active.is_(True)
@@ -104,7 +121,7 @@ def _token_auth(scope: str) -> Any:
         token = _bearer(request)
         if not token or not token.startswith(core.TOKEN_PREFIX):
             raise Unauthorized("Send the integration token as 'Authorization: Bearer ngi_...'.")
-        return await _integration_by_token(s, token, scope)
+        return await _integration_by_token(s, token, scope, request)
 
     return _guard
 
@@ -578,7 +595,7 @@ async def readiness(
 ) -> dict[str, Any]:
     token = _bearer(request)
     if token and token.startswith(core.TOKEN_PREFIX):
-        await _integration_by_token(s, token, "readiness:read")
+        await _integration_by_token(s, token, "readiness:read", request)
     else:
         user = await get_current_user(request, s)
         set_current_product(user["product_id"])

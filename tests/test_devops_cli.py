@@ -30,6 +30,7 @@ _LIMPAR = (
     "NAGARE_SOURCE",
     "NAGARE_CA_BUNDLE",
     "NAGARE_TIMEOUT",
+    "NAGARE_LANG",
     "NAGARE_ACTOR",
     "NAGARE_RUN_ID",
     "GITHUB_ACTOR",
@@ -135,6 +136,7 @@ def _handler(api: _Api) -> type[BaseHTTPRequestHandler]:
                     "query": {k: v[0] for k, v in parse_qs(parts.query).items()},
                     "content_type": self.headers.get("Content-Type"),
                     "authorization": self.headers.get("Authorization"),
+                    "language": self.headers.get("Accept-Language"),
                     "body": body,
                 }
             )
@@ -259,6 +261,7 @@ def test_git_since_monta_os_eventos_dos_commits(capsys, repo, tres) -> None:
     assert content["title"] == "Tela nova NGK-2"
     assert content["description"].startswith("Corpo do commit.")
     assert content["branch"] == content["target_branch"] == "main"
+    assert content["commit"] == tres[1]
     assert content["repository"] == {"id": "acme/app", "url": "https://github.com/acme/app"}
     assert content["commits"][0]["id"] == tres[1]
     assert "NGK-2" in content["commits"][0]["message"]
@@ -513,6 +516,14 @@ def test_readiness_pronto_sai_com_0(capsys, conectado) -> None:
     assert code == 0
     assert conectado.calls[0]["query"] == {"cards": "NGK-1,NGK-2"}
     assert "Pronto para publicar: sim" in out
+
+
+def test_pede_as_mensagens_em_portugues_e_nagare_lang_troca(capsys, conectado, monkeypatch) -> None:
+    _rodar(capsys, "readiness", "NGK-1")
+    assert conectado.calls[-1]["language"] == "pt-BR"
+    monkeypatch.setenv("NAGARE_LANG", "en")
+    _rodar(capsys, "readiness", "NGK-1")
+    assert conectado.calls[-1]["language"] == "en"
 
 
 def test_readiness_nao_pronto_sai_com_1(capsys, conectado) -> None:

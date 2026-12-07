@@ -1415,6 +1415,11 @@ is_production?, url?}` → `201` · `PATCH /environments/{id}` · `DELETE /envir
 | `POST /hooks/{integration_id}/{source}` | the tool's own signature (below) | `202 {results}` |
 | `GET /events/last-deployment?environment=&service=` | token (`events:write`) | `{deployment: {id, environment, service, version, commit, result, deployed_at, actor, url, cards} \| null}` — the last good deploy, for the CLI's `--cards auto` |
 
+A token call has no person to take the language from: `Accept-Language` decides the
+language of its texts (`pt…` → Portuguese, otherwise English; the CLI sends `pt-BR`).
+A change without a PR number (a commit straight to the main branch) is named by its
+commit, from `content.commit` or, when it looks like a SHA, the subject id.
+
 `POST /events` takes a CloudEvent 1.0 (structured JSON, `application/cloudevents+json` or
 `application/json`), the binary mode (`ce-*` headers, the body is `data`) or a batch
 (`application/cloudevents-batch+json` or a JSON list, at most 100); the body is at most

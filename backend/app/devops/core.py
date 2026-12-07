@@ -481,7 +481,9 @@ async def card_delivery_badges(
     return out
 
 
-def _timeline_title(kind: str, summary: dict[str, Any], base: str) -> str:
+def _timeline_title(
+    kind: str, summary: dict[str, Any], base: str, subject: str | None = None
+) -> str:
     env = summary.get("environment")
     version = summary.get("version")
     title = summary.get("title")
@@ -506,7 +508,10 @@ def _timeline_title(kind: str, summary: dict[str, Any], base: str) -> str:
         return _("Pipeline {name} started", name=name)
     if kind == "change":
         number = summary.get("number")
-        label = f"#{number}" if number else (summary.get("commit") or "")[:10]
+        # A commit straight to the main branch (the CLI, a plain CDEvent) has no PR number:
+        # the commit names it, from the content or from the subject id.
+        commit = summary.get("commit") or (subject if looks_like_commit(subject) else "")
+        label = f"#{number}" if number else (commit or "")[:10]
         if base.endswith(".merged"):
             return _("Merged {label}: {title}", label=label, title=title or "")
         if base.endswith(".abandoned"):
@@ -552,7 +557,7 @@ async def card_delivery(s: AsyncSession, card: dict[str, Any]) -> dict[str, Any]
                 "time": event.time,
                 "type": event.type,
                 "kind": event.kind,
-                "title": _timeline_title(event.kind, summary, base_type(event.type)),
+                "title": _timeline_title(event.kind, summary, base_type(event.type), event.subject),
                 "url": summary.get("url"),
                 "actor": summary.get("actor"),
                 "actor_kind": summary.get("actor_kind"),
