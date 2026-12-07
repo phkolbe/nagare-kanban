@@ -1,0 +1,118 @@
+# Componente de GitLab CI do Nagare Kanban (NGK-141, F1b DevOps): um job que roda a
+# imagem nagare-devops (a CLI devops/nagare.py e o devops/nagare_ci.py). Só põe as
+# entradas em NAGARE_*; NAGARE_URL e NAGARE_TOKEN vêm das variáveis de CI/CD do projeto
+# (o token mascarado). Uso no README.md desta pasta.
+spec:
+  inputs:
+    job:
+      description: Nome do job
+      default: nagare
+    stage:
+      description: Estágio do job
+      default: deploy
+    image:
+      description: Imagem com a CLI
+      default: ghcr.io/phkolbe/nagare-devops:0.1.0
+    command:
+      description: git, deploy, pipeline, send ou readiness
+      options: [git, deploy, pipeline, send, readiness]
+    env:
+      description: "deploy: chave do ambiente (hml, prod)"
+      default: ""
+    version:
+      description: "deploy: versão implantada"
+      default: ""
+    service:
+      description: "deploy: serviço (padrão o nome do repositório)"
+      default: ""
+    result:
+      description: "deploy: success, failure ou rolledback"
+      default: ""
+    cards:
+      description: "deploy: auto ou NGK-1,NGK-2 · readiness: as chaves"
+      default: ""
+    since:
+      description: "git e deploy --cards auto: sha a partir do qual"
+      default: ""
+    pipeline:
+      description: "pipeline: nome da esteira"
+      default: ""
+    status:
+      description: "pipeline: started ou finished"
+      default: ""
+    outcome:
+      description: "pipeline: success, failure, error ou cancel"
+      default: ""
+    run_id:
+      description: "pipeline: id da execução (padrão CI_PIPELINE_ID)"
+      default: ""
+    branch:
+      description: "git e pipeline: branch (padrão a da execução)"
+      default: ""
+    link:
+      description: Link do deploy ou da execução (padrão CI_PIPELINE_URL)
+      default: ""
+    file:
+      description: "send: arquivo com o CloudEvent (ou lote)"
+      default: ""
+    deployment:
+      description: "readiness: id de um deploy"
+      default: ""
+    repo:
+      description: Pasta do repositório (padrão CI_PROJECT_DIR)
+      default: ""
+    actor_kind:
+      description: human, agent ou bot
+      default: ""
+    insecure:
+      description: "true: não confere o certificado do Nagare"
+      default: "false"
+    dry_run:
+      description: "true: imprime o evento sem mandar"
+      default: "false"
+    json:
+      description: "true: imprime a resposta crua da API"
+      default: "false"
+    fail_on_error:
+      description: "true: falha o job se o Nagare não responder (padrão: só na prontidão)"
+      default: ""
+    fail_on_not_ready:
+      description: "false: a prontidão 'não' não falha o job"
+      default: "true"
+    args:
+      description: Argumentos a mais para a CLI
+      default: ""
+---
+"$[[ inputs.job ]]":
+  stage: $[[ inputs.stage ]]
+  image:
+    name: $[[ inputs.image ]]
+    entrypoint: [""]
+  variables:
+    # --cards auto lê o git log desde o último deploy: precisa do histórico inteiro.
+    GIT_DEPTH: "0"
+    NAGARE_COMMAND: $[[ inputs.command ]]
+    NAGARE_ENV: $[[ inputs.env ]]
+    NAGARE_VERSION: $[[ inputs.version ]]
+    NAGARE_SERVICE: $[[ inputs.service ]]
+    NAGARE_RESULT: $[[ inputs.result ]]
+    NAGARE_CARDS: $[[ inputs.cards ]]
+    NAGARE_SINCE: $[[ inputs.since ]]
+    NAGARE_PIPELINE: $[[ inputs.pipeline ]]
+    NAGARE_STATUS: $[[ inputs.status ]]
+    NAGARE_OUTCOME: $[[ inputs.outcome ]]
+    NAGARE_RUN_ID: $[[ inputs.run_id ]]
+    NAGARE_BRANCH: $[[ inputs.branch ]]
+    NAGARE_LINK: $[[ inputs.link ]]
+    NAGARE_FILE: $[[ inputs.file ]]
+    NAGARE_DEPLOYMENT: $[[ inputs.deployment ]]
+    NAGARE_REPO: $[[ inputs.repo ]]
+    NAGARE_ACTOR_KIND: $[[ inputs.actor_kind ]]
+    NAGARE_INSECURE: $[[ inputs.insecure ]]
+    NAGARE_DRY_RUN: $[[ inputs.dry_run ]]
+    NAGARE_JSON: $[[ inputs.json ]]
+    NAGARE_FAIL_ON_ERROR: $[[ inputs.fail_on_error ]]
+    NAGARE_FAIL_ON_NOT_READY: $[[ inputs.fail_on_not_ready ]]
+    NAGARE_ARGS: $[[ inputs.args ]]
+  script:
+    - nagare-devops

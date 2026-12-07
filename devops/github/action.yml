@@ -1,0 +1,154 @@
+# GitHub Action do Nagare Kanban (NGK-141, F1b DevOps): invólucro fino da CLI
+# devops/nagare.py. Só põe as entradas em NAGARE_* e roda devops/nagare_ci.py com o
+# Python do runner (3.10 ou mais novo; os runners do GitHub já têm). Uso no README.md.
+name: Nagare Kanban
+description: Manda deploys, esteiras e commits ao Nagare Kanban e consulta a prontidão dos cartões.
+author: Paulo Kolbe
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  command:
+    description: git, deploy, pipeline, send ou readiness
+    required: true
+  api-url:
+    description: Base da API com o prefixo (padrão a variável NAGARE_URL)
+    required: false
+    default: ""
+  token:
+    description: Token da integração ngi_… (use um secret; padrão a variável NAGARE_TOKEN)
+    required: false
+    default: ""
+  env:
+    description: "deploy: chave do ambiente (hml, prod)"
+    required: false
+    default: ""
+  version:
+    description: "deploy: versão implantada"
+    required: false
+    default: ""
+  service:
+    description: "deploy: serviço (padrão o nome do repositório)"
+    required: false
+    default: ""
+  result:
+    description: "deploy: success, failure ou rolledback (padrão success)"
+    required: false
+    default: ""
+  cards:
+    description: "deploy: auto ou NGK-1,NGK-2 · readiness: as chaves"
+    required: false
+    default: ""
+  since:
+    description: "git e deploy --cards auto: sha a partir do qual"
+    required: false
+    default: ""
+  pipeline:
+    description: "pipeline: nome da esteira"
+    required: false
+    default: ""
+  status:
+    description: "pipeline: started ou finished (padrão finished)"
+    required: false
+    default: ""
+  outcome:
+    description: "pipeline: success, failure, error ou cancel"
+    required: false
+    default: ""
+  run-id:
+    description: "pipeline: id da execução (padrão o do GitHub)"
+    required: false
+    default: ""
+  branch:
+    description: "git e pipeline: branch (padrão a da execução)"
+    required: false
+    default: ""
+  link:
+    description: Link do deploy ou da execução (padrão a execução do Actions)
+    required: false
+    default: ""
+  file:
+    description: "send: arquivo com o CloudEvent (ou lote)"
+    required: false
+    default: ""
+  deployment:
+    description: "readiness: id de um deploy em vez das chaves"
+    required: false
+    default: ""
+  repo:
+    description: Pasta do repositório (padrão o workspace)
+    required: false
+    default: ""
+  actor-kind:
+    description: human, agent ou bot (padrão bot no CI)
+    required: false
+    default: ""
+  insecure:
+    description: "true: não confere o certificado do Nagare"
+    required: false
+    default: "false"
+  dry-run:
+    description: "true: imprime o evento sem mandar"
+    required: false
+    default: "false"
+  json:
+    description: "true: imprime a resposta crua da API"
+    required: false
+    default: "false"
+  fail-on-error:
+    description: "true: falha a etapa se o Nagare não responder (padrão: só na prontidão)"
+    required: false
+    default: ""
+  fail-on-not-ready:
+    description: "false: a prontidão 'não' não falha a etapa"
+    required: false
+    default: "true"
+  args:
+    description: Argumentos a mais para a CLI
+    required: false
+    default: ""
+
+outputs:
+  ready:
+    description: "readiness: true ou false"
+    value: ${{ steps.nagare.outputs.ready }}
+  exit-code:
+    description: Código de saída da CLI (0 ok, 1 não pronto, 2 erro)
+    value: ${{ steps.nagare.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - id: nagare
+      shell: bash
+      env:
+        NAGARE_URL: ${{ inputs.api-url || env.NAGARE_URL }}
+        NAGARE_TOKEN: ${{ inputs.token || env.NAGARE_TOKEN }}
+        NAGARE_COMMAND: ${{ inputs.command }}
+        NAGARE_ENV: ${{ inputs.env }}
+        NAGARE_VERSION: ${{ inputs.version }}
+        NAGARE_SERVICE: ${{ inputs.service }}
+        NAGARE_RESULT: ${{ inputs.result }}
+        NAGARE_CARDS: ${{ inputs.cards }}
+        NAGARE_SINCE: ${{ inputs.since }}
+        NAGARE_PIPELINE: ${{ inputs.pipeline }}
+        NAGARE_STATUS: ${{ inputs.status }}
+        NAGARE_OUTCOME: ${{ inputs.outcome }}
+        NAGARE_RUN_ID: ${{ inputs.run-id }}
+        NAGARE_BRANCH: ${{ inputs.branch }}
+        NAGARE_LINK: ${{ inputs.link }}
+        NAGARE_FILE: ${{ inputs.file }}
+        NAGARE_DEPLOYMENT: ${{ inputs.deployment }}
+        NAGARE_REPO: ${{ inputs.repo }}
+        NAGARE_ACTOR_KIND: ${{ inputs.actor-kind }}
+        NAGARE_INSECURE: ${{ inputs.insecure }}
+        NAGARE_DRY_RUN: ${{ inputs.dry-run }}
+        NAGARE_JSON: ${{ inputs.json }}
+        NAGARE_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+        NAGARE_FAIL_ON_NOT_READY: ${{ inputs.fail-on-not-ready }}
+        NAGARE_ARGS: ${{ inputs.args }}
+      run: |
+        py=python3
+        command -v python3 >/dev/null 2>&1 || py=python
+        "$py" "$GITHUB_ACTION_PATH/../nagare_ci.py"

@@ -1,0 +1,29 @@
+{
+  "nagare": {
+    "url": "https://nagare.example.com/nagare/api/v1",
+    "ca_bundle": null,
+    "timeout": 30
+  },
+  "data_dir": "/data",
+  "receive": {
+    "listen": "0.0.0.0:8787"
+  },
+  "read": {
+    "interval": 60,
+    "backfill_hours": 0,
+    "github": {
+      "api_url": "https://api.github.com",
+      "token_env": "GITHUB_TOKEN",
+      "repos": ["acme/loja"]
+    },
+    "gitlab": {
+      "api_url": "https://gitlab.com/api/v4",
+      "token_env": "GITLAB_TOKEN",
+      "projects": ["acme/pagamentos"]
+    }
+  },
+  "send_interval": 5,
+  "backoff_base": 2,
+  "backoff_max": 300,
+  "max_queue": 50000
+}

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Microsoft/azure-pipelines-task-lib/master/tasks.schema.json",
+  "id": "8cdcedf6-1030-4496-be45-e90a6136e52f",
+  "name": "NagareKanban",
+  "friendlyName": "Nagare Kanban",
+  "description": "Manda deploys, esteiras e commits ao Nagare Kanban e consulta a prontidão dos cartões (CLI devops/nagare.py).",
+  "helpMarkDown": "[Uso](https://github.com/phkolbe/nagare-kanban/tree/main/devops/azure)",
+  "category": "Deploy",
+  "author": "Paulo Kolbe",
+  "version": { "Major": 0, "Minor": 1, "Patch": 0 },
+  "minimumAgentVersion": "3.232.0",
+  "instanceNameFormat": "Nagare $(command)",
+  "groups": [
+    { "name": "advanced", "displayName": "Avançado", "isExpanded": false }
+  ],
+  "inputs": [
+    {
+      "name": "command",
+      "type": "pickList",
+      "label": "Comando",
+      "required": true,
+      "defaultValue": "deploy",
+      "options": {
+        "git": "git: um change.merged por commit novo",
+        "deploy": "deploy: deploy (ou volta) num ambiente",
+        "pipeline": "pipeline: a esteira começou ou terminou",
+        "send": "send: um CloudEvent pronto",
+        "readiness": "readiness: os cartões estão prontos?"
+      }
+    },
+    { "name": "apiUrl", "type": "string", "label": "URL da API (padrão a variável NAGARE_URL)", "required": false, "defaultValue": "" },
+    { "name": "token", "type": "string", "label": "Token da integração (use $(NAGARE_TOKEN), variável secreta)", "required": false, "defaultValue": "" },
+    { "name": "env", "type": "string", "label": "Ambiente (deploy)", "required": false, "defaultValue": "", "visibleRule": "command = deploy" },
+    { "name": "version", "type": "string", "label": "Versão (deploy)", "required": false, "defaultValue": "", "visibleRule": "command = deploy" },
+    { "name": "service", "type": "string", "label": "Serviço (deploy)", "required": false, "defaultValue": "", "visibleRule": "command = deploy" },
+    {
+      "name": "result",
+      "type": "pickList",
+      "label": "Resultado (deploy)",
+      "required": false,
+      "defaultValue": "success",
+      "options": { "success": "success", "failure": "failure", "rolledback": "rolledback" },
+      "visibleRule": "command = deploy"
+    },
+    { "name": "cards", "type": "string", "label": "Cartões: auto ou NGK-1,NGK-2 (deploy, readiness)", "required": false, "defaultValue": "" },
+    { "name": "since", "type": "string", "label": "Desde o sha (git, deploy --cards auto)", "required": false, "defaultValue": "" },
+    { "name": "pipeline", "type": "string", "label": "Nome da esteira (pipeline)", "required": false, "defaultValue": "", "visibleRule": "command = pipeline" },
+    {
+      "name": "status",
+      "type": "pickList",
+      "label": "Situação (pipeline)",
+      "required": false,
+      "defaultValue": "finished",
+      "options": { "started": "started", "finished": "finished" },
+      "visibleRule": "command = pipeline"
+    },
+    {
+      "name": "outcome",
+      "type": "pickList",
+      "label": "Resultado (pipeline)",
+      "required": false,
+      "defaultValue": "success",
+      "options": { "success": "success", "failure": "failure", "error": "error", "cancel": "cancel" },
+      "visibleRule": "command = pipeline"
+    },
+    { "name": "runId", "type": "string", "label": "Id da execução (pipeline)", "required": false, "defaultValue": "", "groupName": "advanced" },
+    { "name": "branch", "type": "string", "label": "Branch (git, pipeline)", "required": false, "defaultValue": "" },
+    { "name": "link", "type": "string", "label": "Link (padrão a execução do Azure)", "required": false, "defaultValue": "" },
+    { "name": "file", "type": "filePath", "label": "Arquivo do CloudEvent (send)", "required": false, "defaultValue": "", "visibleRule": "command = send" },
+    { "name": "deployment", "type": "string", "label": "Id do deploy (readiness)", "required": false, "defaultValue": "", "visibleRule": "command = readiness" },
+    { "name": "repo", "type": "string", "label": "Pasta do repositório", "required": false, "defaultValue": "", "groupName": "advanced" },
+    {
+      "name": "actorKind",
+      "type": "pickList",
+      "label": "Tipo de autor",
+      "required": false,
+      "defaultValue": "",
+      "options": { "": "padrão (bot)", "human": "human", "agent": "agent", "bot": "bot" },
+      "groupName": "advanced"
+    },
+    { "name": "failOnError", "type": "string", "label": "Falhar se o Nagare não responder (true/false; padrão: só na prontidão)", "required": false, "defaultValue": "", "groupName": "advanced" },
+    { "name": "failOnNotReady", "type": "boolean", "label": "Falhar se não estiver pronto (readiness)", "required": false, "defaultValue": "true" },
+    { "name": "insecure", "type": "boolean", "label": "Não conferir o certificado", "required": false, "defaultValue": "false", "groupName": "advanced" },
+    { "name": "dryRun", "type": "boolean", "label": "Só imprimir o evento", "required": false, "defaultValue": "false", "groupName": "advanced" },
+    { "name": "json", "type": "boolean", "label": "Imprimir a resposta crua", "required": false, "defaultValue": "false", "groupName": "advanced" },
+    { "name": "args", "type": "string", "label": "Argumentos a mais para a CLI", "required": false, "defaultValue": "", "groupName": "advanced" },
+    { "name": "cliRef", "type": "string", "label": "Tag da CLI", "required": false, "defaultValue": "devops-v0.1.0", "groupName": "advanced" },
+    { "name": "cliUrl", "type": "string", "label": "Outra base para baixar a CLI (espelho interno)", "required": false, "defaultValue": "", "groupName": "advanced" },
+    { "name": "python", "type": "string", "label": "Executável do Python (padrão python3 ou python)", "required": false, "defaultValue": "", "groupName": "advanced" }
+  ],
+  "outputVariables": [
+    { "name": "NAGARE_READY", "description": "readiness: true ou false" },
+    { "name": "NAGARE_EXIT_CODE", "description": "Código de saída da CLI (0 ok, 1 não pronto, 2 erro)" }
+  ],
+  "execution": {
+    "Node20_1": { "target": "index.js" }
+  }
+}

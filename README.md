@@ -183,7 +183,7 @@ Added since the v1 contract, mostly at the request of the products of the platfo
 | **The card's own page** | Every card has a page by its key — `/nagare/card/<KEY>`, `/nagare/<produto>/card/<KEY>`, `/grupo-sr/<produto>/tarefas/cartao/<KEY>` — which is also the link the Pampufa receives. |
 | **A board that keeps itself current** | The screens poll `GET /boards/{id}/version` (~10 s) and reload only when something changed. |
 | **Paginated lists** | Every list answers `{items, total, has_more}`; `limit`/`offset` are optional, and without a `limit` a list answers everything, as before, so no client breaks (NGK-124, [docs/API.md §1.4](docs/API.md#14-lists-and-pagination-ngk-124-30112026)). |
-| **DevOps events (F1)** | The pipeline tells the board where each card is: CloudEvents/CDEvents through `POST /events` or the native webhooks of GitHub, GitLab, Azure DevOps and Bitbucket, linked to the card by its key. The card's **Delivery** tab shows environments, PRs, deploys and a timeline; the board shows deploy badges and a "ready to pull" proposal; event rules propose or move cards (always under the board's rules: WIP, forward only, rework only proposed); `GET /readiness` answers whether cards may go on; outbound subscriptions publish the Nagare's own events signed (CloudEvents) or to Slack, Teams and Google Chat. CLI in [devops/](devops/README.md). Flags `devops_events` and `devops_outbound` (Team; off in the Pampufa products until switched on); [docs/API.md §17](docs/API.md#17-devops-integration-f1-ngk-133-06122026). |
+| **DevOps events (F1)** | The pipeline tells the board where each card is: CloudEvents/CDEvents through `POST /events` or the native webhooks of GitHub, GitLab, Azure DevOps and Bitbucket, linked to the card by its key. The card's **Delivery** tab shows environments, PRs, deploys and a timeline; the board shows deploy badges and a "ready to pull" proposal; event rules propose or move cards (always under the board's rules: WIP, forward only, rework only proposed); `GET /readiness` answers whether cards may go on; outbound subscriptions publish the Nagare's own events signed (CloudEvents) or to Slack, Teams and Google Chat. CLI, CI actions (GitHub Action, GitLab CI component, Azure Pipelines task and template, Bitbucket pipe, Jenkins shared library step) and the **nagare-relay** for closed networks (receives Jenkins and Alertmanager webhooks, reads the GitHub and GitLab APIs with the token kept in the relay, disk queue with retries, HTTPS out only) in [devops/](devops/README.md) (NGK-141). Flags `devops_events` and `devops_outbound` (Team; off in the Pampufa products until switched on); [docs/API.md §17](docs/API.md#17-devops-integration-f1-ngk-133-06122026). |
 | **The standalone bell** | `/notifications`: a person's notices, unread count, mark read. Cards of standalone boards notify when blocked, when they pass the board's SLE and when someone is `@`mentioned in a comment (NGK-126); a scheduled report tells its owner when it was issued (NGK-121). |
 
 ### Inside the Pampufa
@@ -299,6 +299,12 @@ meu-kanban/
 │  └─ SPEC-v2.md             increment 2 of the v1 contract (historical)
 ├─ mcp/
 │  └─ nagare_mcp.py          stdio JSON-RPC MCP server (stdlib only)
+├─ devops/                   DevOps integration outside the server (stdlib only)
+│  ├─ nagare.py              the CLI: event git/deploy/pipeline/send, readiness
+│  ├─ nagare_ci.py           the CI actions' entry point (NAGARE_* inputs → CLI)
+│  ├─ github/ gitlab/ azure/ bitbucket/ jenkins/   thin CI wrappers, one README each
+│  ├─ relay/nagare_relay.py  nagare-relay: receive webhooks, read APIs, disk queue
+│  └─ Dockerfile             image nagare-devops (CLI + relay; the Bitbucket pipe)
 ├─ backend/app/
 │  ├─ config.py              settings, flag & plan catalogues, role matrix
 │  ├─ db.py  sqltypes.py     async engine/sessions, migrations, wire-preserving types
@@ -353,7 +359,9 @@ observability, the production guard on the demo seed, the 09/11/2026 audit fixes
 texts in both languages, and an end-to-end API smoke test. `tests/conftest.py` builds a
 freshly migrated and seeded database per session (a temp SQLite file, or the
 `TEST_DATABASE_URL` schema, reset first), so the suite never touches your data. CI runs it
-on both databases.
+on both databases. A `devops` job runs the GitHub Action itself (dry run and with the
+Nagare down), the tests of the actions, the relay and the CLI on Python 3.10 (the minimum
+promised to the runners) and builds the `nagare-devops` image without pushing.
 
 The React screens (in `web/`, with the platform's SDK from its git tag):
 

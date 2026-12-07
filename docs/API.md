@@ -1525,6 +1525,63 @@ retries are those of §14.3, unchanged.
 (exit 0 ready, 1 not). Variables `NAGARE_URL` and `NAGARE_TOKEN`. See
 [devops/README.md](../devops/README.md).
 
+### 17.9 CI actions and the nagare-relay (F1b, NGK-141, 07/12/2026)
+
+Nothing here adds a route: the actions and the relay only call `POST /events`,
+`GET /events/last-deployment` and `GET /readiness` with an integration token
+(`events:write`, `readiness:read`). The Nagare stays passive (DV8).
+
+**CI actions** — thin wrappers of the CLI, in `devops/`, each with its README: a GitHub
+Action (`devops/github`, composite), a GitLab CI component (`devops/gitlab/templates`), an
+Azure Pipelines task (`NagareKanban@0`, `devops/azure/task`, Node handler with no npm
+dependency) and step template (`devops/azure/nagare-step.yml`), a Bitbucket pipe (the
+`nagare-devops` image) and a Jenkins shared-library step (`devops/jenkins/vars/nagare.groovy`).
+Each one puts its inputs in `NAGARE_*` variables and runs `devops/nagare_ci.py`, which builds
+the CLI command line: `NAGARE_COMMAND` (`git`, `deploy`, `pipeline`, `send`, `readiness`),
+`NAGARE_ENV`, `NAGARE_VERSION`, `NAGARE_SERVICE`, `NAGARE_RESULT`, `NAGARE_CARDS`,
+`NAGARE_SINCE`, `NAGARE_PIPELINE`, `NAGARE_STATUS`, `NAGARE_OUTCOME`, `NAGARE_RUN_ID`,
+`NAGARE_BRANCH`, `NAGARE_LINK`, `NAGARE_FILE`, `NAGARE_DEPLOYMENT`, `NAGARE_REPO`,
+`NAGARE_ACTOR_KIND`, `NAGARE_INSECURE`, `NAGARE_DRY_RUN`, `NAGARE_JSON`, `NAGARE_ARGS`.
+Without a branch, link or run id it takes the CI's own (GitHub, GitLab, Azure, Bitbucket,
+Jenkins variables). An event the Nagare did not get is a warning and the step passes
+(`NAGARE_FAIL_ON_ERROR=true` to fail it); readiness "no" fails the step unless
+`NAGARE_FAIL_ON_NOT_READY=false`. Outputs `ready` and `exit-code` (GitHub `GITHUB_OUTPUT`,
+Azure output variables `NAGARE_READY`/`NAGARE_EXIT_CODE`, any file in `NAGARE_OUTPUT`).
+
+**Image** `ghcr.io/phkolbe/nagare-devops:X.Y.Z` (`devops/Dockerfile`, workflow
+`devops-imagem.yml` on the tag `devops-vX.Y.Z`): the CLI, `nagare_ci.py` and the relay.
+Without arguments it is the actions' entry point (the Bitbucket pipe); `relay …` runs the
+relay; anything else goes to the CLI. Jenkins and Azure download the two files from the
+same tag (or a mirror).
+
+**nagare-relay** (`devops/relay/nagare_relay.py`, standard library, Python 3.10+) runs
+inside the integrator's network:
+
+- **receive** (`RELAY_LISTEN`): `POST /jenkins` (Notification plugin JSON →
+  `pipelinerun.started`/`.finished`), `POST /alertmanager` (webhook v4 →
+  `incident.detected`/`.resolved`, cards from the `nagare_cards` label or annotation),
+  `POST /events` (a CloudEvent or a batch), `GET /healthz`. Token `RELAY_INBOUND_TOKEN`
+  (Bearer, `X-Relay-Token` or `?token=`), required off the loopback; body ≤ 1 MB;
+  `202 {queued}`, `503 queue_full`.
+- **read** (`RELAY_GITHUB_REPOS` + `GITHUB_TOKEN`, `RELAY_GITLAB_PROJECTS` +
+  `GITLAB_TOKEN`): pull requests / merge requests (`change.created`, `.merged`,
+  `.abandoned`), workflow runs / pipelines (`pipelinerun.started`, `.finished`) and
+  deployments (`service.deployed`, with the commits since the environment's last good
+  deploy, asked to `GET /events/last-deployment` when the relay has no history). One cursor
+  per repository and resource; the first read starts now (`RELAY_BACKFILL_HOURS`). The
+  tool's token never leaves the relay.
+- **queue**: one file per event under `<RELAY_DATA>/queue`, sent in batches of ≤ 100
+  (`application/cloudevents-batch+json`). Network, 408, 429 and 5xx → kept and retried with
+  growing backoff (`RELAY_BACKOFF_BASE` × 2ⁿ up to `RELAY_BACKOFF_MAX`, honouring
+  `Retry-After`); 401/403 → kept; any other 4xx → the batch goes one by one and only the
+  event refused on its own moves to `dead/` with the reason, as does a `rejected` result.
+  Every event id is fixed (`github/<repo>/pr/<n>/merged`, `jenkins/<job>#<n>/finished`,
+  `alertmanager/<fingerprint>/<startsAt>/detected`), so resending is safe.
+- **HTTPS only** to the Nagare (`http://` is refused except on the loopback). Secrets come
+  only from the environment; a config file holding a token is refused.
+
+Commands: `run`, `flush` (exit 1 if the queue did not empty), `poll`, `status`, `check`.
+
 ---
 
 ## 18. Appendix: implementation notes

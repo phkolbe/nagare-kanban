@@ -217,7 +217,10 @@ def card_keys(texts: list[str]) -> list[str]:
 
 def utc(when: str | None = None) -> str:
     """ISO UTC com ``Z``; sem argumento, agora."""
-    moment = datetime.fromisoformat(when) if when else datetime.now(timezone.utc)
+    # O git grava "Z" em commit UTC, e o fromisoformat do 3.10 não lê "Z".
+    moment = (
+        datetime.fromisoformat(when.replace("Z", "+00:00")) if when else datetime.now(timezone.utc)
+    )
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 

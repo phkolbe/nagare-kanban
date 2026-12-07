@@ -1,0 +1,82 @@
+# Modelo de passo do Azure Pipelines do Nagare Kanban (NGK-141, F1b DevOps), para quem
+# não quer subir a tarefa (task/). Baixa a CLI devops/nagare.py e o devops/nagare_ci.py da
+# tag, põe os parâmetros em NAGARE_* e roda com o Python do agente. O token vem da
+# variável secreta NAGARE_TOKEN (mapeada no env, como o Azure pede). Uso no README.md.
+parameters:
+  - name: command
+    type: string
+    values: [git, deploy, pipeline, send, readiness]
+  - { name: displayName, type: string, default: "Nagare" }
+  - { name: env, type: string, default: "" }
+  - { name: version, type: string, default: "" }
+  - { name: service, type: string, default: "" }
+  - { name: result, type: string, default: "" }
+  - { name: cards, type: string, default: "" }
+  - { name: since, type: string, default: "" }
+  - { name: pipeline, type: string, default: "" }
+  - { name: status, type: string, default: "" }
+  - { name: outcome, type: string, default: "" }
+  - { name: runId, type: string, default: "" }
+  - { name: branch, type: string, default: "" }
+  - { name: link, type: string, default: "" }
+  - { name: file, type: string, default: "" }
+  - { name: deployment, type: string, default: "" }
+  - { name: repo, type: string, default: "" }
+  - { name: actorKind, type: string, default: "" }
+  - { name: insecure, type: string, default: "false" }
+  - { name: dryRun, type: string, default: "false" }
+  - { name: json, type: string, default: "false" }
+  - { name: failOnError, type: string, default: "" }
+  - { name: failOnNotReady, type: string, default: "true" }
+  - { name: args, type: string, default: "" }
+  - { name: cliRef, type: string, default: "devops-v0.1.0" }
+  - { name: cliUrl, type: string, default: "" }
+
+steps:
+  - task: PythonScript@0
+    name: nagare
+    displayName: ${{ parameters.displayName }}
+    inputs:
+      scriptSource: inline
+      script: |
+        import os, runpy, sys, tempfile, urllib.request
+        ref = os.environ["NAGARE_CLI_REF"]
+        base = (os.environ.get("NAGARE_CLI_URL") or
+                f"https://raw.githubusercontent.com/phkolbe/nagare-kanban/{ref}/devops").rstrip("/")
+        temp = os.environ.get("AGENT_TEMPDIRECTORY") or tempfile.gettempdir()
+        folder = os.path.join(temp, "nagare-cli-" + ref.replace("/", "_"))
+        os.makedirs(folder, exist_ok=True)
+        for name in ("nagare.py", "nagare_ci.py"):
+            path = os.path.join(folder, name)
+            if not os.path.isfile(path):
+                urllib.request.urlretrieve(f"{base}/{name}", path + ".part")
+                os.replace(path + ".part", path)
+        sys.argv = [os.path.join(folder, "nagare_ci.py")]
+        runpy.run_path(sys.argv[0], run_name="__main__")
+    env:
+      NAGARE_TOKEN: $(NAGARE_TOKEN)
+      NAGARE_CLI_REF: ${{ parameters.cliRef }}
+      NAGARE_CLI_URL: ${{ parameters.cliUrl }}
+      NAGARE_COMMAND: ${{ parameters.command }}
+      NAGARE_ENV: ${{ parameters.env }}
+      NAGARE_VERSION: ${{ parameters.version }}
+      NAGARE_SERVICE: ${{ parameters.service }}
+      NAGARE_RESULT: ${{ parameters.result }}
+      NAGARE_CARDS: ${{ parameters.cards }}
+      NAGARE_SINCE: ${{ parameters.since }}
+      NAGARE_PIPELINE: ${{ parameters.pipeline }}
+      NAGARE_STATUS: ${{ parameters.status }}
+      NAGARE_OUTCOME: ${{ parameters.outcome }}
+      NAGARE_RUN_ID: ${{ parameters.runId }}
+      NAGARE_BRANCH: ${{ parameters.branch }}
+      NAGARE_LINK: ${{ parameters.link }}
+      NAGARE_FILE: ${{ parameters.file }}
+      NAGARE_DEPLOYMENT: ${{ parameters.deployment }}
+      NAGARE_REPO: ${{ parameters.repo }}
+      NAGARE_ACTOR_KIND: ${{ parameters.actorKind }}
+      NAGARE_INSECURE: ${{ parameters.insecure }}
+      NAGARE_DRY_RUN: ${{ parameters.dryRun }}
+      NAGARE_JSON: ${{ parameters.json }}
+      NAGARE_FAIL_ON_ERROR: ${{ parameters.failOnError }}
+      NAGARE_FAIL_ON_NOT_READY: ${{ parameters.failOnNotReady }}
+      NAGARE_ARGS: ${{ parameters.args }}

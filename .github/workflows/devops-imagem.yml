@@ -1,0 +1,67 @@
+# Imagem nagare-devops (NGK-141, F1b DevOps): a CLI devops/nagare.py, o ponto de entrada
+# das acoes (devops/nagare_ci.py) e o nagare-relay, para o pipe do Bitbucket, o
+# componente do GitLab e o relay. linux/amd64 e linux/arm64, um manifesto.
+#
+# Tag `devops-vX.Y.Z` no main -> ghcr.io/phkolbe/nagare-devops:X.Y.Z (e :X.Y). A versao da
+# tag tem de ser a VERSION de devops/nagare_ci.py (e dos invólucros, que o teste confere).
+# A mesma tag e a `ref` de onde o Jenkins e o Azure baixam a CLI. Na primeira publicacao o
+# pacote nasce privado no GHCR: troque para publico em Package settings.
+name: Imagem DevOps
+
+on:
+  push:
+    tags: ["devops-v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: devops-imagem-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  imagem:
+    name: Build linux/amd64 e linux/arm64 e push no GHCR
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: A tag bate com a versao do nagare_ci.py
+        if: startsWith(github.ref, 'refs/tags/devops-v')
+        run: |
+          TAG="${GITHUB_REF_NAME#devops-v}"
+          VERSAO="$(python3 devops/nagare_ci.py --version | awk '{print $2}')"
+          if [ "$TAG" != "$VERSAO" ]; then
+            echo "::error::A tag devops-v$TAG nao bate com a VERSION $VERSAO de devops/nagare_ci.py."
+            exit 1
+          fi
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/phkolbe/nagare-devops
+          tags: |
+            type=match,pattern=devops-v(\d+\.\d+\.\d+),group=1
+            type=match,pattern=devops-v(\d+\.\d+)\.\d+,group=1
+            type=sha,prefix=sha-,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: devops
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=devops
+          cache-to: type=gha,mode=max,scope=devops

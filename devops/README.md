@@ -1,14 +1,33 @@
-# nagare (CLI de eventos DevOps)
+# nagare (CLI de eventos DevOps), ações de CI e nagare-relay
 
 Manda ao Nagare Kanban os eventos da esteira (commits em `main`, deploys, pipelines) e
 consulta a prontidão dos cartões. É o F1 da integração DevOps (NGK-133). Os eventos são
 CloudEvents 1.0 com tipo e corpo CDEvents; o Nagare liga cada evento ao cartão pela chave
 (`NGK-123`) e move ou propõe o movimento conforme as regras do quadro.
 
+| Peça | Onde | Para quê |
+|---|---|---|
+| CLI `nagare.py` | esta pasta (abaixo) | o runner ou a máquina manda o evento |
+| GitHub Action | [`github/`](github/README.md) | `uses: phkolbe/nagare-kanban/devops/github@devops-v0.1.0` |
+| Componente de GitLab CI | [`gitlab/`](gitlab/README.md) | `include: component` ou `remote` |
+| Tarefa e modelo do Azure Pipelines | [`azure/`](azure/README.md) | `NagareKanban@0` ou `template:` |
+| Pipe do Bitbucket | [`bitbucket/`](bitbucket/README.md) | `pipe: docker://ghcr.io/phkolbe/nagare-devops:0.1.0` |
+| Passo de Jenkins | [`jenkins/`](jenkins/README.md) | shared library, `nagare command: 'deploy', …` |
+| `nagare-relay` | [`relay/`](relay/README.md) | rede fechada: recebe webhooks (Jenkins, Alertmanager) e lê GitHub/GitLab |
+
+As ações são invólucros finos (NGK-141): cada uma só põe as entradas em variáveis
+`NAGARE_*` e roda [`nagare_ci.py`](nagare_ci.py), que monta a linha de comando da CLI. Um
+evento que não chegou vira aviso e a esteira segue (o Nagare nunca reprova a esteira); só a
+prontidão, que o pipeline pediu, decide o código de saída. A imagem
+`ghcr.io/phkolbe/nagare-devops` ([`Dockerfile`](Dockerfile)) traz a CLI, o `nagare_ci.py`
+e o relay; sai pelo workflow `devops-imagem.yml` na tag `devops-vX.Y.Z`, que também é a
+`ref` de onde o Jenkins e o Azure baixam a CLI.
+
 ## Instalação
 
-Um arquivo só, com a biblioteca padrão do Python 3.10 ou mais novo. Copie
-`devops/nagare.py` para o runner (ou rode direto do repositório):
+Um arquivo só, com a biblioteca padrão do Python 3.10 ou mais novo (o job `devops` do CI
+roda os testes no 3.10). Copie `devops/nagare.py` para o runner (ou rode direto do
+repositório):
 
 ```bash
 python devops/nagare.py --help
