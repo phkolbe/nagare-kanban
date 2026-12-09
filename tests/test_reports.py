@@ -34,6 +34,7 @@ TEMPLATES = (
     "kmm_evolution",
     "homologation_acceptance",
     "people_focus",
+    "delivery_dora",
 )
 
 
@@ -115,6 +116,7 @@ def test_every_reader_of_metrics_sees_the_catalogue(client, auth) -> None:
             "REP-07",
             "REP-12",
             "REP-14",
+            "REP-16",
         }
 
 

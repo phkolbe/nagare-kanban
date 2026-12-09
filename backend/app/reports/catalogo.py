@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..errors import BadRequest, Forbidden
+from .entrega import DELIVERY_TEMPLATES
 from .extras import EXTRAS
 from .modelos import BASE_TEMPLATES, Template
 
@@ -25,7 +26,12 @@ __all__ = [
 #: The roles that manage the workspace (``CurrentUser.is_admin``).
 ADMIN_ROLES = frozenset({"master", "administrator"})
 
-TEMPLATES: dict[str, Template] = {**BASE_TEMPLATES, **{t.id: t for t in EXTRAS}}
+TEMPLATES: dict[str, Template] = {
+    **BASE_TEMPLATES,
+    **{t.id: t for t in EXTRAS},
+    # NGK-135 (F3 DevOps): REP-16 Delivery and DORA.
+    **{t.id: t for t in DELIVERY_TEMPLATES},
+}
 
 
 def template_or_400(template_id: str) -> Template:

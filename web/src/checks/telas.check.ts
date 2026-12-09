@@ -136,6 +136,9 @@ import {
   textoDoLimite,
 } from '../features/devops/ondeEspera'
 import { CATEGORIAS_BLOQUEIO, FONTES_INTEGRACAO, TIPOS_DE_DEPENDENCIA, TIPOS_DE_ESPERA, type Dependencia } from '../api/tipos'
+import { GATILHOS_DE_REGRA } from '../api/tipos'
+import { chaveDoMotivo, corDoNivel, fatiasDasFases, FASES, melhorou, valorDora } from '../features/metricas/entrega'
+import { flagDoPainel } from '../features/metricas/consultas'
 
 let falhas = 0
 let total = 0
@@ -1446,6 +1449,85 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     '/no-card/q1',
     '/sr-adv/tarefas/sem-cartao/q1',
   ])
+}
+
+// ----------------------------------------------------------------- F3 DevOps (NGK-135): entrega e DORA
+{
+  const pt = traducao('pt-BR')
+  const en = traducao('en')
+  const num = (v: number, casas = 1) => v.toFixed(casas)
+  const rot = { porSemana: '/sem', dias: 'd', horas: 'h' }
+  confere(
+    'valor DORA por unidade',
+    [
+      valorDora(0.7, 'per_week', num, rot),
+      valorDora(3.25, 'days', num, rot),
+      valorDora(18, 'hours', num, rot),
+      valorDora(72, 'hours', num, rot),
+      valorDora(50, 'percent', num, rot),
+      valorDora(null, 'percent', num, rot),
+    ],
+    [
+      { valor: '0.7', unidade: '/sem' },
+      { valor: '3.3', unidade: 'd' },
+      { valor: '18', unidade: 'h' },
+      { valor: '3.0', unidade: 'd' },
+      { valor: '50%', unidade: '' },
+      { valor: '—', unidade: '' },
+    ],
+  )
+  confere('cor do nivel DORA', (['elite', 'high', 'medium', 'low', null] as const).map(corDoNivel), ['verde', 'azul', 'amarelo', 'vermelho', 'cinza'])
+  confere(
+    'so a frequencia melhora subindo',
+    [
+      melhorou({ key: 'deployment_frequency', value: 3, previous: 2 }),
+      melhorou({ key: 'change_lead_time', value: 3, previous: 2 }),
+      melhorou({ key: 'change_failure_rate', value: 10, previous: 20 }),
+      melhorou({ key: 'recovery_time', value: 5, previous: 5 }),
+      melhorou({ key: 'deployment_rework_rate', value: 5, previous: null }),
+    ],
+    [true, false, true, null, null],
+  )
+  confere(
+    'barra das fases em % do total, sem as vazias',
+    fatiasDasFases([
+      { key: 'discovery', mean: 1 },
+      { key: 'build', mean: 2 },
+      { key: 'wait', mean: 1 },
+      { key: 'validation', mean: 0 },
+      { key: 'release', mean: null },
+    ]),
+    [
+      { fase: 'discovery', pct: 25 },
+      { fase: 'build', pct: 50 },
+      { fase: 'wait', pct: 25 },
+    ],
+  )
+  confere('barra vazia sem tempo', fatiasDasFases([{ key: 'build', mean: 0 }]), [])
+  confere('o painel Entrega segue a flag propria', flagDoPainel('delivery'), 'devops_delivery_metrics')
+  confere(
+    'a liberacao da flag escolhe o ambiente, nao a branch',
+    camposDoGatilho('feature_released'),
+    { ambiente: true, branch: false },
+  )
+  confere('cor do estado da flag', ['released', 'partial', 'rolledback'].map(corDoEstado), ['verde', 'amarelo', 'vermelho'])
+  confere('estado da flag traduzido', [pt.t(chaveDoEstado('partial')!), en.t(chaveDoEstado('rolledback')!)], ['parcial', 'rolled back'])
+  confere('motivo da falha', [chaveDoMotivo('rework'), chaveDoMotivo(null)], ['dora.motivo.rework', null])
+  const montadas: string[] = [
+    ...GATILHOS_DE_REGRA.map((g) => `devops.gatilho.${g}`),
+    ...['success', 'failure', 'rolledback'].map((r) => `dora.resultado.${r}`),
+    ...['failure', 'rolledback', 'rework'].map((r) => `dora.motivo.${r}`),
+    ...['launchdarkly', 'unleash', 'openfeature'].flatMap((f) => [`devops.fonte.${f}`, `devops.fonte.${f}.dica`]),
+    'flag.devops_delivery_metrics',
+    'flag.devops_delivery_metrics.dica',
+  ]
+  confere(
+    'textos da F3 montados pelo nome',
+    montadas.filter((chave) => !(chave in CATALOGOS['pt-BR'] && chave in CATALOGOS.en)),
+    [],
+  )
+  confere('fases na ordem do fluxo', FASES, ['discovery', 'build', 'wait', 'validation', 'release'])
+  confere('nota de versao nas duas linguas', [pt.t('cartao.campo.nota_de_versao'), en.t('cartao.campo.nota_de_versao')], ['Nota de versão', 'Release note'])
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

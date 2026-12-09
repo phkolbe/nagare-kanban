@@ -39,6 +39,7 @@ _LIMPAR = (
     "RELAY_INBOUND_TOKEN",
     "RELAY_GITHUB_REPOS",
     "RELAY_GITLAB_PROJECTS",
+    "RELAY_FLAGD",
     "RELAY_POLL_INTERVAL",
     "RELAY_SEND_INTERVAL",
     "RELAY_BACKOFF_BASE",
@@ -843,6 +844,209 @@ def test_ferramenta_fora_nao_derruba_a_leitura(tmp_path: Path, nagare: _Nagare) 
     ponte = relay.Relay(_config(tmp_path, nagare.url, timeout=1.0, tools=[tool]))
     assert ponte.poll_once() == 0
     assert ponte.flush_once() is True
+
+
+# ---------------------------------------------------------------------------
+# modo ler: flagd (F3, NGK-135, DVO-11)
+# ---------------------------------------------------------------------------
+
+
+def _flagd(**flags: Any) -> dict[str, Any]:
+    return {"$schema": "https://flagd.dev/schema/v0/flags.json", "flags": flags}
+
+
+def _bool_flag(state: str = "ENABLED", default: str = "on", **extra: Any) -> dict[str, Any]:
+    return {
+        "state": state,
+        "variants": {"on": True, "off": False},
+        "defaultVariant": default,
+        **extra,
+    }
+
+
+def test_flagd_o_que_cada_flag_serve() -> None:
+    serve = relay.flagd_serving
+    assert serve(_bool_flag()) == {"state": "released", "percentage": 100.0, "audience": False}
+    assert serve(_bool_flag(default="off"))["state"] == "off"
+    assert serve(_bool_flag(state="DISABLED"))["state"] == "off"
+    fracao = {"fractional": [{"var": "email"}, ["on", 10], ["off", 90]]}
+    assert serve(_bool_flag(default="off", targeting=fracao)) == {
+        "state": "partial",
+        "percentage": 10.0,
+        "audience": False,
+    }
+    regra = {"if": [{"ends_with": [{"var": "email"}, "@acme.com"]}, "on", "off"]}
+    assert serve(_bool_flag(default="off", targeting=regra)) == {
+        "state": "released",
+        "percentage": 0.0,
+        "audience": True,
+    }
+    # regra sem "senão": quem não casa fica na variante padrão (ligada) → todos
+    sem_senao = {"if": [{"in": [{"var": "tier"}, ["beta"]]}, "off"]}
+    assert serve(_bool_flag(targeting=sem_senao))["state"] == "released"
+    # $ref para os $evaluators do arquivo
+    avaliadores = {"funcionarios": regra}
+    ref = _bool_flag(default="off", targeting={"$ref": "funcionarios"})
+    assert serve(ref, avaliadores)["audience"] is True
+    # variantes que não são booleanas: só a "off" desliga
+    cor = {"state": "ENABLED", "variants": {"azul": "#00f", "off": ""}, "defaultVariant": "azul"}
+    assert serve(cor)["state"] == "released"
+    assert serve({**cor, "defaultVariant": "off"})["state"] == "off"
+
+
+def test_config_do_flagd_no_arquivo_e_no_ambiente(tmp_path: Path) -> None:
+    arquivo = tmp_path / "relay.json"
+    arquivo.write_text(
+        json.dumps(
+            {
+                "nagare": {"url": "https://nagare.acme/api/v1"},
+                "read": {
+                    "flagd": [
+                        {"environment": "prod", "path": "/etc/flagd/flags.json"},
+                        {
+                            "environment": "hml",
+                            "name": "loja-hml",
+                            "url": "https://flagd-hml/flags.json",
+                            "token_env": "FLAGD_TOKEN",
+                        },
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    env = {"NAGARE_TOKEN": "ngi_x", "FLAGD_TOKEN": "segredo"}
+    config = relay.load_config(str(arquivo), env)
+    assert [(f.name, f.environment, f.location, f.token) for f in config.flagd] == [
+        ("prod", "prod", "/etc/flagd/flags.json", ""),
+        ("loja-hml", "hml", "https://flagd-hml/flags.json", "segredo"),
+    ]
+    assert config.reads and not config.tools
+    with pytest.raises(relay.RelayError, match="FLAGD_TOKEN"):
+        relay.load_config(str(arquivo), {"NAGARE_TOKEN": "ngi_x"})
+
+    config = relay.load_config(
+        None,
+        {
+            "NAGARE_URL": "https://nagare.acme/api/v1",
+            "NAGARE_TOKEN": "ngi_x",
+            "RELAY_FLAGD": "prod=/etc/flags.json, hml=http://flagd:8080/flags.json",
+        },
+    )
+    assert [(f.environment, f.location) for f in config.flagd] == [
+        ("prod", "/etc/flags.json"),
+        ("hml", "http://flagd:8080/flags.json"),
+    ]
+    with pytest.raises(relay.RelayError, match="RELAY_FLAGD"):
+        relay.load_config(
+            None, {"NAGARE_URL": "https://n/a", "NAGARE_TOKEN": "x", "RELAY_FLAGD": "/so/caminho"}
+        )
+
+
+def test_ler_flagd_primeira_leitura_guarda_e_depois_manda_a_mudanca(
+    tmp_path: Path, nagare: _Nagare, ferramenta: _Ferramenta
+) -> None:
+    arquivo = tmp_path / "flags.json"
+
+    def gravar(documento: dict[str, Any]) -> None:
+        arquivo.write_text(json.dumps(documento), encoding="utf-8")
+
+    gravar(
+        _flagd(
+            **{
+                "ngk-12-checkout": _bool_flag(default="off"),
+                "frete": _bool_flag(default="off", metadata={"cards": ["NGK-14"]}),
+                "cupom": _bool_flag(),
+                "velha": _bool_flag(state="DISABLED"),
+            }
+        )
+    )
+    ferramenta.rotas = {"/flags.json": _flagd(busca=_bool_flag(default="off"))}
+    fontes = [
+        relay.FlagdConfig(location=str(arquivo), environment="prod"),
+        relay.FlagdConfig(
+            location=f"{ferramenta.url}/flags.json", environment="hml", name="hml", token="ft"
+        ),
+    ]
+    ponte = relay.Relay(_config(tmp_path, nagare.url, flagd=fontes))
+
+    # primeira leitura: só guarda (sem despejar o que já estava ligado)
+    assert ponte.poll_once() == 0
+    assert ponte.state.flags("flagd:prod")["cupom"]["state"] == "released"
+    assert ponte.state.flags("flagd:hml")["busca"]["state"] == "off"
+    _path, _query, headers = ferramenta.chamadas[0]
+    assert headers.get("Authorization") == "Bearer ft"
+
+    regra = {"if": [{"ends_with": [{"var": "email"}, "@acme.com"]}, "on", "off"]}
+    gravar(
+        _flagd(
+            **{
+                "ngk-12-checkout": _bool_flag(),
+                "frete": _bool_flag(
+                    default="off",
+                    targeting={"fractional": [["on", 25], ["off", 75]]},
+                    metadata={"cards": ["NGK-14"], "title": "Frete grátis"},
+                ),
+                "cupom": _bool_flag(state="DISABLED"),
+                "velha": _bool_flag(state="DISABLED"),
+            }
+        )
+    )
+    ferramenta.rotas["/flags.json"] = _flagd(busca=_bool_flag(default="off", targeting=regra))
+    assert ponte.poll_once() == 4
+    assert ponte.flush_once() is True
+    eventos = {
+        (e["subject"], e["data"]["subject"]["content"]["environment"]): e for e in nagare.eventos()
+    }
+    assert sorted(eventos) == [
+        ("busca", "hml"),
+        ("cupom", "prod"),
+        ("frete", "prod"),
+        ("ngk-12-checkout", "prod"),
+    ]
+    liberada = eventos[("ngk-12-checkout", "prod")]
+    assert liberada["type"] == "dev.nagare.ext.feature.released.0.2.0"
+    assert liberada["source"] == "nagare-relay/flagd/prod"
+    assert liberada["nagarecardkeys"] == "NGK-12"
+    content = liberada["data"]["subject"]["content"]
+    assert (content["outcome"], content["percentage"], content["provider"]) == (
+        "released",
+        100.0,
+        "flagd",
+    )
+    frete = eventos[("frete", "prod")]
+    assert frete["data"]["subject"]["content"]["outcome"] == "partial"
+    assert frete["data"]["subject"]["content"]["percentage"] == 25.0
+    assert frete["data"]["subject"]["content"]["title"] == "Frete grátis"
+    assert frete["nagarecardkeys"] == "NGK-14"
+    cupom = eventos[("cupom", "prod")]
+    assert cupom["type"] == "dev.nagare.ext.feature.rolledback.0.2.0"
+    assert cupom["data"]["subject"]["content"]["outcome"] == "rolledback"
+    busca = eventos[("busca", "hml")]["data"]["subject"]["content"]
+    assert busca["outcome"] == "released" and busca["audience"] is True
+
+    # nada mudou: nada a mandar; a flag removida depois de ligada volta
+    assert ponte.poll_once() == 0
+    documento = json.loads(arquivo.read_text(encoding="utf-8"))
+    del documento["flags"]["ngk-12-checkout"]
+    gravar(documento)
+    assert ponte.poll_once() == 1
+    assert ponte.flush_once() is True
+    removida = nagare.eventos()[-1]
+    assert removida["subject"] == "ngk-12-checkout"
+    assert removida["type"] == "dev.nagare.ext.feature.rolledback.0.2.0"
+
+
+def test_flagd_ilegivel_nao_derruba_a_leitura(tmp_path: Path, nagare: _Nagare) -> None:
+    ruim = tmp_path / "ruim.json"
+    ruim.write_text("{", encoding="utf-8")
+    fontes = [
+        relay.FlagdConfig(location=str(ruim), environment="prod"),
+        relay.FlagdConfig(location=str(tmp_path / "nao-existe.json"), environment="hml"),
+    ]
+    ponte = relay.Relay(_config(tmp_path, nagare.url, flagd=fontes))
+    assert ponte.poll_once() == 0
+    assert ponte.state.flags("flagd:prod") is None
 
 
 # ---------------------------------------------------------------------------

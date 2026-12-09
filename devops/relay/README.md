@@ -9,7 +9,8 @@ recebe nem guarda o token da ferramenta (esse fica no relay).
  Jenkins ─┐ webhook                         ┌─ API do GitHub  (token no relay)
  Alertmanager ─┤──► nagare-relay ──► fila ──► HTTPS ──► Nagare  POST /events
  CI qualquer ─┘ (receber)    │     (disco)
-                             └── ler ──────────────────── API do GitLab  (token no relay)
+                             ├── ler ──────────────────── API do GitLab  (token no relay)
+                             └── ler ──────────────────── flags do flagd (arquivo ou URL)
 ```
 
 Um arquivo, [`nagare_relay.py`](nagare_relay.py), com a biblioteca padrão do Python 3.10+;
@@ -45,6 +46,35 @@ Um deploy ainda rodando segura o cursor até terminar. O token precisa só de le
 GitHub, `contents`, `pull_requests`, `actions` e `deployments` (fine-grained, read-only); no
 GitLab, `read_api`.
 
+**Ler o flagd** (`read.flagd`, F3/NGK-135): a liberação ao cliente por feature flag com o
+[flagd](https://flagd.dev), o provedor de referência do OpenFeature. A cada `interval`, o
+relay lê o arquivo de flags (`{"flags": {"<chave>": {"state", "variants",
+"defaultVariant", "targeting", "metadata"}}}`) de um caminho ou de uma URL, um por
+ambiente, e compara com a leitura anterior (guardada em `state.json`):
+
+| A flag passou a | Vira |
+|---|---|
+| `ENABLED` com a variante padrão ligada (`true`, ou uma que não se chame `off`) | `feature.released` (100%) |
+| ligada por uma regra do `targeting` (`if` que devolve a variante ligada) | `feature.released` com `audience` |
+| `fractional` (ex.: `[["on", 10], ["off", 90]]`) | `feature.released` com `outcome: partial` e a parte |
+| `DISABLED`, padrão desligado ou removida, depois de ligada | `feature.rolledback` |
+
+A primeira leitura de cada arquivo só guarda o estado (sem despejar o histórico). As
+chaves dos cartões saem da chave da flag (`ngk-12-checkout` conta) e do `metadata`
+(`cards`, `title`, `description`). `$ref` para `$evaluators` é seguido.
+
+```json
+"read": {
+  "flagd": [
+    {"environment": "prod", "path": "/etc/flagd/flags.json"},
+    {"environment": "hml", "name": "hml", "url": "https://flagd-hml/flags.json", "token_env": "FLAGD_TOKEN"}
+  ]
+}
+```
+
+Ou só no ambiente: `RELAY_FLAGD=prod=/etc/flagd/flags.json,hml=https://flagd-hml/flags.json`.
+O `environment` é o nome que o Nagare mapeia pelo `env_map` da integração.
+
 ## Fila e reenvio
 
 Cada evento é um arquivo em `<dados>/queue/` (gravado de uma vez), mandado em lotes de até
@@ -77,6 +107,7 @@ com token).
 | `RELAY_INBOUND_TOKEN` | — | quem pode mandar webhook ao relay |
 | `RELAY_GITHUB_REPOS`, `GITHUB_TOKEN`, `GITHUB_API_URL` | — | modo ler no GitHub (`dono/repo,…`) |
 | `RELAY_GITLAB_PROJECTS`, `GITLAB_TOKEN`, `GITLAB_API_URL` | — | modo ler no GitLab (`grupo/projeto,…`) |
+| `RELAY_FLAGD` | — | modo ler no flagd (`ambiente=caminho_ou_url,…`) |
 | `RELAY_POLL_INTERVAL`, `RELAY_BACKFILL_HOURS` | 60 / 0 | leitura |
 | `RELAY_SEND_INTERVAL`, `RELAY_BACKOFF_BASE`, `RELAY_BACKOFF_MAX`, `RELAY_MAX_QUEUE` | 5 / 2 / 300 / 50000 | envio |
 | `RELAY_SOURCE` | `nagare-relay` | prefixo do `source` dos eventos |

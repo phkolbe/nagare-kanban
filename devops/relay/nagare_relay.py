@@ -8,7 +8,9 @@ padrão do Python 3.10+) e tem dois modos, que podem rodar juntos:
 ``receber``  um servidor HTTP local recebe webhooks de quem não alcança o Nagare
              (Jenkins pelo Notification plugin, Alertmanager, ou CloudEvents prontos);
 ``ler``      consulta as APIs do GitHub e do GitLab (PRs/MRs, esteiras e deploys) com o
-             token **guardado no relay**: o Nagare nunca recebe nem guarda esse token.
+             token **guardado no relay**: o Nagare nunca recebe nem guarda esse token;
+             e lê os arquivos de flags do flagd (OpenFeature, F3/NGK-135) para mandar a
+             liberação ao cliente por feature flag.
 
 Tudo vira CloudEvent (tipo CDEvents) numa **fila em disco**; um laço manda a fila ao
 ``POST /events`` do Nagare em lotes, com reenvio e espera crescente quando o Nagare cai.
@@ -65,6 +67,7 @@ T_CHANGE = "dev.cdevents.change.{}.0.2.0"
 T_PIPELINE = "dev.cdevents.pipelinerun.{}.0.2.0"
 T_DEPLOYED = "dev.cdevents.service.deployed.0.2.0"
 T_INCIDENT = "dev.cdevents.incident.{}.0.1.0"
+T_FEATURE = "dev.nagare.ext.feature.{}.0.2.0"
 
 log = logging.getLogger("nagare-relay")
 
@@ -145,6 +148,22 @@ class ToolConfig:
 
 
 @dataclass
+class FlagdConfig:
+    """Um arquivo de flags do flagd (o provedor de referência do OpenFeature): o caminho ou
+    a URL, e o ambiente que ele representa."""
+
+    location: str
+    environment: str
+    name: str = ""
+    ca_bundle: str | None = None
+    insecure: bool = False
+    token: str = ""
+
+    def __post_init__(self) -> None:
+        self.name = self.name or self.environment
+
+
+@dataclass
 class Config:
     nagare_url: str
     nagare_token: str
@@ -155,6 +174,7 @@ class Config:
     listen: str | None = None
     inbound_token: str = ""
     tools: list[ToolConfig] = field(default_factory=list)
+    flagd: list[FlagdConfig] = field(default_factory=list)
     poll_interval: float = 60.0
     send_interval: float = 5.0
     backoff_base: float = 2.0
@@ -169,7 +189,7 @@ class Config:
 
     @property
     def reads(self) -> bool:
-        return any(tool.repos for tool in self.tools)
+        return any(tool.repos for tool in self.tools) or bool(self.flagd)
 
 
 def _loopback(host: str | None) -> bool:
@@ -210,6 +230,49 @@ def _list(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(v).strip() for v in value if str(v).strip()]
     return [v.strip() for v in str(value or "").split(",") if v.strip()]
+
+
+def load_flagd(block: Any, env: dict[str, str]) -> list[FlagdConfig]:
+    """``read.flagd`` (lista de ``{environment, path|url, name, token_env, ca_bundle,
+    insecure}``) ou ``RELAY_FLAGD`` (``prod=/etc/flagd/flags.json,hml=https://…``)."""
+    sources: list[FlagdConfig] = []
+    raw = env.get("RELAY_FLAGD")
+    if raw:
+        for part in _list(raw):
+            environment, sep, location = part.partition("=")
+            if not sep or not environment.strip() or not location.strip():
+                raise RelayError(f"RELAY_FLAGD: use ambiente=caminho_ou_url (veio {part!r})")
+            sources.append(FlagdConfig(location=location.strip(), environment=environment.strip()))
+        return sources
+    if block in (None, [], {}):
+        return sources
+    if isinstance(block, dict):
+        block = [block]
+    if not isinstance(block, list):
+        raise RelayError("read.flagd deve ser uma lista de {environment, path ou url}")
+    for item in block:
+        location = str((item or {}).get("path") or (item or {}).get("url") or "").strip()
+        environment = str((item or {}).get("environment") or "").strip()
+        if not location or not environment:
+            raise RelayError("cada read.flagd precisa de environment e de path ou url")
+        token = ""
+        if item.get("token_env"):
+            token = env.get(str(item["token_env"])) or ""
+            if not token:
+                raise RelayError(
+                    f"o flagd de {environment} precisa do token em {item['token_env']}"
+                )
+        sources.append(
+            FlagdConfig(
+                location=location,
+                environment=environment,
+                name=str(item.get("name") or ""),
+                ca_bundle=item.get("ca_bundle") or None,
+                insecure=_bool(item.get("insecure")),
+                token=token,
+            )
+        )
+    return sources
 
 
 def load_config(path: str | None, env: dict[str, str] | None = None) -> Config:
@@ -262,6 +325,8 @@ def load_config(path: str | None, env: dict[str, str] | None = None) -> Config:
             )
         )
 
+    flagd = load_flagd(read.get("flagd"), env)
+
     listen = env.get("RELAY_LISTEN") or receive.get("listen") or None
     inbound = env.get("RELAY_INBOUND_TOKEN") or ""
     if listen:
@@ -286,6 +351,7 @@ def load_config(path: str | None, env: dict[str, str] | None = None) -> Config:
         listen=listen,
         inbound_token=inbound,
         tools=tools,
+        flagd=flagd,
         poll_interval=number("RELAY_POLL_INTERVAL", "interval", read, 60.0),
         send_interval=number("RELAY_SEND_INTERVAL", "send_interval", data, 5.0),
         backoff_base=number("RELAY_BACKOFF_BASE", "backoff_base", data, 2.0),
@@ -388,6 +454,7 @@ class State:
             self.data = {}
         self.data.setdefault("cursors", {})
         self.data.setdefault("deploys", {})
+        self.data.setdefault("flags", {})
 
     def cursor(self, key: str) -> str | None:
         return self.data["cursors"].get(key)
@@ -403,6 +470,16 @@ class State:
     def set_deploy(self, key: str, sha: str) -> None:
         with self._lock:
             self.data["deploys"][key] = sha
+            _write_json(self.path, self.data)
+
+    def flags(self, key: str) -> dict[str, Any] | None:
+        """O que cada flag servia na última leitura de um arquivo do flagd."""
+        value = self.data["flags"].get(key)
+        return value if isinstance(value, dict) else None
+
+    def set_flags(self, key: str, flags: dict[str, Any]) -> None:
+        with self._lock:
+            self.data["flags"][key] = flags
             _write_json(self.path, self.data)
 
 
@@ -1421,6 +1498,190 @@ class GitLabReader(Reader):
 
 
 # ---------------------------------------------------------------------------
+# modo ler: flagd (F3, NGK-135, DVO-11) — a liberação ao cliente por feature flag
+# ---------------------------------------------------------------------------
+
+_OFF_VARIANTS = {"off", "disabled", "false", "control", "no"}
+
+
+def flagd_on_variants(variants: Any) -> set[str]:
+    """As variantes que servem a funcionalidade: as ``true`` de uma flag booleana; numa de
+    outro tipo, toda variante que não se chama ``off`` (``disabled``, ``control``…)."""
+    if not isinstance(variants, dict):
+        return set()
+    if any(isinstance(value, bool) for value in variants.values()):
+        return {name for name, value in variants.items() if value is True}
+    return {
+        name
+        for name, value in variants.items()
+        if str(name).lower() not in _OFF_VARIANTS and value not in (None, "", 0)
+    }
+
+
+def _bucket_weight(bucket: list[Any]) -> float:
+    weight = bucket[1] if len(bucket) > 1 else 1
+    return float(weight) if isinstance(weight, int | float) and weight > 0 else 0.0
+
+
+def _targeting(node: Any, on: set[str], evaluators: dict[str, Any], depth: int = 0) -> Any:
+    """``(parte servida ligada a todos que chegam aqui, alguma condição serve ligada)``.
+    A parte é ``None`` quando a regra cai na variante padrão (ou não dá para saber)."""
+    if depth > 20:
+        return None, False
+    if isinstance(node, str):
+        return (100.0 if node in on else 0.0), False
+    if not isinstance(node, dict) or len(node) != 1:
+        return None, False
+    op, args = next(iter(node.items()))
+    if op == "$ref":
+        return _targeting(evaluators.get(str(args)), on, evaluators, depth + 1)
+    if op == "fractional" and isinstance(args, list):
+        buckets = [b for b in args if isinstance(b, list) and b and isinstance(b[0], str)]
+        total = sum(_bucket_weight(b) for b in buckets)
+        if total <= 0:
+            return None, False
+        return sum(_bucket_weight(b) for b in buckets if b[0] in on) / total * 100, False
+    if op == "if" and isinstance(args, list) and len(args) >= 2:
+        has_else = len(args) % 2 == 1
+        audience = False
+        for result in args[1 : len(args) - 1 if has_else else len(args) : 2]:
+            share, inner = _targeting(result, on, evaluators, depth + 1)
+            audience = audience or inner or (share or 0) > 0
+        if not has_else:
+            return None, audience
+        share, inner = _targeting(args[-1], on, evaluators, depth + 1)
+        return share, audience or inner
+    return None, False
+
+
+def flagd_serving(flag: Any, evaluators: dict[str, Any] | None = None) -> dict[str, Any]:
+    """O que uma flag do flagd serve, pela DV37: ``released`` (a todos, 100%, ou a um
+    público de uma regra), ``partial`` (uma parte, pelo ``fractional``) ou ``off``."""
+    off = {"state": "off", "percentage": 0.0, "audience": False}
+    if not isinstance(flag, dict) or str(flag.get("state") or "").upper() != "ENABLED":
+        return off
+    on = flagd_on_variants(flag.get("variants"))
+    default = 100.0 if flag.get("defaultVariant") in on else 0.0
+    share, audience = None, False
+    if flag.get("targeting"):
+        share, audience = _targeting(flag["targeting"], on, evaluators or {})
+    share = min(100.0, max(0.0, default if share is None else share))
+    if share >= 100:
+        return {"state": "released", "percentage": 100.0, "audience": False}
+    if audience:
+        return {"state": "released", "percentage": round(share, 2), "audience": True}
+    if share > 0:
+        return {"state": "partial", "percentage": round(share, 2), "audience": False}
+    return off
+
+
+class FlagdReader:
+    """Lê os arquivos de flags do flagd e manda a mudança do que cada flag serve. A primeira
+    leitura de um arquivo só guarda o estado (sem despejar o histórico)."""
+
+    kind = "flagd"
+
+    def __init__(self, sources: list[FlagdConfig], config: Config, state: State) -> None:
+        self.sources = sources
+        self.config = config
+        self.state = state
+
+    def document(self, source: FlagdConfig) -> dict[str, Any]:
+        location = source.location
+        if location.startswith(("http://", "https://")):
+            headers = {"Authorization": f"Bearer {source.token}"} if source.token else {}
+            payload, _ = http_json(
+                "GET",
+                location,
+                headers=headers,
+                context=ssl_context(source.ca_bundle, source.insecure),
+                timeout=self.config.timeout,
+            )
+        else:
+            try:
+                payload = json.loads(Path(location).read_text(encoding="utf-8"))
+            except OSError as exc:
+                raise Transient(f"não consegui ler {location}: {exc}") from None
+            except ValueError as exc:
+                raise Permanent(0, f"{location} não é JSON: {exc}") from None
+        if not isinstance(payload, dict) or not isinstance(payload.get("flags"), dict):
+            raise Permanent(0, f"{location} não tem o objeto flags do flagd")
+        return payload
+
+    def poll(self, queue: DiskQueue) -> int:
+        total = 0
+        for source in self.sources:
+            key = f"flagd:{source.name}"
+            try:
+                document = self.document(source)
+            except (Transient, Permanent) as exc:
+                log.warning("flagd %s: %s", source.name, exc)
+                continue
+            evaluators = document.get("$evaluators")
+            evaluators = evaluators if isinstance(evaluators, dict) else {}
+            flags = document["flags"]
+            current = {name: flagd_serving(flag, evaluators) for name, flag in flags.items()}
+            previous = self.state.flags(key)
+            if previous is None:
+                self.state.set_flags(key, current)
+                log.info("flagd %s: %d flag(s) guardadas (primeira leitura)", key, len(current))
+                continue
+            events = []
+            for name in sorted({*current, *previous}):
+                event = self.change(source, name, flags.get(name), previous.get(name), current)
+                if event:
+                    events.append(event)
+            queue.put(events)
+            total += len(events)
+            self.state.set_flags(key, current)
+        return total
+
+    def change(
+        self,
+        source: FlagdConfig,
+        name: str,
+        flag: Any,
+        before: Any,
+        current: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        now = current.get(name) or {"state": "off", "percentage": 0.0, "audience": False}
+        before = before if isinstance(before, dict) else {"state": "off"}
+        if now == before or (now["state"] == "off" and before.get("state") == "off"):
+            return None
+        outcome = "rolledback" if now["state"] == "off" else now["state"]
+        meta = (flag or {}).get("metadata") if isinstance(flag, dict) else None
+        meta = meta if isinstance(meta, dict) else {}
+        title = meta.get("title") or meta.get("name") or name
+        description = meta.get("description")
+        cards = meta.get("cards") or meta.get("card_keys")
+        if isinstance(cards, list):
+            cards = ",".join(str(c) for c in cards)
+        keys = _keys(name, cards, title, description)
+        moment = iso(utc_now())
+        return cloudevent(
+            type_=T_FEATURE.format("rolledback" if outcome == "rolledback" else "released"),
+            source=f"{self.config.source}/flagd/{source.name}",
+            event_id=f"flagd/{source.name}/{name}/{outcome}/{moment}",
+            subject_id=name,
+            subject_type="feature",
+            time=moment,
+            content={
+                "flag": name,
+                "environment": source.environment,
+                "outcome": outcome,
+                "percentage": now["percentage"],
+                "audience": True if now.get("audience") else None,
+                "title": title,
+                "description": description,
+                "url": meta.get("url"),
+                "provider": "flagd",
+                "card_keys": keys.split(",") if keys else None,
+            },
+            extensions={"nagarecardkeys": keys, "nagareactorkind": "bot"},
+        )
+
+
+# ---------------------------------------------------------------------------
 # o relay
 # ---------------------------------------------------------------------------
 
@@ -1433,12 +1694,14 @@ class Relay:
         self.state = State(config.data_dir)
         self.nagare = Nagare(config)
         self.sender = Sender(self.queue, self.nagare)
-        self.readers: list[Reader] = [
+        self.readers: list[Reader | FlagdReader] = [
             (GitHubReader if tool.kind == "github" else GitLabReader)(
                 tool, config, self.state, self.nagare
             )
             for tool in config.tools
         ]
+        if config.flagd:
+            self.readers.append(FlagdReader(config.flagd, config, self.state))
         self.wake = threading.Event()
         self.stopping = threading.Event()
         self.server: Receiver | None = None
@@ -1513,8 +1776,13 @@ class Relay:
         if self.config.receives:
             self.start_receiver()
         if self.config.reads:
-            repos = sum(len(r.tool.repos) for r in self.readers)
-            log.info("modo ler: %d repositório(s), a cada %gs", repos, self.config.poll_interval)
+            repos = sum(len(tool.repos) for tool in self.config.tools)
+            log.info(
+                "modo ler: %d repositório(s) e %d arquivo(s) do flagd, a cada %gs",
+                repos,
+                len(self.config.flagd),
+                self.config.poll_interval,
+            )
             threading.Thread(target=self._poll_loop, name="ler", daemon=True).start()
         log.info("mandando para %s (fila em %s)", self.config.nagare_url, self.queue.dir)
         while not self.stopping.is_set():
@@ -1582,7 +1850,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"receber: {config.listen or 'desligado'}")
         for tool in config.tools:
             print(f"ler {tool.kind} ({tool.api_url}): {', '.join(tool.repos)}")
-        if not config.tools:
+        for source in config.flagd:
+            print(f"ler flagd {source.name} ({source.environment}): {source.location}")
+        if not config.tools and not config.flagd:
             print("ler: desligado")
         return 0
 

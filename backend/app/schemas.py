@@ -662,6 +662,8 @@ class CardOut(Schema):
     over_wip: bool = False
     #: NGK-133: where the card is deployed and its open proposal (``devops_events`` on)
     delivery: dict[str, Any] | None = None
+    #: NGK-135 (DVO-12): the card's line in the release notes (empty: the title)
+    release_note: str | None = None
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -713,6 +715,8 @@ class CardCreate(Schema):
     case_label: str | None = Field(default=None, max_length=200)
     client_id: ExternalId | None = None
     client_name: str | None = Field(default=None, max_length=200)
+    #: NGK-135 (DVO-12): the card's line in the release notes
+    release_note: str | None = Field(default=None, max_length=2000)
 
 
 class CardUpdate(Schema):
@@ -730,6 +734,8 @@ class CardUpdate(Schema):
     tags: list[str] | None = None
     custom_fields: dict[str, Any] | None = None
     archived: bool | None = None
+    #: NGK-135 (DVO-12): the card's line in the release notes (null clears it)
+    release_note: str | None = Field(default=None, max_length=2000)
     #: PPLAT-310: ``case_id`` null unlinks the case (and its client).
     case_id: ExternalId | None = None
     case_label: str | None = Field(default=None, max_length=200)

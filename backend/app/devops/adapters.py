@@ -3,11 +3,11 @@
 Only the standard library, like ``mcp/nagare_mcp.py``: the same functions run embedded in
 the Nagare (``POST /hooks/{integration}/{source}``), and can be copied into the relay or a
 CI step (NGK-141). F1 brought the Git platforms (GitHub, GitLab, Azure DevOps, Bitbucket);
-F2 (NGK-134) the independent CI/CD tools (Jenkins, Argo CD, Flux, Tekton, Spinnaker).
-Each translator takes the request headers and the decoded JSON body and returns a list
-of CloudEvents 1.0 dicts whose ``data`` follows CDEvents
-(``{"subject": {"id": ..., "content": {...}}}``). Events the Nagare does not use become an
-empty list (the hook still answers 202).
+F2 (NGK-134) the independent CI/CD tools (Jenkins, Argo CD, Flux, Tekton, Spinnaker);
+F3 (NGK-135) the feature flag tools (LaunchDarkly, Unleash, OpenFeature). Each translator
+takes the request headers and the decoded JSON body and returns a list of CloudEvents 1.0
+dicts whose ``data`` follows CDEvents (``{"subject": {"id": ..., "content": {...}}}``).
+Events the Nagare does not use become an empty list (the hook still answers 202).
 
 The CloudEvent ``id`` comes from the tool's delivery id (``X-GitHub-Delivery``...), so a
 redelivery is recognised as a duplicate; without one, from a digest of the body.
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -953,6 +954,340 @@ def _spinnaker(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[st
     ]
 
 
+# ---------------------------------------------------------------------------
+# F3 (NGK-135, DVO-11): release to the customers by feature flag — LaunchDarkly, Unleash and
+# OpenFeature. DV37: a flag is released when it is on in an environment serving the "on"
+# value to everyone (100%) or to a targeted audience; a partial rollout is only shown; off
+# after being on is a rollback. Every translator says what the environment serves now as
+# ``(state, percentage, audience)``, ``state`` in ``released``, ``partial`` or ``off``.
+# ---------------------------------------------------------------------------
+
+_KEY = re.compile(r"\b([A-Z][A-Z0-9]{1,9}-\d{1,7})\b")
+_FEATURE_RELEASED = "dev.nagare.ext.feature.released" + _V
+_FEATURE_ROLLEDBACK = "dev.nagare.ext.feature.rolledback" + _V
+
+Serving = tuple[str, float | None, bool]
+_OFF: Serving = ("off", 0.0, False)
+
+
+def _flag_keys(*identifiers: Any, texts: tuple[Any, ...] = ()) -> list[str]:
+    """Card keys in flag identifiers (a key, a tag: read upper-cased, ``ngk-12-x`` counts)
+    and in free texts (as written), in order, without repeats."""
+    seen: dict[str, None] = {}
+    values = [str(v).upper() for v in identifiers if v] + [str(t) for t in texts if t]
+    for value in values:
+        for key in _KEY.findall(value):
+            seen.setdefault(key, None)
+    return list(seen)
+
+
+def _serving(share: float, audience: bool) -> Serving:
+    """DV37 from the share served on to everyone and whether a targeted audience gets it."""
+    share = min(100.0, max(0.0, share))
+    if share >= 100:
+        return ("released", 100.0, False)
+    if audience:
+        return ("released", share, True)
+    if share > 0:
+        return ("partial", share, False)
+    return _OFF
+
+
+def _feature_event(
+    *,
+    serving: Serving,
+    before: Serving,
+    source: str,
+    event_id: str,
+    flag: str,
+    environment: str,
+    content: dict[str, Any],
+    time: str | None,
+    extensions: dict[str, str],
+) -> list[dict[str, Any]]:
+    """The canonical feature event for a change of what an environment serves (none when
+    nothing changed, or when an off flag stays off)."""
+    if serving == before:
+        return []
+    state, share, audience = serving
+    if state == "off":
+        if before[0] == "off":
+            return []
+        type_, outcome, share = _FEATURE_ROLLEDBACK, "rolledback", 0.0
+    else:
+        type_, outcome = _FEATURE_RELEASED, state
+    return [
+        cloudevent(
+            type_=type_,
+            source=source,
+            event_id=event_id,
+            subject_id=flag,
+            time=time,
+            content={
+                **content,
+                "flag": flag,
+                "environment": environment,
+                "outcome": outcome,
+                "percentage": share,
+                "audience": audience or None,
+            },
+            extensions=extensions,
+        )
+    ]
+
+
+def _ms_iso(value: Any) -> str | None:
+    if isinstance(value, int | float) and value > 0:
+        return datetime.fromtimestamp(value / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return None
+
+
+# LaunchDarkly ---------------------------------------------------------------
+
+
+def _ld_on(flag: dict[str, Any], env: dict[str, Any]) -> set[int]:
+    """The variations that serve the feature: the ``true`` ones of a boolean flag; of a
+    multivariate one, every variation but the off one."""
+    variations = flag.get("variations") or []
+    values = [v.get("value") if isinstance(v, dict) else v for v in variations]
+    if any(isinstance(v, bool) for v in values):
+        return {i for i, v in enumerate(values) if v is True}
+    off = env.get("offVariation", flag.get("offVariation"))
+    return {i for i in range(len(values)) if i != off}
+
+
+def _ld_share(serve: Any, on: set[int]) -> float:
+    """The share (0-100) a ``fallthrough`` or a rule serves on: one variation, or a rollout
+    whose weights are in thousandths of a percent (100000 = 100%)."""
+    if not isinstance(serve, dict):
+        return 0.0
+    if serve.get("variation") is not None:
+        return 100.0 if serve.get("variation") in on else 0.0
+    rollout = serve.get("rollout") or {}
+    weights = [w for w in rollout.get("variations") or [] if isinstance(w, dict)]
+    return sum(float(w.get("weight") or 0) for w in weights if w.get("variation") in on) / 1000
+
+
+def _ld_serving(flag: Any, env_key: str) -> Serving:
+    if not isinstance(flag, dict):
+        return _OFF
+    env = (flag.get("environments") or {}).get(env_key)
+    if not isinstance(env, dict) or not env.get("on"):
+        return _OFF
+    on = _ld_on(flag, env)
+    fallthrough = env.get("fallthrough", flag.get("fallthrough"))
+    rules = env.get("rules", flag.get("rules")) or []
+    targets = [
+        *(env.get("targets", flag.get("targets")) or []),
+        *(env.get("contextTargets", flag.get("contextTargets")) or []),
+    ]
+    audience = any(_ld_share(r, on) > 0 for r in rules if isinstance(r, dict)) or any(
+        t.get("variation") in on and t.get("values")
+        for t in targets
+        if isinstance(t, dict) and t.get("values") is not None
+    )
+    return _serving(_ld_share(fallthrough, on), audience)
+
+
+def _launchdarkly(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """A LaunchDarkly webhook: an audit-log entry (``kind: "flag"``) with the flag before
+    (``previousVersion``) and after (``currentVersion``). One event per environment whose
+    serving changed."""
+    if body.get("kind") != "flag" or not isinstance(body.get("currentVersion"), dict):
+        return []
+    current = body["currentVersion"]
+    previous = body.get("previousVersion") if isinstance(body.get("previousVersion"), dict) else {}
+    key = str(current.get("key") or previous.get("key") or "")
+    if not key:
+        return []
+    envs = sorted(
+        {*(current.get("environments") or {}), *((previous or {}).get("environments") or {})}
+    )
+    accesses = body.get("accesses") or []
+    resource = str((accesses[0] or {}).get("resource") or "") if accesses else ""
+    project = (
+        resource.split(":", 1)[0].removeprefix("proj/") if resource.startswith("proj/") else ""
+    )
+    site = ((body.get("_links") or {}).get("site") or {}).get("href")
+    if site and str(site).startswith("/"):
+        site = "https://app.launchdarkly.com" + str(site)
+    tags = current.get("tags") or []
+    name = current.get("name") or body.get("name")
+    description = current.get("description")
+    member = body.get("member") or {}
+    actor = member.get("email") or " ".join(
+        str(member.get(k)) for k in ("firstName", "lastName") if member.get(k)
+    )
+    delivery = str(body.get("_id") or _digest(body))
+    out: list[dict[str, Any]] = []
+    for env in envs:
+        out += _feature_event(
+            serving=_ld_serving(current, env),
+            before=_ld_serving(previous, env),
+            source=f"launchdarkly/{project}" if project else "launchdarkly",
+            event_id=f"launchdarkly/{delivery}/{env}",
+            flag=key,
+            environment=env,
+            content={
+                "title": name,
+                "description": description,
+                "url": site,
+                "card_keys": _flag_keys(key, *tags, texts=(name, description)) or None,
+                "provider": "launchdarkly",
+            },
+            time=_ms_iso(body.get("date")),
+            extensions={"nagareactor": actor, "nagareactorkind": _actor_kind(actor)},
+        )
+    return out
+
+
+# Unleash ------------------------------------------------------------------------
+
+_UNLEASH_ROLLOUTS = {
+    "flexibleRollout",
+    "gradualRolloutUserId",
+    "gradualRolloutRandom",
+    "gradualRolloutSessionId",
+}
+
+
+def _unleash_serving(strategies: list[Any]) -> Serving:
+    """What a set of activation strategies serves (any strategy on turns the flag on). A
+    rollout reads its ``rollout``/``percentage`` (100 when missing); constraints, segments
+    and the other built-in or custom strategies (``userWithId``...) are an audience."""
+    share, audience = 0.0, False
+    for strategy in strategies:
+        if not isinstance(strategy, dict) or strategy.get("disabled"):
+            continue
+        name = str(strategy.get("name") or "default")
+        params = strategy.get("parameters") or {}
+        targeted = bool(strategy.get("constraints") or strategy.get("segments"))
+        if name == "default" or name in _UNLEASH_ROLLOUTS:
+            try:
+                rollout = float(params.get("rollout", params.get("percentage", 100)))
+            except (TypeError, ValueError):
+                rollout = 100.0
+            if targeted:
+                audience = audience or rollout > 0
+            else:
+                share = max(share, rollout)
+        else:
+            audience = True
+    return _serving(share, audience)
+
+
+def _unleash(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """The Unleash webhook addon's event (``{id, type, createdBy, createdAt, featureName,
+    project, environment, data, preData, tags}``). Enabling an environment releases it (the
+    strategies, when the event carries them in ``data.strategies``, say how much); a
+    strategy added or changed tells what the environment serves now; disabling is a
+    rollback. A removed strategy says nothing of the ones left: no event."""
+    kind = str(body.get("type") or "")
+    flag = str(body.get("featureName") or (body.get("data") or {}).get("name") or "")
+    if not flag:
+        return []
+    data = body.get("data") if isinstance(body.get("data"), dict) else {}
+    pre = body.get("preData") if isinstance(body.get("preData"), dict) else {}
+    environment = str(body.get("environment") or data.get("environment") or "default")
+    if kind == "feature-environment-enabled":
+        strategies = data.get("strategies")
+        now = _unleash_serving(strategies) if isinstance(strategies, list) else _serving(100, False)
+        before = _OFF
+    elif kind == "feature-environment-disabled":
+        now, before = _OFF, ("released", 100.0, False)
+    elif kind in ("feature-strategy-add", "feature-strategy-update"):
+        now = _unleash_serving([data])
+        before = _unleash_serving([pre]) if pre else _OFF
+    elif kind in ("feature-updated", "feature-created") and isinstance(data.get("enabled"), bool):
+        # The legacy (v3) event: the whole toggle, without environments.
+        now = _unleash_serving(data.get("strategies") or []) if data["enabled"] else _OFF
+        if isinstance(pre.get("enabled"), bool):
+            before = _unleash_serving(pre.get("strategies") or []) if pre["enabled"] else _OFF
+        else:
+            # Without the toggle as it was, an update that turns it off was on until now.
+            on_before = kind == "feature-updated" and now == _OFF
+            before = ("released", 100.0, False) if on_before else _OFF
+    else:
+        return []
+    tags = [t.get("value") if isinstance(t, dict) else t for t in body.get("tags") or []]
+    description = data.get("description")
+    project = str(body.get("project") or data.get("project") or "")
+    actor = str(body.get("createdBy") or "")
+    return _feature_event(
+        serving=now,
+        before=before,
+        source=f"unleash/{project}" if project else "unleash",
+        event_id=f"unleash/{body['id']}" if body.get("id") else f"unleash/{_digest(body)}",
+        flag=flag,
+        environment=environment,
+        content={
+            "title": flag,
+            "description": description,
+            "card_keys": _flag_keys(flag, *tags, texts=(description,)) or None,
+            "provider": "unleash",
+        },
+        time=body.get("createdAt"),
+        extensions={"nagareactor": actor, "nagareactorkind": _actor_kind(actor)},
+    )
+
+
+# OpenFeature --------------------------------------------------------------------
+
+
+def _openfeature(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """OpenFeature has no webhook: the Nagare's own small format, what an app sends when its
+    SDK fires ``PROVIDER_CONFIGURATION_CHANGED`` (the event's ``flagsChanged``) or a script
+    after a change — ``{"flag", "environment", "state": "on|off|partial", "percentage",
+    "audience", "provider", "title", "card_keys", "time", "id"}`` (a list of them, too)."""
+    flag = str(body.get("flag") or body.get("flagKey") or "")
+    if not flag:
+        return []
+    state = str(body.get("state") or "on").lower()
+    try:
+        share = float(body["percentage"]) if body.get("percentage") is not None else None
+    except (TypeError, ValueError):
+        share = None
+    audience = bool(body.get("audience"))
+    before: Serving = _OFF
+    if state in ("off", "disabled", "rolledback"):
+        now: Serving = _OFF
+        before = ("released", 100.0, False)
+    elif state == "partial":
+        now = ("partial", None if share is None else min(100.0, max(0.0, share)), False)
+    elif share is None:
+        # On, with no share told: to everyone, or to the audience a targeting rule picks.
+        now = ("released", None, True) if audience else ("released", 100.0, False)
+    else:
+        now = _serving(share, audience)
+        if now == _OFF:
+            return []
+    provider = str(body.get("provider") or "openfeature")
+    keys = body.get("card_keys") or body.get("cards")
+    if isinstance(keys, str):
+        keys = [k for k in keys.split(",") if k.strip()]
+    title = body.get("title")
+    actor = str(body.get("actor") or "")
+    return _feature_event(
+        serving=now,
+        before=before,
+        source=f"openfeature/{provider}",
+        event_id=str(body.get("id") or f"openfeature/{_digest(body)}"),
+        flag=flag,
+        environment=str(body.get("environment") or "default"),
+        content={
+            "title": title,
+            "description": body.get("description"),
+            "url": body.get("url"),
+            "card_keys": [str(k).strip().upper() for k in keys]
+            if isinstance(keys, list) and keys
+            else _flag_keys(flag, texts=(title,)) or None,
+            "provider": provider,
+        },
+        time=body.get("time"),
+        extensions={"nagareactor": actor, "nagareactorkind": _actor_kind(actor) if actor else ""},
+    )
+
+
 TRANSLATORS: dict[str, Callable[[Mapping[str, str], dict[str, Any]], list[dict[str, Any]]]] = {
     "github": _github,
     "gitlab": _gitlab,
@@ -963,12 +1298,27 @@ TRANSLATORS: dict[str, Callable[[Mapping[str, str], dict[str, Any]], list[dict[s
     "flux": _flux,
     "tekton": _tekton,
     "spinnaker": _spinnaker,
+    "launchdarkly": _launchdarkly,
+    "unleash": _unleash,
+    "openfeature": _openfeature,
 }
+#: Sources whose body may be a JSON list of items, each translated on its own.
+_LIST_SOURCES = ("openfeature",)
+_MAX_ITEMS = 100
 
 
 def translate(source: str, headers: Mapping[str, str], body: Any) -> list[dict[str, Any]]:
     """The CloudEvents for one native webhook of ``source`` (unknown kinds: none)."""
     translator = TRANSLATORS.get(source)
-    if translator is None or not isinstance(body, dict):
+    if translator is None:
+        return []
+    if isinstance(body, list) and source in _LIST_SOURCES:
+        return [
+            event
+            for item in body[:_MAX_ITEMS]
+            if isinstance(item, dict)
+            for event in translator(headers, item)
+        ]
+    if not isinstance(body, dict):
         return []
     return translator(headers, body)

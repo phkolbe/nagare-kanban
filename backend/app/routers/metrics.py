@@ -23,6 +23,8 @@ Two rules from SPEC §5 shape every route:
 
 from __future__ import annotations
 
+import math
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -31,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..deps import (
     CurrentUser,
+    check_flag,
     get_board_or_404,
     get_session,
     is_flag_effective,
@@ -38,6 +41,7 @@ from ..deps import (
     require_flag,
 )
 from ..errors import BadRequest
+from ..flow import delivery as delivery_engine
 from ..flow import forecast
 from ..flow.kmm import compute_kmm
 from ..flow.metrics import (
@@ -389,14 +393,57 @@ async def get_forecast(
     backlog_size: int = Query(10, ge=1, le=10_000, description="Items to deliver ('when')."),
     days: int = Query(28, ge=1, le=3_650, description="Days ahead ('how_many')."),
     sample_weeks: int | None = Query(None, ge=1, le=520, description="Weeks of history to sample."),
+    to_production: bool = Query(
+        False,
+        description="NGK-135 (DVO-13): also answer when the items reach production ('when').",
+    ),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("read_boards_metrics")),
 ) -> dict[str, Any]:
     """The simulator's two Monte Carlo questions on this board, without saving a run:
     the same sample pool (the board's delivered-per-week history), trials and seed, so
-    both screens give the same answer. Every role that reads metrics can ask."""
+    both screens give the same answer. Every role that reads metrics can ask.
+
+    With ``to_production`` (``devops_delivery_metrics``), the "when" answer also says when
+    the items are **in production**, adding the board's real publication time."""
     board = await get_board_or_404(s, id)
-    return await board_forecast(s, board, question, backlog_size, days, sample_weeks)
+    result = await board_forecast(s, board, question, backlog_size, days, sample_weeks)
+    if to_production and question == "when":
+        await check_flag(s, delivery_engine.FLAG)
+        result["production"] = await production_forecast(
+            s, board, backlog_size, result.get("samples", {}).get("values") or []
+        )
+    return result
+
+
+async def production_forecast(
+    s: AsyncSession, board: dict[str, Any], backlog_size: int, throughput: list[float]
+) -> dict[str, Any]:
+    """DVO-13: the "when" forecast plus the publication time drawn from the board's history
+    (delivery -> first good production deploy, or the release when a flag released it)."""
+    ctx = await s.run_sync(
+        lambda session: MetricsContext(session, board, frm="2000-01-01", to=None)
+    )
+    data = await s.run_sync(lambda session: delivery_engine.load(session, ctx))
+    pub = delivery_engine.publication_delays(ctx, data)
+    try:
+        answer = delivery_engine.when_in_production(throughput, backlog_size, pub["delays"])
+    except ValueError as exc:
+        raise BadRequest(
+            str(exc), code="forecast_failed", details={"board_id": board["id"]}
+        ) from exc
+    origin = datetime.now(UTC).date()
+    for level in answer["levels"]:
+        days = level["days"] or 0
+        level["date"] = (origin + timedelta(days=math.ceil(days))).isoformat()
+    answer.update(
+        {
+            "has_production": pub["has_production"],
+            "pending": pub["pending"],
+            "pending_oldest_days": pub["pending_oldest_days"],
+        }
+    )
+    return answer
 
 
 async def board_forecast(

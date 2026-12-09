@@ -70,10 +70,14 @@ _HOOK_SOURCES = (
     "flux",
     "tekton",
     "spinnaker",
+    # F3 (NGK-135, DVO-11): the feature flag tools.
+    "launchdarkly",
+    "unleash",
+    "openfeature",
 )
 #: Tools that cannot sign a body send the integration's secret as ``X-Nagare-Token`` (or
 #: sign like the generic hook); Flux's ``generic-hmac`` provider signs as ``X-Signature``.
-_TOKEN_SOURCES = ("jenkins", "argocd", "flux", "tekton", "spinnaker")
+_TOKEN_SOURCES = ("jenkins", "argocd", "flux", "tekton", "spinnaker", "openfeature")
 _Source = Literal[
     "github",
     "gitlab",
@@ -86,6 +90,9 @@ _Source = Literal[
     "flux",
     "tekton",
     "spinnaker",
+    "launchdarkly",
+    "unleash",
+    "openfeature",
 ]
 _CLOCK_SKEW_S = 300
 
@@ -467,6 +474,15 @@ def _hook_ok(source: str, secret: str, body: bytes, request: Request) -> bool:
             except (ValueError, UnicodeDecodeError):
                 return False
         return bool(given) and hmac.compare_digest(secret, given)
+    if source == "launchdarkly":
+        # X-LD-Signature: the hex HMAC-SHA256 of the body with the webhook's secret.
+        return core.verify_signature(secret, body, headers.get("x-ld-signature"))
+    if source == "unleash":
+        # The webhook addon sends a configurable Authorization header: the secret itself.
+        given = headers.get("x-nagare-token") or headers.get("authorization") or ""
+        if given.lower().startswith("bearer "):
+            given = given[7:].strip()
+        return bool(given) and hmac.compare_digest(secret, given)
     if source in _TOKEN_SOURCES:
         token = headers.get("x-nagare-token") or ""
         if token:
@@ -671,6 +687,7 @@ class RuleIn(_In):
         "pipeline_failed",
         "deployment_succeeded",
         "deployment_failed",
+        "feature_released",
     ]
     column_id: str
     mode: Literal["propose", "auto"] = "propose"
@@ -690,6 +707,7 @@ class RulePatch(_In):
             "pipeline_failed",
             "deployment_succeeded",
             "deployment_failed",
+            "feature_released",
         ]
         | None
     ) = None

@@ -377,6 +377,31 @@ Two disciplines make this work: **right-size** items so they are roughly compara
 (rather than estimating them), and **split** anything obviously enormous before
 committing. Then count items, not points.
 
+**"Done" is not "in production".** When the board's delivery point comes before the
+production deploy, the customer still waits. With the delivery metrics on, the forecast
+can answer "when will the N items be **in production**": each trial adds, for every item,
+a publication time drawn from the board's own history (delivery to the first good
+production deploy, or to the feature flag being released).
+
+### Flow and DORA side by side
+
+The DORA metrics (deployment frequency, change lead time, change failure rate, recovery
+time, deployment rework rate) describe the **delivery pipeline**; the flow metrics
+describe the **whole system** the customer waits on. Nagare puts them in one panel and
+splits the customer lead time into phases — discovery, build, waiting for publication,
+validation and release — so the question "where does the time go?" has an answer beyond
+the pipeline. Two readings matter most:
+
+- **Batch size.** Cards per production deploy against their lead time. If bigger
+  batches come with longer lead times, smaller and more frequent deploys shorten the wait
+  for publication — Little's Law applied to the release queue.
+- **Deploy is not release.** A feature behind a flag is in production but not with the
+  customer. Nagare keeps both dates, and an event rule can make the release (not the
+  deploy) the delivery point.
+
+Below 8 observations every number is flagged as an indication only: a team that deploys
+twice a month has no "median recovery time" yet, whatever the dashboard says.
+
 ---
 
 ## 11. The Kanban Maturity Model, and which Nagare metric serves each level

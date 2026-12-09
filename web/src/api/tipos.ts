@@ -182,6 +182,8 @@ export interface Cartao {
   is_blocked: boolean
   tags: string[]
   custom_fields: Record<string, unknown>
+  /** F3 DevOps (NGK-135, DVO-12): a linha das notas de versao no lugar do titulo. */
+  release_note?: string | null
   created_at: string | null
   opened_at: string | null
   committed_at: string | null
@@ -519,6 +521,10 @@ export type FonteIntegracao =
   | 'flux'
   | 'tekton'
   | 'spinnaker'
+  // F3 (NGK-135): as feature flags (liberado ao cliente), DVO-11.
+  | 'launchdarkly'
+  | 'unleash'
+  | 'openfeature'
 export const FONTES_INTEGRACAO: FonteIntegracao[] = [
   'github',
   'gitlab',
@@ -531,6 +537,9 @@ export const FONTES_INTEGRACAO: FonteIntegracao[] = [
   'flux',
   'tekton',
   'spinnaker',
+  'launchdarkly',
+  'unleash',
+  'openfeature',
 ]
 export type EscopoIntegracao = 'events:write' | 'readiness:read'
 export const ESCOPOS_INTEGRACAO: EscopoIntegracao[] = ['events:write', 'readiness:read']
@@ -634,6 +643,17 @@ export interface EntregaDoCartao {
   links: VinculoDeEntrega[]
   timeline: EventoDeEntrega[]
   proposals: Proposta[]
+  /** F3 (NGK-135, DVO-11): em producao desde / liberado ao cliente desde. */
+  dates?: DatasDoCartao
+}
+
+export interface DatasDoCartao {
+  production_at: string | null
+  released_at: string | null
+  flag_state: 'released' | 'partial' | 'rolledback' | null
+  deploy_to_release_days: number | null
+  first_change_at: string | null
+  change_lead_time_days: number | null
 }
 
 /** O resumo que vem em cada cartao do quadro (so os ambientes com deploy de sucesso). */
@@ -650,6 +670,8 @@ export type GatilhoDeRegra =
   | 'pipeline_failed'
   | 'deployment_succeeded'
   | 'deployment_failed'
+  // F3 (NGK-135): a flag liberada ao cliente (100% ou publico-alvo) em um ambiente.
+  | 'feature_released'
 export const GATILHOS_DE_REGRA: GatilhoDeRegra[] = [
   'branch_created',
   'change_opened',
@@ -658,6 +680,7 @@ export const GATILHOS_DE_REGRA: GatilhoDeRegra[] = [
   'pipeline_failed',
   'deployment_succeeded',
   'deployment_failed',
+  'feature_released',
 ]
 export type ModoDaRegra = 'propose' | 'auto'
 

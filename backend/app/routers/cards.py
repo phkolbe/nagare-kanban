@@ -1340,6 +1340,7 @@ async def create_card(
             archived=False,
             created_by=user["id"],
             over_wip=check.override,
+            release_note=(payload.release_note or "").strip() or None,
             **case,
         )
     )
@@ -1467,6 +1468,8 @@ _EDITABLE: tuple[str, ...] = (
     "tags",
     "custom_fields",
     "archived",
+    # NGK-135 (DVO-12)
+    "release_note",
 )
 
 _JSON_FIELDS = {"tags", "custom_fields"}

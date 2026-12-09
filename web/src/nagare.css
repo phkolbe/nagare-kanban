@@ -2231,3 +2231,82 @@ a.ng-pilula.ng-sem-cartao:hover {
 .ng-limite-linha input[type='number'] {
   width: 90px;
 }
+
+/* F3 DevOps (NGK-135): Entrega e DORA nas Metricas, a previsao ate producao, as datas na aba Entrega */
+.ng-dora {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 12px 0 6px;
+}
+.ng-fases {
+  display: flex;
+  height: 22px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 8px 0 10px;
+  border: 1px solid var(--line);
+}
+.ng-fases span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2px;
+  font-size: 11px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ng-fase-cor {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.ng-notas-de-versao {
+  max-height: 50vh;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.ng-entrega-datas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.ng-entrega-datas dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ng-entrega-datas dd {
+  margin: 0;
+}
+.ng-previsao-producao {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.ng-previsao-producao h4 {
+  margin: 0 0 6px;
+}
+.ng-previsao-niveis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 6px;
+}
+.ng-caixa-de-marcar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}

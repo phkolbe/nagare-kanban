@@ -1193,6 +1193,7 @@ length.
 | `card_list` | REP-07 | scope `cards`: `board_id` optional (none = every operational board) | `reports` | Wave 4, **read live only** (never issued nor scheduled: `400 report_not_issuable`): the cards created (`date_field=created`, default) or delivered (`date_field=delivered`) in the period, filtered by `board_id`, `project_id`, `client` (the card's SR Adv client, else its project's), `service_class`, `tag` and `column_id`; `fields` chooses the table columns (`card`, `board`, `column`, `project`, `client`, `service_class`, `demand_type`, `card_type`, `assignee`, `tags`, `created`, `committed`, `delivered`, `due_date`, `lead_time`, `age`, `blocked`; unknown keys are ignored, none = the default set). At most 2000 rows (a note says how many were left out). Saved filters: `preferences.saved_card_lists` (§4) |
 | `kmm_evolution` | REP-12 | `board_id` (required) | `reports` | Wave 4 (decision R38): the board's KMM level **recalculated** month by month for the 12 months ending with the month the period ends in — at the end of each month, `compute_kmm` over the 90 days before it, as the Metrics would have shown it then (the workspace counts are today's) — with the overall readiness, the practices met, and the practices met or lost from one month to the next; months before the board (or its first card) existed are marked so. About 1 s for 12 months on the 245-card seeded board |
 | `homologation_acceptance` | REP-14 | `board_id` (required) + `column_id` (optional: the homologation column; default the column right before the delivery column) | `reports` | Wave 4 (decision R37): the cards that were in the homologation column during the period, as they stood at its end — time there, **accepted** (left it into the delivery column), **returned** (sent back from the homologation column as a rework, DV6, or — for older data — some card of the product carries the tag `reteste:<card key>`, case ignored, the way the acceptance kit records a rejection; the *Returns (reason)* column gives the rework categories; a card returned and later accepted, or returned and still there, counts in both), **still waiting** (still in the column), or moved to another column; KPIs against the previous period and the median days to acceptance |
+| `delivery_dora` | REP-16 | `board_id` (required) | `devops_delivery_metrics` | F3 DevOps (NGK-135): the DORA metrics with their level against the previous period, the customer lead time from idea to production split by phase, the flow by card type, batch size and the wait for publication, deploy against release (flags) and the production deploys of the period (§17.15) |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
 spreadsheet reads, so the numbers are the same in both:
@@ -1395,7 +1396,8 @@ dismissing a proposal: whoever may move the card (the move runs through the usua
 | `DELETE /integrations/{id}` | — | `{ok: true}` (revoked: `is_active=false`, `revoked_at`) |
 
 `source`: `github`, `gitlab`, `azure_devops`, `bitbucket`, `generic` or `cli`, and since
-the F2 `jenkins`, `argocd`, `flux`, `tekton` and `spinnaker` (§17.14). `scopes`:
+the F2 `jenkins`, `argocd`, `flux`, `tekton` and `spinnaker` (§17.14), and since the F3
+`launchdarkly`, `unleash` and `openfeature` (§17.16). `scopes`:
 `events:write`, `readiness:read` (both by default). `env_map` translates the tool's
 environment names to the product's keys (`{"production": "prod"}`). `Integration` =
 `{id, product_id, name, source, scopes, env_map, token_prefix, hook_url, is_active,
@@ -1712,6 +1714,101 @@ messages, or from an explicit list:
 
 Tekton's own CDEvents (`dev.cdevents.*`) may go to `POST /events` or to the tekton hook
 as they are.
+
+### 17.15 F3: delivery and DORA (NGK-135, 09/12/2026)
+
+Router `backend/app/routers/devops_f3.py`, engine `backend/app/flow/delivery.py`, report
+`backend/app/reports/entrega.py` (REP-16), migration `ng_0015` (column
+`cards.release_note`; integration sources `launchdarkly`, `unleash`, `openfeature`; rule
+trigger `feature_released`). Plan `plano-integracao-devops.md` §6 (DVO-09 to DVO-13).
+
+**Flag** `devops_delivery_metrics` (Business, category `devops`, off in the products like
+the F1). Off → `403 feature_disabled`. Rules (Paulo, 09/12/2026):
+
+- **Production** is the environment with the production mark (`environments.is_production`).
+  Without one the DORA metrics stay empty and the panel says so.
+- **Change lead time** runs from the card's first commit to its first good production
+  deploy; without a commit, from the PR opening; without one, from the merge.
+- **A failed change** is a production deploy that failed, one rolled back (a
+  `rolledback` deploy, or a flag `rolledback` before the next good deploy) or one that a
+  card of it came back from (a rework after the deploy, before the card's next production
+  deploy). Recovery runs from the failure to the next good deploy of the same environment
+  and service (or to the rollback).
+- **Deployment rework rate** = deploys carrying a defect, a failure demand or an expedite
+  card, over all production deploys with cards. It has no DORA level yet.
+- **End to end** comes from the events, with the board's columns as fallback.
+- **Released** = a flag served on to 100% or to a targeted audience in production; a
+  partial rollout only shows on the card.
+
+`GET /boards/{id}/metrics/delivery?from=&to=&project_id=&service_class=&segment=`
+(`read_boards_metrics`) → the period against the one before it:
+
+| Key | What |
+|---|---|
+| `dora.kpis[]` | `{key, label, value, unit, sample_size, low_confidence, level, level_label, previous, …}` for `deployment_frequency` (per week; `count`, `deploy_days`), `change_lead_time` (days; `p85`, `starts: {commit, pr, merge}`), `change_failure_rate` (%; `failed`, `by_reason: {failure, rolledback, rework}`), `recovery_time` (hours; `p85`, `unrecovered`), `deployment_rework_rate` (%; `rework`). `level`: `elite`, `high`, `medium`, `low` (State of DevOps 2023/2024) |
+| `dora.unlinked_production_deploys` | production deploys of the product with no card (left out) |
+| `end_to_end` | `{phases: [{key: discovery\|build\|wait\|validation\|release, label, p50, p85, mean, sample_size, share_pct, from_events, previous}], total, delivered, in_production}` |
+| `by_type[]` | per card type: `{key, label, count, share_pct, p50, p85, mean, phases}` |
+| `batch` | cards per production deploy (`size`, `max`, `rows`), the wait in the publication column (`wait_column`, `wait`, `waits`), batch × lead time (`points`, `correlation`, `reading`) |
+| `release` | deploy → release: `{p50, p85, mean, sample_size, released: [...], waiting: [...]}` |
+| `deployments[]` | the window's production deploys: `{id, deployed_at, environment, service, version, result, failed, failure_reason, recovered_at, rework, cards}` |
+
+Below 8 observations a value carries `low_confidence: true`. The phase boundaries:
+discovery = created → commitment; build → the merge (or entering the column of the active
+`change_merged` rule); waiting for publication → the first deploy outside production (or
+leaving that column); validation → the first good production deploy (or the delivery);
+release → the flag released.
+
+**The card's two dates (DVO-11).** `GET /cards/{id}/delivery` gains `dates:
+{production_at, released_at, flag_state, deploy_to_release_days, first_change_at,
+change_lead_time_days}`. A `feature_released` event rule (per environment, `propose` or
+`auto`) moves the card when the flag is released — for instance to Done, so the delivery
+date is the release and not the deploy. A partial rollout does not fire it.
+
+**Deploys and release notes (DVO-12).**
+
+| Method & path | Auth | Answer |
+|---|---|---|
+| `GET /deployments?environment=&service=&result=&from=&to=&limit=&offset=` | token `readiness:read` or a person; flag `devops_events` | page `{items: [{id, environment, service, version, commit, result, deployed_at, actor, url, cards}], total, limit, offset}`, newest first |
+| `GET /deployments/{id}/release-notes?format=json\|markdown` | same; flag `devops_delivery_metrics` | `markdown` → `text/markdown`; `json` → `{deployment, markdown, groups}` |
+
+The notes group the deploy's cards by card type and project, one line per card:
+`- **KEY** release note or title (class, client)`. The card field `release_note` (up to
+2000 characters, `PATCH /cards/{id}`) replaces the title. Nagare does not publish them.
+
+**Forecast to production (DVO-13).** `GET /boards/{id}/metrics/forecast?question=when&
+backlog_size=N&to_production=true` adds `production: {levels: [{confidence, days, date}],
+publication: {p50, p85, mean, sample_size, low_confidence, values}, has_production,
+pending, pending_oldest_days}`: each trial draws the weeks to finish the N items from the
+weekly throughput, then a publication time for each item from the board's history
+(delivery → first good production deploy, or the release; zero when the deploy came first).
+
+### 17.16 F3: feature flags (DVO-11)
+
+Canonical event: `dev.nagare.ext.feature.released.0.2.0` (and `.rolledback.0.2.0`) with
+`subject.content = {flag, environment, outcome: released|partial|rolledback, percentage,
+audience, title, description, url, card_keys, provider}`. A lower-case flag key counts
+(`ngk-12-checkout` names NGK-12). The card link `feature_flag` is per environment
+(`<environment>:<flag>`) with the state `released`, `partial` or `rolledback`.
+
+| Source | What it sends | Auth | Becomes |
+|---|---|---|---|
+| `launchdarkly` | the audit-log webhook (`kind: "flag"`, `currentVersion`, `previousVersion`) | `X-LD-Signature`: hex HMAC-SHA256 of the body with the secret | one event per environment that changed: fallthrough on at 100% → released; a rule or target serving on → released with `audience`; a partial rollout → partial; turned off after on → rolledback |
+| `unleash` | the webhook addon (`feature-environment-enabled\|disabled`, `feature-strategy-add\|update`, legacy `feature-updated`) | `Authorization: <secret>` (or `Bearer`), or `X-Nagare-Token` | enabled → released; disabled → rolledback; `flexibleRollout` < 100 → partial; constraints, segments, `userWithId` → audience |
+| `openfeature` | one object or a list (up to 100): `{flag, environment, state: on\|off\|partial\|released\|rolledback, percentage, audience, provider, title, description, url, card_keys, actor, time, id}` | `X-Nagare-Token`, or the generic signature | as given; a resend of the same item is a duplicate |
+
+The CLI sends the same: `nagare event feature --flag --env --state released|partial|rolledback
+[--percentage] [--audience] [--cards]`. The relay reads flagd files or URLs
+(`"read": {"flagd": [{environment, path|url}]}`) and sends only the changes (the first
+read records the state). CLI `event deploy` and `event git` send the commit author time
+(`content.commits[].timestamp`); `event deploy` gains `--time`, `--event-id` and
+`--commit` (the deployed commit, default `HEAD`), so history reloads carry the right commit
+and do not duplicate. `nagare notes --deployment <id>|--env <env> [--format markdown|json]
+[--out FILE]` prints a deploy's release notes.
+
+**MCP**: `get_delivery_metrics`, `list_deployments`, `get_release_notes`,
+`forecast_to_production` (read only), and `update_card` takes `release_note`. REP-16
+(`delivery_dora`) goes through the report tools.
 
 ---
 

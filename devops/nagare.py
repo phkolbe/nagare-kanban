@@ -17,9 +17,15 @@ Comandos
     ``event git``       um ``change.merged`` por commit novo da branch principal
     ``event deploy``    ``service.deployed`` (ou ``.rolledback``) num ambiente
     ``event pipeline``  ``pipelinerun.started`` / ``.finished``
+    ``event feature``   a liberação ao cliente por feature flag (F3, NGK-135)
     ``event send``      um CloudEvent pronto (ou um lote) de um arquivo
     ``readiness``       a prontidão dos cartões; sai com 0 se prontos, 1 se não
     ``pr-status``       escreve no PR a idade, o % do SLE, a classe e o bloqueio (F2, NGK-134)
+    ``notes``           as notas de versão de um deploy (F3, NGK-135)
+
+Os commits vão com a hora em que o autor os escreveu (o começo do lead time). ``event
+deploy`` e ``event feature`` aceitam ``--time`` para carregar o histórico com a data real
+(o id do evento fica fixo pela data: recarregar não duplica).
 
 ``pr-status`` é sempre neutro: nunca reprova o PR e sai com 0 mesmo quando algo falha.
 Por padrão mantém um comentário único no PR (atualizado a cada execução); ``--modo check``
@@ -64,6 +70,8 @@ T_CHANGE_MERGED = "dev.cdevents.change.merged.0.2.0"
 T_DEPLOYED = "dev.cdevents.service.deployed.0.2.0"
 T_ROLLEDBACK = "dev.cdevents.service.rolledback.0.2.0"
 T_PIPELINE = "dev.cdevents.pipelinerun.{}.0.2.0"
+T_FEATURE_RELEASED = "dev.nagare.ext.feature.released.0.2.0"
+T_FEATURE_ROLLEDBACK = "dev.nagare.ext.feature.rolledback.0.2.0"
 
 CT_EVENT = "application/cloudevents+json"
 CT_BATCH = "application/cloudevents-batch+json"
@@ -119,7 +127,7 @@ def has_commit(repo: str | Path, sha: str) -> bool:
 
 _FIELD = "\x1f"
 _RECORD = "\x1e"
-_LOG_FORMAT = _FIELD.join(["%H", "%an", "%ae", "%cI", "%s", "%b", "%P"]) + _RECORD
+_LOG_FORMAT = _FIELD.join(["%H", "%an", "%ae", "%cI", "%aI", "%s", "%b", "%P"]) + _RECORD
 
 
 def log(repo: str | Path, *rev: str, first_parent: bool = False) -> list[dict[str, Any]]:
@@ -133,13 +141,14 @@ def log(repo: str | Path, *rev: str, first_parent: bool = False) -> list[dict[st
         record = record.strip("\n")
         if not record:
             continue
-        sha, name, email, when, subject, body, parents = record.split(_FIELD)
+        sha, name, email, when, written, subject, body, parents = record.split(_FIELD)
         commits.append(
             {
                 "sha": sha,
                 "author": name,
                 "email": email,
                 "time": when,
+                "author_time": written,
                 "subject": subject,
                 "body": body.strip(),
                 "parents": parents.split(),
@@ -150,6 +159,17 @@ def log(repo: str | Path, *rev: str, first_parent: bool = False) -> list[dict[st
 
 def message(commit: dict[str, Any]) -> str:
     return f"{commit['subject']}\n\n{commit['body']}".strip()
+
+
+def commit_items(commits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``content.commits``: id, mensagem e quando o autor escreveu (o começo do lead time)."""
+    items = []
+    for c in commits:
+        item = {"id": c["sha"], "message": message(c)}
+        if c.get("author_time"):
+            item["timestamp"] = utc(c["author_time"])
+        items.append(item)
+    return items
 
 
 def remote_info(repo: str | Path) -> dict[str, Any]:
@@ -223,12 +243,28 @@ def card_keys(texts: list[str]) -> list[str]:
 
 
 def utc(when: str | None = None) -> str:
-    """ISO UTC com ``Z``; sem argumento, agora."""
+    """ISO UTC com ``Z``; sem argumento, agora. Sem fuso, o instante é lido como UTC."""
     # O git grava "Z" em commit UTC, e o fromisoformat do 3.10 não lê "Z".
     moment = (
-        datetime.fromisoformat(when.replace("Z", "+00:00")) if when else datetime.now(timezone.utc)
+        datetime.fromisoformat(when.strip().replace("Z", "+00:00").replace("z", "+00:00"))
+        if when
+        else datetime.now(timezone.utc)
     )
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def time_arg(value: str | None) -> str | None:
+    """O ``--time`` (ISO 8601) em UTC; inválido vira erro de uso."""
+    if not value:
+        return None
+    try:
+        return utc(value)
+    except ValueError:
+        raise CliError(
+            f"--time deve ser ISO 8601, ex.: 2026-11-30T14:05:00-03:00 (veio {value!r})"
+        ) from None
 
 
 def cloudevent(
@@ -522,7 +558,7 @@ def cmd_git(args: argparse.Namespace) -> int:
                     "target_branch": branch,
                     "commit": commit["sha"],
                     "repository": repository(info),
-                    "commits": [{"id": c["sha"], "message": message(c)} for c in merged],
+                    "commits": commit_items(merged),
                     "url": commit_url(info, commit["sha"]),
                 },
                 extensions={
@@ -576,7 +612,12 @@ def cmd_deploy(args: argparse.Namespace) -> int:
     if args.cards == "auto" and not in_repo:
         raise CliError("--cards auto precisa de um repositório git (--repo)")
     info = remote_info(repo) if in_repo else None
-    head = git(repo, "rev-parse", "HEAD") if in_repo else None
+    # O commit implantado: o HEAD, ou --commit ao carregar o histórico (NGK-135).
+    if args.commit and not in_repo:
+        raise CliError("--commit precisa de um repositório git (--repo)")
+    if args.commit and not has_commit(repo, args.commit):
+        raise CliError(f"o commit {args.commit} não está no repositório")
+    head = git(repo, "rev-parse", f"{args.commit or 'HEAD'}^{{commit}}") if in_repo else None
 
     commits: list[dict[str, Any]] = []
     keys: list[str] = []
@@ -591,7 +632,7 @@ def cmd_deploy(args: argparse.Namespace) -> int:
         if base and not has_commit(repo, base):
             warn(f"o commit {base} do último deploy não está no repositório; uso só o atual")
             base = None
-        commits = log(repo, f"{base}..HEAD") if base else log(repo, "-1", "HEAD")
+        commits = log(repo, f"{base}..{head}") if base else log(repo, "-1", str(head))
         keys = card_keys([message(c) for c in commits])
     elif args.cards:
         keys = [k.strip().upper() for k in args.cards.split(",") if k.strip()]
@@ -599,10 +640,16 @@ def cmd_deploy(args: argparse.Namespace) -> int:
         if bad:
             raise CliError(f"chave de cartão inválida: {', '.join(bad)}")
     if in_repo and not commits:
-        commits = log(repo, "-1", "HEAD")
+        commits = log(repo, "-1", str(head))
 
     service = args.service or (info["id"].rsplit("/", 1)[-1] if info else "servico")
     rolled_back = args.result == "rolledback"
+    when = time_arg(args.time)
+    source = default_source(args, info)
+    event_id = args.event_id
+    if not event_id and when:
+        # Carga do histórico com a data real: o mesmo deploy recarregado tem o mesmo id.
+        event_id = f"{source}/{service}/{args.env}/{args.version or head or '-'}/{when}"
     content: dict[str, Any] = {
         "environment": {"id": args.env},
         "artifactId": args.version,
@@ -610,14 +657,16 @@ def cmd_deploy(args: argparse.Namespace) -> int:
         "url": args.url_link,
         "repository": repository(info) if info else None,
         "commit": head,
-        "commits": [{"id": c["sha"], "message": message(c)} for c in commits] or None,
+        "commits": commit_items(commits) or None,
     }
     event = cloudevent(
         type_=T_ROLLEDBACK if rolled_back else T_DEPLOYED,
-        source=default_source(args, info),
+        source=source,
         subject_id=service,
         subject_type="service",
         content=content,
+        time=when,
+        event_id=event_id,
         extensions={
             "nagarecardkeys": ",".join(keys) or None,
             "nagareactorkind": args.actor_kind or default_actor_kind(),
@@ -695,6 +744,105 @@ def cmd_send(args: argparse.Namespace) -> int:
     args.on_chunk_sent = lambda chunk: None
     labels = {str(e["id"]): f"{e['type']} {e['id']}" for e in events}
     return report(args, send(args, events, batch=batch), labels)
+
+
+FEATURE_LABEL = {
+    "released": "liberada",
+    "partial": "liberação parcial",
+    "rolledback": "desligada",
+}
+
+
+def cmd_feature(args: argparse.Namespace) -> int:
+    """A liberação ao cliente por feature flag (F3, NGK-135, DV37): ``released`` quando a
+    flag serve a todos (100%) ou a um público de uma regra (``--audience``); ``partial`` só
+    aparece na linha do tempo; ``rolledback`` é a flag desligada depois de ligada."""
+    if args.percentage is not None and not 0 <= args.percentage <= 100:
+        raise CliError("--percentage vai de 0 a 100")
+    if args.cards and args.cards != "auto":
+        keys = [k.strip().upper() for k in args.cards.split(",") if k.strip()]
+        bad = [k for k in keys if not CARD_KEY.fullmatch(k)]
+        if bad:
+            raise CliError(f"chave de cartão inválida: {', '.join(bad)}")
+    else:
+        # auto: as chaves na chave da flag (ngk-12-checkout conta) e no título.
+        keys = card_keys([args.flag.upper(), args.title or ""])
+    when = time_arg(args.time)
+    source = args.source or os.environ.get("NAGARE_SOURCE") or f"nagare-cli/{args.provider}"
+    event_id = args.event_id
+    if not event_id and when:
+        event_id = f"{source}/{args.flag}/{args.env}/{args.state}/{when}"
+    rolled_back = args.state == "rolledback"
+    percentage = args.percentage
+    if percentage is None and args.state == "released" and not args.audience:
+        percentage = 100.0
+    event = cloudevent(
+        type_=T_FEATURE_ROLLEDBACK if rolled_back else T_FEATURE_RELEASED,
+        source=source,
+        subject_id=args.flag,
+        subject_type="feature",
+        content={
+            "flag": args.flag,
+            "environment": args.env,
+            "outcome": args.state,
+            "percentage": 0.0 if rolled_back else percentage,
+            "audience": True if args.audience and not rolled_back else None,
+            "title": args.title,
+            "url": args.url_link,
+            "provider": args.provider,
+            "card_keys": keys or None,
+        },
+        time=when,
+        event_id=event_id,
+        extensions={
+            "nagarecardkeys": ",".join(keys) or None,
+            "nagareactorkind": args.actor_kind or default_actor_kind(),
+            "nagareactor": args.actor or default_actor(),
+        },
+    )
+    where = f"{args.flag} em {args.env}"
+    label = f"flag {where} {FEATURE_LABEL[args.state]}"
+    if args.state == "partial" and percentage is not None:
+        label += f" ({percentage:g}%)"
+    if not args.dry_run and not args.json:
+        out(f"cartões: {', '.join(keys) if keys else 'nenhum'}")
+    return report(args, send(args, [event], batch=False), {event["id"]: label})
+
+
+def cmd_notes(args: argparse.Namespace) -> int:
+    """As notas de versão de um deploy (F3, NGK-135): o deploy pelo id, ou o último bom do
+    ambiente (``--env``). Imprime o Markdown (ou o JSON) ou grava em ``--out``."""
+    if bool(args.deployment) == bool(args.env):
+        raise CliError("informe --deployment <id> ou --env <ambiente> (um dos dois)")
+    api = make_api(args)
+    assert api is not None
+    deployment = args.deployment
+    if not deployment:
+        params = {"environment": args.env, "result": "success", "limit": "1"}
+        listing = api.call("GET", "/deployments", params=params)
+        items = listing.get("items") if isinstance(listing, dict) else None
+        first = items[0] if isinstance(items, list) and items else None
+        if not isinstance(first, dict) or not first.get("id"):
+            raise CliError(f"nenhum deploy bom em {args.env}")
+        deployment = str(first["id"])
+    path = f"/deployments/{urllib.parse.quote(deployment, safe='')}/release-notes"
+    notes = api.call("GET", path)
+    if args.json or args.format == "json":
+        text = json.dumps(notes, indent=2, ensure_ascii=False)
+    else:
+        text = str((notes or {}).get("markdown") or "") if isinstance(notes, dict) else ""
+        if not text:
+            raise CliError(f"o deploy {deployment} veio sem notas em Markdown")
+    if args.out:
+        try:
+            with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text.rstrip("\n") + "\n")
+        except OSError as exc:
+            raise CliError(f"não consegui gravar {args.out}: {exc}") from None
+        out(f"notas do deploy {deployment} gravadas em {args.out}")
+        return 0
+    out(text.rstrip("\n"))
+    return 0
 
 
 def _fmt_days(value: Any) -> str:
@@ -1184,9 +1332,52 @@ def build_parser() -> argparse.ArgumentParser:
         "--cards", help="'auto' (do git log desde o último deploy) ou NGK-1,NGK-2"
     )
     p_deploy.add_argument("--since", help="com --cards auto: sha do deploy anterior")
+    p_deploy.add_argument(
+        "--commit", help="commit implantado (padrão: HEAD), para carregar o histórico"
+    )
     p_deploy.add_argument("--url", dest="url_link", help="link do deploy")
     p_deploy.add_argument("--repo", default=".", help="pasta do repositório (padrão: a atual)")
+    p_deploy.add_argument(
+        "--time", help="quando foi (ISO 8601), para carregar o histórico (padrão: agora)"
+    )
+    p_deploy.add_argument(
+        "--event-id",
+        help="id do evento, para recarregar sem duplicar (padrão com --time: fixo pela data)",
+    )
     p_deploy.set_defaults(func=cmd_deploy)
+
+    p_feature = kinds.add_parser(
+        "feature",
+        parents=[event_common, actor],
+        help="liberação ao cliente por feature flag (released, partial, rolledback)",
+    )
+    p_feature.add_argument("--flag", required=True, help="chave da flag (ex.: ngk-12-checkout)")
+    p_feature.add_argument("--env", required=True, help="ambiente da ferramenta (ex.: prod)")
+    p_feature.add_argument(
+        "--state",
+        choices=["released", "partial", "rolledback"],
+        required=True,
+        help="released: a todos ou a um público; partial: só uma parte; rolledback: desligada",
+    )
+    p_feature.add_argument(
+        "--percentage", type=float, help="parte (0-100) que recebe a flag ligada"
+    )
+    p_feature.add_argument(
+        "--audience", action="store_true", help="ligada para um público (regra ou segmento)"
+    )
+    p_feature.add_argument(
+        "--cards", help="NGK-1,NGK-2 ou 'auto' (padrão: as chaves na flag e no título)"
+    )
+    p_feature.add_argument("--title", help="nome da flag ou da funcionalidade")
+    p_feature.add_argument("--url", dest="url_link", help="link da flag na ferramenta")
+    p_feature.add_argument("--time", help="quando foi (ISO 8601; padrão: agora)")
+    p_feature.add_argument("--event-id", help="id do evento (padrão com --time: fixo pela data)")
+    p_feature.add_argument(
+        "--provider",
+        default="openfeature",
+        help="a ferramenta (padrão: openfeature; ex.: flagd, launchdarkly, unleash)",
+    )
+    p_feature.set_defaults(func=cmd_feature)
 
     p_pipe = kinds.add_parser(
         "pipeline", parents=[event_common, actor], help="pipelinerun.started / finished"
@@ -1210,6 +1401,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_ready.add_argument("cards", nargs="*", help="chaves: NGK-1 NGK-2 (ou NGK-1,NGK-2)")
     p_ready.add_argument("--deployment", help="id de um deploy em vez das chaves")
     p_ready.set_defaults(func=cmd_readiness)
+
+    p_notes = commands.add_parser(
+        "notes", parents=[common], help="as notas de versão de um deploy (Markdown ou JSON)"
+    )
+    p_notes.add_argument("--deployment", help="id do deploy")
+    p_notes.add_argument("--env", help="ou o último deploy bom deste ambiente (ex.: prod)")
+    p_notes.add_argument(
+        "--format", choices=["markdown", "json"], default="markdown", help="padrão: markdown"
+    )
+    p_notes.add_argument("--out", help="grava num arquivo em vez de imprimir")
+    p_notes.set_defaults(func=cmd_notes)
 
     p_pr = commands.add_parser(
         "pr-status",

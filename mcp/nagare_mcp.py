@@ -1753,6 +1753,7 @@ _CARD_UPDATE_FIELDS = (
     "due_date",
     "tags",
     "custom_fields",
+    "release_note",
 )
 
 
@@ -2210,6 +2211,76 @@ def tool_list_card_dependencies(client: NagareClient, args: dict[str, Any]) -> d
     return {"dependencies": items if isinstance(items, list) else _items(items)}
 
 
+# F3 DevOps (NGK-135): delivery and DORA, release notes — read only.
+
+
+def tool_get_delivery_metrics(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    params = {k: args.get(k) for k in _METRIC_FILTERS if args.get(k) is not None}
+    payload = client.get(f"/boards/{_q(board_id)}/metrics/delivery", params or None)
+    if not isinstance(payload, dict):
+        return {"result": payload}
+    # the per-card rows stay out unless asked for, so the answer stays readable
+    if not args.get("details"):
+        batch = payload.get("batch")
+        if isinstance(batch, dict):
+            payload["batch"] = {
+                k: v for k, v in batch.items() if k not in ("rows", "points", "waits")
+            }
+        deployments = payload.get("deployments")
+        if isinstance(deployments, list) and len(deployments) > 20:
+            payload["deployments"] = deployments[:20]
+            payload["earlier_deployments"] = len(deployments) - 20
+    return payload
+
+
+def tool_list_deployments(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    params: dict[str, Any] = {}
+    for key in ("environment", "service", "result", "from", "to"):
+        if args.get(key):
+            params[key] = str(args[key])
+    for key in ("limit", "offset"):
+        if args.get(key) is not None:
+            params[key] = int(args[key])
+    return client.get("/deployments", params or None)
+
+
+def tool_get_release_notes(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    deployment = args.get("deployment_id")
+    if not deployment:
+        environment = args.get("environment")
+        if not environment:
+            raise ToolError("Pass deployment_id, or environment for its last good deploy.")
+        found = client.get(
+            "/deployments", {"environment": str(environment), "result": "success", "limit": 1}
+        )
+        items = _items(found)
+        if not items:
+            raise ToolError(f"No successful deploy in {environment}.")
+        deployment = items[0]["id"]
+    return client.get(f"/deployments/{_q(str(deployment))}/release-notes", {"format": "json"})
+
+
+def tool_forecast_to_production(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    items = int(args.get("items") or 0)
+    if items < 1:
+        raise ToolError("Pass items: how many work items to forecast.")
+    params: dict[str, Any] = {"question": "when", "backlog_size": items, "to_production": "true"}
+    if args.get("sample_weeks"):
+        params["sample_weeks"] = int(args["sample_weeks"])
+    payload = client.get(f"/boards/{_q(board_id)}/metrics/forecast", params)
+    if not isinstance(payload, dict):
+        return {"result": payload}
+    samples = payload.get("samples")
+    if isinstance(samples, dict):
+        payload["samples"] = {k: v for k, v in samples.items() if k != "values"}
+    production = payload.get("production")
+    if isinstance(production, dict) and isinstance(production.get("publication"), dict):
+        production["publication"].pop("values", None)
+    return payload
+
+
 _ID = {"type": "string"}
 _PAGE_PROPS = {
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Page size."},
@@ -2238,6 +2309,12 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
             "due_date": {"type": "string", "description": "YYYY-MM-DD."},
             "tags": {"type": "array", "items": {"type": "string"}},
             "custom_fields": {"type": "object"},
+            "release_note": {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "Release note: the line the release notes use instead of "
+                "the title (empty clears it).",
+            },
         },
         ["card_id"],
         tool_update_card,
@@ -2741,6 +2818,71 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         },
         [],
         tool_list_card_dependencies,
+    ),
+    (
+        "get_delivery_metrics",
+        "Read only: a board's delivery panel — the five DORA metrics (deployment "
+        "frequency, change lead time, change failure rate, failed deployment recovery "
+        "time, deployment rework rate) with their level and the previous period, the "
+        "customer lead time from idea to production split by phase (discovery, build, "
+        "waiting for publication, validation, release), the flow by card type, cards per "
+        "deploy and the wait for publication, deploy against release, and the production "
+        "deploys. Below 8 observations a number is only an indication (low_confidence). "
+        "Pass details for the per-card rows. Needs the devops_delivery_metrics feature.",
+        {
+            "board_id": {"type": "string", "description": "Board id or slug."},
+            "from": {"type": "string", "description": "YYYY-MM-DD (default: 30 days ago)."},
+            "to": {"type": "string", "description": "YYYY-MM-DD (default: today)."},
+            "project_id": {"type": "string"},
+            "service_class": {"type": "string", "enum": _SERVICE_CLASSES},
+            "segment": {"type": "string"},
+            "details": {"type": "boolean", "description": "Include the per-card rows."},
+        },
+        ["board_id"],
+        tool_get_delivery_metrics,
+    ),
+    (
+        "list_deployments",
+        "Read only: the product's deploys, newest first (environment, service, version, "
+        "commit, result, date, the cards that went). Needs the devops_events feature.",
+        {
+            "environment": {"type": "string", "description": "Environment name, e.g. prod."},
+            "service": {"type": "string"},
+            "result": {"type": "string", "enum": ["success", "failure", "rolledback"]},
+            "from": {"type": "string", "description": "YYYY-MM-DD."},
+            "to": {"type": "string", "description": "YYYY-MM-DD."},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 500},
+            "offset": {"type": "integer", "minimum": 0},
+        },
+        [],
+        tool_list_deployments,
+    ),
+    (
+        "get_release_notes",
+        "Read only: the release notes of a deploy in Markdown, grouped by card type and "
+        "project (the card's release note, or its title). Pass deployment_id, or "
+        "environment for its last successful deploy. Nagare does not publish them. Needs "
+        "the devops_delivery_metrics feature.",
+        {
+            "deployment_id": {"type": "string", "description": "From list_deployments."},
+            "environment": {"type": "string", "description": "Its last good deploy."},
+        },
+        [],
+        tool_get_release_notes,
+    ),
+    (
+        "forecast_to_production",
+        "Read only: Monte Carlo 'when will N items be done' plus 'when will they be in "
+        "production', adding the board's real publication time (delivery → deploy or "
+        "release). Report the 85th percentile as the commitment date. Needs the "
+        "monte_carlo and devops_delivery_metrics features.",
+        {
+            "board_id": {"type": "string", "description": "Board id or slug."},
+            "items": {"type": "integer", "minimum": 1, "maximum": 10000},
+            "sample_weeks": {"type": "integer", "minimum": 1, "maximum": 520},
+        },
+        ["board_id", "items"],
+        tool_forecast_to_production,
     ),
 ]
 

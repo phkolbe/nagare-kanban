@@ -456,6 +456,16 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "category": "devops",
         "off_in_products": True,
     },
+    # F3 (NGK-135): delivery and DORA (DVO-09 to 13, REP-16); deploy is not release (DVO-11)
+    # in Business too (DV22).
+    {
+        "key": "devops_delivery_metrics",
+        "name": "Delivery and DORA",
+        "description": "End-to-end flow from idea to production, the DORA metrics, batch size and release window, release to customers by feature flag, release notes per deploy and the forecast to production; the Delivery and DORA report.",
+        "min_plan": "business",
+        "category": "devops",
+        "off_in_products": True,
+    },
 ]
 
 FLAG_KEYS: tuple[str, ...] = tuple(f["key"] for f in FEATURE_FLAGS)

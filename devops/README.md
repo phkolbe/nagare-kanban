@@ -13,7 +13,7 @@ CloudEvents 1.0 com tipo e corpo CDEvents; o Nagare liga cada evento ao cartão 
 | Tarefa e modelo do Azure Pipelines | [`azure/`](azure/README.md) | `NagareKanban@0` ou `template:` |
 | Pipe do Bitbucket | [`bitbucket/`](bitbucket/README.md) | `pipe: docker://ghcr.io/phkolbe/nagare-devops:0.1.0` |
 | Passo de Jenkins | [`jenkins/`](jenkins/README.md) | shared library, `nagare command: 'deploy', …` |
-| `nagare-relay` | [`relay/`](relay/README.md) | rede fechada: recebe webhooks (Jenkins, Alertmanager) e lê GitHub/GitLab |
+| `nagare-relay` | [`relay/`](relay/README.md) | rede fechada: recebe webhooks (Jenkins, Alertmanager) e lê GitHub/GitLab e o flagd |
 
 As ações são invólucros finos (NGK-141): cada uma só põe as entradas em variáveis
 `NAGARE_*` e roda [`nagare_ci.py`](nagare_ci.py), que monta a linha de comando da CLI. Um
@@ -58,6 +58,16 @@ python nagare.py event git [--since <sha>] [--branch main] [--repo <pasta>]
 python nagare.py event deploy --env hml --version 1.4.2 --cards auto
 python nagare.py event deploy --env prod --cards NGK-1,NGK-2 --result failure
 python nagare.py event deploy --env hml --result rolledback
+# Carga do histórico com a data real; o id fica fixo pela data (recarregar não duplica)
+python nagare.py event deploy --env prod --version 1.3.0 --cards NGK-7 --time 2026-11-20T18:30:00-03:00
+
+# Liberação ao cliente por feature flag (F3, NGK-135, DV37): released = ligada para todos
+# (100%) ou para um público (--audience); partial só aparece na linha do tempo; rolledback
+# é a flag desligada. As chaves saem da flag (ngk-12-checkout conta) e do título, ou de --cards.
+python nagare.py event feature --flag ngk-12-checkout --env prod --state released
+python nagare.py event feature --flag ngk-12-checkout --env prod --state partial --percentage 10
+python nagare.py event feature --flag novo-checkout --env prod --state released --audience --cards NGK-12
+python nagare.py event feature --flag ngk-12-checkout --env prod --state rolledback --time 2026-12-01T09:00:00Z
 
 # Esteira
 python nagare.py event pipeline --name ci --status started
@@ -73,7 +83,25 @@ python nagare.py readiness NGK-1 NGK-2
 python nagare.py pr-status                 # um comentário único no PR, atualizado a cada execução
 python nagare.py pr-status --modo check    # um status informativo em vez do comentário
 python nagare.py pr-status --modo stdout --cards NGK-1
+
+# Notas de versão de um deploy (F3, NGK-135): pelo id, ou o último deploy bom do ambiente
+python nagare.py notes --deployment <id>
+python nagare.py notes --env prod --out NOTAS.md
+python nagare.py notes --env prod --format json
 ```
+
+Os commits de `event git` e `event deploy` vão com a hora em que o autor os escreveu
+(`content.commits[].timestamp`, o `%aI` do git): é dali que o Nagare conta o lead time da
+mudança. `event deploy` e `event feature` aceitam `--time` (ISO 8601; padrão agora) e
+`--event-id`; com `--time` e sem `--event-id`, o id do evento é fixo pela data, e recarregar
+o histórico não duplica. Para um deploy antigo, `event deploy --commit <sha>` diz o commit que foi
+(padrão: o `HEAD`), e as chaves e o commit do evento saem dele, não do `HEAD` de hoje.
+
+`event feature` serve a quem usa o OpenFeature (ou outra ferramenta sem webhook): rode-o no
+passo que liga a flag, ou no handler do `PROVIDER_CONFIGURATION_CHANGED` do SDK. Quem usa
+LaunchDarkly ou Unleash aponta o webhook da ferramenta para o Nagare (`/hooks/<id>/launchdarkly`
+ou `/hooks/<id>/unleash`); quem usa o flagd pode deixar o [relay](relay/README.md) ler o
+arquivo de flags.
 
 O `pr-status` acha sozinho o CI (GitHub Actions, GitLab CI, Azure Pipelines, Bitbucket
 Pipelines), o número do PR e as chaves (branch, título, descrição, último commit) e usa o

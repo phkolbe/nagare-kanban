@@ -159,8 +159,10 @@ def _link_for(n: Normalized) -> tuple[str, str, str | None] | None:
         state = "fixed" if n.base.endswith(".fixed") else "open"
         return "vulnerability", n.subject or n.event_id, state
     if n.kind == "feature":
-        state = "rolledback" if n.base.endswith(".rolledback") else "released"
-        return "feature_flag", n.subject or n.event_id, state
+        # NGK-135: a partial rollout is "partial", not released; one link per environment
+        state = n.outcome if n.outcome in ("released", "partial", "rolledback") else "released"
+        name = n.flag or n.subject or n.event_id
+        return "feature_flag", f"{n.environment}:{name}" if n.environment else name, state
     return None
 
 
@@ -575,7 +577,36 @@ async def card_delivery(s: AsyncSession, card: dict[str, Any]) -> dict[str, Any]
             }
         )
     proposals = (await open_proposals(s, [card["id"]])).get(card["id"], [])
+    # NGK-135 (DVO-11): "in production" and "released to the customers" are two dates.
+    from ..flow.delivery import card_dates
+
+    production = {env["key"] for env in environments if env.get("is_production")}
+    deploys = [
+        {
+            "id": link["id"],
+            "environment": link.get("environment"),
+            "service": None,
+            "result": link.get("state"),
+            "deployed_at": link["first_seen_at"],
+        }
+        for link in sorted(links, key=lambda item: item["first_seen_at"])
+        if link["kind"] == "deployment"
+    ]
+    flow_events = [
+        {"time": event.time, "kind": event.kind, "type": event.type, "summary": event.summary}
+        for event in await s.scalars(
+            select(DevopsEvent)
+            .join(DevopsEventCard, DevopsEventCard.event_id == DevopsEvent.id)
+            .where(
+                DevopsEventCard.card_id == card["id"],
+                DevopsEvent.kind.in_(("change", "feature")),
+            )
+            .order_by(DevopsEvent.time, DevopsEvent.id)
+        )
+    ]
+    dates = card_dates(card["id"], production, deploys, flow_events)
     return {
+        "dates": dates,
         "environments": environments,
         "links": [
             {

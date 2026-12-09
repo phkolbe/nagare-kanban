@@ -30,6 +30,17 @@ interface Pedido {
   pergunta: Pergunta
   backlog: number
   dataAlvo: string
+  /** F3 DevOps (NGK-135, DVO-13): o "quando" ate estar em producao. */
+  producao: boolean
+}
+
+/** O que o servidor devolve a mais com `to_production` (DVO-13). */
+export interface PrevisaoAteProducao {
+  levels: { confidence: number; days: number | null; date: string }[]
+  publication: { p50: number | null; p85: number | null; mean: number | null; sample_size: number; low_confidence: boolean }
+  has_production: boolean
+  pending: number
+  pending_oldest_days: number | null
 }
 
 export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; projetoId?: string }) {
@@ -38,17 +49,18 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
   const hoje = hojeISO()
   const daqui60 = new Date(`${hoje}T00:00:00Z`)
   daqui60.setUTCDate(daqui60.getUTCDate() + 60)
-  const [rascunho, setRascunho] = useState<Pedido>({ pergunta: 'when', backlog: 40, dataAlvo: daqui60.toISOString().slice(0, 10) })
+  const [rascunho, setRascunho] = useState<Pedido>({ pergunta: 'when', backlog: 40, dataAlvo: daqui60.toISOString().slice(0, 10), producao: false })
   const [pedido, setPedido] = useState<Pedido>(rascunho)
   const ligado = eu?.flags.monte_carlo !== false
+  const temProducao = eu?.flags.devops_delivery_metrics === true
   const previsao = useQuery({
     queryKey: ['nagare', produto, 'previsao', quadroId, pedido],
     queryFn: () =>
-      nagare<ResultadoMonteCarlo>(
+      nagare<ResultadoMonteCarlo & { production?: PrevisaoAteProducao }>(
         produto,
         `/boards/${quadroId}/metrics/forecast${consulta(
           pedido.pergunta === 'when'
-            ? { question: 'when', backlog_size: pedido.backlog }
+            ? { question: 'when', backlog_size: pedido.backlog, to_production: temProducao && pedido.producao ? 'true' : undefined }
             : { question: 'how_many', days: emDias(pedido.dataAlvo, hoje) },
         )}`,
       ),
@@ -118,6 +130,12 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
                 <input type="date" min={hoje} value={rascunho.dataAlvo} onChange={(e) => setRascunho({ ...rascunho, dataAlvo: e.target.value })} />
               </label>
             )}
+            {temProducao && rascunho.pergunta === 'when' && (
+              <label className="ng-alinhar-baixo ng-caixa-de-marcar">
+                <input type="checkbox" checked={rascunho.producao} onChange={(e) => setRascunho({ ...rascunho, producao: e.target.checked })} />{' '}
+                {t('previsao.ate_producao')}
+              </label>
+            )}
             <button type="submit" className="btn sm ng-alinhar-baixo">
               {t('previsao.prever')}
             </button>
@@ -129,6 +147,7 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
           ) : (
             <>
               <MonteCarlo r={previsao.data} />
+              {previsao.data.production && <AteProducao p={previsao.data.production} />}
               {podeRegistrar && (
                 <div className="ng-previsao-registrar">
                   <button
@@ -158,5 +177,28 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
         </>
       )}
     </section>
+  )
+}
+
+/** DVO-13: quando os itens estao em producao, somando o tempo real de publicacao do quadro. */
+function AteProducao({ p }: { p: PrevisaoAteProducao }) {
+  const { t, numero, data } = useT()
+  const dias = (v: number | null) => (v == null ? '—' : `${numero(v, v < 10 ? 1 : 0)} ${t('unidade.dias')}`)
+  return (
+    <div className="ng-previsao-producao">
+      <h4>{t('previsao.producao_titulo')}</h4>
+      {!p.has_production && <p className="mini">{t('previsao.sem_producao')}</p>}
+      <ul className="ng-previsao-niveis">
+        {p.levels.map((n) => (
+          <li key={n.confidence}>
+            <b>{n.confidence}%</b> {data(n.date)} <span className="mini">({dias(n.days)})</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mini">
+        {t('previsao.publicacao', { p50: dias(p.publication.p50), p85: dias(p.publication.p85), n: p.publication.sample_size })}
+        {p.pending > 0 && <> {t('previsao.publicacao_pendente', { n: p.pending, dias: dias(p.pending_oldest_days) })}</>}
+      </p>
+    </div>
   )
 }

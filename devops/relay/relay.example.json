@@ -20,7 +20,11 @@
       "api_url": "https://gitlab.com/api/v4",
       "token_env": "GITLAB_TOKEN",
       "projects": ["acme/pagamentos"]
-    }
+    },
+    "flagd": [
+      {"environment": "prod", "path": "/etc/flagd/flags.json"},
+      {"environment": "hml", "name": "hml", "url": "http://flagd-hml:8080/flags.json"}
+    ]
   },
   "send_interval": 5,
   "backoff_base": 2,

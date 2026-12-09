@@ -1789,4 +1789,128 @@ PT: dict[str, str] = {
     "Resolved in the period": "Resolvidas no período",
     "Average wait": "Espera média",
     "Waiting": "Esperando",
+    # NGK-135 (F3 DevOps): Delivery and DORA, REP-16, release notes
+    "Discovery": "Descoberta",
+    "Build": "Construção",
+    "Waiting for publication": "Espera de publicação",
+    "Validation": "Validação",
+    "Release": "Liberação",
+    "Elite": "Elite",
+    "High": "Alto",
+    "Medium": "Médio",
+    "Low": "Baixo",
+    "Deployment frequency": "Frequência de deploy",
+    "Change lead time": "Lead time de mudança",
+    "Change failure rate": "Taxa de falha de mudança",
+    "Failed deployment recovery time": "Tempo de recuperação de deploy com falha",
+    "Deployment rework rate": "Taxa de retrabalho de deploy",
+    "DORA levels follow the State of DevOps report (2023/2024); deployment rework has "
+    "no level yet. Below 8 observations a number is only an indication.": (
+        "Os níveis DORA seguem o relatório State of DevOps (2023/2024); o retrabalho de "
+        "deploy ainda não tem nível. Com menos de 8 observações, o número é só um indício."
+    ),
+    "Too few production deploys with cards to relate batch size and lead time.": (
+        "Poucos deploys em produção com cartões para relacionar o lote e o lead time."
+    ),
+    "Bigger batches came with longer lead times (r = {r}): smaller, more frequent "
+    "deploys should shorten the wait.": (
+        "Lotes maiores vieram com lead times maiores (r = {r}): deploys menores e mais "
+        "frequentes devem encurtar a espera."
+    ),
+    "Bigger batches came with shorter lead times (r = {r}): the batch is not what "
+    "holds the work back here.": (
+        "Lotes maiores vieram com lead times menores (r = {r}): aqui não é o lote que "
+        "segura o trabalho."
+    ),
+    "Batch size and lead time barely move together (r = {r}, {n} deploys).": (
+        "O tamanho do lote e o lead time quase não andam juntos (r = {r}, {n} deploys)."
+    ),
+    "Release notes — {title}": "Notas de versão — {title}",
+    "{environment} · {date} · {count} cards": "{environment} · {date} · {count} cartões",
+    "No card went in this deploy.": "Nenhum cartão foi neste deploy.",
+    "success": "sucesso",
+    "failure": "falha",
+    "rolled back": "desfeito",
+    "failed": "falhou",
+    "End to end: from idea to production": "Ponta a ponta: da ideia à produção",
+    "Batch and publication window": "Lote e janela de publicação",
+    "Deploy is not release": "Deploy não é liberação",
+    "Delivery and DORA": "Entrega e DORA",
+    "The DORA metrics next to the flow: customer lead time from idea to production "
+    "split by phase, the flow by card type, batch size and the publication window, "
+    "deploy against release, and the production deploys.": (
+        "As métricas DORA ao lado das de fluxo: o lead time do cliente da ideia à produção, "
+        "dividido por fase, o fluxo por tipo de cartão, o tamanho do lote e a janela de "
+        "publicação, o deploy contra a liberação e os deploys em produção."
+    ),
+    "DORA level: {level}": "Nível DORA: {level}",
+    "{count} deploys in the period": "{count} deploys no período",
+    "85th percentile: {days} days": "Percentil 85: {days} dias",
+    "{failed} failed changes": "{failed} mudanças com falha",
+    "Discovery (created → commitment), build (→ merge), waiting for publication "
+    "(→ first deploy outside production), validation (→ production) and release "
+    "(→ flag released). Without the event, the board's columns mark the boundary.": (
+        "Descoberta (criação → compromisso), construção (→ merge), espera de publicação "
+        "(→ primeiro deploy fora da produção), validação (→ produção) e liberação "
+        "(→ flag liberada). Sem o evento, as colunas do quadro marcam a fronteira."
+    ),
+    "A flag served on to everyone or to a targeted audience in production; a partial "
+    "rollout is only shown on the card.": (
+        "Uma flag ligada para todos ou para um público-alvo em produção; o rollout parcial "
+        "só aparece no cartão."
+    ),
+    "DORA metrics": "Métricas DORA",
+    "Flow by card type": "Fluxo por tipo de cartão",
+    "Production deploys": "Deploys em produção",
+    "No environment of the product has the production mark: the DORA metrics need one "
+    "(Administration › DevOps › Environments).": (
+        "Nenhum ambiente do produto tem a marca de produção, e as métricas DORA precisam "
+        "dela (Administração › DevOps › Ambientes)."
+    ),
+    "Production deploys that carried a card of the board: frequency, change lead "
+    "time (first commit → production), change failure rate, recovery time and "
+    "deployment rework.": (
+        "Deploys em produção que levaram um cartão do quadro: frequência, lead time de "
+        "mudança (primeiro commit → produção), taxa de falha de mudança, tempo de "
+        "recuperação e retrabalho de deploy."
+    ),
+    "{n} production deploys of the product carried no card and are not counted "
+    "here (see the No card box).": (
+        "{n} deploys em produção do produto não levaram cartão e não entram aqui (veja a "
+        "caixa Sem cartão)."
+    ),
+    "Average days in each phase": "Dias em média em cada fase",
+    "Batch × lead time": "Lote × lead time",
+    "No production deploy with cards in this period.": (
+        "Nenhum deploy em produção com cartões neste período."
+    ),
+    "Longest waits for publication": "Maiores esperas de publicação",
+    "No feature flag released a card in this period.": (
+        "Nenhuma feature flag liberou um cartão neste período."
+    ),
+    "Customer lead time (50th pct)": "Lead time do cliente (P50)",
+    "Customer lead time (85th pct)": "Lead time do cliente (P85)",
+    "Cards that reached the end": "Cartões que chegaram ao fim",
+    "Of them, in production": "Desses, em produção",
+    "Phase": "Fase",
+    "50th pct": "P50",
+    "85th pct": "P85",
+    "Average": "Média",
+    "Ended by an event": "Fechada por evento",
+    "Production deploys with cards": "Deploys em produção com cartões",
+    "Cards per deploy (50th pct)": "Cartões por deploy (P50)",
+    "Waiting for publication (50th pct)": "Espera de publicação (P50)",
+    "Version": "Versão",
+    "Service": "Serviço",
+    "Cards that reached production": "Cartões que chegaram à produção",
+    "Their lead time (50th pct)": "O lead time deles (P50)",
+    "Days in {column}": "Dias em {column}",
+    "Cards released to the customers": "Cartões liberados aos clientes",
+    "Deploy → release (50th pct)": "Deploy → liberação (P50)",
+    "In production": "Em produção",
+    "Released": "Liberado",
+    "Days between": "Dias entre um e outro",
+    "No production deploy in this period.": "Nenhum deploy em produção neste período.",
+    "Type": "Tipo",
+    "Rework": "Retrabalho",
 }

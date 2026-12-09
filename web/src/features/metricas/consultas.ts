@@ -19,12 +19,14 @@ export type Painel =
   | 'littles-law'
   | 'kmm'
   | 'rework'
+  | 'delivery'
 
 /** Paineis atras de `metrics_advanced` (o servidor recusa sem a flag; a tela mostra bloqueado). */
 export const AVANCADOS: ReadonlySet<Painel> = new Set(['cfd', 'scatter', 'aging', 'flow-efficiency', 'blockers', 'demand', 'littles-law'])
 
 export function flagDoPainel(painel: Painel): string {
   if (painel === 'kmm') return 'kmm_dashboard'
+  if (painel === 'delivery') return 'devops_delivery_metrics'
   return AVANCADOS.has(painel) ? 'metrics_advanced' : 'metrics_basic'
 }
 

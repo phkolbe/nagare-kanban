@@ -144,7 +144,7 @@ export function chaveDoTipo(tipo: string): Chave | null {
 }
 
 /** Os estados que a tela traduz; outro estado aparece como veio da API. */
-export const ESTADOS_TRADUZIDOS = ['open', 'merged', 'closed', 'success', 'failure', 'running'] as const
+export const ESTADOS_TRADUZIDOS = ['open', 'merged', 'closed', 'success', 'failure', 'running', 'released', 'partial', 'rolledback'] as const
 
 export function chaveDoEstado(estado: string): Chave | null {
   return (ESTADOS_TRADUZIDOS as readonly string[]).includes(estado) ? (`entrega.estado.${estado}` as Chave) : null
@@ -159,11 +159,13 @@ export function corDoEstado(estado: string | null | undefined): CorDoEstado {
     case 'success':
     case 'resolved':
     case 'fixed':
+    case 'released':
       return 'verde'
     case 'failure':
     case 'error':
     case 'detected':
     case 'found':
+    case 'rolledback':
       return 'vermelho'
     case 'open':
     case 'running':
@@ -171,6 +173,7 @@ export function corDoEstado(estado: string | null | undefined): CorDoEstado {
       return 'azul'
     case 'queued':
     case 'pending':
+    case 'partial':
       return 'amarelo'
     default:
       return 'cinza'
@@ -226,6 +229,7 @@ export function trocarPosicao(ambientes: Ambiente[], id: string, passo: -1 | 1):
 
 /** Os filtros que fazem sentido em cada gatilho: ambiente no deploy; branch no codigo e na esteira. */
 export function camposDoGatilho(gatilho: GatilhoDeRegra): { ambiente: boolean; branch: boolean } {
-  const deploy = gatilho === 'deployment_succeeded' || gatilho === 'deployment_failed'
+  // F3 (NGK-135): a liberacao da flag tambem e por ambiente.
+  const deploy = gatilho === 'deployment_succeeded' || gatilho === 'deployment_failed' || gatilho === 'feature_released'
   return { ambiente: deploy, branch: !deploy }
 }

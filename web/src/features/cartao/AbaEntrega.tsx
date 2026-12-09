@@ -44,7 +44,7 @@ export function AbaEntrega({
   /** Tambem quem inclui, resolve e remove dependencias (F2). */
   podeMover: boolean
 }) {
-  const { t, idioma, dataHora, eu } = useT()
+  const { t, idioma, dataHora, eu, numero } = useT()
   const { modo, rota } = useNagare()
   const entrega = useEntrega(cartao.id)
   const proposta = usePedirProposta(quadro.id, quadro, colunas)
@@ -119,6 +119,43 @@ export function AbaEntrega({
           </ul>
         )}
       </section>
+
+      {/* F3 (NGK-135, DVO-11): em producao nao e liberado ao cliente. */}
+      {eu?.flags.devops_delivery_metrics === true && d.dates && (d.dates.production_at || d.dates.released_at || d.dates.flag_state) && (
+        <section className="ng-entrega-secao">
+          <h3 className="ng-subtitulo">{t('entrega.datas')}</h3>
+          <dl className="ng-entrega-datas">
+            <div>
+              <dt>{t('entrega.em_producao')}</dt>
+              <dd>{d.dates.production_at ? dataHora(d.dates.production_at) : '—'}</dd>
+            </div>
+            <div>
+              <dt>{t('entrega.liberado')}</dt>
+              <dd>
+                {d.dates.released_at
+                  ? dataHora(d.dates.released_at)
+                  : d.dates.flag_state === 'partial'
+                    ? t('entrega.liberacao_parcial')
+                    : d.dates.flag_state === 'rolledback'
+                      ? t('entrega.liberacao_desfeita')
+                      : '—'}
+              </dd>
+            </div>
+            {d.dates.deploy_to_release_days != null && (
+              <div>
+                <dt>{t('entrega.deploy_a_liberacao')}</dt>
+                <dd>{t('entrega.dias', { n: numero(d.dates.deploy_to_release_days, 1) })}</dd>
+              </div>
+            )}
+            {d.dates.change_lead_time_days != null && (
+              <div>
+                <dt>{t('entrega.lead_time_mudanca')}</dt>
+                <dd>{t('entrega.dias', { n: numero(d.dates.change_lead_time_days, 1) })}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
 
       {abertas.length > 0 && (
         <section className="ng-entrega-secao">

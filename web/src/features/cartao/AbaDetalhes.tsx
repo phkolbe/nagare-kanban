@@ -41,6 +41,7 @@ type Campos = Partial<
     | 'due_date'
     | 'tags'
     | 'custom_fields'
+    | 'release_note'
     | 'case_id'
     | 'case_label'
     | 'client_id'
@@ -178,6 +179,17 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
           })
         }
       />
+      {/* F3 DevOps (NGK-135, DVO-12): a nota de versao, opcional; sem ela as notas usam o titulo. */}
+      {flags.devops_delivery_metrics === true && (
+        <CampoTexto
+          rotulo="cartao.campo.nota_de_versao"
+          valor={cartao.release_note ?? ''}
+          editavel={editavel}
+          multilinha
+          dica={t('cartao.nota_de_versao_dica')}
+          gravar={(v) => gravar({ release_note: v || null })}
+        />
+      )}
       {flags.custom_fields !== false && (
         <CamposPersonalizados cartao={cartao} editavel={editavel} gravar={(campos) => gravar({ custom_fields: campos })} />
       )}

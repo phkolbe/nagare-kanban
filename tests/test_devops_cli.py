@@ -120,6 +120,8 @@ class _Api:
         self.url = ""
         self.pr_status: dict[str, Any] = {"cards": [], "note": ""}
         self.comentarios: list[dict[str, Any]] = []
+        self.deployments: dict[str, Any] = {"items": [], "total": 0, "has_more": False}
+        self.notes: dict[str, dict[str, Any]] = {}
 
     def eventos(self) -> list[dict[str, Any]]:
         saida: list[dict[str, Any]] = []
@@ -168,6 +170,14 @@ def _handler(api: _Api) -> type[BaseHTTPRequestHandler]:
                 self._answer(200, api.readiness)
             elif path == "/api/v1/pr-status":
                 self._answer(200, api.pr_status)
+            elif path == "/api/v1/deployments":
+                self._answer(200, api.deployments)
+            elif path.startswith("/api/v1/deployments/") and path.endswith("/release-notes"):
+                deployment = path.split("/")[-2]
+                if deployment in api.notes:
+                    self._answer(200, api.notes[deployment])
+                else:
+                    self._answer(404, {"error": {"code": "not_found", "message": deployment}})
             elif path.startswith("/gh/") and path.endswith("/comments"):
                 self._answer(200, api.comentarios)
             else:
@@ -534,6 +544,178 @@ def test_send_um_e_lote(capsys, tmp_path, conectado) -> None:
     assert code == 0
     assert conectado.calls[-1]["content_type"] == "application/cloudevents-batch+json"
     assert [r["id"] for r in json.loads(out)["results"]] == ["e1", "e2"]
+
+
+# ---------------------------------------------------------------------------
+# F3 (NGK-135): hora do autor nos commits, --time, event feature e notes
+# ---------------------------------------------------------------------------
+
+
+def _commit_em(repo: Path, mensagem: str, quando: str) -> str:
+    with (repo / "a.txt").open("a", encoding="utf-8", newline="\n") as fh:
+        fh.write(mensagem + "\n")
+    _git(repo, "add", "a.txt")
+    _git(repo, "commit", "-q", "--date", quando, "-m", mensagem)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def test_utc_le_z_fuso_e_sem_fuso() -> None:
+    assert cli.utc("2026-11-30T14:05:00Z") == "2026-11-30T14:05:00Z"
+    assert cli.utc("2026-11-30T14:05:00-03:00") == "2026-11-30T17:05:00Z"
+    assert cli.utc("2026-11-30T14:05:00") == "2026-11-30T14:05:00Z"
+    assert cli.utc().endswith("Z")
+
+
+def test_commits_levam_a_hora_em_que_o_autor_escreveu(capsys, repo, tres) -> None:
+    escrito = _commit_em(repo, "Pix pronto NGK-8", "2026-11-30T14:05:00-03:00")
+    [evento] = _dry(capsys, "event", "git", "--repo", str(repo), "--since", tres[2])
+    [commit] = evento["data"]["subject"]["content"]["commits"]
+    assert commit["id"] == escrito
+    assert commit["timestamp"] == "2026-11-30T17:05:00Z"
+    # o evento é o merge (a hora do commit em main), não a hora do autor
+    assert evento["time"] != commit["timestamp"]
+
+    deploy = _dry(
+        capsys, "event", "deploy", "--env", "hml", "--cards", "auto", "--since", tres[2],
+        "--repo", str(repo),
+    )  # fmt: skip
+    commits = deploy["data"]["subject"]["content"]["commits"]
+    assert [(c["id"], c["timestamp"]) for c in commits] == [(escrito, "2026-11-30T17:05:00Z")]
+
+
+def test_deploy_com_time_tem_id_fixo_e_event_id(capsys, repo, tres) -> None:
+    argv = ("event", "deploy", "--env", "prod", "--version", "1.3.0", "--repo", str(repo))
+    evento = _dry(capsys, *argv, "--time", "2026-11-20T18:30:00-03:00")
+    assert evento["time"] == "2026-11-20T21:30:00Z"
+    assert evento["data"]["context"]["timestamp"] == "2026-11-20T21:30:00Z"
+    assert evento["id"] == "nagare-cli/acme/app/app/prod/1.3.0/2026-11-20T21:30:00Z"
+    # recarregar o mesmo histórico repete o id (o Nagare descarta o repetido)
+    assert _dry(capsys, *argv, "--time", "2026-11-20T21:30:00Z")["id"] == evento["id"]
+    assert _dry(capsys, *argv, "--event-id", "carga/prod/42")["id"] == "carga/prod/42"
+    sem_data = _dry(capsys, *argv)
+    assert sem_data["id"] != evento["id"] and sem_data["time"] != evento["time"]
+
+    code, _, err = _rodar(capsys, *argv, "--time", "ontem", "--dry-run")
+    assert code == 2 and "--time deve ser ISO 8601" in err
+
+
+def test_deploy_do_historico_leva_o_commit_implantado(capsys, repo, tres) -> None:
+    """--commit: o deploy antigo leva o commit dele, não o HEAD de hoje (nem as chaves do HEAD)."""
+    argv = ("event", "deploy", "--env", "prod", "--version", "1.0.0", "--repo", str(repo))
+    evento = _dry(capsys, *argv, "--commit", tres[0][:7], "--time", "2026-11-20T21:30:00Z")
+    content = evento["data"]["subject"]["content"]
+    assert content["commit"] == tres[0]
+    assert [c["id"] for c in content["commits"]] == [tres[0]]
+    assert evento.get("nagarecardkeys") is None
+
+    auto = _dry(capsys, *argv, "--commit", tres[1], "--cards", "auto", "--since", tres[0])
+    assert auto["nagarecardkeys"] == "NGK-2"
+    assert auto["data"]["subject"]["content"]["commit"] == tres[1]
+
+    code, _, err = _rodar(capsys, *argv, "--commit", "0" * 40, "--dry-run")
+    assert code == 2 and "não está no repositório" in err
+
+
+def test_feature_released_parcial_publico_e_volta(capsys, repo) -> None:
+    base = ("event", "feature", "--env", "prod", "--actor", "esteira", "--actor-kind", "bot")
+    liberada = _dry(capsys, *base, "--flag", "ngk-12-checkout", "--state", "released")
+    assert liberada["type"] == "dev.nagare.ext.feature.released.0.2.0"
+    assert liberada["source"] == "nagare-cli/openfeature"
+    assert liberada["subject"] == "ngk-12-checkout"
+    assert liberada["nagarecardkeys"] == "NGK-12"
+    assert liberada["nagareactor"] == "esteira" and liberada["nagareactorkind"] == "bot"
+    assert liberada["data"]["subject"]["type"] == "feature"
+    assert liberada["data"]["subject"]["content"] == {
+        "flag": "ngk-12-checkout",
+        "environment": "prod",
+        "outcome": "released",
+        "percentage": 100.0,
+        "provider": "openfeature",
+        "card_keys": ["NGK-12"],
+    }
+
+    parcial = _dry(
+        capsys, *base, "--flag", "frete", "--state", "partial", "--percentage", "10",
+        "--title", "Frete grátis NGK-14", "--provider", "flagd",
+    )  # fmt: skip
+    content = parcial["data"]["subject"]["content"]
+    assert content["outcome"] == "partial" and content["percentage"] == 10.0
+    assert parcial["nagarecardkeys"] == "NGK-14" and parcial["source"] == "nagare-cli/flagd"
+
+    publico = _dry(
+        capsys, *base, "--flag", "cupom", "--state", "released", "--audience", "--cards",
+        "ngk-1, NGK-2",
+    )  # fmt: skip
+    content = publico["data"]["subject"]["content"]
+    assert content["audience"] is True and "percentage" not in content
+    assert publico["nagarecardkeys"] == "NGK-1,NGK-2"
+
+    volta = _dry(
+        capsys, *base, "--flag", "ngk-12-checkout", "--state", "rolledback",
+        "--time", "2026-12-01T09:00:00Z",
+    )  # fmt: skip
+    assert volta["type"] == "dev.nagare.ext.feature.rolledback.0.2.0"
+    assert volta["time"] == "2026-12-01T09:00:00Z"
+    assert (
+        volta["id"] == "nagare-cli/openfeature/ngk-12-checkout/prod/rolledback/2026-12-01T09:00:00Z"
+    )
+    assert volta["data"]["subject"]["content"]["percentage"] == 0.0
+
+    code, _, err = _rodar(capsys, *base, "--flag", "x", "--state", "partial", "--percentage", "120")
+    assert code == 2 and "0 a 100" in err
+    code, _, err = _rodar(capsys, *base, "--flag", "x", "--state", "released", "--cards", "x1")
+    assert code == 2 and "chave de cartão inválida" in err
+
+
+def test_feature_manda_e_mostra_o_resultado(capsys, conectado) -> None:
+    code, out, _ = _rodar(
+        capsys, "event", "feature", "--flag", "ngk-12-checkout", "--env", "prod", "--state",
+        "partial", "--percentage", "25",
+    )  # fmt: skip
+    assert code == 0
+    envio = conectado.calls[-1]
+    assert envio["path"] == "/api/v1/events"
+    assert envio["content_type"] == "application/cloudevents+json"
+    assert envio["body"]["data"]["subject"]["content"]["percentage"] == 25.0
+    assert "cartões: NGK-12" in out
+    assert "flag ngk-12-checkout em prod liberação parcial (25%) · aceito · NGK-12" in out
+
+
+_NOTAS = {
+    "deployment": {"id": "d9", "environment": "prod", "version": "1.4.2"},
+    "markdown": "# prod 1.4.2\n\n- NGK-1 Tela nova\n",
+    "groups": [{"title": "Novidades", "cards": [{"key": "NGK-1"}]}],
+}
+
+
+def test_notes_pelo_deploy_e_pelo_ambiente(capsys, conectado, tmp_path) -> None:
+    conectado.notes = {"d9": _NOTAS}
+    code, out, _ = _rodar(capsys, "notes", "--deployment", "d9")
+    assert code == 0 and out == "# prod 1.4.2\n\n- NGK-1 Tela nova\n"
+    assert conectado.calls[-1]["path"] == "/api/v1/deployments/d9/release-notes"
+    assert conectado.calls[-1]["authorization"] == "Bearer ngi_teste"
+
+    conectado.deployments = {"items": [{"id": "d9"}], "total": 3, "has_more": True}
+    arquivo = tmp_path / "NOTAS.md"
+    code, out, _ = _rodar(capsys, "notes", "--env", "prod", "--out", str(arquivo))
+    assert code == 0 and "gravadas em" in out
+    pergunta, notas = conectado.calls[-2:]
+    assert pergunta["path"] == "/api/v1/deployments"
+    assert pergunta["query"] == {"environment": "prod", "result": "success", "limit": "1"}
+    assert notas["path"] == "/api/v1/deployments/d9/release-notes"
+    assert arquivo.read_text(encoding="utf-8") == _NOTAS["markdown"]
+
+    code, out, _ = _rodar(capsys, "notes", "--env", "prod", "--format", "json")
+    assert code == 0 and json.loads(out)["groups"][0]["title"] == "Novidades"
+
+
+def test_notes_sem_deploy_e_uso_errado_saem_com_2(capsys, conectado) -> None:
+    code, _, err = _rodar(capsys, "notes", "--env", "prod")
+    assert code == 2 and "nenhum deploy bom em prod" in err
+    code, _, err = _rodar(capsys, "notes")
+    assert code == 2 and "--deployment" in err
+    code, _, err = _rodar(capsys, "notes", "--deployment", "zz")
+    assert code == 2 and "HTTP 404" in err
 
 
 # ---------------------------------------------------------------------------

@@ -372,6 +372,9 @@ class Card(Base):
     over_wip: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    #: NGK-135 (DVO-12, ng_0015): the line the release notes show for the card; without it
+    #: the notes use the title.
+    release_note: Mapped[str | None] = mapped_column(Text)
 
 
 class CardType(Base):
@@ -953,6 +956,10 @@ INTEGRATION_SOURCES = (
     "flux",
     "tekton",
     "spinnaker",
+    # F3 (NGK-135, DVO-11): the feature flag tools.
+    "launchdarkly",
+    "unleash",
+    "openfeature",
 )
 LINK_KINDS = (
     "branch",
@@ -973,6 +980,8 @@ RULE_TRIGGERS = (
     "pipeline_failed",
     "deployment_succeeded",
     "deployment_failed",
+    # F3 (NGK-135, DVO-11): a flag released to the customers (100% or a targeted audience)
+    "feature_released",
 )
 SUBSCRIPTION_FORMATS = ("cloudevents", "slack", "teams", "google_chat", "pampufa")
 

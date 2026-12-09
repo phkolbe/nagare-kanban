@@ -207,11 +207,19 @@ class Normalized:
     #: a review's verdict (``approved``, ``changes_requested``...) and a draft PR
     review_state: str | None = None
     draft: bool = False
+    #: NGK-135 (DVO-11): a feature flag's key, the share of users it serves on (0-100) and
+    #: whether a targeting rule (an audience) serves it on
+    flag: str | None = None
+    percentage: float | None = None
+    audience: bool = False
+    provider: str | None = None
 
     def texts(self) -> list[Any]:
         """Where a card key may be written (§4.4): branch, title, body, commit messages."""
         return [
-            self.subject if self.kind == "branch" else None,
+            self.subject if self.kind in ("branch", "feature") else None,
+            # a flag key is often written in lower case (ngk-12-checkout)
+            self.flag.upper() if self.flag else None,
             self.branch,
             self.title,
             self.description,
@@ -229,7 +237,15 @@ class Normalized:
             "number": self.number,
             "commit": self.commit,
             "commits": [
-                {"id": c.get("id"), "message": (c.get("message") or "")[:300]}
+                {
+                    key: value
+                    for key, value in (
+                        ("id", c.get("id")),
+                        ("message", (c.get("message") or "")[:300]),
+                        ("time", c.get("time")),
+                    )
+                    if value is not None
+                }
                 for c in self.commits[:50]
             ],
             "pipeline": self.pipeline,
@@ -244,6 +260,10 @@ class Normalized:
             "flaky": self.flaky[:50],
             "review_state": self.review_state,
             "draft": self.draft or None,
+            "flag": self.flag,
+            "percentage": self.percentage,
+            "audience": self.audience or None,
+            "provider": self.provider,
         }
         return {key: value for key, value in data.items() if value not in (None, [], "")}
 
@@ -299,7 +319,12 @@ def normalize(event: dict[str, Any], env_map: Mapping[str, Any] | None = None) -
     )
 
     commits = [
-        {"id": _text(c.get("id"), 100), "message": _text(c.get("message"), 2000)}
+        {
+            "id": _text(c.get("id"), 100),
+            "message": _text(c.get("message"), 2000),
+            # NGK-135 (DVO-09): when the commit was written, the start of the change lead time
+            "time": _iso(c.get("timestamp") or c.get("time")),
+        }
         for c in (content.get("commits") or [])
         if isinstance(c, dict)
     ]
@@ -317,6 +342,20 @@ def normalize(event: dict[str, Any], env_map: Mapping[str, Any] | None = None) -
         trigger = "deployment_succeeded" if outcome == "success" else "deployment_failed"
     elif trigger == "pipeline_finished":
         trigger = "pipeline_succeeded" if outcome == "success" else "pipeline_failed"
+    percentage = _percentage(content.get("percentage"))
+    audience = bool(content.get("audience")) if kind == "feature" else False
+    if kind == "feature":
+        # DV37 (09/12/2026): released = served on to everyone (100%) or to a targeted
+        # audience; a partial rollout is only shown; turning it off later is a rollback.
+        if base.endswith(".rolledback") or outcome in ("rolledback", "off", "disabled"):
+            outcome = "rolledback"
+        elif outcome == "partial" or (
+            outcome != "released" and not audience and percentage is not None and percentage < 100
+        ):
+            outcome = "partial"
+        else:
+            outcome = "released"
+        trigger = "feature_released" if outcome == "released" else None
 
     explicit = event.get("nagarecardkeys") or content.get("card_keys")
     if isinstance(explicit, list):
@@ -357,7 +396,21 @@ def normalize(event: dict[str, Any], env_map: Mapping[str, Any] | None = None) -
         flaky=_names(content.get("flaky")),
         review_state=_text(content.get("state") if kind == "change" else None, 40),
         draft=bool(content.get("draft")) if kind == "change" else False,
+        flag=_text(content.get("flag") or content.get("flagKey"), 300)
+        if kind == "feature"
+        else None,
+        percentage=percentage if kind == "feature" else None,
+        audience=audience,
+        provider=_text(content.get("provider"), 60) if kind == "feature" else None,
     )
+
+
+def _percentage(value: Any) -> float | None:
+    try:
+        number = float(str(value).strip().rstrip("%"))
+    except (TypeError, ValueError):
+        return None
+    return min(100.0, max(0.0, number))
 
 
 def looks_like_commit(value: str | None) -> bool:

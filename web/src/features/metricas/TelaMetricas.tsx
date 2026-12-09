@@ -51,6 +51,7 @@ import {
 } from './consultas'
 import { buscaDoIndicador, formatarIndicador } from './formato'
 import { PainelDevolucao } from './PainelDevolucao'
+import { PainelEntrega } from './PainelEntrega'
 import { PainelKmm } from './PainelKmm'
 import { PainelPrevisao } from './PainelPrevisao'
 
@@ -730,6 +731,9 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
         <PainelPrevisao quadroId={quadroId} projetoId={filtros.projeto} />
 
         <PainelDevolucao quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={ligado('rework')} />
+
+        {/* F3 DevOps (NGK-135): so com a flag ligada (Business); sem ela o painel nao aparece. */}
+        <PainelEntrega quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={flags.devops_delivery_metrics === true && quadro.isSuccess} />
       </div>
 
       <PainelPessoas />
