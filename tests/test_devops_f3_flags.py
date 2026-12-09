@@ -1,4 +1,4 @@
-"""Integracao DevOps, F3 (NGK-135, DVO-11, DV37, 09/12/2026): a liberacao ao cliente por
+"""Integracao DevOps, F3 (NGK-135, DVO-11, DV40, 09/12/2026): a liberacao ao cliente por
 feature flag. Os tradutores de LaunchDarkly, Unleash e OpenFeature dizem o que cada ambiente
 serve (released a todos ou a um publico, partial, rolledback) e o gancho
 ``/hooks/{integracao}/{fonte}`` confere a assinatura de cada ferramenta, liga o evento ao

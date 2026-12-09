@@ -345,7 +345,7 @@ def normalize(event: dict[str, Any], env_map: Mapping[str, Any] | None = None) -
     percentage = _percentage(content.get("percentage"))
     audience = bool(content.get("audience")) if kind == "feature" else False
     if kind == "feature":
-        # DV37 (09/12/2026): released = served on to everyone (100%) or to a targeted
+        # DV40 (09/12/2026): released = served on to everyone (100%) or to a targeted
         # audience; a partial rollout is only shown; turning it off later is a rollback.
         if base.endswith(".rolledback") or outcome in ("rolledback", "off", "disabled"):
             outcome = "rolledback"

@@ -1555,7 +1555,7 @@ def _targeting(node: Any, on: set[str], evaluators: dict[str, Any], depth: int =
 
 
 def flagd_serving(flag: Any, evaluators: dict[str, Any] | None = None) -> dict[str, Any]:
-    """O que uma flag do flagd serve, pela DV37: ``released`` (a todos, 100%, ou a um
+    """O que uma flag do flagd serve, pela DV40: ``released`` (a todos, 100%, ou a um
     público de uma regra), ``partial`` (uma parte, pelo ``fractional``) ou ``off``."""
     off = {"state": "off", "percentage": 0.0, "audience": False}
     if not isinstance(flag, dict) or str(flag.get("state") or "").upper() != "ENABLED":

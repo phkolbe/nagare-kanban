@@ -956,7 +956,7 @@ def _spinnaker(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[st
 
 # ---------------------------------------------------------------------------
 # F3 (NGK-135, DVO-11): release to the customers by feature flag — LaunchDarkly, Unleash and
-# OpenFeature. DV37: a flag is released when it is on in an environment serving the "on"
+# OpenFeature. DV40: a flag is released when it is on in an environment serving the "on"
 # value to everyone (100%) or to a targeted audience; a partial rollout is only shown; off
 # after being on is a rollback. Every translator says what the environment serves now as
 # ``(state, percentage, audience)``, ``state`` in ``released``, ``partial`` or ``off``.
@@ -982,7 +982,7 @@ def _flag_keys(*identifiers: Any, texts: tuple[Any, ...] = ()) -> list[str]:
 
 
 def _serving(share: float, audience: bool) -> Serving:
-    """DV37 from the share served on to everyone and whether a targeted audience gets it."""
+    """DV40 from the share served on to everyone and whether a targeted audience gets it."""
     share = min(100.0, max(0.0, share))
     if share >= 100:
         return ("released", 100.0, False)

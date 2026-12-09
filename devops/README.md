@@ -61,7 +61,7 @@ python nagare.py event deploy --env hml --result rolledback
 # Carga do histórico com a data real; o id fica fixo pela data (recarregar não duplica)
 python nagare.py event deploy --env prod --version 1.3.0 --cards NGK-7 --time 2026-11-20T18:30:00-03:00
 
-# Liberação ao cliente por feature flag (F3, NGK-135, DV37): released = ligada para todos
+# Liberação ao cliente por feature flag (F3, NGK-135, DV40): released = ligada para todos
 # (100%) ou para um público (--audience); partial só aparece na linha do tempo; rolledback
 # é a flag desligada. As chaves saem da flag (ngk-12-checkout conta) e do título, ou de --cards.
 python nagare.py event feature --flag ngk-12-checkout --env prod --state released

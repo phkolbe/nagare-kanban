@@ -34,6 +34,7 @@ from ..deps import (
 from ..devops import core
 from ..errors import NotFound
 from ..flow import delivery as engine
+from ..flow.metrics import workspace_zone
 from ..models import Card, CardType, Deployment, Environment, Project
 from ..paging import Page
 from ..tenancy import current_product, set_current_product
@@ -216,6 +217,7 @@ async def release_notes(
         type_names=type_names,
         projects=projects,
         environment_name=environment,
+        zone=await s.run_sync(workspace_zone),
     )
     if format == "markdown":
         return PlainTextResponse(notes["markdown"], media_type="text/markdown; charset=utf-8")

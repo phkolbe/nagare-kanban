@@ -515,12 +515,30 @@ def result_line(item: dict[str, Any], labels: dict[str, str]) -> str:
 # ---------------------------------------------------------------------------
 
 
+def branch_name(repo: str | Path, branch: str) -> str:
+    """``origin/main`` → ``main``: a branch de um remoto vai com o nome que ela tem lá.
+
+    Num worktree o ``main`` local fica velho, e lá se usa ``--branch origin/main``; as regras do
+    quadro olham a branch ``main``.
+    """
+    remote, _, name = branch.partition("/")
+    if not name:
+        return branch
+    try:
+        remotes = git(repo, "remote").split()
+        git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/{branch}")
+    except CliError:
+        return branch
+    return name if remote in remotes else branch
+
+
 def cmd_git(args: argparse.Namespace) -> int:
     repo = args.repo
     if not is_repo(repo):
         raise CliError(f"{repo} não é um repositório git")
     branch = args.branch
     tip = git(repo, "rev-parse", "--verify", f"{branch}^{{commit}}")
+    target = branch_name(repo, branch)
     info = remote_info(repo)
     state = read_state(repo)
     sent = state.setdefault("git", {}).setdefault(branch, {})
@@ -554,8 +572,8 @@ def cmd_git(args: argparse.Namespace) -> int:
                 content={
                     "title": commit["subject"],
                     "description": commit["body"],
-                    "branch": branch,
-                    "target_branch": branch,
+                    "branch": target,
+                    "target_branch": target,
                     "commit": commit["sha"],
                     "repository": repository(info),
                     "commits": commit_items(merged),
@@ -754,7 +772,7 @@ FEATURE_LABEL = {
 
 
 def cmd_feature(args: argparse.Namespace) -> int:
-    """A liberação ao cliente por feature flag (F3, NGK-135, DV37): ``released`` quando a
+    """A liberação ao cliente por feature flag (F3, NGK-135, DV40): ``released`` quando a
     flag serve a todos (100%) ou a um público de uma regra (``--audience``); ``partial`` só
     aparece na linha do tempo; ``rolledback`` é a flag desligada depois de ligada."""
     if args.percentage is not None and not 0 <= args.percentage <= 100:

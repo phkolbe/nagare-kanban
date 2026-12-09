@@ -41,7 +41,7 @@ import random
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, tzinfo
 from typing import Any
 
 from sqlalchemy import select
@@ -1088,6 +1088,7 @@ def release_notes(
     type_names: Mapping[str, str],
     projects: Mapping[str, Mapping[str, Any]],
     environment_name: str | None = None,
+    zone: tzinfo | None = None,
 ) -> dict[str, Any]:
     """The deploy's notes in Markdown, grouped by card type and project (DVO-12).
 
@@ -1109,7 +1110,10 @@ def release_notes(
     )
     title_bits = [deployment.get("service") or "", deployment.get("version") or ""]
     title = " ".join(bit for bit in title_bits if bit).strip() or _("Deploy")
-    when = str(deployment.get("deployed_at") or "")[:10]
+    # The day in the workspace time zone: a deploy at 23:00 in Sao Paulo is that day, not
+    # the next one in UTC.
+    moment = parse_iso(deployment.get("deployed_at"))
+    when = (moment.astimezone(zone) if zone else moment).date().isoformat() if moment else ""
     lines = [
         "# " + _("Release notes — {title}", title=title),
         "",

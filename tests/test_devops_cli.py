@@ -599,6 +599,18 @@ def test_deploy_com_time_tem_id_fixo_e_event_id(capsys, repo, tres) -> None:
     assert code == 2 and "--time deve ser ISO 8601" in err
 
 
+def test_git_da_branch_remota_vai_com_o_nome_dela(capsys, repo, tres) -> None:
+    """--branch origin/main (num worktree) manda branch main, que é o que as regras olham."""
+    _git(repo, "update-ref", "refs/remotes/origin/main", tres[2])
+    eventos = _dry(capsys, "event", "git", "--repo", str(repo), "--branch", "origin/main",
+                   "--since", tres[1])  # fmt: skip
+    [evento] = eventos if isinstance(eventos, list) else [eventos]
+    content = evento["data"]["subject"]["content"]
+    assert content["branch"] == content["target_branch"] == "main"
+    assert cli.branch_name(repo, "main") == "main"
+    assert cli.branch_name(repo, "NGK-5/tela") == "NGK-5/tela"
+
+
 def test_deploy_do_historico_leva_o_commit_implantado(capsys, repo, tres) -> None:
     """--commit: o deploy antigo leva o commit dele, não o HEAD de hoje (nem as chaves do HEAD)."""
     argv = ("event", "deploy", "--env", "prod", "--version", "1.0.0", "--repo", str(repo))

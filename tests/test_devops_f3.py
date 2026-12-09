@@ -401,6 +401,22 @@ def test_notas_de_versao_do_deploy(client, master, quadro, cenario, integracao) 
     assert texto.text == md
 
 
+def test_data_das_notas_no_fuso_do_workspace() -> None:
+    """Deploy às 23:00 de São Paulo é daquele dia, não do seguinte em UTC."""
+    from zoneinfo import ZoneInfo
+
+    from backend.app.flow import delivery as engine
+
+    deploy = {"service": "app", "version": "1.0", "deployed_at": "2026-12-03T02:00:00Z"}
+    cards = [{"key": "NGK-1", "title": "Tela", "value_area": "feature"}]
+    sp = engine.release_notes(
+        deploy, cards, type_names={}, projects={}, zone=ZoneInfo("America/Sao_Paulo")
+    )
+    assert " · 2026-12-02 · " in sp["markdown"]
+    utc = engine.release_notes(deploy, cards, type_names={}, projects={})
+    assert " · 2026-12-03 · " in utc["markdown"]
+
+
 def test_nota_de_versao_editavel_no_cartao(client, master, quadro) -> None:
     card = cartao(client, master, quadro, "Com nota")
     mudou = client.patch(
