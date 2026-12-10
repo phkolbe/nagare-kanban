@@ -325,6 +325,8 @@ def test_board_toolbar_preference_is_the_persons_and_merges(client, auth) -> Non
         "board_toolbar": "bar",
         "class_mark": "badge",
         "saved_card_lists": [],
+        "metrics_pins": [],
+        "metrics_collapsed": [],
     }, "the collapsible bar by default"
     changed = client.patch(
         "/api/v1/auth/me", json={"preferences": {"board_toolbar": "panel"}}, headers=headers

@@ -62,6 +62,16 @@ export function useFiltrosSalvos(): [NonNullable<Preferencias['saved_card_lists'
   return usePreferencia('saved_card_lists', [])
 }
 
+/** NGK-142 (MT8): os paineis das Metricas fixados pela pessoa ("Meus paineis"), em qualquer aparelho. */
+export function usePaineisFixados(): [string[], (novos: string[]) => void] {
+  return usePreferencia('metrics_pins', [])
+}
+
+/** NGK-142: os assuntos das Metricas que a pessoa recolheu; na primeira vez, todos abertos. */
+export function useAssuntosRecolhidos(): [string[], (novos: string[]) => void] {
+  return usePreferencia('metrics_collapsed', [])
+}
+
 /** Um liga/desliga lembrado neste navegador. */
 export function useLigadoNoNavegador(chave: string, padrao: boolean): [boolean, (valor: boolean) => void] {
   const [valor, setValor] = useState(() => {

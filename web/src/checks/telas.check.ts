@@ -13,6 +13,25 @@ import type { Cartao, Coluna, SituacaoWip } from '../api/tipos'
 import { travaDoUsuario } from '../features/admin/travas'
 import { eficienciaDoCartao } from '../features/cartao/eficiencia'
 import { janela } from '../features/metricas/consultas'
+import {
+  alertasDoQuadro,
+  alternarFixado,
+  ASSUNTOS,
+  assuntosComAlerta,
+  ajudaDoPainel,
+  escreverEndereco,
+  fixadosValidos,
+  lerEndereco,
+  nomeDoAssunto,
+  nomeDoPainel,
+  ondeTrava,
+  PAINEIS,
+  paineisDoAssunto,
+  sinalDaChegada,
+  sinalDaTendencia,
+  sinalDaTrava,
+  sinalDoLeadTime,
+} from '../features/metricas/assuntos'
 import { buscaDoIndicador, formatarIndicador, valorKmm } from '../features/metricas/formato'
 import { filtrarDaCaixa, opcoesDaCaixa, proximoIndice, textoDeBusca } from '../componentes/listaComFiltro'
 import { itensDePessoas, itensDeProjetos, itensDeQuadros, itensDoTrocadorDeQuadro, podeCriarProjeto, projetoInicial } from '../features/projetos/listas'
@@ -1528,6 +1547,111 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   )
   confere('fases na ordem do fluxo', FASES, ['discovery', 'build', 'wait', 'validation', 'release'])
   confere('nota de versao nas duas linguas', [pt.t('cartao.campo.nota_de_versao'), en.t('cartao.campo.nota_de_versao')], ['Nota de versão', 'Release note'])
+}
+
+// ----------------------------------------------------------------- NGK-142: navegacao das metricas
+{
+  // MT3: nenhum painel da pagina antiga some; cada assunto tem painel e fecha as linhas sem buraco
+  confere('oito assuntos na ordem', ASSUNTOS, ['indicadores', 'fluxo', 'tempo', 'entrega', 'demanda', 'riscos', 'pessoas', 'maturidade'])
+  confere('dezessete paineis', PAINEIS.length, 17)
+  confere('todo assunto tem painel', ASSUNTOS.filter((a) => paineisDoAssunto(a).length === 0), [])
+  confere(
+    'os paineis de meia largura vao em pares',
+    ASSUNTOS.filter((a) => PAINEIS.filter((p) => p.assunto === a && !p.largo).length % 2 !== 0),
+    [],
+  )
+  confere('sem projeto, a demanda por projeto sai do indice', paineisDoAssunto('demanda', (p) => p !== 'demanda-projeto'), ['mix'])
+  const textos = [
+    ...ASSUNTOS.map(nomeDoAssunto),
+    ...PAINEIS.flatMap((p) => [nomeDoPainel(p.id), ajudaDoPainel(p.id, 'mostra'), ajudaDoPainel(p.id, 'ler'), ajudaDoPainel(p.id, 'fazer')]),
+  ]
+  confere('nome e "como ler" de todo painel nas duas linguas', textos.filter((c) => !(c in CATALOGOS['pt-BR'] && c in CATALOGOS.en)), [])
+
+  // MT5: o endereco guarda filtros, assunto e painel; o link mexido cai no padrao
+  const padrao = { periodo: '90d' as const, projeto: '', classe: '' as const, segmento: 'unified' as const }
+  const filtros = { ...padrao, periodo: '30d' as const, projeto: 'p1', classe: 'expedite' as const, segmento: 'downstream' as const }
+  const busca = escreverEndereco(filtros, padrao, { painel: 'cfd' })
+  confere('link do painel com os filtros', busca, '?periodo=30d&projeto=p1&classe=expedite&segmento=downstream&painel=cfd')
+  confere('ida e volta do endereco', lerEndereco(new URLSearchParams(busca), padrao, ['unified', 'downstream']), {
+    filtros,
+    foco: { painel: 'cfd', assunto: 'fluxo' },
+  })
+  confere('padrao nao entra no link', escreverEndereco(padrao, padrao, { assunto: 'riscos' }), '?assunto=riscos')
+  confere('nada a guardar, sem busca', escreverEndereco(padrao, padrao), '')
+  confere(
+    'periodo livre so com datas validas',
+    lerEndereco(new URLSearchParams('periodo=custom&de=2026-11-01&ate=x'), padrao, ['unified']).filtros,
+    { ...padrao, periodo: 'custom', de: '2026-11-01' },
+  )
+  confere(
+    'link mexido cai no padrao',
+    lerEndereco(new URLSearchParams('periodo=7d&classe=vip&segmento=upstream&painel=nada&assunto=outro'), padrao, ['unified']),
+    { filtros: padrao, foco: {} },
+  )
+
+  // MT8: os fixados guardados que ainda existem, sem repetir; o alfinete liga e desliga
+  confere('fixados velhos saem', fixadosValidos(['cfd', 'velho', 'cfd', 'dora']), ['cfd', 'dora'])
+  confere('fixar e tirar', [alternarFixado(['cfd'], 'vazao'), alternarFixado(['cfd', 'vazao'], 'cfd')], [['cfd', 'vazao'], ['vazao']])
+
+  // MT7: os alertas que a API ja da
+  const metrica = (value: number | null, trend_pct: number | null = null, higher_is_better: boolean | null = false) => ({
+    value,
+    unit: 'days',
+    trend_pct,
+    sample_size: 10,
+    previous_value: null,
+    low_confidence: false,
+    label: null,
+    description: null,
+    higher_is_better,
+  })
+  const idade = {
+    series: [{ key: 'cards', label: null, points: [{ x: 'a', y: 30, over_sle: true }, { x: 'b', y: 2, over_sle: false }] }],
+    categories: [
+      { id: 'c1', name: 'Em construção', count: 4, wip_max: 3 },
+      { id: 'c2', name: 'Revisão', count: 1, wip_max: 2 },
+      { id: 'c3', name: 'Backlog', count: 9, wip_max: null },
+    ],
+    percentiles: {},
+    x_label: null,
+    y_label: null,
+    unit: null,
+    sample_size: 2,
+    low_confidence: false,
+    meta: {},
+  }
+  const resumo = { metrics: { net_flow: metrica(5) }, percentiles: {}, sample_size: 10, low_confidence: false }
+  const alertas = alertasDoQuadro({ idade, resumo, porProjeto: true })
+  confere('alertas de SLE, WIP e chegada', alertas, [
+    { tipo: 'sle', painel: 'idade', n: 1 },
+    { tipo: 'wip', painel: 'idade', n: 1, colunas: ['Em construção'] },
+    { tipo: 'chegada', painel: 'demanda-projeto', n: 5 },
+  ])
+  confere('sem projeto, a chegada leva ao CFD', alertasDoQuadro({ resumo, porProjeto: false }).map((a) => a.painel), ['cfd'])
+  confere('saldo zero nao alerta', alertasDoQuadro({ resumo: { ...resumo, metrics: { net_flow: metrica(0) } }, porProjeto: true }), [])
+
+  // MT2: o sinal de cada pergunta
+  confere('lead time acima do SLE e problema', sinalDoLeadTime(metrica(12, -20), 10), 'perigo')
+  confere('lead time melhorando e bom', sinalDoLeadTime(metrica(8, -20), 10), 'bom')
+  confere('piora pequena e estavel', sinalDaTendencia(metrica(8, 5)), 'neutro')
+  confere('piora de 10% acende', sinalDaTendencia(metrica(8, 10)), 'alerta')
+  confere('vazao caindo acende', sinalDaTendencia(metrica(3, -15, true)), 'alerta')
+  confere('sem tendencia e estavel', sinalDaTendencia(metrica(3, null, true)), 'neutro')
+  const colunas = [
+    { column_name: 'Em construção', avg_days_per_card: 5, share_of_lead_time_pct: 40, kind: 'activity' },
+    { column_name: 'Aguardando publicação', avg_days_per_card: 3, share_of_lead_time_pct: 31, kind: 'queue' },
+    { column_name: 'Próximos', avg_days_per_card: 1, share_of_lead_time_pct: 8, kind: 'queue' },
+  ]
+  confere('onde trava e a espera mais longa', ondeTrava(colunas)?.column_name, 'Aguardando publicação')
+  confere('sem coluna de espera, a mais longa', ondeTrava(colunas.slice(0, 1))?.column_name, 'Em construção')
+  confere('sem colunas, nada', ondeTrava([]), null)
+  confere('espera de 30% do lead time acende', sinalDaTrava(ondeTrava(colunas), undefined), 'alerta')
+  confere('chegando mais do que sai acende', [sinalDaChegada(metrica(3)), sinalDaChegada(metrica(-2)), sinalDaChegada(undefined)], ['alerta', 'bom', 'neutro'])
+  confere(
+    'indice marca o assunto dos alertas e das perguntas',
+    [...assuntosComAlerta(alertas, [{ assunto: 'tempo', sinal: 'perigo' }, { assunto: 'entrega', sinal: 'bom' }])].sort(),
+    ['demanda', 'fluxo', 'tempo'],
+  )
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

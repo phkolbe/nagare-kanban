@@ -85,6 +85,10 @@ export interface Eu {
     board_toolbar: FormatoFerramentas
     class_mark?: MarcaDaClasse
     saved_card_lists?: { name: string; params: Record<string, string> }[]
+    /** NGK-142 (MT8): os paineis das Metricas fixados pela pessoa, na ordem. */
+    metrics_pins?: string[]
+    /** NGK-142: os assuntos das Metricas que a pessoa recolheu (o resto fica aberto). */
+    metrics_collapsed?: string[]
   }
 }
 

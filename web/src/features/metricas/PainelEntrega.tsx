@@ -250,11 +250,11 @@ export function PainelEntrega({
     )
   }
   return (
-    <section className={`card ng-painel largo ng-entrega-dora${leitura.isFetching ? ' ocupado' : ''}`} aria-label={t('dora.titulo')}>
-      <h2 className="ng-subtitulo">{t('dora.titulo')}</h2>
+    // NGK-142: a caixa, o nome e as ferramentas vem da moldura do painel (MolduraPainel).
+    <div className={`ng-entrega-dora${leitura.isFetching ? ' ocupado' : ''}`}>
       {corpo}
       {notas && <NotasDeVersao deploy={notas} fechar={() => setNotas(null)} />}
-    </section>
+    </div>
   )
 }
 

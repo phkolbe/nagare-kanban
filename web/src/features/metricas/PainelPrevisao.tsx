@@ -83,7 +83,8 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
   })
 
   return (
-    <section className={`card ng-painel largo ng-previsao${previsao.isFetching ? ' ocupado' : ''}`} aria-label={t('previsao.titulo')}>
+    // NGK-142: a caixa, o nome e as ferramentas vem da moldura do painel (MolduraPainel).
+    <div className={`ng-previsao${previsao.isFetching ? ' ocupado' : ''}`}>
       <div className="ng-figura-topo">
         <h3>{t('previsao.titulo')}</h3>
       </div>
@@ -176,7 +177,7 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
           )}
         </>
       )}
-    </section>
+    </div>
   )
 }
 

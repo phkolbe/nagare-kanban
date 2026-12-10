@@ -36,10 +36,10 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -99,6 +99,11 @@ SAVED_LIST_PARAMS = frozenset(
 )
 #: How many card lists a person keeps (decision R39).
 MAX_SAVED_LISTS = 20
+#: NGK-142 (MT8): how many metrics panels a person pins, and how many subjects they collapse
+MAX_METRICS_PINS = 40
+#: a panel or subject of the metrics page, as the screen names it (``cfd``, ``tempo``)
+METRICS_SLUG = r"^[a-z0-9][a-z0-9-]{0,39}$"
+MetricsSlug = Annotated[str, StringConstraints(pattern=METRICS_SLUG)]
 
 
 class SavedCardList(BaseModel):
@@ -137,6 +142,11 @@ class Preferences(BaseModel):
     class_mark: Literal["badge", "icon"] = "badge"
     #: the saved filters of the free card list (REP-07, NGK-122, decision R39)
     saved_card_lists: list[SavedCardList] = Field(default_factory=list)
+    #: the metrics panels the person pinned, in order (NGK-142, MT8): "My panels" at the
+    #: top of the index, on every device
+    metrics_pins: list[str] = Field(default_factory=list)
+    #: the metrics subjects the person collapsed (NGK-142): the rest open
+    metrics_collapsed: list[str] = Field(default_factory=list)
 
 
 class PreferencesPatch(BaseModel):
@@ -144,6 +154,14 @@ class PreferencesPatch(BaseModel):
     class_mark: Literal["badge", "icon"] | None = None
     #: the whole list, replacing the one kept (``[]`` clears it)
     saved_card_lists: list[SavedCardList] | None = Field(default=None, max_length=MAX_SAVED_LISTS)
+    #: NGK-142: the whole list each time (``[]`` clears it); repeated names are dropped
+    metrics_pins: list[MetricsSlug] | None = Field(default=None, max_length=MAX_METRICS_PINS)
+    metrics_collapsed: list[MetricsSlug] | None = Field(default=None, max_length=MAX_METRICS_PINS)
+
+    @field_validator("metrics_pins", "metrics_collapsed")
+    @classmethod
+    def _no_repeats(cls, value: list[str] | None) -> list[str] | None:
+        return None if value is None else list(dict.fromkeys(value))
 
     @field_validator("saved_card_lists")
     @classmethod

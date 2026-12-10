@@ -63,8 +63,8 @@ export function PainelPessoas() {
     </div>
   )
   return (
-    <section className="card" aria-label={t('pessoas.titulo')}>
-      <h2 className="ng-subtitulo">{t('pessoas.titulo')}</h2>
+    // NGK-142: a caixa e o nome vem da moldura do painel (MolduraPainel).
+    <div>
       <div className="ng-par" style={{ flexWrap: 'wrap' }}>
         <label className="mini">{t('pessoas.de')} <input type="date" value={periodo.de} onChange={(e) => setPeriodo({ ...periodo, de: e.target.value })} /></label>
         <label className="mini">{t('pessoas.ate')} <input type="date" value={periodo.ate} onChange={(e) => setPeriodo({ ...periodo, ate: e.target.value })} /></label>
@@ -84,6 +84,6 @@ export function PainelPessoas() {
           {tabela(t('pessoas.cliente'), leitura.data.clients.map((c) => ({ ...c, nome: c.client_name, extra: t('pessoas.n_projetos', { n: c.projects }) })))}
         </>
       )}
-    </section>
+    </div>
   )
 }

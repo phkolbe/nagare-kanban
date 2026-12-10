@@ -123,9 +123,10 @@ export function PainelDevolucao({
     )
   }
   return (
-    <section className={`card ng-painel largo${leitura.isFetching ? ' ocupado' : ''}`} aria-label={t('metricas.devolucao')}>
-      <h2 className="ng-subtitulo">{t('metricas.devolucao_taxa')}</h2>
+    // NGK-142: a caixa e o nome vem da moldura do painel; a taxa fica como subtitulo.
+    <div className={leitura.isFetching ? 'ocupado' : undefined}>
+      <h3 className="ng-subtitulo">{t('metricas.devolucao_taxa')}</h3>
       {corpo}
-    </section>
+    </div>
   )
 }
