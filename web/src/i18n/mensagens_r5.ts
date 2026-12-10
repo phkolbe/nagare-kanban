@@ -43,6 +43,9 @@ export const ptR5 = {
   // ------------------------------------------------------------------ atualizacao automatica (23/11/2026)
   'atualizacao.agora': 'Atualizado agora',
   'atualizacao.ha': 'Atualizado há {segundos} s',
+  // NGK-143: a forma curta, na linha do titulo do quadro em tela estreita (celular)
+  'atualizacao.curto_agora': '↻ agora',
+  'atualizacao.curto_ha': '↻ {segundos} s',
   'atualizacao.dica':
     'O quadro confere sozinho a cada 10 segundos se algo mudou (outra pessoa, outra aba ou uma integração) e se atualiza sem recarregar a página.',
 } as const
@@ -85,6 +88,8 @@ export const enR5: Record<ChaveR5, string> = {
 
   'atualizacao.agora': 'Updated just now',
   'atualizacao.ha': 'Updated {segundos}s ago',
+  'atualizacao.curto_agora': '↻ now',
+  'atualizacao.curto_ha': '↻ {segundos}s',
   'atualizacao.dica':
     'The board checks by itself every 10 seconds whether anything changed (another person, another tab or an integration) and updates without reloading the page.',
 }

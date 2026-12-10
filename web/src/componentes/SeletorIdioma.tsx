@@ -1,6 +1,7 @@
 /**
  * Lingua das telas do Nagare: a escolha e da pessoa e vale em qualquer aparelho (17/10/2026).
  * So no Nagare sozinho: na Pampufa tudo e em portugues e o seletor nao aparece (SR GJ 4.7).
+ * Fica so na barra de cima do Nagare sozinho, um por tela (NGK-143, 10/12/2026).
  */
 
 import type { Idioma } from '../api/tipos'

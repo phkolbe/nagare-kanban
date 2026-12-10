@@ -10,7 +10,6 @@ import { Cabecalho, Carregando, ErroDeApi, MarcaProduto, Vazio, useEu, useProdut
 
 import { chaves, nagare } from '../../api/nagare'
 import type { Consolidado, ConsolidadoMetricas } from '../../api/tipos'
-import { SeletorIdioma } from '../../componentes/SeletorIdioma'
 import { useT } from '../../i18n'
 import { horasEmTexto } from '../cartao/horas'
 import { periodoPadrao, textoNoPrazo } from '../metricas/PainelPessoas'
@@ -28,7 +27,7 @@ export function TelaConsolidado() {
 
   return (
     <>
-      <Cabecalho kicker={t('consolidado.kicker')} titulo={t('consolidado.titulo')} descricao={t('consolidado.descricao')} acoes={<SeletorIdioma />} />
+      <Cabecalho kicker={t('consolidado.kicker')} titulo={t('consolidado.titulo')} descricao={t('consolidado.descricao')} />
       <NumerosPorProduto nome={nome} />
       {consolidado.isPending ? (
         <Carregando texto={t('comum.carregando')} />

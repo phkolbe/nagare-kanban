@@ -8,7 +8,6 @@ import { Cabecalho, Carregando, ErroDeApi, Tag, Vazio } from '@pampufa/ui'
 import { useNagare } from '../../app/contexto'
 import { chaves, nagare } from '../../api/nagare'
 import type { Cartao, ProjetoDetalhe } from '../../api/tipos'
-import { SeletorIdioma } from '../../componentes/SeletorIdioma'
 import { useT, type Chave } from '../../i18n'
 import { useAcaoNoCartao } from '../cartao/acoes'
 import { FormProjeto } from './FormProjeto'
@@ -53,7 +52,6 @@ export function TelaProjeto() {
                 {t('comum.editar')}
               </button>
             )}
-            <SeletorIdioma />
           </>
         }
       />

@@ -16,7 +16,6 @@ import { CLASSES, type ClasseServico, type Lista, type Quadro } from '../../api/
 import { useAvisos } from '../../componentes/Avisos'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
-import { SeletorIdioma } from '../../componentes/SeletorIdioma'
 import { mensagemDeErro, useT } from '../../i18n'
 import { Bloqueado } from '../metricas/TelaMetricas'
 import { useQuadros } from '../quadro/consultas'
@@ -33,7 +32,7 @@ export function TelaSimulador() {
   if (eu?.flags.simulator === false) {
     return (
       <>
-        <Cabecalho kicker={t('quadro.kicker')} titulo={t('simulador.titulo')} acoes={<SeletorIdioma />} />
+        <Cabecalho kicker={t('quadro.kicker')} titulo={t('simulador.titulo')} />
         <section className="card">
           <Bloqueado flag="simulator" />
         </section>
@@ -72,7 +71,6 @@ function IndiceDoSimulador() {
             <button type="button" className="btn sm" onClick={() => setNovo(true)}>
               {t('simulador.novo')}
             </button>
-            <SeletorIdioma />
           </>
         }
       />
@@ -298,7 +296,6 @@ function Bancada({ quadroId }: { quadroId: string }) {
             <button type="button" className="btn sm ghost" onClick={() => setConfirmar('zerar')}>
               {t('simulador.zerar')}
             </button>
-            <SeletorIdioma />
           </>
         }
       />

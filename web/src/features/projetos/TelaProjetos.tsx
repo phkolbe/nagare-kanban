@@ -9,7 +9,6 @@ import { Aviso, Cabecalho, Carregando, ErroDeApi, Tag, Vazio } from '@pampufa/ui
 
 import { useNagare } from '../../app/contexto'
 import { SITUACOES_PROJETO, type Projeto, type SituacaoProjeto } from '../../api/tipos'
-import { SeletorIdioma } from '../../componentes/SeletorIdioma'
 import { useT } from '../../i18n'
 import { useProjetos, useQuadros, useVinculo } from '../quadro/consultas'
 import { FormProjeto } from './FormProjeto'
@@ -50,7 +49,6 @@ export function TelaProjetos() {
                 {t('projetos.novo')}
               </button>
             )}
-            <SeletorIdioma />
           </>
         }
       />

@@ -47,9 +47,9 @@ export function SeloFiltrado({ filtros, total, segmentado, limpar }: { filtros: 
   if (contarFiltros(filtros) === 0 && !segmentado) return null
   return (
     <span className="ng-pilula ng-selo-filtrado">
-      {t('filtros.filtrado', { total })}
-      <button type="button" className="link" onClick={limpar}>
-        {t('filtros.limpar')}
+      <span className="ng-selo-texto">{t('filtros.filtrado', { total })}</span>
+      <button type="button" className="link" onClick={limpar} title={t('filtros.limpar')} aria-label={t('filtros.limpar')}>
+        <RotuloDoSelo longo={t('filtros.limpar')} curto="✕" />
       </button>
     </span>
   )
@@ -73,14 +73,39 @@ export function SeloDoCaso({ filtros, cartoes }: { filtros: Filtros; cartoes: Ca
     `/grupo-sr/${encodeURIComponent(produto)}/processos/${encodeURIComponent(filtros.caso)}`
   return (
     <span className="ng-pilula ng-selo-filtrado ng-selo-caso">
-      {nome ? t('caso.filtro', { caso: nome }) : t('caso.filtro_sem_nome')}
-      <a className="link" href={url}>
-        {t('caso.abrir')} ↗
+      {/* Nome longo corta com … na vaga dos selos (NGK-143); a dica mostra o nome todo. */}
+      <span className="ng-selo-texto" title={nome ?? undefined}>
+        {nome ? t('caso.filtro', { caso: nome }) : t('caso.filtro_sem_nome')}
+      </span>
+      <a className="link" href={url} title={t('caso.abrir')} aria-label={t('caso.abrir')}>
+        <RotuloDoSelo longo={`${t('caso.abrir')} ↗`} curto="↗" />
       </a>
-      <button type="button" className="link" onClick={() => setBusca(gravarFiltros(busca, { ...filtros, caso: '' }), { replace: true })}>
-        {t('caso.ver_todas')}
+      <button
+        type="button"
+        className="link"
+        title={t('caso.ver_todas')}
+        aria-label={t('caso.ver_todas')}
+        onClick={() => setBusca(gravarFiltros(busca, { ...filtros, caso: '' }), { replace: true })}
+      >
+        <RotuloDoSelo longo={t('caso.ver_todas')} curto="✕" />
       </button>
     </span>
+  )
+}
+
+/**
+ * Rotulo dos links dos selos: o texto inteiro, ou so o simbolo quando a vaga dos selos na linha
+ * do titulo fica estreita (NGK-143: janela pequena ou os dois selos juntos). O nome inteiro segue
+ * na dica e no `aria-label` do link.
+ */
+function RotuloDoSelo({ longo, curto }: { longo: string; curto: string }) {
+  return (
+    <>
+      <span className="ng-selo-longo">{longo}</span>
+      <span className="ng-selo-curto" aria-hidden="true">
+        {curto}
+      </span>
+    </>
   )
 }
 

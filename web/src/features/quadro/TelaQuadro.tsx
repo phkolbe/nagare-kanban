@@ -4,9 +4,9 @@
  * Sem quadro na URL abre o que recebe as providencias do produto (NG14). `?cartao=<id>` abre o
  * cartao na gaveta (o link que a caixa de providencias e o sino da Pampufa mostram).
  *
- * Mais espaco para os cartoes (18/10/2026): uma linha so de titulo (com a busca, o WIP do fluxo
- * e o selo de filtro), as ferramentas numa barra recolhivel ou num painel flutuante (a escolha
- * e da pessoa), cartoes compactos e a tela cheia do quadro.
+ * Mais espaco para os cartoes (18/10/2026): o titulo em duas linhas fixas (NGK-143, 10/12/2026:
+ * titulo e acoes; busca, WIP do fluxo, selos e "Atualizado"), as ferramentas numa barra
+ * recolhivel ou num painel flutuante (a escolha e da pessoa), cartoes compactos e a tela cheia.
  */
 
 import { useCallback, useEffect, useRef, useMemo, useState, type ReactNode } from 'react'
@@ -17,7 +17,6 @@ import { useNagare } from '../../app/contexto'
 import type { Cartao, ClasseServico, Coluna, SegmentoVisao } from '../../api/tipos'
 import { CaixaDeLista } from '../../componentes/CaixaDeLista'
 import { Janela } from '../../componentes/Sobreposicao'
-import { SeletorIdioma } from '../../componentes/SeletorIdioma'
 import { mensagemDeErro, useT } from '../../i18n'
 import { SEM_CASO, vinculoDoCartao, type VinculoDoCaso } from '../cartao/casos'
 import { GavetaCartao } from '../cartao/GavetaCartao'
@@ -67,7 +66,7 @@ export function TelaQuadro() {
   if (!padrao) {
     return (
       <>
-        <Cabecalho kicker={t('quadro.kicker')} titulo={t('quadro.titulo')} acoes={<SeletorIdioma />} />
+        <Cabecalho kicker={t('quadro.kicker')} titulo={t('quadro.titulo')} />
         <section className="card">
           {criar.isError && <Aviso tipo="erro">{mensagemDeErro(criar.error, t)}</Aviso>}
           {eu?.capabilities.manage_cards ? (
@@ -309,59 +308,79 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
 
   return (
     <>
+      {/* NGK-143 (10/12/2026): duas linhas de lugares fixos, que nunca quebram nem empurram os
+          vizinhos. Linha 1: titulo (corta com …) e, a direita, trocador de quadro, Visualizacao e
+          tela cheia. Linha 2: busca, WIP do fluxo, a vaga dos selos (mesma largura com ou sem selo)
+          e "Atualizado ha …" com largura fixa. A lingua fica so na barra de cima. */}
       <div className="ng-quadro-topo">
-        <h1 className="ng-quadro-titulo" title={q.description ?? undefined}>
-          {q.name}
-          {q.description && (
-            <span className="ng-quadro-info" aria-hidden="true">
-              ⓘ
+        <div className="ng-quadro-topo-linha">
+          <h1 className="ng-quadro-titulo">
+            <span className="ng-quadro-nome" title={q.name}>
+              {q.name}
+            </span>
+            {q.description && (
+              <span className="ng-quadro-info" title={q.description} aria-hidden="true">
+                ⓘ
+              </span>
+            )}
+          </h1>
+          {q.description && <p className="visualmente-oculto">{q.description}</p>}
+          <div className="ng-quadro-topo-acoes">
+            {/* Quadro e cadastro (cresce): o trocador filtra ao digitar (regra geral de 09/11/2026). */}
+            <CaixaDeLista
+              compacto
+              rotulo={t('quadro.trocar')}
+              itens={itensDoTrocadorDeQuadro(quadros.data?.items ?? [], t('quadro.so_leitura'))}
+              valor={quadroId}
+              aoMudar={(id) => navegar(rota(`quadro/${id}`))}
+            />
+            <PainelFlutuante aberto={formato === 'panel' && painelAberto} fechar={() => setPainelAberto(false)} conteudo={ferramentas}>
+              <button
+                type="button"
+                className={`btn sm ${ferramentasAbertas ? '' : 'sec'}`}
+                aria-expanded={ferramentasAbertas}
+                aria-label={t('quadro.visualizacao')}
+                title={t('quadro.visualizacao_dica')}
+                onClick={alternarFerramentas}
+              >
+                {/* Um item so no botao (inline-flex com vao): o rotulo some em tela estreita. */}
+                <span>
+                  ⚙ <span className="ng-so-largo">{t('quadro.visualizacao')} </span>
+                  {ferramentasAbertas ? '▴' : '▾'}
+                </span>
+              </button>
+            </PainelFlutuante>
+            <button
+              type="button"
+              className="btn sm ghost"
+              aria-label={t('quadro.tela_cheia')}
+              title={t('quadro.tela_cheia_dica')}
+              onClick={() => setTelaCheia(true)}
+            >
+              ⛶
+            </button>
+          </div>
+        </div>
+        <div className="ng-quadro-topo-linha">
+          <BuscaDeCartoes filtros={filtros} />
+          {flags.wip_flow !== false && (
+            <span className="ng-pilula ng-topo-wip">
+              <span className="ng-so-largo">{t('quadro.wip_fluxo')}</span>
+              <span className="ng-so-estreito">{t('quadro.wip_curto')}</span> <EditorWip alvo={{ tipo: 'fluxo', quadroId }} celula={v.wip.flow} podeEditar={podePoliticas} />
             </span>
           )}
-        </h1>
-        {q.description && <p className="visualmente-oculto">{q.description}</p>}
-        <BuscaDeCartoes filtros={filtros} />
-        {flags.wip_flow !== false && (
-          <span className="ng-pilula">
-            {t('quadro.wip_fluxo')} <EditorWip alvo={{ tipo: 'fluxo', quadroId }} celula={v.wip.flow} podeEditar={podePoliticas} />
+          <div className="ng-topo-selos">
+            <SeloDoCaso filtros={filtros} cartoes={cartoes} />
+            {/* F2 DevOps (NGK-134): "N sem cartao", so com algo pendente. */}
+            {flags.devops_unlinked_work === true && <ContadorSemCartao quadroId={quadroId} />}
+            {!(formato === 'bar' && barraAberta) && (
+              <SeloFiltrado filtros={filtros} total={cartoes.length} segmentado={segmentado} limpar={limparTudo} />
+            )}
+          </div>
+          <span className="ng-topo-atualizado">
+            <SeloAtualizado quadroId={quadroId} />
           </span>
-        )}
-        <SeloDoCaso filtros={filtros} cartoes={cartoes} />
-        {/* F2 DevOps (NGK-134): "N sem cartao", so com algo pendente. */}
-        {flags.devops_unlinked_work === true && <ContadorSemCartao quadroId={quadroId} />}
-        {!(formato === 'bar' && barraAberta) && (
-          <SeloFiltrado filtros={filtros} total={cartoes.length} segmentado={segmentado} limpar={limparTudo} />
-        )}
-        <span className="ng-espaco" />
-        <SeloAtualizado quadroId={quadroId} />
-        <PainelFlutuante aberto={formato === 'panel' && painelAberto} fechar={() => setPainelAberto(false)} conteudo={ferramentas}>
-          <button
-            type="button"
-            className={`btn sm ${ferramentasAbertas ? '' : 'sec'}`}
-            aria-expanded={ferramentasAbertas}
-            title={t('quadro.visualizacao_dica')}
-            onClick={alternarFerramentas}
-          >
-            ⚙ {t('quadro.visualizacao')} {ferramentasAbertas ? '▴' : '▾'}
-          </button>
-        </PainelFlutuante>
-        <button
-          type="button"
-          className="btn sm ghost"
-          aria-label={t('quadro.tela_cheia')}
-          title={t('quadro.tela_cheia_dica')}
-          onClick={() => setTelaCheia(true)}
-        >
-          ⛶
-        </button>
-        {/* Quadro e cadastro (cresce): o trocador filtra ao digitar (regra geral de 09/11/2026). */}
-        <CaixaDeLista
-          compacto
-          rotulo={t('quadro.trocar')}
-          itens={itensDoTrocadorDeQuadro(quadros.data?.items ?? [], t('quadro.so_leitura'))}
-          valor={quadroId}
-          aoMudar={(id) => navegar(rota(`quadro/${id}`))}
-        />
-        <SeletorIdioma />
+        </div>
       </div>
       {formato === 'bar' && barraAberta && <div className="ng-barra ng-barra-ferramentas">{ferramentas}</div>}
       {telaCheia && (

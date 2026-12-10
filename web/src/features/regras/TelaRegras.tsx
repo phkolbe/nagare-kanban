@@ -12,7 +12,6 @@ import { Aviso, Cabecalho, Carregando, ErroDeApi, Tag, requisitar, useProduto } 
 import { chaves, urlRegras } from '../../api/nagare'
 import { CLASSES, type ClasseServico, type Regra, type Regras } from '../../api/tipos'
 import { CaixaDeLista } from '../../componentes/CaixaDeLista'
-import { SeletorIdioma } from '../../componentes/SeletorIdioma'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
 import { mensagemDeErro, useT, type Chave } from '../../i18n'
@@ -47,7 +46,6 @@ export function TelaRegras() {
                 {t('regras.nova')}
               </button>
             )}
-            <SeletorIdioma />
           </>
         }
       />

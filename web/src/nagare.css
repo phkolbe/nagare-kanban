@@ -1276,33 +1276,169 @@ input[type='color']::-moz-color-swatch {
 }
 
 /* ------------------------------------------------------------------ mais espaco para os cartoes (18/10/2026) */
-/* Uma linha so de titulo: nome do quadro (a descricao na dica), busca, WIP do fluxo, selo de
-   filtro, ferramentas, tela cheia, seletor de quadro e lingua. */
+/* Titulo do quadro em duas linhas de lugares fixos (NGK-143, 10/12/2026; substitui a linha unica
+   da A10-n, que quebrava e empurrava os vizinhos). Linha 1: nome do quadro (corta com …, a
+   descricao na dica ⓘ) e, a direita, trocador de quadro, Visualizacao e tela cheia. Linha 2: busca,
+   WIP do fluxo, a vaga dos selos (mesma largura com ou sem selo) e "Atualizado ha …" com largura
+   fixa. Nenhuma das duas quebra linha; o que falta de largura sai do nome e da busca. */
 .content:has(.ng-quadro-topo) {
   padding-top: 14px;
 }
 .ng-quadro-topo {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   margin: 0 0 10px;
 }
+.ng-quadro-topo-linha {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .ng-quadro-titulo {
-  margin: 0 6px 0 0;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
   font-family: var(--font-titulo);
   font-size: 22px;
   line-height: 1.2;
   color: var(--navy);
   white-space: nowrap;
 }
+.ng-quadro-nome {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ng-quadro-info {
+  flex: none;
   margin-left: 6px;
   font-family: var(--font-texto);
   font-size: 13px;
   color: var(--muted);
   cursor: help;
-  vertical-align: 2px;
+}
+.ng-quadro-topo-acoes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.ng-quadro-topo-acoes .ng-caixa-campo.compacto {
+  width: 240px;
+  min-width: 0;
+}
+.ng-quadro-topo-linha .ng-busca {
+  flex: 0 1 220px;
+  min-width: 120px;
+}
+.ng-topo-wip {
+  flex: none;
+}
+/* A vaga dos selos ocupa o que sobra da linha, com ou sem selo: o selo que chega nao empurra nada.
+   Base de 320px: em janela estreita a busca e a vaga encolhem juntas, pela largura da linha e
+   nunca pelo selo. Selos: caso, "N sem cartao" (F2 DevOps, curto, nao encolhe) e Filtrado.
+   O texto do selo corta com … e os links (limpar, abrir o caso) ficam a vista;
+   com a vaga estreita eles viram so o simbolo (✕, ↗), com o nome na dica. */
+.ng-topo-selos {
+  container: ng-selos / inline-size;
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px;
+  margin: -2px;
+  overflow: hidden;
+}
+.ng-topo-selos .ng-pilula {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.ng-topo-selos .ng-pilula > .link,
+.ng-topo-selos .ng-sem-cartao {
+  flex: none;
+}
+.ng-selo-texto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ng-selo-curto {
+  display: none;
+}
+/* Quando os links viram simbolo: com os dois selos juntos abaixo de 400px de vaga; o do caso
+   (dois links) sozinho abaixo de 300px; o de filtro sozinho abaixo de 220px. */
+@container ng-selos (max-width: 400px) {
+  .ng-topo-selos:has(> :nth-child(2)) .ng-selo-longo {
+    display: none;
+  }
+  .ng-topo-selos:has(> :nth-child(2)) .ng-selo-curto {
+    display: inline;
+  }
+}
+@container ng-selos (max-width: 300px) {
+  .ng-selo-caso .ng-selo-longo {
+    display: none;
+  }
+  .ng-selo-caso .ng-selo-curto {
+    display: inline;
+  }
+}
+@container ng-selos (max-width: 220px) {
+  .ng-selo-longo {
+    display: none;
+  }
+  .ng-selo-curto {
+    display: inline;
+  }
+}
+.ng-topo-atualizado {
+  flex: none;
+  width: 20ch;
+  overflow: hidden;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Forma curta de um rotulo: escondida, menos na linha do titulo em tela estreita. */
+.ng-so-estreito {
+  display: none;
+}
+@media (max-width: 720px) {
+  .ng-quadro-topo-acoes .ng-caixa-campo.compacto {
+    width: 160px;
+  }
+  .ng-quadro-topo-linha .ng-busca {
+    min-width: 90px;
+  }
+}
+/* Celular (NGK-143, escolha do Paulo em 10/12/2026): as mesmas duas linhas com as versoes curtas.
+   Visualizacao vira ⚙▾, "WIP do fluxo" vira "WIP", "Atualizado ha 15 s" vira "↻ 15 s" (largura
+   fixa; o texto inteiro na dica) e o trocador de quadro fica menor. */
+@media (max-width: 600px) {
+  .ng-quadro-topo .ng-so-largo {
+    display: none;
+  }
+  .ng-quadro-topo .ng-so-estreito {
+    display: inline;
+  }
+  .ng-quadro-topo-acoes .ng-caixa-campo.compacto {
+    width: 130px;
+  }
+  .ng-quadro-topo-linha .ng-busca {
+    min-width: 80px;
+  }
+  .ng-topo-atualizado {
+    width: 8ch;
+  }
 }
 .ng-selo-filtrado {
   border-color: color-mix(in srgb, var(--amber) 55%, var(--line));
@@ -1341,12 +1477,14 @@ input[type='color']::-moz-color-swatch {
   position: relative;
 }
 .ng-ferramentas-painel {
-  /* Abre sob o botao, alinhado a esquerda dele (NGK-138, 06/12/2026): com `right: 0` o painel
-     crescia para a esquerda e cobria o menu lateral. */
+  /* Abre sob o botao. Desde o NGK-143 (10/12/2026) o botao fica na ponta direita da linha 1 do
+     titulo: o painel se alinha a direita dele e cresce para a esquerda, sobre o quadro (com
+     `left: 0` passaria da borda da janela). O NGK-138 usava `left: 0` quando o botao ficava no
+     meio da linha e o painel cobria o menu lateral. */
   position: absolute;
   z-index: 35;
   top: calc(100% + 6px);
-  left: 0;
+  right: 0;
   width: 380px;
   max-width: calc(100vw - 32px);
   padding: 12px 14px;

@@ -21,7 +21,6 @@ import { Aviso, Cabecalho, Carregando, ErroDeApi, Tag, hojeISO } from '@pampufa/
 import { useNagare } from '../../app/contexto'
 import { CLASSES, type ClasseServico, type SegmentoVisao } from '../../api/tipos'
 import { CaixaDeLista } from '../../componentes/CaixaDeLista'
-import { SeletorIdioma } from '../../componentes/SeletorIdioma'
 import {
   AreaEmpilhada,
   Barras,
@@ -319,7 +318,6 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
               valor={quadroId}
               aoMudar={(id) => navegar(`${rota(`metricas/${id}`)}${escreverEndereco(filtros, padrao, foco)}`)}
             />
-            <SeletorIdioma />
           </>
         }
       />
