@@ -24,6 +24,7 @@ import {
   melhorou,
   valorDora,
   type DeployDoPainel,
+  type FalhaPorGrupo,
   type IndicadorDora,
   type PainelEntregaDora,
 } from './entrega'
@@ -65,6 +66,9 @@ export function PainelEntrega({
         </div>
         <p className="mini">{d.dora.note}</p>
         {d.dora.unlinked_production_deploys > 0 && <p className="mini">{t('dora.sem_cartao', { n: d.dora.unlinked_production_deploys })}</p>}
+
+        {/* F4 (NGK-136, DVO-14): a demanda de falha e a falha de mudanca por classe e tipo. */}
+        <DemandaDeFalhaDoPainel d={d} />
 
         <h3 className="ng-subtitulo">{t('dora.ponta_a_ponta')}</h3>
         <p className="mini">{t('dora.ponta_a_ponta_nota')}</p>
@@ -323,5 +327,88 @@ function NotasDeVersao({ deploy, fechar }: { deploy: DeployDoPainel; fechar: () 
         <pre className="ng-notas-de-versao">{notas.data.markdown}</pre>
       )}
     </Janela>
+  )
+}
+
+function horasOuDias(valor: number | null | undefined, numero: (v: number, casas?: number) => string, t: ReturnType<typeof useT>['t']): string {
+  if (valor == null) return '—'
+  if (valor >= 48) return `${numero(valor / 24, 1)} ${t('unidade.dias')}`
+  return `${numero(valor, valor < 10 ? 1 : 0)} ${t('dora.horas')}`
+}
+
+function DemandaDeFalhaDoPainel({ d }: { d: PainelEntregaDora }) {
+  const { t, numero, data } = useT()
+  const falhas = d.dora.kpis.find((k) => k.key === 'change_failure_rate')
+  const demanda = d.failure_demand
+  const grupos: [string, string, FalhaPorGrupo[] | undefined][] = [
+    [t('f4.falha_por_classe'), t('f4.coluna_classe'), falhas?.by_class],
+    [t('f4.falha_por_tipo'), t('f4.coluna_tipo'), falhas?.by_type],
+  ]
+  if (!demanda && !grupos.some(([, , linhas]) => (linhas ?? []).some((l) => l.failed > 0))) return null
+  return (
+    <>
+      <h3 className="ng-subtitulo">{t('f4.demanda_falha')}</h3>
+      {!demanda || demanda.incidents === 0 ? (
+        <p className="mini">{t('f4.demanda_vazia')}</p>
+      ) : (
+        <>
+          <p className="mini">
+            {t('f4.demanda_resumo', {
+              n: demanda.incidents,
+              cartao: demanda.with_card,
+              deploy: demanda.tied_to_deploy,
+              causa: demanda.confirmed_cause,
+            })}{' '}
+            {demanda.recovered > 0 &&
+              t('f4.demanda_recuperacao', {
+                p50: horasOuDias(demanda.recovery_hours, numero, t),
+                p85: horasOuDias(demanda.recovery_p85_hours, numero, t),
+                n: demanda.recovered,
+              })}{' '}
+            {demanda.open > 0 && t('f4.demanda_abertos', { n: demanda.open })}
+          </p>
+          <ul className="mini">
+            {demanda.items.slice(0, 8).map((i) => (
+              <li key={i.id}>
+                {data(i.detected_at)} · <b>{i.card ?? '—'}</b> {i.title}
+                {i.environment && <span> · {i.environment}</span>}
+                {i.recovered_at && <span> · {t('dora.recuperado', { quando: data(i.recovered_at) })}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="ng-par" style={{ flexWrap: 'wrap', alignItems: 'flex-start', gap: '8px 32px' }}>
+        {grupos.map(([titulo, coluna, linhas]) =>
+          (linhas ?? []).length === 0 ? null : (
+            <div key={titulo} className="tabela-rolagem">
+              <h4 className="ng-subtitulo-menor">{titulo}</h4>
+              <table>
+                <thead>
+                  <tr>
+                    <th>{coluna}</th>
+                    <th className="num">{t('f4.coluna_mudancas')}</th>
+                    <th className="num">{t('f4.coluna_falharam')}</th>
+                    <th className="num">{t('f4.coluna_taxa')}</th>
+                    <th className="num">{t('f4.coluna_recuperacao')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(linhas ?? []).map((l) => (
+                    <tr key={l.key}>
+                      <td>{l.label}</td>
+                      <td className="num">{l.changes}</td>
+                      <td className="num">{l.failed}</td>
+                      <td className="num">{l.rate == null ? '—' : `${numero(l.rate, 0)}%`}</td>
+                      <td className="num">{horasOuDias(l.recovery_hours, numero, t)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ),
+        )}
+      </div>
+    </>
   )
 }

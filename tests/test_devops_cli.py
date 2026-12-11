@@ -915,3 +915,72 @@ def test_roda_como_script(repo, tres) -> None:
     )
     assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
     assert json.loads(done.stdout.decode("utf-8"))[0]["id"] == f"acme/app/{tres[2]}"
+
+
+# ---------------------------------------------------------------------------
+# F4 (NGK-136): incidente, achado de seguranca e o JSON nativo de uma ferramenta
+# ---------------------------------------------------------------------------
+
+
+def test_incident_aberto_e_resolvido(capsys, conectado) -> None:
+    code, out, _ = _rodar(
+        capsys, "event", "incident", "--id", "INC-7", "--state", "detected", "--env", "prod",
+        "--service", "api", "--severity", "P1", "--title", "API fora", "--cards", "ngk-3",
+        "--time", "2026-12-10T10:00:00-03:00",
+    )  # fmt: skip
+    assert code == 0, out
+    corpo = conectado.calls[-1]["body"]
+    assert corpo["type"] == "dev.cdevents.incident.detected.0.2.0"
+    assert corpo["subject"] == "INC-7"
+    assert corpo["nagarecardkeys"] == "NGK-3"
+    assert corpo["time"] == "2026-12-10T13:00:00Z"
+    conteudo = corpo["data"]["subject"]["content"]
+    assert conteudo["environment"] == {"id": "prod"}
+    assert conteudo["service"] == {"id": "api"}
+    assert conteudo["severity"] == "P1"
+    assert "incidente INC-7 aberto" in out
+    code, out, _ = _rodar(capsys, "event", "incident", "--id", "INC-7", "--state", "resolved")
+    assert code == 0
+    assert conectado.calls[-1]["body"]["type"] == "dev.cdevents.incident.resolved.0.2.0"
+
+
+def test_vulnerability_e_sem_id_nem_regra(capsys, conectado) -> None:
+    code, out, _ = _rodar(
+        capsys, "event", "vulnerability", "--state", "found", "--id", "CVE-2026-1",
+        "--package", "lodash", "--repo-name", "acme/app", "--severity", "high",
+        "--scanner", "grype",
+    )  # fmt: skip
+    assert code == 0, out
+    corpo = conectado.calls[-1]["body"]
+    assert corpo["type"] == "dev.nagare.ext.vulnerability.found.0.2.0"
+    conteudo = corpo["data"]["subject"]["content"]
+    assert conteudo["repository"] == {"id": "acme/app"}
+    assert (conteudo["identifier"], conteudo["package"], conteudo["scanner"]) == (
+        "CVE-2026-1",
+        "lodash",
+        "grype",
+    )
+    code, _, err = _rodar(capsys, "event", "vulnerability", "--state", "found")
+    assert code == 2 and "--rule" in err
+
+
+def test_native_embrulha_o_relatorio(capsys, conectado, tmp_path) -> None:
+    relatorio = tmp_path / "trivy.json"
+    relatorio.write_text(json.dumps({"ArtifactName": "app", "Results": []}), encoding="utf-8")
+    code, _, _ = _rodar(
+        capsys, "event", "native", "--tool", "trivy", "--file", str(relatorio),
+        "--repo-name", "acme/app", "--header", "X-Nagare-Scan-Id: s1",
+    )  # fmt: skip
+    assert code == 0
+    corpo = conectado.calls[-1]["body"]
+    assert corpo["type"] == "dev.nagare.ext.native"
+    assert corpo["nagarenative"] == "trivy"
+    assert corpo["data"]["headers"] == {
+        "X-Nagare-Scan-Id": "s1",
+        "X-Nagare-Repository": "acme/app",
+    }
+    assert corpo["data"]["body"]["ArtifactName"] == "app"
+    code, _, err = _rodar(
+        capsys, "event", "native", "--tool", "trivy", "--file", str(relatorio), "--header", "x"
+    )
+    assert code == 2 and "Nome:valor" in err

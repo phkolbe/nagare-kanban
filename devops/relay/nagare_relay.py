@@ -6,7 +6,9 @@ F1b da integração DevOps (NGK-141, plano ``plano-integracao-devops.md`` §4.8,
 padrão do Python 3.10+) e tem dois modos, que podem rodar juntos:
 
 ``receber``  um servidor HTTP local recebe webhooks de quem não alcança o Nagare
-             (Jenkins pelo Notification plugin, Alertmanager, ou CloudEvents prontos);
+             (Jenkins pelo Notification plugin, Alertmanager, ou CloudEvents prontos) e,
+             em ``/hooks/<ferramenta>``, o JSON nativo de qualquer ferramenta que o Nagare
+             traduz (PagerDuty, Opsgenie, Sentry, Dependabot, Snyk, Trivy, CodeQL…, F4);
 ``ler``      consulta as APIs do GitHub e do GitLab (PRs/MRs, esteiras e deploys) com o
              token **guardado no relay**: o Nagare nunca recebe nem guarda esse token;
              e lê os arquivos de flags do flagd (OpenFeature, F3/NGK-135) para mandar a
@@ -880,6 +882,51 @@ class Receiver(ThreadingHTTPServer):
 
 _ROUTES = {"/events": "events", "/jenkins": "jenkins", "/alertmanager": "alertmanager"}
 
+#: NGK-136 (F4): ``/hooks/<ferramenta>`` recebe o JSON nativo de uma ferramenta e o manda
+#: ao Nagare dentro de um CloudEvent ``dev.nagare.ext.native``: quem traduz é o Nagare, com
+#: o mesmo tradutor do webhook direto (um lugar só para os tradutores).
+NATIVE_TOOLS = (
+    "pagerduty", "opsgenie", "sentry", "alertmanager", "dependabot", "snyk", "trivy", "codeql",
+    "github", "gitlab", "azure_devops", "bitbucket", "jenkins", "argocd", "flux", "tekton",
+    "spinnaker", "launchdarkly", "unleash", "openfeature",
+)  # fmt: skip
+#: Os cabeçalhos que os tradutores leem (o resto, inclusive os de autenticação, fica).
+NATIVE_HEADERS = (
+    "X-GitHub-Event",
+    "X-GitHub-Delivery",
+    "X-Gitlab-Event",
+    "X-Event-Key",
+    "Sentry-Hook-Resource",
+    "Request-ID",
+    "X-Snyk-Event",
+    "X-Nagare-Repository",
+    "X-Nagare-Scan-Id",
+    "X-Nagare-Time",
+)
+
+
+def native_event(tool: str, payload: Any, headers: Any, source: str) -> dict[str, Any]:
+    """O CloudEvent que leva o JSON nativo de ``tool`` ao Nagare. O id é fixo pelo
+    conteúdo (ou pela entrega da ferramenta): reenviar não duplica."""
+    if tool not in NATIVE_TOOLS:
+        raise ValueError(f"ferramenta desconhecida: {tool}")
+    if not isinstance(payload, (dict, list)):
+        raise ValueError("esperava o JSON da ferramenta (objeto)")
+    kept = {name: str(headers.get(name)) for name in NATIVE_HEADERS if headers.get(name)}
+    digest = uuid.uuid5(
+        uuid.NAMESPACE_URL, json.dumps([tool, kept, payload], sort_keys=True, default=str)
+    ).hex
+    return {
+        "specversion": SPECVERSION,
+        "id": f"native/{tool}/{kept.get('X-GitHub-Delivery') or digest}",
+        "source": f"{source}/{tool}",
+        "type": "dev.nagare.ext.native",
+        "time": iso(utc_now()),
+        "datacontenttype": "application/json",
+        "nagarenative": tool,
+        "data": {"headers": kept, "body": payload},
+    }
+
 
 class _Handler(BaseHTTPRequestHandler):
     server: Receiver
@@ -925,7 +972,11 @@ class _Handler(BaseHTTPRequestHandler):
         self._answer(404, {"error": "not_found"})
 
     def do_POST(self) -> None:
-        route = _ROUTES.get(urllib.parse.urlsplit(self.path).path.rstrip("/"))
+        path = urllib.parse.urlsplit(self.path).path.rstrip("/")
+        route = _ROUTES.get(path)
+        tool = path[len("/hooks/") :] if path.startswith("/hooks/") else None
+        if tool:
+            route = "native"
         if route is None:
             self._answer(404, {"error": "not_found"})
             return
@@ -945,6 +996,8 @@ class _Handler(BaseHTTPRequestHandler):
             source = self.server.config.source
             if route == "events":
                 events = from_cloudevents(payload)
+            elif route == "native":
+                events = [native_event(str(tool), payload, self.headers, source)]
             elif route == "jenkins":
                 events = from_jenkins(payload, source)
             else:
@@ -1762,7 +1815,11 @@ class Relay:
         thread = threading.Thread(target=self.server.serve_forever, name="receber", daemon=True)
         thread.start()
         host, port = self.server.server_address[:2]
-        log.info("modo receber em http://%s:%s (/events, /jenkins, /alertmanager)", host, port)
+        log.info(
+            "modo receber em http://%s:%s (/events, /jenkins, /alertmanager, /hooks/<ferramenta>)",
+            host,
+            port,
+        )
         return self.server
 
     def _poll_loop(self) -> None:

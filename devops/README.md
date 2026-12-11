@@ -69,6 +69,19 @@ python nagare.py event feature --flag ngk-12-checkout --env prod --state partial
 python nagare.py event feature --flag novo-checkout --env prod --state released --audience --cards NGK-12
 python nagare.py event feature --flag ngk-12-checkout --env prod --state rolledback --time 2026-12-01T09:00:00Z
 
+# Incidente (F4, NGK-136): vira cartão de demanda de falha ligado ao deploy ativo
+python nagare.py event incident --id INC-42 --state detected --env prod --service api --severity critical --title "Checkout fora"
+python nagare.py event incident --id INC-42 --state resolved
+
+# Vulnerabilidade (F4): vira cartão uma vez por CVE + pacote + repositório (ou regra + arquivo)
+python nagare.py event vulnerability --state found --id CVE-2026-1234 --package lodash --repo-name phkolbe/app --severity high
+python nagare.py event vulnerability --state fixed --id CVE-2026-1234 --package lodash --repo-name phkolbe/app
+python nagare.py event vulnerability --state found --rule js/sql-injection --file src/db.ts --repo-name phkolbe/app
+
+# O JSON da própria ferramenta (F4): o Nagare traduz com o mesmo tradutor do webhook
+trivy fs . --format json -o trivy.json
+python nagare.py event native --tool trivy --file trivy.json --repo-name phkolbe/app
+
 # Esteira
 python nagare.py event pipeline --name ci --status started
 python nagare.py event pipeline --name ci --status finished --outcome success --url https://…

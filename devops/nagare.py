@@ -18,6 +18,9 @@ Comandos
     ``event deploy``    ``service.deployed`` (ou ``.rolledback``) num ambiente
     ``event pipeline``  ``pipelinerun.started`` / ``.finished``
     ``event feature``   a liberação ao cliente por feature flag (F3, NGK-135)
+    ``event incident``  um incidente aberto ou resolvido (F4, NGK-136)
+    ``event vulnerability``  um achado de segurança achado, corrigido ou descartado (F4)
+    ``event native``    o JSON nativo de uma ferramenta (Trivy, Snyk…), traduzido no Nagare
     ``event send``      um CloudEvent pronto (ou um lote) de um arquivo
     ``readiness``       a prontidão dos cartões; sai com 0 se prontos, 1 se não
     ``pr-status``       escreve no PR a idade, o % do SLE, a classe e o bloqueio (F2, NGK-134)
@@ -72,6 +75,9 @@ T_ROLLEDBACK = "dev.cdevents.service.rolledback.0.2.0"
 T_PIPELINE = "dev.cdevents.pipelinerun.{}.0.2.0"
 T_FEATURE_RELEASED = "dev.nagare.ext.feature.released.0.2.0"
 T_FEATURE_ROLLEDBACK = "dev.nagare.ext.feature.rolledback.0.2.0"
+T_INCIDENT = "dev.cdevents.incident.{}.0.2.0"
+T_VULNERABILITY = "dev.nagare.ext.vulnerability.{}.0.2.0"
+T_NATIVE = "dev.nagare.ext.native"
 
 CT_EVENT = "application/cloudevents+json"
 CT_BATCH = "application/cloudevents-batch+json"
@@ -827,6 +833,148 @@ def cmd_feature(args: argparse.Namespace) -> int:
     return report(args, send(args, [event], batch=False), {event["id"]: label})
 
 
+SEVERITIES = ["critical", "high", "medium", "low", "info"]
+NATIVE_TOOLS = [
+    "pagerduty",
+    "opsgenie",
+    "sentry",
+    "alertmanager",
+    "dependabot",
+    "snyk",
+    "trivy",
+    "codeql",
+    "github",
+    "gitlab",
+    "azure_devops",
+    "bitbucket",
+    "jenkins",
+    "argocd",
+    "flux",
+    "tekton",
+    "spinnaker",
+    "launchdarkly",
+    "unleash",
+    "openfeature",
+]
+
+
+def _keys_arg(value: str | None) -> list[str]:
+    keys = [k.strip().upper() for k in (value or "").split(",") if k.strip()]
+    bad = [k for k in keys if not CARD_KEY.fullmatch(k)]
+    if bad:
+        raise CliError(f"chave de cartão inválida: {', '.join(bad)}")
+    return keys
+
+
+def cmd_incident(args: argparse.Namespace) -> int:
+    """Um incidente aberto (``detected``) ou resolvido (``resolved``) (F4, NGK-136, DVO-14):
+    no Nagare vira um cartão de demanda de falha ligado ao deploy ativo no ambiente."""
+    keys = _keys_arg(args.cards)
+    when = time_arg(args.time)
+    source = args.source or os.environ.get("NAGARE_SOURCE") or "nagare-cli/incident"
+    event_id = args.event_id
+    if not event_id and when:
+        event_id = f"{source}/{args.id}/{args.state}/{when}"
+    event = cloudevent(
+        type_=T_INCIDENT.format(args.state),
+        source=source,
+        subject_id=args.id,
+        subject_type="incident",
+        content={
+            "title": args.title,
+            "description": args.description,
+            "environment": {"id": args.env} if args.env else None,
+            "service": {"id": args.service} if args.service else None,
+            "severity": args.severity,
+            "url": args.url_link,
+        },
+        time=when,
+        event_id=event_id,
+        extensions={
+            "nagarecardkeys": ",".join(keys) or None,
+            "nagareactorkind": args.actor_kind or default_actor_kind(),
+            "nagareactor": args.actor or default_actor(),
+        },
+    )
+    estado = "aberto" if args.state == "detected" else "resolvido"
+    label = f"incidente {args.id} {estado}"
+    return report(args, send(args, [event], batch=False), {event["id"]: label})
+
+
+def cmd_vulnerability(args: argparse.Namespace) -> int:
+    """Um achado de segurança (F4, NGK-136, DVO-15): ``found``, ``fixed`` ou ``dismissed``.
+    O mesmo CVE no mesmo pacote e repositório é um achado só, venha de que ferramenta vier;
+    sem CVE, a regra e o arquivo (achado de código)."""
+    if not (args.id or args.rule):
+        raise CliError("informe --id (CVE, GHSA ou o id da ferramenta) ou --rule")
+    when = time_arg(args.time)
+    source = args.source or os.environ.get("NAGARE_SOURCE") or f"nagare-cli/{args.scanner}"
+    what = args.id or f"{args.rule}:{args.file or ''}"
+    subject = f"{args.repo_name or ''}|{args.package or ''}|{what}"
+    event_id = args.event_id
+    if not event_id and when:
+        event_id = f"{source}/{subject}/{args.state}/{when}"
+    event = cloudevent(
+        type_=T_VULNERABILITY.format(args.state),
+        source=source,
+        subject_id=subject,
+        subject_type="vulnerability",
+        content={
+            "title": args.title,
+            "repository": {"id": args.repo_name} if args.repo_name else None,
+            "identifier": args.id,
+            "package": args.package,
+            "package_version": args.package_version,
+            "fixed_version": args.fixed_version,
+            "rule": args.rule,
+            "file": args.file,
+            "severity": args.severity,
+            "url": args.url_link,
+            "scanner": args.scanner,
+        },
+        time=when,
+        event_id=event_id,
+        extensions={"nagarecardkeys": ",".join(_keys_arg(args.cards)) or None},
+    )
+    estado = {"found": "achado", "fixed": "corrigido", "dismissed": "descartado"}[args.state]
+    label = f"{what} {estado}"
+    return report(args, send(args, [event], batch=False), {event["id"]: label})
+
+
+def cmd_native(args: argparse.Namespace) -> int:
+    """O corpo nativo de uma ferramenta (um relatório do Trivy, o JSON de um webhook)
+    dentro de um CloudEvent ``dev.nagare.ext.native``: o Nagare o traduz com o mesmo
+    tradutor do webhook. Serve a quem não alcança o Nagare pelo webhook da ferramenta."""
+    try:
+        raw = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
+        body = json.loads(raw)
+    except OSError as exc:
+        raise CliError(f"não consegui ler {args.file}: {exc}") from None
+    except ValueError as exc:
+        raise CliError(f"{args.file} não é JSON: {exc}") from None
+    headers: dict[str, str] = {}
+    for item in args.header or []:
+        name, sep, value = item.partition(":")
+        if not sep or not name.strip():
+            raise CliError(f"--header deve ser Nome:valor (veio {item!r})")
+        headers[name.strip()] = value.strip()
+    if args.repo_name:
+        headers.setdefault("X-Nagare-Repository", args.repo_name)
+    source = args.source or os.environ.get("NAGARE_SOURCE") or f"nagare-cli/{args.tool}"
+    event = {
+        "specversion": SPECVERSION,
+        "id": str(uuid.uuid4()),
+        "source": source,
+        "type": T_NATIVE,
+        "time": utc(),
+        "datacontenttype": "application/json",
+        "nagarenative": args.tool,
+        "data": {"headers": headers, "body": body},
+    }
+    results = send(args, [event], batch=False)
+    return report(args, results, {})
+
+
 def cmd_notes(args: argparse.Namespace) -> int:
     """As notas de versão de um deploy (F3, NGK-135): o deploy pelo id, ou o último bom do
     ambiente (``--env``). Imprime o Markdown (ou o JSON) ou grava em ``--out``."""
@@ -1408,6 +1556,63 @@ def build_parser() -> argparse.ArgumentParser:
     p_pipe.add_argument("--run-id", help="id da execução (padrão: o do CI)")
     p_pipe.add_argument("--repo", default=".", help="pasta do repositório (padrão: a atual)")
     p_pipe.set_defaults(func=cmd_pipeline)
+
+    p_inc = kinds.add_parser(
+        "incident",
+        parents=[event_common, actor],
+        help="incidente aberto ou resolvido (vira cartão de falha, F4)",
+    )
+    p_inc.add_argument("--id", required=True, help="id do incidente na ferramenta")
+    p_inc.add_argument("--state", choices=["detected", "resolved"], required=True)
+    p_inc.add_argument("--title", help="título do incidente")
+    p_inc.add_argument("--description", help="descrição")
+    p_inc.add_argument("--env", help="chave do ambiente (ex.: prod)")
+    p_inc.add_argument("--service", help="serviço afetado")
+    p_inc.add_argument(
+        "--severity", help=f"{', '.join(SEVERITIES)} (ou P1-P5, SEV1-SEV5; padrão: high)"
+    )
+    p_inc.add_argument("--cards", help="NGK-1,NGK-2: mudanças a ligar além das do deploy")
+    p_inc.add_argument("--url", dest="url_link", help="link do incidente")
+    p_inc.add_argument("--time", help="quando foi (ISO 8601; padrão: agora)")
+    p_inc.add_argument("--event-id", help="id do evento (padrão com --time: fixo pela data)")
+    p_inc.set_defaults(func=cmd_incident)
+
+    p_vul = kinds.add_parser(
+        "vulnerability",
+        parents=[event_common],
+        help="achado de segurança achado, corrigido ou descartado (vira cartão, F4)",
+    )
+    p_vul.add_argument("--state", choices=["found", "fixed", "dismissed"], required=True)
+    p_vul.add_argument("--id", help="CVE, GHSA ou o id da ferramenta")
+    p_vul.add_argument("--package", help="pacote")
+    p_vul.add_argument("--package-version", help="versão instalada")
+    p_vul.add_argument("--fixed-version", help="versão que corrige")
+    p_vul.add_argument("--repo-name", help="dono/repo (decide o projeto)")
+    p_vul.add_argument("--rule", help="regra (achado de código, sem CVE)")
+    p_vul.add_argument("--file", help="arquivo")
+    p_vul.add_argument("--severity", help=f"{', '.join(SEVERITIES)} (padrão: medium)")
+    p_vul.add_argument("--title", help="título")
+    p_vul.add_argument("--scanner", default="cli", help="a ferramenta (padrão: cli)")
+    p_vul.add_argument("--cards", help="NGK-1,NGK-2: cartões a ligar")
+    p_vul.add_argument("--url", dest="url_link", help="link do achado")
+    p_vul.add_argument("--time", help="quando foi (ISO 8601; padrão: agora)")
+    p_vul.add_argument("--event-id", help="id do evento (padrão com --time: fixo pela data)")
+    p_vul.set_defaults(func=cmd_vulnerability)
+
+    p_nat = kinds.add_parser(
+        "native",
+        parents=[event_common],
+        help="o JSON nativo de uma ferramenta (relatório do Trivy, webhook), traduzido no Nagare",
+    )
+    p_nat.add_argument("--tool", choices=NATIVE_TOOLS, required=True, help="a ferramenta")
+    p_nat.add_argument("--file", required=True, help="arquivo JSON (- = stdin)")
+    p_nat.add_argument(
+        "--header",
+        action="append",
+        help="cabeçalho do webhook, Nome:valor (ex.: X-GitHub-Event:dependabot_alert)",
+    )
+    p_nat.add_argument("--repo-name", help="dono/repo do relatório (vira X-Nagare-Repository)")
+    p_nat.set_defaults(func=cmd_native)
 
     p_send = kinds.add_parser("send", parents=[event_common], help="manda um CloudEvent pronto")
     p_send.add_argument("--file", required=True, help="arquivo JSON (objeto ou lista; - = stdin)")

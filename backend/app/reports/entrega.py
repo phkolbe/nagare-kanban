@@ -48,6 +48,71 @@ def _hint(item: dict[str, Any]) -> str | None:
     return " · ".join(bits) or None
 
 
+def _failure_sections(now: dict[str, Any]) -> list[dict[str, Any]]:
+    """NGK-136 (DVO-14): the change failure rate and recovery per class of service and per
+    card type, and the period's incidents (failure demand). Nothing when nothing failed."""
+    rate = next((k for k in now["dora"]["kpis"] if k["key"] == "change_failure_rate"), {})
+    columns = [
+        ("group", _("Group"), "text"),
+        ("changes", _("Deploys"), "count"),
+        ("failed", _("Failed"), "count"),
+        ("rate", _("Change failure rate"), "percent"),
+        ("recovery", _("Recovery (50th pct)"), "hours"),
+    ]
+    blocks: list[dict[str, Any]] = []
+    for key, title in (("by_class", _("By class of service")), ("by_type", _("By card type"))):
+        rows = rate.get(key) or []
+        if not any(row["failed"] for row in rows):
+            continue
+        blocks.append(
+            table(
+                columns,
+                [
+                    {
+                        "group": row["label"],
+                        "changes": row["changes"],
+                        "failed": row["failed"],
+                        "rate": row["rate"],
+                        "recovery": row["recovery_hours"],
+                    }
+                    for row in rows
+                ],
+                title=title,
+            )
+        )
+    demand = now.get("failure_demand")
+    if demand and demand["incidents"]:
+        blocks.append(
+            kpis(
+                [
+                    kpi("incidents", _("Incidents"), demand["incidents"], "count"),
+                    kpi("confirmed", _("Cause confirmed"), demand["confirmed_cause"], "count"),
+                    kpi(
+                        "recovery",
+                        _("Recovery (50th pct)"),
+                        demand["recovery_hours"],
+                        "hours",
+                        higher_is_better=False,
+                    ),
+                ]
+            )
+        )
+    if not blocks:
+        return []
+    return [
+        section(
+            "change_failure",
+            _("Change failure by class and type"),
+            blocks,
+            description=_(
+                "Production deploys that failed, were rolled back, had a card sent back or "
+                "had a production incident, per class of service and card type of the cards "
+                "they carried."
+            ),
+        )
+    ]
+
+
 async def delivery_report(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
     board = await _board(s, request)
     now_ctx, before_ctx = await _contexts(s, board, request.period, request.project_id)
@@ -318,6 +383,7 @@ async def delivery_report(s: AsyncSession, request: ReportRequest) -> dict[str, 
                 "deployment rework."
             ),
         ),
+        *_failure_sections(now),
         e2e_section,
         section(
             "by_type",

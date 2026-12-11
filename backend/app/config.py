@@ -466,6 +466,23 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "category": "devops",
         "off_in_products": True,
     },
+    # F4 (NGK-136): failure tied to its cause (DVO-14) and security as demand (DVO-15).
+    {
+        "key": "devops_failure_demand",
+        "name": "Failure tied to its cause",
+        "description": "An incident becomes a failure demand card tied to the deploy active in its environment, with that deploy's cards as recent changes to confirm or dismiss; the resolution closes the recovery in the DORA metrics.",
+        "min_plan": "business",
+        "category": "devops",
+        "off_in_products": True,
+    },
+    {
+        "key": "devops_security_demand",
+        "name": "Security as demand",
+        "description": "A vulnerability becomes a card in the project's Backlog with the class and fix deadline of its severity, once per finding; fixed proposes the delivery; the fix SLA measured like the SLE.",
+        "min_plan": "enterprise",
+        "category": "devops",
+        "off_in_products": True,
+    },
 ]
 
 FLAG_KEYS: tuple[str, ...] = tuple(f["key"] for f in FEATURE_FLAGS)

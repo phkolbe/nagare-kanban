@@ -1913,4 +1913,53 @@ PT: dict[str, str] = {
     "No production deploy in this period.": "Nenhum deploy em produção neste período.",
     "Type": "Tipo",
     "Rework": "Retrabalho",
+    # NGK-136 (F4 DevOps): failure tied to its cause and security as demand
+    "Incident ({severity}): {title}": "Incidente ({severity}): {title}",
+    "Incident resolved: {title}": "Incidente resolvido: {title}",
+    "Vulnerability ({severity}): {what}": "Vulnerabilidade ({severity}): {what}",
+    "Vulnerability fixed: {what}": "Vulnerabilidade corrigida: {what}",
+    "Vulnerability dismissed: {what}": "Vulnerabilidade descartada: {what}",
+    "Incident: {title}": "Incidente: {title}",
+    "Incident told by {tool}.": "Incidente avisado por {tool}.",
+    "Severity: {severity}": "Severidade: {severity}",
+    "Environment: {env}": "Ambiente: {env}",
+    "Service: {service}": "Serviço: {service}",
+    "Active deploy: {version} in {env} since {at}": "Deploy ativo: {version} em {env} desde {at}",
+    "Incident resolved in {tool}: ready to deliver": (
+        "Incidente resolvido em {tool}: pronto para entregar"
+    ),
+    # REP-16: a falha de mudanca por classe e tipo (NGK-136)
+    "Group": "Grupo",
+    "Deploys": "Deploys",
+    "Failed": "Falharam",
+    "Recovery (50th pct)": "Recuperação (P50)",
+    "By card type": "Por tipo de cartão",
+    "Incidents": "Incidentes",
+    "Cause confirmed": "Causa confirmada",
+    "Change failure by class and type": "Falha de mudança por classe e tipo",
+    "Production deploys that failed, were rolled back, had a card sent back or had a "
+    "production incident, per class of service and card type of the cards they carried.": (
+        "Deploys de produção que falharam, foram desfeitos, tiveram um cartão devolvido ou um "
+        "incidente em produção, por classe de serviço e tipo dos cartões que levaram."
+    ),
+    "critical": "crítica",
+    "high": "alta",
+    "medium": "média",
+    "low": "baixa",
+    "info": "informativa",
+    "Vulnerability ({severity}): {what} in {where}": (
+        "Vulnerabilidade ({severity}): {what} em {where}"
+    ),
+    "Found by {tool}.": "Achada por {tool}.",
+    "Repository: {repo}": "Repositório: {repo}",
+    "Package: {package}": "Pacote: {package}",
+    "Fixed in: {version}": "Corrigida em: {version}",
+    "File: {file}": "Arquivo: {file}",
+    "Fix deadline: {days} days": "Prazo de correção: {days} dias",
+    "Vulnerability fixed in {tool}: ready to deliver": (
+        "Vulnerabilidade corrigida em {tool}: pronta para entregar"
+    ),
+    "Vulnerability dismissed in {tool}: ready to deliver": (
+        "Vulnerabilidade descartada em {tool}: pronta para entregar"
+    ),
 }

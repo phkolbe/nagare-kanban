@@ -129,7 +129,9 @@ def test_catalogue_has_the_new_tools_with_closed_schemas() -> None:
     nomes = {t["name"] for t in mcp.TOOLS}
     assert nomes == set(mcp.HANDLERS)
     assert nomes >= NOVAS
-    assert len(nomes) == len(mcp.TOOLS) == 66  # + 3 do NGK-133, 3 do NGK-134 e 4 do NGK-135
+    assert (
+        len(nomes) == len(mcp.TOOLS) == 70
+    )  # + 3 do NGK-133, 3 do NGK-134, 4 do NGK-135 e 4 do NGK-136
     for tool in mcp.TOOLS:
         schema = tool["inputSchema"]
         assert schema["additionalProperties"] is False

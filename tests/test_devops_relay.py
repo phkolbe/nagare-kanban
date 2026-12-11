@@ -1078,3 +1078,54 @@ def test_comandos_check_status_e_flush(
     monkeypatch.setenv("NAGARE_URL", "http://nagare.acme/api/v1")
     assert relay.main(["check"]) == 2
     assert "https" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# F4 (NGK-136): o JSON nativo de uma ferramenta, traduzido no Nagare
+# ---------------------------------------------------------------------------
+
+
+def test_hooks_da_ferramenta_embrulham_o_json_nativo(tmp_path: Path, nagare: _Nagare) -> None:
+    config = _config(tmp_path, nagare.url, listen="127.0.0.1:0")
+    ponte = relay.Relay(config)
+    ponte.start_receiver()
+    base = f"http://127.0.0.1:{ponte.server.server_address[1]}"
+    alerta = {"action": "created", "alert": {"number": 3}, "repository": {"full_name": "a/b"}}
+    try:
+        dados = json.dumps(alerta).encode("utf-8")
+        pedido = urllib.request.Request(
+            f"{base}/hooks/dependabot",
+            data=dados,
+            headers={
+                "Content-Type": "application/json",
+                "X-GitHub-Event": "dependabot_alert",
+                "X-GitHub-Delivery": "d-1",
+                "X-Hub-Signature-256": "sha256=fica-no-relay",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(pedido, timeout=5) as resposta:
+            assert json.loads(resposta.read()) == {"queued": 1}
+        assert _post(f"{base}/hooks/nao-existe", alerta)[0] == 400
+        assert _post(f"{base}/hooks/trivy", "texto")[0] == 400
+    finally:
+        ponte.server.shutdown()
+        ponte.server.server_close()
+    ((_, evento),) = ponte.queue.peek(10)
+    assert evento["type"] == "dev.nagare.ext.native"
+    assert evento["nagarenative"] == "dependabot"
+    assert evento["id"] == "native/dependabot/d-1"
+    # Só os cabeçalhos que os tradutores leem; a assinatura fica no relay.
+    assert evento["data"]["headers"] == {
+        "X-GitHub-Event": "dependabot_alert",
+        "X-GitHub-Delivery": "d-1",
+    }
+    assert evento["data"]["body"] == alerta
+
+
+def test_evento_nativo_tem_id_fixo_pelo_conteudo() -> None:
+    um = relay.native_event("trivy", {"Results": []}, {"X-Nagare-Scan-Id": "s"}, "r")
+    dois = relay.native_event("trivy", {"Results": []}, {"X-Nagare-Scan-Id": "s"}, "r")
+    assert um["id"] == dois["id"] and um["source"] == "r/trivy"
+    with pytest.raises(ValueError):
+        relay.native_event("outra", {}, {}, "r")

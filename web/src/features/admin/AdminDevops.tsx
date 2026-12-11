@@ -4,6 +4,9 @@
  * quadro e, com a flag `devops_outbound`, as assinaturas de saida (a ponte da Pampufa so leitura).
  * F2 (NGK-134): com a flag `devops_dev_feedback`, os limites de espera por quadro; as fontes novas
  * (Jenkins, Argo CD, Flux, Tekton, Spinnaker) no seletor das integracoes.
+ * F4 (NGK-136): com `devops_failure_demand` ou `devops_security_demand`, a configuracao de cada
+ * projeto (o que vira cartao, onde nasce, os repositorios e o mapa de severidade); as fontes de
+ * incidente e de seguranca no seletor das integracoes.
  * So no Nagare sozinho: na plataforma nao ha Administracao.
  */
 
@@ -32,13 +35,18 @@ import {
   type ModoDaRegra,
   type RegraDeEvento,
   type TesteDaAssinatura,
+  SEVERIDADES,
+  type AjusteDevopsProjeto,
+  type AjustesDevopsProjetos,
+  type Severidade,
 } from '../../api/tipos'
 import { useAvisos } from '../../componentes/Avisos'
 import { copiar } from '../../componentes/copiar'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
 import { useT, type Chave } from '../../i18n'
-import { useAmbientes, useAssinaturas, useGravarDevops, useIntegracoes, useLimitesDeEspera, useRegrasDeEvento } from '../devops/consultas'
+import { useAjustesDevopsProjetos, useAmbientes, useAssinaturas, useGravarDevops, useIntegracoes, useLimitesDeEspera, useRegrasDeEvento } from '../devops/consultas'
+import { camposDoMapa, chaveDaSeveridade, corpoDoAjuste, corpoDoMapa, lerRepositorios, type CamposDoMapa } from '../devops/demanda'
 import { camposDoGatilho, lerMapaDeAmbientes, textoDoMapa, trocarPosicao, urlDoHook } from '../devops/entrega'
 import { camposDosLimites, corpoDosLimites, TIPOS_DE_LIMITE, type CampoDeLimite, type TipoDeLimite } from '../devops/ondeEspera'
 import { useProjetos, useQuadro, useQuadros } from '../quadro/consultas'
@@ -53,6 +61,9 @@ export function AdminDevops() {
       <RegrasDoQuadro />
       {eu?.flags.devops_dev_feedback === true && <LimitesDoQuadro />}
       {eu?.flags.devops_outbound === true && <Assinaturas />}
+      {(eu?.flags.devops_failure_demand === true || eu?.flags.devops_security_demand === true) && (
+        <ProjetosDevops falha={eu?.flags.devops_failure_demand === true} seguranca={eu?.flags.devops_security_demand === true} />
+      )}
     </>
   )
 }
@@ -1188,5 +1199,270 @@ function FormAssinatura({ assinatura, fechar, criada }: { assinatura: Assinatura
         </div>
       </form>
     </Janela>
+  )
+}
+
+// ----------------------------------------------------------------- F4 (NGK-136): falha e seguranca por projeto
+
+function ProjetosDevops({ falha, seguranca }: { falha: boolean; seguranca: boolean }) {
+  const { t } = useT()
+  const ajustes = useAjustesDevopsProjetos()
+  const [escolhido, setEscolhido] = useState('')
+  const itens = ajustes.data?.items ?? []
+  const atual = itens.find((i) => i.project_id === escolhido) ?? itens.find((i) => i.is_default) ?? itens[0]
+  return (
+    <Secao
+      titulo={t('f4.admin.titulo')}
+      dica={t('f4.admin.dica')}
+      acoes={
+        itens.length > 0 && (
+          <select aria-label={t('f4.admin.projeto')} value={atual?.project_id ?? ''} onChange={(e) => setEscolhido(e.target.value)}>
+            {itens.map((i) => (
+              <option key={i.project_id} value={i.project_id}>
+                {[i.project_key, i.project_name].filter(Boolean).join(' · ')}
+                {i.is_default ? ` (${t('f4.admin.e_padrao')})` : ''}
+              </option>
+            ))}
+          </select>
+        )
+      }
+    >
+      {ajustes.isPending ? (
+        <Carregando texto={t('comum.carregando')} />
+      ) : ajustes.isError ? (
+        <ErroDeApi erro={ajustes.error} />
+      ) : !atual ? (
+        <Vazio titulo={t('f4.admin.sem_projetos')} />
+      ) : (
+        <FormProjetoDevops key={`${atual.project_id}-${atual.updated_at ?? ''}`} ajuste={atual} todos={ajustes.data} falha={falha} seguranca={seguranca} />
+      )}
+    </Secao>
+  )
+}
+
+/** As colunas do quadro escolhido (so monta com um quadro: sem ele, "a primeira"). */
+function SeletorDeColuna({ quadroId, valor, mudar, rotulo }: { quadroId: string; valor: string; mudar: (v: string) => void; rotulo: string }) {
+  const { t } = useT()
+  const quadro = useQuadro(quadroId)
+  const colunas = ordenarColunas(quadro.data?.columns ?? []).filter((c) => c.kind !== 'envelope')
+  return (
+    <label className="campo">
+      <span>{rotulo}</span>
+      <select value={valor} onChange={(e) => mudar(e.target.value)}>
+        <option value="">{t('f4.admin.coluna_auto')}</option>
+        {colunas.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function FormProjetoDevops({
+  ajuste,
+  todos,
+  falha,
+  seguranca,
+}: {
+  ajuste: AjusteDevopsProjeto
+  todos: AjustesDevopsProjetos
+  falha: boolean
+  seguranca: boolean
+}) {
+  const { t } = useT()
+  const quadros = useQuadros()
+  const ambientes = useAmbientes()
+  const gravar = useGravarDevops<AjusteDevopsProjeto>(chaves.ajustesProjetos)
+  const [a, setA] = useState(ajuste)
+  const [repositorios, setRepositorios] = useState(ajuste.repositories.join('\n'))
+  const [mapa, setMapa] = useState<CamposDoMapa>(() => camposDoMapa(ajuste.security_map))
+  const mapaLido = corpoDoMapa(mapa)
+  const mudar = (campos: Partial<AjusteDevopsProjeto>) => setA((x) => ({ ...x, ...campos }))
+  const mudarRegra = (s: Severidade, campo: Partial<CamposDoMapa[Severidade]>) => setMapa((m) => ({ ...m, [s]: { ...m[s], ...campo } }))
+  const ativos = (quadros.data?.items ?? []).filter((q) => !q.archived)
+  const marcados = new Set(a.failure_environments ?? [])
+  const alternarAmbiente = (chave: string, ligado: boolean) => {
+    const lista = (ambientes.data ?? []).map((x) => x.key).filter((k) => (k === chave ? ligado : marcados.has(k)))
+    mudar({ failure_environments: lista.length ? lista : null })
+  }
+  const caminho = `/devops/project-settings/${encodeURIComponent(ajuste.project_id)}`
+  const salvar = () => {
+    if (!mapaLido.mapa) return
+    gravar.mutate({ caminho, metodo: 'PUT', corpo: corpoDoAjuste({ ...a, repositories: lerRepositorios(repositorios), security_map: mapaLido.mapa }) })
+  }
+  const seletorDeQuadro = (valor: string | null, mudarValor: (v: string | null) => void) => (
+    <label className="campo">
+      <span>{t('f4.admin.quadro')}</span>
+      <select value={valor ?? ''} onChange={(e) => mudarValor(e.target.value || null)}>
+        <option value="">{t('f4.admin.quadro_auto')}</option>
+        {ativos.map((q) => (
+          <option key={q.id} value={q.id}>
+            {q.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        salvar()
+      }}
+    >
+      <label className="ng-alternar">
+        <input type="checkbox" checked={a.is_default} onChange={(e) => mudar({ is_default: e.target.checked })} />
+        {t('f4.admin.padrao')}
+      </label>
+
+      {falha && (
+        <fieldset className="campo">
+          <legend>
+            <label className="ng-alternar">
+              <input type="checkbox" checked={a.failure_enabled} onChange={(e) => mudar({ failure_enabled: e.target.checked })} />
+              {t('f4.admin.falha')}
+            </label>
+          </legend>
+          <div className="ng-par" style={{ flexWrap: 'wrap', gap: '8px 16px' }}>
+            {seletorDeQuadro(a.failure_board_id, (v) => mudar({ failure_board_id: v, failure_column_id: null }))}
+            {a.failure_board_id && (
+              <SeletorDeColuna quadroId={a.failure_board_id} valor={a.failure_column_id ?? ''} mudar={(v) => mudar({ failure_column_id: v || null })} rotulo={t('f4.admin.coluna')} />
+            )}
+            <label className="campo">
+              <span>{t('f4.admin.severidade_minima')}</span>
+              <select value={a.failure_min_severity ?? ''} onChange={(e) => mudar({ failure_min_severity: (e.target.value || null) as Severidade | null })}>
+                <option value="">{t('f4.admin.qualquer')}</option>
+                {SEVERIDADES.map((s) => (
+                  <option key={s} value={s}>
+                    {t(chaveDaSeveridade(s))}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="campo">
+            <span>{t('f4.admin.ambientes')}</span>
+            <span className="ng-par" style={{ flexWrap: 'wrap', gap: '4px 12px' }}>
+              {(ambientes.data ?? []).map((x) => (
+                <label key={x.key} className="ng-alternar">
+                  <input type="checkbox" checked={marcados.has(x.key)} onChange={(e) => alternarAmbiente(x.key, e.target.checked)} />
+                  {x.name} <span className="mono mini">{x.key}</span>
+                </label>
+              ))}
+            </span>
+            <small className="mini">{t('f4.admin.ambientes_dica')}</small>
+          </div>
+          <label className="ng-alternar">
+            <input type="checkbox" checked={a.failure_without_environment} onChange={(e) => mudar({ failure_without_environment: e.target.checked })} />
+            {t('f4.admin.sem_ambiente')}
+          </label>
+        </fieldset>
+      )}
+
+      {seguranca && (
+        <fieldset className="campo">
+          <legend>
+            <label className="ng-alternar">
+              <input type="checkbox" checked={a.security_enabled} onChange={(e) => mudar({ security_enabled: e.target.checked })} />
+              {t('f4.admin.seguranca')}
+            </label>
+          </legend>
+          <div className="ng-par" style={{ flexWrap: 'wrap', gap: '8px 16px' }}>
+            {seletorDeQuadro(a.security_board_id, (v) => mudar({ security_board_id: v, security_column_id: null }))}
+            {a.security_board_id && (
+              <SeletorDeColuna quadroId={a.security_board_id} valor={a.security_column_id ?? ''} mudar={(v) => mudar({ security_column_id: v || null })} rotulo={t('f4.admin.coluna')} />
+            )}
+          </div>
+          <label className="campo">
+            <span>{t('f4.admin.repositorios')}</span>
+            <textarea rows={3} className="mono" value={repositorios} onChange={(e) => setRepositorios(e.target.value)} placeholder="phkolbe/nagare-kanban" />
+            <small className="mini">{t('f4.admin.repositorios_dica')}</small>
+          </label>
+          <div className="campo">
+            <span>
+              {t('f4.admin.mapa')}
+              {ajuste.configured && JSON.stringify(ajuste.security_map) !== JSON.stringify(todos.default_security_map) && (
+                <>
+                  {' '}
+                  <Tag>{t('f4.admin.personalizado')}</Tag>
+                </>
+              )}
+            </span>
+            <div className="tabela-rolagem">
+              <table className="ng-tabela">
+                <thead>
+                  <tr>
+                    <th>{t('f4.severidade')}</th>
+                    <th>{t('f4.admin.classe')}</th>
+                    <th>{t('f4.admin.prazo')}</th>
+                    <th>{t('f4.admin.vira_cartao')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SEVERIDADES.map((s) => {
+                    const invalido = Boolean(mapaLido.erros?.includes(s))
+                    return (
+                      <tr key={s}>
+                        <td>{t(chaveDaSeveridade(s))}</td>
+                        <td>
+                          <select
+                            aria-label={`${t('f4.admin.classe')} — ${t(chaveDaSeveridade(s))}`}
+                            value={mapa[s].classe}
+                            onChange={(e) => mudarRegra(s, { classe: e.target.value as ClasseServico })}
+                          >
+                            {CLASSES.map((c) => (
+                              <option key={c} value={c}>
+                                {t(`classe.${c}` as Chave)}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min={1}
+                            max={3650}
+                            step={1}
+                            inputMode="numeric"
+                            style={{ width: 90 }}
+                            aria-label={`${t('f4.admin.prazo')} — ${t(chaveDaSeveridade(s))}`}
+                            aria-invalid={invalido || undefined}
+                            value={mapa[s].dias}
+                            onChange={(e) => mudarRegra(s, { dias: e.target.value })}
+                          />
+                          {invalido && <small className="erro-campo">{t('f4.admin.prazo_invalido')}</small>}
+                        </td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`${t('f4.admin.vira_cartao')} — ${t(chaveDaSeveridade(s))}`}
+                            checked={mapa[s].cartao}
+                            onChange={(e) => mudarRegra(s, { cartao: e.target.checked })}
+                          />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <span>
+              <button type="button" className="btn sm ghost" onClick={() => setMapa(camposDoMapa(todos.default_security_map))}>
+                {t('f4.admin.mapa_padrao')}
+              </button>
+            </span>
+          </div>
+        </fieldset>
+      )}
+
+      <div className="acoes">
+        <button className="btn sm" type="submit" disabled={!mapaLido.mapa || gravar.isPending}>
+          {t('comum.salvar')}
+        </button>
+      </div>
+    </form>
   )
 }

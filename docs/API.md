@@ -1193,7 +1193,7 @@ length.
 | `card_list` | REP-07 | scope `cards`: `board_id` optional (none = every operational board) | `reports` | Wave 4, **read live only** (never issued nor scheduled: `400 report_not_issuable`): the cards created (`date_field=created`, default) or delivered (`date_field=delivered`) in the period, filtered by `board_id`, `project_id`, `client` (the card's SR Adv client, else its project's), `service_class`, `tag` and `column_id`; `fields` chooses the table columns (`card`, `board`, `column`, `project`, `client`, `service_class`, `demand_type`, `card_type`, `assignee`, `tags`, `created`, `committed`, `delivered`, `due_date`, `lead_time`, `age`, `blocked`; unknown keys are ignored, none = the default set). At most 2000 rows (a note says how many were left out). Saved filters: `preferences.saved_card_lists` (§4) |
 | `kmm_evolution` | REP-12 | `board_id` (required) | `reports` | Wave 4 (decision R38): the board's KMM level **recalculated** month by month for the 12 months ending with the month the period ends in — at the end of each month, `compute_kmm` over the 90 days before it, as the Metrics would have shown it then (the workspace counts are today's) — with the overall readiness, the practices met, and the practices met or lost from one month to the next; months before the board (or its first card) existed are marked so. About 1 s for 12 months on the 245-card seeded board |
 | `homologation_acceptance` | REP-14 | `board_id` (required) + `column_id` (optional: the homologation column; default the column right before the delivery column) | `reports` | Wave 4 (decision R37): the cards that were in the homologation column during the period, as they stood at its end — time there, **accepted** (left it into the delivery column), **returned** (sent back from the homologation column as a rework, DV6, or — for older data — some card of the product carries the tag `reteste:<card key>`, case ignored, the way the acceptance kit records a rejection; the *Returns (reason)* column gives the rework categories; a card returned and later accepted, or returned and still there, counts in both), **still waiting** (still in the column), or moved to another column; KPIs against the previous period and the median days to acceptance |
-| `delivery_dora` | REP-16 | `board_id` (required) | `devops_delivery_metrics` | F3 DevOps (NGK-135): the DORA metrics with their level against the previous period, the customer lead time from idea to production split by phase, the flow by card type, batch size and the wait for publication, deploy against release (flags) and the production deploys of the period (§17.15) |
+| `delivery_dora` | REP-16 | `board_id` (required) | `devops_delivery_metrics` | F3 DevOps (NGK-135): the DORA metrics with their level against the previous period, the customer lead time from idea to production split by phase, the flow by card type, batch size and the wait for publication, deploy against release (flags) and the production deploys of the period (§17.15); with `devops_failure_demand` (F4), the change failure by class of service and card type and the incidents (§17.17) |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
 spreadsheet reads, so the numbers are the same in both:
@@ -1397,7 +1397,9 @@ dismissing a proposal: whoever may move the card (the move runs through the usua
 
 `source`: `github`, `gitlab`, `azure_devops`, `bitbucket`, `generic` or `cli`, and since
 the F2 `jenkins`, `argocd`, `flux`, `tekton` and `spinnaker` (§17.14), and since the F3
-`launchdarkly`, `unleash` and `openfeature` (§17.16). `scopes`:
+`launchdarkly`, `unleash` and `openfeature` (§17.16), and since the F4 `pagerduty`,
+`opsgenie`, `sentry`, `alertmanager` (§17.17), `dependabot`, `snyk`, `trivy` and `codeql`
+(§17.18). `scopes`:
 `events:write`, `readiness:read` (both by default). `env_map` translates the tool's
 environment names to the product's keys (`{"production": "prod"}`). `Integration` =
 `{id, product_id, name, source, scopes, env_map, token_prefix, hook_url, is_active,
@@ -1563,7 +1565,9 @@ inside the integrator's network:
 - **receive** (`RELAY_LISTEN`): `POST /jenkins` (Notification plugin JSON →
   `pipelinerun.started`/`.finished`), `POST /alertmanager` (webhook v4 →
   `incident.detected`/`.resolved`, cards from the `nagare_cards` label or annotation),
-  `POST /events` (a CloudEvent or a batch), `GET /healthz`. Token `RELAY_INBOUND_TOKEN`
+  `POST /events` (a CloudEvent or a batch), `POST /hooks/<source>` (F4: any tool's native
+  JSON, sent as a `dev.nagare.ext.native` event that the Nagare translates, §17.18; only
+  the headers the translators read go along), `GET /healthz`. Token `RELAY_INBOUND_TOKEN`
   (Bearer, `X-Relay-Token` or `?token=`), required off the loopback; body ≤ 1 MB;
   `202 {queued}`, `503 queue_full`.
 - **read** (`RELAY_GITHUB_REPOS` + `GITHUB_TOKEN`, `RELAY_GITLAB_PROJECTS` +
@@ -1809,6 +1813,151 @@ and do not duplicate. `nagare notes --deployment <id>|--env <env> [--format mark
 **MCP**: `get_delivery_metrics`, `list_deployments`, `get_release_notes`,
 `forecast_to_production` (read only), and `update_card` takes `release_note`. REP-16
 (`delivery_dora`) goes through the report tools.
+
+### 17.17 F4: failure tied to its cause (NGK-136, 10/12/2026, DVO-14)
+
+Router `backend/app/routers/devops_f4.py`, engines `backend/app/devops/failure.py`,
+`security.py` and `demand.py`, migration `ng_0016` (tables `devops_project_settings`,
+`incidents`, `incident_changes`, `security_findings`; integration sources `pagerduty`,
+`opsgenie`, `sentry`, `alertmanager`, `dependabot`, `snyk`, `trivy`, `codeql`). Plan
+`plano-integracao-devops.md` §6 and §10d; decisions `decisoes-nagare.md` §15.
+
+**Flag** `devops_failure_demand` (Business, category `devops`, off in the products like the
+F1). Off → `403 feature_disabled`; the incident events are still recorded on the timeline.
+Rules (Paulo, 10/12/2026):
+
+- An incident (`dev.cdevents.incident.detected` / `.resolved`) becomes a **failure demand
+  card** (class `expedite`, type `failure`, on top of the column) once per incident (same
+  source + id). A repeat updates it (the worst severity stays); a reopening after the card
+  was delivered is a new occurrence with a new card.
+- **What becomes a card is the project's setting** (below): by default an incident in a
+  production environment or with no environment; a minimum severity is optional.
+- **Project**: the one most of the active deploy's cards belong to; without cards, the
+  product's default project. The card is born in the project's board (the one chosen, else
+  the board with most of the project's cards) in the chosen column (default: the first,
+  Backlog).
+- **Active deploy**: the last good deploy at or before the detection in the incident's
+  environment (no environment: the production ones), the same service preferred.
+- **Recent changes** are the cards that deploy carried, plus the cards the incident names
+  (`nagarecardkeys`). It is a mechanical list, not an analysis: a person confirms the cause
+  (`confirmed`) or dismisses it (`dismissed`). Never "suspects".
+- **Change failure**: an incident tied to a production deploy counts as that deploy failing
+  as soon as it opens (`failure_reason: incident` in the Delivery panel, precedence over
+  rework only); it leaves the count when every recent change is dismissed.
+- **Recovery** closes at the tool's `resolved` (which proposes moving the card to the
+  delivery column); if the card is delivered first, the delivery counts.
+
+**Severity** is canonical: `critical`, `high`, `medium`, `low`, `info`. The translators map
+P1–P5, SEV1–SEV5, `fatal`, `error`, `warning`, `moderate`... (unknown → `high`).
+
+| Method & path | Auth | Answer |
+|---|---|---|
+| `GET /incidents?state=open\|resolved&project_id=&since=&limit=&offset=` | person | page `{items, total, has_more}`, newest first |
+| `GET /incidents/{id}` | person | the incident (below) |
+| `POST /incidents/{id}/changes/{card}` `{decision: confirmed\|dismissed\|recent}` | write on the failure card (or, without one, on the change) | the incident; the change's history records `incident_cause` |
+
+The incident: `{id, source, external_id, title, url, severity, environment, service, state,
+detected_at, resolved_at, recovered_at, recovery_hours, project_id, card: {id, key, title},
+skipped, deployment: {id, environment, service, version, commit, deployed_at,
+is_production}, changes: [{card_id, card_key, title, board_id, origin: deployment|named,
+state: recent|confirmed|dismissed, decided_at, decided_by}], counts_as_failure}`. `skipped`
+says why no card: `disabled`, `environment`, `severity`, `no_project`, `no_board`,
+`resolved_only`. `{card}` takes the id or the key.
+
+`GET /cards/{id}/delivery` gains `incident` (the incident of a failure card) and
+`recent_change_of` (the incidents the card is a recent change of). `GET
+/boards/{id}/metrics/delivery` gains `change_failure_rate.by_reason.incident`,
+`change_failure_rate.by_class[]` and `.by_type[]` (`{key, label, changes, failed, rate,
+recovery_hours}` per class of service and card type of the deploys' cards) and
+`failure_demand` (`{incidents, open, with_card, tied_to_deploy, confirmed_cause,
+all_dismissed, recovery_hours, recovery_p85_hours, recovered, by_severity, items}`, `null`
+without incidents). REP-16 gains the section `change_failure`.
+
+**Project settings** (both F4 flags; `manage_boards` to change):
+
+| Method & path | Answer |
+|---|---|
+| `GET /devops/project-settings` | `{items: [setting], default_project_id, default_security_map, severities}`, one per active project |
+| `PUT /devops/project-settings/{project_id}` | the setting; only the fields given change |
+
+The setting: `{project_id, project_key, project_name, is_default, failure_enabled,
+failure_board_id, failure_column_id, failure_environments (null = production ones),
+failure_without_environment, failure_min_severity, security_enabled, security_board_id,
+security_column_id, repositories: ["owner/repo"], security_map: {severity: {service_class,
+days, card}}, configured, updated_at}`. One default project per product. An unknown
+environment key → `400 environment_unknown`; a board or column of another product →
+`400`.
+
+**Incident sources** (`POST /hooks/{integration}/{source}`):
+
+| Source | What it sends | Auth | Becomes |
+|---|---|---|---|
+| `pagerduty` | V3 webhook (`event.event_type` `incident.triggered\|reopened\|priority_updated\|resolved`) | `X-PagerDuty-Signature: v1=<hex HMAC-SHA256>` (one per secret while rotating) | detected / resolved; the priority (else the urgency) is the severity, the service the service |
+| `opsgenie` | Webhook integration (`action` `Create\|UpdatePriority\|Close`) | `X-Nagare-Token`, `Authorization: Bearer` or Basic password | environment and service from the details or the tags `env:`/`service:` |
+| `sentry` | integration webhooks (`Sentry-Hook-Resource`: `issue`, `event_alert`, `metric_alert`) | `Sentry-Hook-Signature` (HMAC-SHA256 with the client secret) | issue created/unresolved → detected, resolved/archived → resolved; the Sentry project is the service |
+| `alertmanager` | Alertmanager webhook v4, also Grafana's contact point | `Authorization: Bearer <secret>`, Basic or `X-Nagare-Token` | each `firing` alert detected, `resolved` resolved; labels `environment`/`env`, `service`/`job`, `severity`, `nagare_cards` (same ids as the relay) |
+
+### 17.18 F4: security as demand (DVO-15)
+
+**Flag** `devops_security_demand` (Enterprise, category `devops`, off in the products).
+Rules (Paulo, 10/12/2026):
+
+- A finding (`dev.nagare.ext.vulnerability.found`) becomes a card in the Backlog of the
+  project that lists the repository (`repositories` in its setting; else the default
+  project), with the class and deadline of its severity, **once**: the same finding is the
+  same CVE in the same package and repository, whatever tool reported it (without a CVE,
+  the rule and file: a code finding).
+- The **severity map** is per project; default critical = expedite in 2 days, high = fixed
+  date in 7 (the card's due date), medium = standard in 30, low = standard in 90, info no
+  deadline. Each severity says whether it becomes a card: by default low and info only count.
+- **Fixed** (`.fixed`, or a scan that no longer lists it) or **dismissed** (`.dismissed`)
+  by every tool that reported it proposes moving the card to the delivery column. Reported
+  again after that: a new exposure with its own clock.
+- **Fix SLA** read as the SLE: from the finding to the fix (or the card's delivery,
+  whichever first) against the days of its severity.
+
+Canonical events: `dev.nagare.ext.vulnerability.found|fixed|dismissed.0.2.0` with
+`subject.content = {title, description, repository: {id}, identifier, package,
+package_version, fixed_version, rule, file, severity, url, scanner, target}`; and
+`dev.nagare.ext.vulnerability.scanned.0.2.0` (`{repository, target, scanner, present:
+[{identifier, package, rule, file}]}`): the tool's open findings of that repository and
+target that the scan did not list again are fixed.
+
+| Method & path | Auth | Answer |
+|---|---|---|
+| `GET /security/findings?state=&severity=&project_id=&board_id=&limit=&offset=` | person | page `{items, total, has_more}`, newest first |
+| `GET /security/findings/{id}` | person | the finding |
+| `GET /boards/{id}/metrics/security?from=&to=&project_id=` | `read_boards_metrics` | the fix SLA per severity |
+
+The finding: `{id, key, identifier, package, repository, rule, file, title, url, severity,
+state: open|fixed|dismissed, tools, found_at, fixed_at, closed_at, project_id,
+service_class, card, sla: {days, age_days, percent, breached, due_at}}`. The SLA:
+`{from, to, by_severity: [{severity, sla_days, found, closed, in_sla, open, overdue,
+in_sla_rate, p50_days, p85_days}], found, closed, in_sla, in_sla_rate, open, overdue,
+open_items (top 20 nearest to or past the deadline), small_sample}`. `GET
+/cards/{id}/delivery` gains `finding`. The card link is `vulnerability` (external id = the
+finding key).
+
+| Source | What it sends | Auth | Becomes |
+|---|---|---|---|
+| `dependabot` | `dependabot_alert` (created, reopened, reintroduced, fixed, dismissed...) | `X-Hub-Signature-256` | CVE (else GHSA) + package + repository; also through a `github` integration |
+| `codeql` | `code_scanning_alert` (any SARIF tool on code scanning) | `X-Hub-Signature-256` | rule + file + repository; `security_severity_level` (else error/warning/note) is the severity |
+| `snyk` | `project_snapshot` (`newIssues`, `removedIssues`; vulnerabilities only) | `X-Hub-Signature` | new → found, removed → fixed; the repository from the Snyk project name `owner/repo:manifest` |
+| `trivy` | the JSON report (`trivy … --format json`) posted by a CI step | `Authorization: Bearer <secret>` or `X-Nagare-Token` | each vulnerability found, and the report is one scan of its target; repository from `X-Nagare-Repository`, `Metadata.RepoURL` or the artifact name |
+
+**The native wrapper.** `POST /events` accepts `dev.nagare.ext.native` with the extension
+`nagarenative=<source>` and `data: {headers, body}`: the Nagare translates `body` with the
+same translator as the webhook. The relay (`/hooks/<source>`) and the CLI (`event native`)
+use it, so the translators live in one place. An unknown source is rejected.
+
+**CLI**: `nagare event incident --id --state detected|resolved [--env --service --severity
+--title --cards --url --time]`, `nagare event vulnerability --state found|fixed|dismissed
+(--id|--rule) [--package --repo-name --file --severity --scanner --cards]`, `nagare event
+native --tool <source> --file report.json [--header Name:value] [--repo-name owner/repo]`.
+
+**MCP**: `list_incidents`, `list_security_findings`, `get_security_sla` (read only) and
+`decide_incident_change` (a person decides: the agent asks first); `list_card_delivery`
+carries `incident`, `recent_change_of` and `finding`.
 
 ---
 

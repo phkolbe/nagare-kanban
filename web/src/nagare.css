@@ -2241,6 +2241,61 @@ a.ng-indicador.clicavel:focus-visible {
 .ng-vinculos time {
   margin-left: auto;
 }
+/* F4 (NGK-136): incidente, mudancas recentes e achado de seguranca */
+.ng-subtitulo-menor {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ng-incidente-cabeca {
+  display: grid;
+  gap: 2px;
+}
+.ng-mudancas {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.ng-mudanca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--navy);
+  border-bottom: 1px solid var(--line-soft);
+}
+.ng-mudanca.confirmed {
+  border-left-color: var(--red);
+  background: color-mix(in srgb, var(--red) 5%, transparent);
+}
+.ng-mudanca.dismissed {
+  border-left-color: var(--line);
+  color: var(--muted);
+}
+.ng-mudanca .acoes {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 0 0 auto;
+}
+.ng-sla-barra {
+  height: 8px;
+  margin: 4px 0;
+  border-radius: 999px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.ng-sla-barra span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.ng-sla-barra.atencao span {
+  background: var(--amber);
+}
+.ng-sla-barra.estourou span {
+  background: var(--red);
+}
 /* Administracao › DevOps */
 .ng-devops-secao .ng-barra {
   flex-wrap: wrap;

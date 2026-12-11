@@ -402,6 +402,26 @@ the pipeline. Two readings matter most:
 Below 8 observations every number is flagged as an indication only: a team that deploys
 twice a month has no "median recovery time" yet, whatever the dashboard says.
 
+### Failure demand and security demand
+
+Failure demand (Seddon) is work caused by a failure to do something right the first time.
+In delivery it arrives as incidents and as vulnerabilities, and it competes with value
+demand for the same capacity. Nagare makes it visible on the board instead of in a
+separate tool:
+
+- **An incident becomes a card** of the expedite class, tied to the deploy that was active
+  when it started. The cards that deploy carried appear as **recent changes**: a list, not
+  a verdict. A person confirms the cause or dismisses it. The deploy counts as a failed
+  change from the start; dismissing every recent change takes it out. Splitting the change
+  failure rate by class of service and card type shows *which kind of work* fails in
+  production.
+- **A vulnerability becomes a card** once, however many scanners report it, with the class
+  of service and deadline its severity calls for. The fix SLA is read like the SLE: the
+  share of findings fixed within their deadline, and the open ones nearest to it.
+
+The share of failure demand in the throughput is the signal to watch: when it grows, the
+system is spending its capacity on repairing itself.
+
 ---
 
 ## 11. The Kanban Maturity Model, and which Nagare metric serves each level

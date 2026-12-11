@@ -25,6 +25,7 @@ ou a imagem `ghcr.io/phkolbe/nagare-devops` (`nagare-devops relay …`).
 | `POST /jenkins` | JSON do [Notification plugin](https://plugins.jenkins.io/notification/) | `pipelinerun.started` / `.finished` (`SUCCESS` → success; `FAILURE`/`UNSTABLE` → failure; `ABORTED` → cancel). A chave sai da branch (`scm.branch`) ou do parâmetro `NAGARE_CARDS` do build |
 | `POST /alertmanager` | Webhook do Alertmanager (versão 4) | um `incident.detected` por alerta `firing`, `incident.resolved` por `resolved`; cartões no rótulo ou na anotação `nagare_cards`; ambiente em `environment`/`env`; serviço em `service`/`job` |
 | `POST /events` | CloudEvent pronto ou lote (até 100) | o próprio evento |
+| `POST /hooks/<ferramenta>` | O JSON nativo de `pagerduty`, `opsgenie`, `sentry`, `alertmanager`, `dependabot`, `snyk`, `trivy`, `codeql` e das fontes anteriores (F4, NGK-136) | um evento `dev.nagare.ext.native` que o Nagare traduz com o mesmo tradutor do webhook; só seguem os cabeçalhos que os tradutores leem (`X-GitHub-Event`, `Sentry-Hook-Resource`, `X-Nagare-Repository`…). A assinatura da ferramenta fica no relay: quem entra é o token de entrada |
 | `GET /healthz` | — | `{ok, version, queue, dead}` (sem token) |
 
 O token de entrada (`RELAY_INBOUND_TOKEN`) vai em `Authorization: Bearer …`,

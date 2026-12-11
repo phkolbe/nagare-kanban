@@ -28,6 +28,8 @@ export type PainelId =
   | 'demanda-projeto'
   | 'bloqueios'
   | 'devolucao'
+  // F4 DevOps (NGK-136): o SLA de correcao de seguranca
+  | 'seguranca'
   | 'pessoas'
   | 'kmm'
 
@@ -55,6 +57,7 @@ export const PAINEIS: { id: PainelId; assunto: AssuntoId; largo: boolean }[] = [
   { id: 'demanda-projeto', assunto: 'demanda', largo: true },
   { id: 'bloqueios', assunto: 'riscos', largo: false },
   { id: 'devolucao', assunto: 'riscos', largo: false },
+  { id: 'seguranca', assunto: 'riscos', largo: true },
   { id: 'pessoas', assunto: 'pessoas', largo: true },
   { id: 'kmm', assunto: 'maturidade', largo: true },
 ]

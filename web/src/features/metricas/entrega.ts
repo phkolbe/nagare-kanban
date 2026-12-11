@@ -22,9 +22,48 @@ export interface IndicadorDora {
   p85?: number | null
   starts?: Record<string, number>
   failed?: number
-  by_reason?: Record<'failure' | 'rolledback' | 'rework', number>
+  by_reason?: Record<'failure' | 'rolledback' | 'rework' | 'incident', number>
+  /** F4 (NGK-136, DVO-14): a taxa de falha de mudanca por classe de servico e por tipo. */
+  by_class?: FalhaPorGrupo[]
+  by_type?: FalhaPorGrupo[]
   unrecovered?: number
   rework?: number
+}
+
+/** Uma linha da falha de mudanca por classe ou por tipo (F4). */
+export interface FalhaPorGrupo {
+  key: string
+  label: string
+  changes: number
+  failed: number
+  rate: number | null
+  recovery_hours: number | null
+}
+
+/** A demanda de falha do quadro no periodo (F4, DVO-14): os incidentes que tocam o quadro. */
+export interface DemandaDeFalha {
+  incidents: number
+  open: number
+  with_card: number
+  tied_to_deploy: number
+  confirmed_cause: number
+  all_dismissed: number
+  recovery_hours: number | null
+  recovery_p85_hours: number | null
+  recovered: number
+  by_severity: Record<string, number>
+  items: {
+    id: string
+    title: string | null
+    severity: string
+    environment: string | null
+    detected_at: string
+    recovered_at: string | null
+    card: string | null
+    card_id: string | null
+    confirmed: boolean
+    changes: number
+  }[]
 }
 
 export interface Estatistica {
@@ -54,7 +93,7 @@ export interface DeployDoPainel {
   version: string | null
   result: 'success' | 'failure' | 'rolledback'
   failed: boolean
-  failure_reason: 'failure' | 'rolledback' | 'rework' | null
+  failure_reason: 'failure' | 'rolledback' | 'rework' | 'incident' | null
   recovered_at: string | null
   rework: boolean
   cards: string[]
@@ -94,6 +133,8 @@ export interface PainelEntregaDora {
   release: Estatistica & { released: CartaoLiberado[]; waiting: CartaoLiberado[] }
   deployments: DeployDoPainel[]
   low_confidence_sample: number
+  /** F4 (NGK-136): so com a flag `devops_failure_demand` e algum incidente. */
+  failure_demand?: DemandaDeFalha | null
 }
 
 /** O valor de um indicador DORA em texto: por semana, dias, horas (dias acima de 48 h) ou %. */

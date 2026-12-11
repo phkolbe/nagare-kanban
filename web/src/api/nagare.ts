@@ -59,6 +59,8 @@ export const chaves = {
   ambientes: (produto: string) => ['nagare', produto, 'devops', 'ambientes'] as const,
   regrasDeEvento: (produto: string, quadroId: string) => ['nagare', produto, 'devops', 'regras', quadroId] as const,
   assinaturas: (produto: string) => ['nagare', produto, 'devops', 'assinaturas'] as const,
+  // F4 (NGK-136): a configuracao de falha e seguranca por projeto.
+  ajustesProjetos: (produto: string) => ['nagare', produto, 'devops', 'ajustes-projetos'] as const,
   /** F2 DevOps (NGK-134): esteira, esperas e dependencias ficam sob o cartao (refeitas com ele). */
   esteira: (produto: string, cartaoId: string) => ['nagare', produto, 'cartao', cartaoId, 'esteira'] as const,
   esperas: (produto: string, cartaoId: string) => ['nagare', produto, 'cartao', cartaoId, 'esperas'] as const,

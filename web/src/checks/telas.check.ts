@@ -158,6 +158,23 @@ import { CATEGORIAS_BLOQUEIO, FONTES_INTEGRACAO, TIPOS_DE_DEPENDENCIA, TIPOS_DE_
 import { GATILHOS_DE_REGRA } from '../api/tipos'
 import { chaveDoMotivo, corDoNivel, fatiasDasFases, FASES, melhorou, valorDora } from '../features/metricas/entrega'
 import { flagDoPainel } from '../features/metricas/consultas'
+import {
+  acoesDaMudanca,
+  camposDoMapa,
+  chaveDaContagem,
+  chaveDaSeveridade,
+  chaveDoEstadoDaMudanca,
+  chaveDoMotivoSemCartao,
+  contaComoFalha,
+  corDaSeveridade,
+  corpoDoAjuste,
+  corpoDoMapa,
+  larguraDoSla,
+  lerRepositorios,
+  MOTIVOS_SEM_CARTAO,
+  tomDoSla,
+} from '../features/devops/demanda'
+import { SEVERIDADES, type RegraDeSeveridade, type Severidade } from '../api/tipos'
 
 let falhas = 0
 let total = 0
@@ -1553,7 +1570,7 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
 {
   // MT3: nenhum painel da pagina antiga some; cada assunto tem painel e fecha as linhas sem buraco
   confere('oito assuntos na ordem', ASSUNTOS, ['indicadores', 'fluxo', 'tempo', 'entrega', 'demanda', 'riscos', 'pessoas', 'maturidade'])
-  confere('dezessete paineis', PAINEIS.length, 17)
+  confere('dezoito paineis (F4: SLA de seguranca em Riscos)', PAINEIS.length, 18)
   confere('todo assunto tem painel', ASSUNTOS.filter((a) => paineisDoAssunto(a).length === 0), [])
   confere(
     'os paineis de meia largura vao em pares',
@@ -1652,6 +1669,112 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     [...assuntosComAlerta(alertas, [{ assunto: 'tempo', sinal: 'perigo' }, { assunto: 'entrega', sinal: 'bom' }])].sort(),
     ['demanda', 'fluxo', 'tempo'],
   )
+}
+
+// ----------------------------------------------------------------- F4 DevOps (NGK-136): falha e seguranca
+{
+  // Conta na taxa de falha de mudanca: so ligado a deploy de producao; sai quando todas descartadas.
+  confere(
+    'conta como falha como o servidor',
+    [
+      contaComoFalha(true, []),
+      contaComoFalha(true, ['recent', 'dismissed']),
+      contaComoFalha(true, ['dismissed', 'dismissed']),
+      contaComoFalha(true, ['confirmed']),
+      contaComoFalha(false, ['confirmed']),
+    ],
+    [true, true, false, true, false],
+  )
+  const deploy = { id: 'd', environment: 'prod', service: null, version: '1', commit: null, deployed_at: '2026-12-10T10:00:00Z', is_production: true }
+  confere(
+    'a frase da contagem',
+    [
+      chaveDaContagem({ deployment: null, counts_as_failure: false, changes: [] }),
+      chaveDaContagem({ deployment: { ...deploy, is_production: false }, counts_as_failure: false, changes: [] }),
+      chaveDaContagem({ deployment: deploy, counts_as_failure: true, changes: [] }),
+      chaveDaContagem({ deployment: deploy, counts_as_failure: false, changes: [] }),
+    ],
+    ['f4.sem_deploy', 'f4.nao_producao', 'f4.conta_como_falha', 'f4.todas_descartadas'],
+  )
+  confere('recente confirma ou descarta; decidida desfaz', [acoesDaMudanca('recent'), acoesDaMudanca('confirmed'), acoesDaMudanca('dismissed')], [
+    ['confirmed', 'dismissed'],
+    ['recent'],
+    ['recent'],
+  ])
+  // "Mudancas recentes", nunca "suspeitos" (decisao do Paulo, 10/12/2026).
+  confere(
+    'os nomes da tela',
+    [CATALOGOS['pt-BR']['f4.mudancas_recentes'], CATALOGOS['pt-BR']['f4.mudanca.confirmed'], CATALOGOS['pt-BR']['f4.mudanca.dismissed'], CATALOGOS.en['f4.mudancas_recentes']],
+    ['Mudanças recentes', 'Causa confirmada', 'Descartado', 'Recent changes'],
+  )
+  confere(
+    'nenhum texto fala em suspeito',
+    (Object.keys(CATALOGOS['pt-BR']) as Chave[]).filter((c) => c.startsWith('f4.') && /suspeit|suspect/i.test(CATALOGOS['pt-BR'][c] + CATALOGOS.en[c])),
+    [],
+  )
+  confere('cor da severidade', SEVERIDADES.map(corDaSeveridade), ['vermelho', 'vermelho', 'amarelo', 'azul', 'cinza'])
+  confere('motivo sem cartao conhecido e desconhecido', [chaveDoMotivoSemCartao('severity'), chaveDoMotivoSemCartao('outro'), chaveDoMotivoSemCartao(null)], [
+    'f4.sem_cartao.severity',
+    null,
+    null,
+  ])
+  confere('tom do SLA como o SLE', [tomDoSla({ percent: 20, breached: false }), tomDoSla({ percent: 80, breached: false }), tomDoSla({ percent: 120, breached: true }), tomDoSla({ percent: null, breached: false })], [
+    'ok',
+    'atencao',
+    'estourou',
+    'sem',
+  ])
+  confere('barra do SLA presa entre 0 e 100', [larguraDoSla(150), larguraDoSla(-3), larguraDoSla(null), larguraDoSla(42)], [100, 0, 0, 42])
+  // O mapa padrao (Paulo, 10/12/2026): 2 / 7 / 30 / 90 dias; baixa e informativa so contam.
+  const padrao: Record<Severidade, RegraDeSeveridade> = {
+    critical: { service_class: 'expedite', days: 2, card: true },
+    high: { service_class: 'fixed_date', days: 7, card: true },
+    medium: { service_class: 'standard', days: 30, card: true },
+    low: { service_class: 'standard', days: 90, card: false },
+    info: { service_class: 'standard', days: null, card: false },
+  }
+  const campos = camposDoMapa(padrao)
+  confere('mapa ida e volta', corpoDoMapa(campos).mapa, padrao)
+  confere('prazo invalido aponta a severidade', corpoDoMapa({ ...campos, high: { ...campos.high, dias: '0' }, low: { ...campos.low, dias: '2.5' } }).erros, ['high', 'low'])
+  confere('repositorios por linha ou virgula, sem repetir', lerRepositorios(' a/b \nc/d, a/b\n\n'), ['a/b', 'c/d'])
+  const corpo = corpoDoAjuste({
+    is_default: true,
+    failure_enabled: true,
+    failure_board_id: '',
+    failure_column_id: 'c1',
+    failure_environments: [],
+    failure_without_environment: true,
+    failure_min_severity: null,
+    security_enabled: true,
+    security_board_id: 'q1',
+    security_column_id: '',
+    repositories: ['a/b'],
+    security_map: padrao,
+  })
+  confere('ajuste sem quadro nao leva coluna; lista vazia e producao', [corpo.failure_board_id, corpo.failure_column_id, corpo.failure_environments, corpo.security_column_id], [null, null, null, null])
+  const montadas: string[] = [
+    ...SEVERIDADES.map((s) => chaveDaSeveridade(s)),
+    ...(['recent', 'confirmed', 'dismissed'] as const).map((e) => chaveDoEstadoDaMudanca(e)),
+    ...MOTIVOS_SEM_CARTAO.map((m) => `f4.sem_cartao.${m}`),
+    ...['open', 'fixed', 'dismissed'].map((e) => `f4.achado.${e}`),
+    ...['resolved', 'fixed', 'confirmed', 'dismissed'].map((e) => `entrega.estado.${e}`),
+    ...['pagerduty', 'opsgenie', 'sentry', 'alertmanager', 'dependabot', 'snyk', 'trivy', 'codeql'].flatMap((f) => [`devops.fonte.${f}`, `devops.fonte.${f}.dica`]),
+    'dora.motivo.incident',
+    'mt.painel.seguranca',
+    ...['mostra', 'ler', 'fazer'].map((x) => `mt.ajuda.seguranca.${x}`),
+    'flag.devops_failure_demand',
+    'flag.devops_failure_demand.dica',
+    'flag.devops_security_demand',
+    'flag.devops_security_demand.dica',
+  ]
+  confere(
+    'textos da F4 montados pelo nome',
+    montadas.filter((chave) => !(chave in CATALOGOS['pt-BR'] && chave in CATALOGOS.en)),
+    [],
+  )
+  confere('as fontes da F4 no seletor', ['pagerduty', 'opsgenie', 'sentry', 'alertmanager', 'dependabot', 'snyk', 'trivy', 'codeql'].filter((f) => !(FONTES_INTEGRACAO as string[]).includes(f)), [])
+  confere('o painel de seguranca segue a flag propria', flagDoPainel('security'), 'devops_security_demand')
+  confere('o SLA de seguranca fica em Riscos', paineisDoAssunto('riscos'), ['bloqueios', 'devolucao', 'seguranca'])
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

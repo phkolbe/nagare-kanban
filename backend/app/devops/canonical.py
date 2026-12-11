@@ -22,9 +22,12 @@ __all__ = [
     "MAX_BODY",
     "EventError",
     "Normalized",
+    "finding_key",
+    "key_of",
     "keys_in",
     "normalize",
     "parse_request",
+    "severity",
 ]
 
 BATCH_MEDIA = "application/cloudevents-batch+json"
@@ -149,6 +152,10 @@ _TYPES: dict[str, tuple[str, str | None]] = {
     "dev.nagare.ext.approval.rejected": ("approval", None),
     "dev.nagare.ext.vulnerability.found": ("vulnerability", None),
     "dev.nagare.ext.vulnerability.fixed": ("vulnerability", None),
+    # NGK-136: the tool stops showing it without calling it fixed (dismissed, won't fix)
+    "dev.nagare.ext.vulnerability.dismissed": ("vulnerability", None),
+    # NGK-136: a whole scan of one target (Trivy): what it did not list again is fixed
+    "dev.nagare.ext.vulnerability.scanned": ("scan", None),
     "dev.nagare.ext.feature.released": ("feature", None),
     "dev.nagare.ext.feature.rolledback": ("feature", None),
 }
@@ -213,6 +220,21 @@ class Normalized:
     percentage: float | None = None
     audience: bool = False
     provider: str | None = None
+    #: NGK-136 (DVO-14, DVO-15): the canonical severity (``critical`` ... ``info``), the
+    #: service an incident is about, and what a vulnerability is (identifier = CVE, GHSA or
+    #: the tool's id; package and versions; the rule and file of a code finding)
+    severity: str | None = None
+    service: str | None = None
+    package: str | None = None
+    package_version: str | None = None
+    fixed_version: str | None = None
+    identifier: str | None = None
+    rule: str | None = None
+    file: str | None = None
+    scanner: str | None = None
+    #: a scan's target and the finding keys it listed (``vulnerability.scanned``)
+    target: str | None = None
+    present: list[str] = field(default_factory=list)
 
     def texts(self) -> list[Any]:
         """Where a card key may be written (§4.4): branch, title, body, commit messages."""
@@ -264,6 +286,17 @@ class Normalized:
             "percentage": self.percentage,
             "audience": self.audience or None,
             "provider": self.provider,
+            "severity": self.severity,
+            "service": self.service,
+            "package": self.package,
+            "package_version": self.package_version,
+            "fixed_version": self.fixed_version,
+            "identifier": self.identifier,
+            "rule": self.rule,
+            "file": self.file,
+            "scanner": self.scanner,
+            "target": self.target,
+            "present": self.present[:2000] or None,
         }
         return {key: value for key, value in data.items() if value not in (None, [], "")}
 
@@ -402,7 +435,116 @@ def normalize(event: dict[str, Any], env_map: Mapping[str, Any] | None = None) -
         percentage=percentage if kind == "feature" else None,
         audience=audience,
         provider=_text(content.get("provider"), 60) if kind == "feature" else None,
+        severity=severity(content.get("severity") or content.get("priority"))
+        if kind in ("incident", "vulnerability")
+        else None,
+        service=_text(content.get("service"), 200) if kind == "incident" else None,
+        package=_text(content.get("package"), 300),
+        package_version=_text(content.get("package_version"), 100),
+        fixed_version=_text(content.get("fixed_version"), 100),
+        identifier=_text(content.get("identifier") or content.get("cve"), 200),
+        rule=_text(content.get("rule"), 300),
+        file=_text(content.get("file"), 500),
+        scanner=_text(content.get("scanner"), 60),
+        target=_text(content.get("target"), 500),
+        present=_present(_text(content.get("repository"), 300), content.get("present"))
+        if kind == "scan"
+        else [],
     )
+
+
+#: Each tool's scale to the canonical one (DVO-14, DVO-15). P1-P5 are PagerDuty's and
+#: Opsgenie's priorities; ``fatal``/``error``/``warning`` Sentry's levels; ``page`` and
+#: ``warning`` the usual Alertmanager labels; ``urgent`` PagerDuty's urgency ``high``.
+_SEVERITY = {
+    "critical": "critical",
+    "crit": "critical",
+    "fatal": "critical",
+    "p1": "critical",
+    "sev1": "critical",
+    "emergency": "critical",
+    "page": "critical",
+    "blocker": "critical",
+    "high": "high",
+    "error": "high",
+    "p2": "high",
+    "sev2": "high",
+    "major": "high",
+    "urgent": "high",
+    "medium": "medium",
+    "moderate": "medium",
+    "warning": "medium",
+    "warn": "medium",
+    "p3": "medium",
+    "sev3": "medium",
+    "minor": "medium",
+    "low": "low",
+    "p4": "low",
+    "sev4": "low",
+    "note": "low",
+    "info": "info",
+    "informational": "info",
+    "information": "info",
+    "debug": "info",
+    "p5": "info",
+    "sev5": "info",
+    "none": "info",
+    "unknown": "medium",
+}
+
+
+def key_of(
+    repository: Any,
+    package: Any = None,
+    identifier: Any = None,
+    rule: Any = None,
+    file: Any = None,
+    fallback: Any = None,
+) -> str:
+    """What makes two findings the same (Paulo, 10/12/2026): the CVE (or the advisory id)
+    in the same package and repository, whatever tool found it; without one, the rule and
+    the file in the repository (a code finding: CodeQL)."""
+    repo = str(repository or "").strip().lower()
+    pkg = str(package or "").strip().lower()
+    ident = str(identifier or "").strip().upper()
+    if ident and (pkg or not rule):
+        return f"{repo}|{pkg}|{ident}"[:600]
+    if rule:
+        return f"{repo}|rule:{str(rule).strip().lower()}|{str(file or '').strip()}"[:600]
+    return f"{repo}|{pkg}|{fallback or ''}"[:600]
+
+
+def finding_key(n: Normalized) -> str:
+    """The finding an event is about (:func:`key_of`)."""
+    return key_of(n.repository, n.package, n.identifier, n.rule, n.file, n.subject or n.event_id)
+
+
+def _present(repository: str | None, items: Any) -> list[str]:
+    """The finding keys a scan listed: keys as they are, or ``{identifier, package, rule,
+    file}`` items made into keys of the scan's repository."""
+    out = []
+    for item in (items or [])[:5000] if isinstance(items, list) else []:
+        if isinstance(item, dict):
+            out.append(
+                key_of(
+                    repository,
+                    _text(item.get("package"), 300),
+                    _text(item.get("identifier") or item.get("cve"), 200),
+                    _text(item.get("rule"), 300),
+                    _text(item.get("file"), 500),
+                )
+            )
+        elif item:
+            out.append(str(item)[:600])
+    return out
+
+
+def severity(value: Any, default: str = "high") -> str:
+    """The canonical severity of a tool's value; unreadable is ``default``."""
+    if isinstance(value, dict):
+        value = value.get("id") or value.get("name") or value.get("summary")
+    text = str(value or "").strip().lower()
+    return _SEVERITY.get(text, default) if text else default
 
 
 def _percentage(value: Any) -> float | None:

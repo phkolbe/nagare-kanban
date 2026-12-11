@@ -960,6 +960,15 @@ INTEGRATION_SOURCES = (
     "launchdarkly",
     "unleash",
     "openfeature",
+    # F4 (NGK-136): incidents (DVO-14) and security findings (DVO-15).
+    "pagerduty",
+    "opsgenie",
+    "sentry",
+    "alertmanager",
+    "dependabot",
+    "snyk",
+    "trivy",
+    "codeql",
 )
 LINK_KINDS = (
     "branch",
@@ -1339,6 +1348,161 @@ class WorkItem(Base):
     resolution: Mapped[str | None] = mapped_column(String(10))
     resolved_at: Mapped[str | None] = mapped_column(Instant)
     resolved_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+
+
+# ---------------------------------------------------------------------------
+# DevOps F4 (NGK-136): failure demand (DVO-14) and security demand (DVO-15)
+# ---------------------------------------------------------------------------
+
+#: The canonical severity scale, worst first; every tool's own scale maps onto it.
+SEVERITIES = ("critical", "high", "medium", "low", "info")
+CHANGE_STATES = ("recent", "confirmed", "dismissed")
+FINDING_STATES = ("open", "fixed", "dismissed")
+
+
+class DevopsProjectSettings(Base):
+    """Per project, what becomes a card (Paulo, 10/12/2026): incidents (which environments,
+    from which severity, into which board and column) and security findings (which
+    repositories are the project's, the severity map, the board and column).
+
+    One project of the product is the default (``is_default``): it takes the incidents
+    whose deploy carried no card and the findings of a repository no project lists.
+    """
+
+    __tablename__ = "devops_project_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "failure_min_severity IS NULL OR failure_min_severity IN "
+            "('critical','high','medium','low','info')",
+            name="failure_min_severity",
+        ),
+        Index("idx_devops_project_settings_product", "product_id"),
+    )
+
+    project_id: Mapped[str] = mapped_column(
+        Id, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    product_id: Mapped[str] = _product()
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    failure_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    failure_board_id: Mapped[str | None] = _fk("boards.id", "SET NULL")
+    failure_column_id: Mapped[str | None] = _fk("columns.id", "SET NULL")
+    #: environment keys whose incidents become cards; ``None`` = the production ones
+    failure_environments: Mapped[list[Any] | None] = mapped_column(Json)
+    #: an incident that names no environment becomes a card too
+    failure_without_environment: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: the lowest severity that becomes a card (``None`` = every one)
+    failure_min_severity: Mapped[str | None] = mapped_column(String(10))
+    security_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    security_board_id: Mapped[str | None] = _fk("boards.id", "SET NULL")
+    security_column_id: Mapped[str | None] = _fk("columns.id", "SET NULL")
+    #: the repositories (``org/name``) whose findings are this project's
+    repositories: Mapped[list[Any]] = mapped_column(Json, nullable=False, default=list)
+    #: per severity ``{"service_class", "days", "card"}``; ``None`` = the default map
+    security_map: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    updated_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+
+
+class Incident(Base):
+    """An incident a tool told about (``incident.detected`` ... ``.resolved``), once per
+    ``source`` + subject. ``deployment_id`` is the deploy active in that environment and
+    service when it was detected; ``card_id`` the failure demand card it became."""
+
+    __tablename__ = "incidents"
+    __table_args__ = (
+        UniqueConstraint("product_id", "source", "external_id"),
+        CheckConstraint("state IN ('open','resolved')", name="state"),
+        CheckConstraint(_in("severity", SEVERITIES), name="severity"),
+        Index("idx_incidents_time", "product_id", "detected_at"),
+        Index("idx_incidents_deployment", "deployment_id"),
+        Index("idx_incidents_card", "card_id"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    source: Mapped[str] = mapped_column(String(500), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(300), nullable=False)
+    title: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(String(10), nullable=False, default="high")
+    environment_key: Mapped[str | None] = mapped_column(String(40))
+    service: Mapped[str | None] = mapped_column(String(200))
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="open")
+    detected_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    resolved_at: Mapped[str | None] = mapped_column(Instant)
+    deployment_id: Mapped[str | None] = _fk("deployments.id", "SET NULL")
+    project_id: Mapped[str | None] = _fk("projects.id", "SET NULL")
+    card_id: Mapped[str | None] = _fk("cards.id", "SET NULL")
+    #: why no card was made (``environment``, ``severity``, ``disabled``, ``no_project``)
+    skipped: Mapped[str | None] = mapped_column(String(20))
+    event_id: Mapped[str | None] = _fk("devops_events.id", "SET NULL")
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+
+
+class IncidentChange(Base):
+    """A card the active deploy carried: a **recent change** of the incident, until a
+    person confirms it as the cause or dismisses it (Paulo, 10/12/2026: no analysis is
+    made by the Nagare, the list is what the deploy carried)."""
+
+    __tablename__ = "incident_changes"
+    __table_args__ = (
+        CheckConstraint(_in("state", CHANGE_STATES), name="state"),
+        Index("idx_incident_changes_card", "card_id"),
+    )
+
+    incident_id: Mapped[str] = mapped_column(
+        Id, ForeignKey("incidents.id", ondelete="CASCADE"), primary_key=True
+    )
+    card_id: Mapped[str] = mapped_column(
+        Id, ForeignKey("cards.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: ``deployment`` (the deploy carried it) or ``named`` (the tool named the card)
+    origin: Mapped[str] = mapped_column(String(12), nullable=False, default="deployment")
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="recent")
+    decided_at: Mapped[str | None] = mapped_column(Instant)
+    decided_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+
+
+class SecurityFinding(Base):
+    """A vulnerability found in a repository, once per CVE + package + repository (rule +
+    file + repository without a CVE), whatever tool told it (Paulo, 10/12/2026).
+
+    ``sources`` keeps each tool's own state (``{"dependabot": "open", "snyk": "fixed"}``):
+    the finding is open while any tool still sees it. The fix clock runs from ``found_at``
+    to ``fixed_at`` or the card's delivery, whichever comes first, against ``sla_days``.
+    """
+
+    __tablename__ = "security_findings"
+    __table_args__ = (
+        UniqueConstraint("product_id", "finding_key"),
+        CheckConstraint(_in("state", FINDING_STATES), name="state"),
+        CheckConstraint(_in("severity", SEVERITIES), name="severity"),
+        Index("idx_security_findings_project", "product_id", "project_id", "state"),
+        Index("idx_security_findings_card", "card_id"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    finding_key: Mapped[str] = mapped_column(String(600), nullable=False)
+    identifier: Mapped[str | None] = mapped_column(String(200))
+    package: Mapped[str | None] = mapped_column(String(300))
+    repository: Mapped[str | None] = mapped_column(String(300))
+    rule: Mapped[str | None] = mapped_column(String(300))
+    file: Mapped[str | None] = mapped_column(String(500))
+    title: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(String(10), nullable=False, default="medium")
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="open")
+    sources: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    found_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    fixed_at: Mapped[str | None] = mapped_column(Instant)
+    sla_days: Mapped[int | None] = mapped_column(Integer)
+    service_class: Mapped[str | None] = mapped_column(String(20))
+    project_id: Mapped[str | None] = _fk("projects.id", "SET NULL")
+    card_id: Mapped[str | None] = _fk("cards.id", "SET NULL")
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 
 # ---------------------------------------------------------------------------

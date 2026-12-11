@@ -32,6 +32,7 @@ export const ptMt = {
   'mt.painel.demanda-projeto': 'Demanda por projeto',
   'mt.painel.bloqueios': 'Bloqueios',
   'mt.painel.devolucao': 'Devolução',
+  'mt.painel.seguranca': 'SLA de segurança',
   'mt.painel.pessoas': 'Pessoas, projetos e clientes',
   'mt.painel.kmm': 'Maturidade Kanban (KMM)',
   // indice, assuntos e ferramentas de cada painel
@@ -166,6 +167,9 @@ export const ptMt = {
   'mt.ajuda.bloqueios.ler': 'As primeiras categorias somam a maior parte do tempo perdido; o número ao lado diz quantas vezes aconteceu.',
   'mt.ajuda.bloqueios.fazer':
     'Ataque a primeira categoria: dependência de fora pede acordo com o terceiro; ambiente ou acesso pede ação da equipe.',
+  'mt.ajuda.seguranca.mostra': 'Os achados de segurança dos projetos do quadro e o prazo de correção de cada severidade, lido como o SLE: do achado ao corrigido (ou à entrega do cartão).',
+  'mt.ajuda.seguranca.ler': 'Quanto mais perto de 100% no prazo, melhor. Os vencidos e os mais perto do prazo vêm listados embaixo.',
+  'mt.ajuda.seguranca.fazer': 'Puxe primeiro os vencidos e os críticos; se uma severidade vive estourando, reveja o prazo dela ou a capacidade reservada para segurança.',
   'mt.ajuda.devolucao.mostra': 'Quantos cartões entregues voltaram para trás no fluxo (retrabalho), e por quê.',
   'mt.ajuda.devolucao.ler': 'Taxa baixa é qualidade na primeira passagem. As categorias mostram de onde vem a volta.',
   'mt.ajuda.devolucao.fazer':
@@ -205,6 +209,7 @@ export const enMt: Record<keyof typeof ptMt, string> = {
   'mt.painel.demanda-projeto': 'Demand by project',
   'mt.painel.bloqueios': 'Blockers',
   'mt.painel.devolucao': 'Rework',
+  'mt.painel.seguranca': 'Security SLA',
   'mt.painel.pessoas': 'People, projects and clients',
   'mt.painel.kmm': 'Kanban maturity (KMM)',
   'mt.indice': 'Subjects',
@@ -321,6 +326,9 @@ export const enMt: Record<keyof typeof ptMt, string> = {
   'mt.ajuda.bloqueios.mostra': 'Blocked days per category, from largest to smallest (Pareto).',
   'mt.ajuda.bloqueios.ler': 'The first categories add up to most of the lost time; the number beside each says how many times it happened.',
   'mt.ajuda.bloqueios.fazer': 'Attack the first category: an outside dependency needs an agreement with the third party; environment or access needs team action.',
+  'mt.ajuda.seguranca.mostra': 'The security findings of the board’s projects and the fix deadline of each severity, read as the SLE: from the finding to the fix (or the card’s delivery).',
+  'mt.ajuda.seguranca.ler': 'The closer to 100% within the deadline, the better. The overdue ones and those nearest to it are listed below.',
+  'mt.ajuda.seguranca.fazer': 'Pull the overdue and critical ones first; if a severity keeps missing, review its deadline or the capacity kept for security.',
   'mt.ajuda.devolucao.mostra': 'How many delivered cards went backwards in the flow (rework), and why.',
   'mt.ajuda.devolucao.ler': 'A low rate is quality on the first pass. The categories show where the returns come from.',
   'mt.ajuda.devolucao.fazer': 'A rising rate: agree on clearer done criteria at the step that sends work back, and deal with the most common category.',

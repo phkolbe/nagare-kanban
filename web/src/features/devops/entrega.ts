@@ -134,7 +134,11 @@ export function entregaVazia(entrega: EntregaDoCartao): boolean {
     !entrega.environments.some((a) => a.since) &&
     entrega.links.length === 0 &&
     entrega.timeline.length === 0 &&
-    propostasAbertas(entrega.proposals).length === 0
+    propostasAbertas(entrega.proposals).length === 0 &&
+    // F4 (NGK-136): o incidente, as mudancas recentes e o achado tambem sao dado de entrega.
+    !entrega.incident &&
+    (entrega.recent_change_of ?? []).length === 0 &&
+    !entrega.finding
   )
 }
 
@@ -144,7 +148,22 @@ export function chaveDoTipo(tipo: string): Chave | null {
 }
 
 /** Os estados que a tela traduz; outro estado aparece como veio da API. */
-export const ESTADOS_TRADUZIDOS = ['open', 'merged', 'closed', 'success', 'failure', 'running', 'released', 'partial', 'rolledback'] as const
+export const ESTADOS_TRADUZIDOS = [
+  'open',
+  'merged',
+  'closed',
+  'success',
+  'failure',
+  'running',
+  'released',
+  'partial',
+  'rolledback',
+  // F4 (NGK-136): incidente e achado de seguranca
+  'resolved',
+  'fixed',
+  'confirmed',
+  'dismissed',
+] as const
 
 export function chaveDoEstado(estado: string): Chave | null {
   return (ESTADOS_TRADUZIDOS as readonly string[]).includes(estado) ? (`entrega.estado.${estado}` as Chave) : null
@@ -175,6 +194,8 @@ export function corDoEstado(estado: string | null | undefined): CorDoEstado {
     case 'pending':
     case 'partial':
       return 'amarelo'
+    case 'confirmed':
+      return 'vermelho'
     default:
       return 'cinza'
   }

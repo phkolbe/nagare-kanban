@@ -2158,6 +2158,11 @@ def tool_list_card_delivery(client: NagareClient, args: dict[str, Any]) -> dict[
     for key in ("environments", "links", "timeline", "proposals"):
         value = delivery.get(key) if isinstance(delivery, dict) else None
         out[key] = value if isinstance(value, list) else []
+    # F4 (NGK-136): the incident of a failure card, the incidents a change is a recent
+    # change of, and the security finding of a security card (only when switched on).
+    for key in ("incident", "recent_change_of", "finding"):
+        if isinstance(delivery, dict) and delivery.get(key):
+            out[key] = delivery[key]
     return out
 
 
@@ -2259,6 +2264,52 @@ def tool_get_release_notes(client: NagareClient, args: dict[str, Any]) -> dict[s
             raise ToolError(f"No successful deploy in {environment}.")
         deployment = items[0]["id"]
     return client.get(f"/deployments/{_q(str(deployment))}/release-notes", {"format": "json"})
+
+
+# F4 DevOps (NGK-136): failure demand and security as demand.
+
+
+def tool_list_incidents(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    incident = args.get("incident_id")
+    if incident:
+        return client.get(f"/incidents/{_q(str(incident))}")
+    params: dict[str, Any] = {}
+    for key in ("state", "project_id", "since"):
+        if args.get(key):
+            params[key] = str(args[key])
+    for key in ("limit", "offset"):
+        if args.get(key) is not None:
+            params[key] = int(args[key])
+    return client.get("/incidents", params or None)
+
+
+def tool_decide_incident_change(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    incident = _require(args, "incident_id")
+    card = _require(args, "card")
+    decision = _require(args, "decision")
+    if decision not in ("confirmed", "dismissed", "recent"):
+        raise ToolError("decision is confirmed, dismissed or recent.")
+    return client.post(f"/incidents/{_q(incident)}/changes/{_q(card)}", {"decision": decision})
+
+
+def tool_list_security_findings(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    finding = args.get("finding_id")
+    if finding:
+        return client.get(f"/security/findings/{_q(str(finding))}")
+    params: dict[str, Any] = {}
+    for key in ("state", "severity", "project_id", "board_id"):
+        if args.get(key):
+            params[key] = str(args[key])
+    for key in ("limit", "offset"):
+        if args.get(key) is not None:
+            params[key] = int(args[key])
+    return client.get("/security/findings", params or None)
+
+
+def tool_get_security_sla(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    params = {k: args.get(k) for k in _METRIC_FILTERS if args.get(k) is not None}
+    return client.get(f"/boards/{_q(board_id)}/metrics/security", params or None)
 
 
 def tool_forecast_to_production(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
@@ -2883,6 +2934,75 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         },
         ["board_id", "items"],
         tool_forecast_to_production,
+    ),
+    (
+        "list_incidents",
+        "Read only: the product's incidents, newest first (F4, failure demand): severity, "
+        "environment, the deploy active there, the failure card, the recent changes (the "
+        "cards of that deploy, each recent, confirmed or dismissed: a mechanical list, not "
+        "an analysis), whether it counts as a change failure and the recovery time. Pass "
+        "incident_id for one. Needs the devops_failure_demand feature.",
+        {
+            "incident_id": {"type": "string", "description": "One incident."},
+            "state": {"type": "string", "enum": ["open", "resolved"]},
+            "project_id": {"type": "string"},
+            "since": {"type": "string", "description": "Detected since (ISO date)."},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 500},
+            "offset": {"type": "integer", "minimum": 0},
+        },
+        [],
+        tool_list_incidents,
+    ),
+    (
+        "decide_incident_change",
+        "Confirm a recent change of an incident as its cause, dismiss it, or put it back "
+        "as recent. Only a person decides: ask before calling. An incident whose changes "
+        "are all dismissed leaves the change failure rate. Needs the devops_failure_demand "
+        "feature and write access to the failure card.",
+        {
+            "incident_id": {"type": "string", "description": "From list_incidents."},
+            "card": _CARD_ID,
+            "decision": {"type": "string", "enum": ["confirmed", "dismissed", "recent"]},
+        },
+        ["incident_id", "card", "decision"],
+        tool_decide_incident_change,
+    ),
+    (
+        "list_security_findings",
+        "Read only: the product's security findings (F4, security as demand), newest "
+        "first: CVE or rule, package, repository, severity, state (open, fixed, "
+        "dismissed), the tools that reported it, the card and the fix SLA (days, age, "
+        "percent, breached). Pass finding_id for one. Needs the devops_security_demand "
+        "feature.",
+        {
+            "finding_id": {"type": "string", "description": "One finding."},
+            "state": {"type": "string", "enum": ["open", "fixed", "dismissed"]},
+            "severity": {
+                "type": "string",
+                "enum": ["critical", "high", "medium", "low", "info"],
+            },
+            "project_id": {"type": "string"},
+            "board_id": {"type": "string", "description": "The findings of a board's projects."},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 500},
+            "offset": {"type": "integer", "minimum": 0},
+        },
+        [],
+        tool_list_security_findings,
+    ),
+    (
+        "get_security_sla",
+        "Read only: a board's fix SLA read as the SLE, per severity: findings found and "
+        "closed in the period, how many within the deadline, P50/P85 of the days to fix, "
+        "the open ones past their deadline, and the open ones nearest to it. Needs the "
+        "devops_security_demand feature.",
+        {
+            "board_id": {"type": "string", "description": "Board id or slug."},
+            "from": {"type": "string", "description": "YYYY-MM-DD (default: 30 days ago)."},
+            "to": {"type": "string", "description": "YYYY-MM-DD (default: today)."},
+            "project_id": {"type": "string"},
+        },
+        ["board_id"],
+        tool_get_security_sla,
     ),
 ]
 

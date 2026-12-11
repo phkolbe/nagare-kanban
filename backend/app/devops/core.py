@@ -37,7 +37,15 @@ from ..models import (
     as_dict,
 )
 from ..texts import _
-from .canonical import Normalized, base_type, check_envelope, keys_in, looks_like_commit, normalize
+from .canonical import (
+    Normalized,
+    base_type,
+    check_envelope,
+    finding_key,
+    keys_in,
+    looks_like_commit,
+    normalize,
+)
 
 __all__ = [
     "SCOPES",
@@ -156,8 +164,15 @@ def _link_for(n: Normalized) -> tuple[str, str, str | None] | None:
         state = "resolved" if n.base.endswith(".resolved") else "open"
         return "incident", n.subject or n.event_id, state
     if n.kind == "vulnerability":
-        state = "fixed" if n.base.endswith(".fixed") else "open"
-        return "vulnerability", n.subject or n.event_id, state
+        state = (
+            "fixed"
+            if n.base.endswith(".fixed")
+            else "dismissed"
+            if n.base.endswith(".dismissed")
+            else "open"
+        )
+        # NGK-136: one link per finding (CVE + package + repository), whatever the tool
+        return "vulnerability", finding_key(n), state
     if n.kind == "feature":
         # NGK-135: a partial rollout is "partial", not released; one link per environment
         state = n.outcome if n.outcome in ("released", "partial", "rolledback") else "released"
@@ -249,11 +264,12 @@ async def ingest(
     apply_rules: bool = True,
 ) -> list[dict[str, Any]]:
     """Take a request's events for ``integration``; one result per event (§4.3)."""
-    from . import unlinked, waits
+    from . import failure, security, unlinked, waits
     from .rules import apply_event  # rules move cards through the movements router
 
     product = integration["product_id"]
     results: list[dict[str, Any]] = []
+    events = expand_native(events)
     for raw in events:
         started = utcnow()
         reason = check_envelope(raw) if isinstance(raw, dict) else "not an object"
@@ -341,6 +357,16 @@ async def ingest(
         # any card it may satisfy (DVO-08, the event of another team names no card here).
         await waits.on_event(s, n, row_id, [card_id for card_id, _ in cards], product)
         await waits.dependencies_on_event(s, n, row_id, product)
+        # NGK-136: the incident becomes failure demand (DVO-14), the finding security
+        # demand (DVO-15); both may make a card, so even an event naming none counts.
+        if n.kind == "incident":
+            await failure.on_event(
+                s, n, row_id, [card_id for card_id, _ in cards], product, integration
+            )
+        elif n.kind in ("vulnerability", "scan"):
+            await security.on_event(
+                s, n, row_id, [card_id for card_id, _ in cards], product, integration
+            )
         if apply_rules and cards and n.trigger:
             moved, proposed = await apply_event(
                 s, n, row_id, [card_id for card_id, _ in cards], integration
@@ -348,6 +374,34 @@ async def ingest(
             entry["moved"], entry["proposed"] = moved, proposed
         results.append(entry)
     return results
+
+
+#: NGK-136: a tool's own payload carried in a CloudEvent, translated here by the embedded
+#: translator. The relay and the CLI use it, so the translators live in one place.
+NATIVE_TYPE = "dev.nagare.ext.native"
+
+
+def expand_native(events: list[Any]) -> list[Any]:
+    """Replace each ``dev.nagare.ext.native`` event by what its tool's translator makes of
+    its ``data`` (``{"headers": {...}, "body": ...}``); the tool is the ``nagarenative``
+    extension. An unknown tool or an empty translation leaves nothing."""
+    from .adapters import TRANSLATORS, translate
+
+    out: list[Any] = []
+    for raw in events:
+        if not (isinstance(raw, dict) and base_type(str(raw.get("type") or "")) == NATIVE_TYPE):
+            out.append(raw)
+            continue
+        source = str(raw.get("nagarenative") or "")
+        data = raw.get("data") if isinstance(raw.get("data"), dict) else {}
+        if source not in TRANSLATORS:
+            out.append({**raw, "specversion": None})  # rejected, with the reason below
+            continue
+        headers = data.get("headers") if isinstance(data.get("headers"), dict) else {}
+        out.extend(
+            translate(source, {str(k): str(v) for k, v in headers.items()}, data.get("body"))
+        )
+    return out
 
 
 def _lag_seconds(event_time: str, received: str) -> float | None:
@@ -533,6 +587,22 @@ def _timeline_title(
         return _("Opened {label}: {title}", label=label, title=title or "")
     if kind == "branch":
         return _("Branch {name}", name=summary.get("branch") or title or "")
+    if kind == "incident":
+        name = title or subject or ""
+        if base.endswith(".resolved"):
+            return _("Incident resolved: {title}", title=name)
+        return _(
+            "Incident ({severity}): {title}", severity=summary.get("severity") or "?", title=name
+        )
+    if kind == "vulnerability":
+        what = summary.get("identifier") or summary.get("rule") or title or ""
+        if base.endswith(".fixed"):
+            return _("Vulnerability fixed: {what}", what=what)
+        if base.endswith(".dismissed"):
+            return _("Vulnerability dismissed: {what}", what=what)
+        return _(
+            "Vulnerability ({severity}): {what}", severity=summary.get("severity") or "?", what=what
+        )
     return title or base
 
 
@@ -605,8 +675,26 @@ async def card_delivery(s: AsyncSession, card: dict[str, Any]) -> dict[str, Any]
         )
     ]
     dates = card_dates(card["id"], production, deploys, flow_events)
+    # NGK-136: the incident (DVO-14) and the security finding (DVO-15) of the card, each
+    # only when its flag is on.
+    from . import failure, security
+    from .waits import _flag
+
+    incidents = (
+        await failure.card_incidents(s, card["id"])
+        if await _flag(s, product, failure.FLAG)
+        else None
+    )
+    finding = (
+        await security.card_finding(s, card["id"])
+        if await _flag(s, product, security.FLAG)
+        else None
+    )
     return {
         "dates": dates,
+        "incident": (incidents or {}).get("incident"),
+        "recent_change_of": (incidents or {}).get("recent_change_of") or [],
+        "finding": finding,
         "environments": environments,
         "links": [
             {

@@ -49,6 +49,7 @@ from sqlalchemy.orm import Session
 
 from ..db import parse_iso
 from ..models import (
+    Card,
     CardMovement,
     CardType,
     Deployment,
@@ -56,6 +57,8 @@ from ..models import (
     DevopsEventCard,
     Environment,
     EventRule,
+    Incident,
+    IncidentChange,
     Project,
 )
 from ..texts import N_, _
@@ -129,6 +132,10 @@ class DeliveryData:
     projects: dict[str, dict[str, Any]] = field(default_factory=dict)
     #: the board's publication wait column (where the merge rule puts the card), if any
     wait_column_id: str | None = None
+    #: NGK-136 (DVO-14): the product's incidents, oldest first, with the deploy active when
+    #: each was detected, when it recovered (resolved, or the failure card delivered first)
+    #: and whether it counts as that deploy failing (not every recent change dismissed)
+    incidents: list[dict[str, Any]] = field(default_factory=list)
 
     def is_production(self, environment: str | None) -> bool:
         return bool(environment) and environment in self.production
@@ -243,7 +250,52 @@ def load(db: Session, ctx: MetricsContext) -> DeliveryData:
         type_names=type_names,
         projects=projects,
         wait_column_id=str(merge_rule) if merge_rule else None,
+        incidents=_load_incidents(db, product),
     )
+
+
+def _load_incidents(db: Session, product: str) -> list[dict[str, Any]]:
+    """The product's incidents (NGK-136), read only when the failure demand flag left any."""
+    states: dict[str, list[str]] = defaultdict(list)
+    for incident_id, state in db.execute(
+        select(IncidentChange.incident_id, IncidentChange.state)
+        .join(Incident, Incident.id == IncidentChange.incident_id)
+        .where(Incident.product_id == product)
+    ):
+        states[str(incident_id)].append(str(state))
+    out = []
+    for row, delivered_at, service_class, value_area in db.execute(
+        select(Incident, Card.delivered_at, Card.service_class, Card.value_area)
+        .outerjoin(Card, Card.id == Incident.card_id)
+        .where(Incident.product_id == product)
+        .order_by(Incident.detected_at, Incident.id)
+    ):
+        detected = parse_iso(row.detected_at)
+        if detected is None:
+            continue
+        recovered = parse_iso(row.resolved_at)
+        delivered = parse_iso(delivered_at)
+        if delivered is not None and (recovered is None or delivered < recovered):
+            recovered = delivered
+        changes = states.get(str(row.id), [])
+        out.append(
+            {
+                "id": row.id,
+                "title": row.title,
+                "severity": row.severity,
+                "environment": row.environment_key,
+                "deployment_id": row.deployment_id,
+                "card_id": row.card_id,
+                "detected": detected,
+                "recovered": recovered,
+                "changes": len(changes),
+                "confirmed": sum(1 for state in changes if state == "confirmed"),
+                "dismissed_all": bool(changes) and all(state == "dismissed" for state in changes),
+                "service_class": service_class,
+                "value_area": value_area,
+            }
+        )
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -603,7 +655,132 @@ def _failures(
                 if hit is not None:
                     out[deploy["id"]] = ("rework", deploy["at"], card_next)
                     break
+    # NGK-136 (DVO-14, Paulo 10/12/2026): an incident tied to a production deploy makes it a
+    # failed change from the detection to the recovery (resolved, or the failure card
+    # delivered first), unless every recent change was dismissed. A failed or rolled back
+    # deploy keeps its own reason; an incident tells more than a later rework.
+    by_deploy: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for incident in data.incidents:
+        if incident["deployment_id"] and not incident["dismissed_all"]:
+            by_deploy[str(incident["deployment_id"])].append(incident)
+    for deploy in deploys:
+        found = by_deploy.get(deploy["id"])
+        if not found or deploy["result"] != "success":
+            continue
+        if deploy["id"] in out and out[deploy["id"]][0] != "rework":
+            continue
+        first = min(item["detected"] for item in found)
+        ends = [item["recovered"] for item in found]
+        recovered = None if any(end is None for end in ends) else max(ends)
+        out[deploy["id"]] = ("incident", first, recovered)
     return out
+
+
+def _class_and_type_failures(
+    ctx: MetricsContext,
+    data: DeliveryData,
+    changes: list[dict[str, Any]],
+    failures: Mapping[str, tuple[str, datetime, datetime | None]],
+) -> dict[str, list[dict[str, Any]]]:
+    """The change failure rate and recovery per service class and card type of the cards
+    the production deploys carried (DVO-14: "por classe e tipo"). A deploy carrying two
+    classes counts in both."""
+    out: dict[str, list[dict[str, Any]]] = {}
+    for dimension in ("service_class", "value_area"):
+        groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for deploy in changes:
+            seen: set[str] = set()
+            for card_id in deploy["card_ids"]:
+                record = ctx.records_by_id.get(card_id)
+                if record is None:
+                    continue
+                value = str(record.card.get(dimension) or "")
+                if value and value not in seen:
+                    seen.add(value)
+                    groups[value].append(deploy)
+        rows = []
+        for key, items in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            failed = [d for d in items if d["id"] in failures]
+            hours = [
+                (failures[d["id"]][2] - failures[d["id"]][1]).total_seconds() / _HOUR
+                for d in failed
+                if failures[d["id"]][2] is not None
+            ]
+            rows.append(
+                {
+                    "key": key,
+                    "label": _(_SERVICE_CLASS_LABEL[key])
+                    if dimension == "service_class" and key in _SERVICE_CLASS_LABEL
+                    else _type_label(key, data)
+                    if dimension == "value_area"
+                    else key,
+                    "changes": len(items),
+                    "failed": len(failed),
+                    "rate": _r(len(failed) / len(items) * 100, 1) if items else None,
+                    "recovery_hours": _r(percentile(hours, 50), 3),
+                }
+            )
+        out["by_class" if dimension == "service_class" else "by_type"] = rows
+    return out
+
+
+def _failure_demand(
+    ctx: MetricsContext,
+    data: DeliveryData,
+    deploys: list[dict[str, Any]],
+    start: datetime,
+    end: datetime,
+) -> dict[str, Any]:
+    """The incidents of the window that touch the board (DVO-14): the failure card on it,
+    or the deploy carried its cards. Recovery here is detection to recovery, every
+    incident (the DORA recovery counts only those tied to a production deploy)."""
+    board_deploys = {d["id"] for d in deploys}
+    board_cards = set(ctx.records_by_id)
+    rows = [
+        item
+        for item in data.incidents
+        if _in(item["detected"], start, end)
+        and (
+            (item["card_id"] and item["card_id"] in board_cards)
+            or (item["deployment_id"] and item["deployment_id"] in board_deploys)
+        )
+    ]
+    hours = [
+        (item["recovered"] - item["detected"]).total_seconds() / _HOUR
+        for item in rows
+        if item["recovered"] is not None
+    ]
+    severities: dict[str, int] = defaultdict(int)
+    for item in rows:
+        severities[item["severity"]] += 1
+    keys = {cid: rec.card.get("key") for cid, rec in ctx.records_by_id.items()}
+    return {
+        "incidents": len(rows),
+        "open": sum(1 for item in rows if item["recovered"] is None),
+        "with_card": sum(1 for item in rows if item["card_id"]),
+        "tied_to_deploy": sum(1 for item in rows if item["deployment_id"]),
+        "confirmed_cause": sum(1 for item in rows if item["confirmed"]),
+        "all_dismissed": sum(1 for item in rows if item["dismissed_all"]),
+        "recovery_hours": _r(percentile(hours, 50), 3),
+        "recovery_p85_hours": _r(percentile(hours, 85), 3),
+        "recovered": len(hours),
+        "by_severity": dict(severities),
+        "items": [
+            {
+                "id": item["id"],
+                "title": item["title"],
+                "severity": item["severity"],
+                "environment": item["environment"],
+                "detected_at": _iso(item["detected"]),
+                "recovered_at": _iso(item["recovered"]),
+                "card": keys.get(item["card_id"]) if item["card_id"] else None,
+                "card_id": item["card_id"],
+                "confirmed": item["confirmed"],
+                "changes": item["changes"],
+            }
+            for item in reversed(rows[-50:])
+        ],
+    }
 
 
 def _is_rework_deploy(deploy: Mapping[str, Any], ctx: MetricsContext) -> bool:
@@ -665,8 +842,9 @@ def _dora_window(
         "failure_rate": (len(failed) / len(changes) * 100) if changes else None,
         "failures_by_reason": {
             reason: sum(1 for d in failed if failures[d["id"]][0] == reason)
-            for reason in ("failure", "rolledback", "rework")
+            for reason in ("failure", "rolledback", "rework", "incident")
         },
+        **_class_and_type_failures(ctx, data, changes, failures),
         "recovery_hours": percentile(recoveries, 50),
         "recovery_p85_hours": percentile(recoveries, 85),
         "recoveries": len(recoveries),
@@ -732,6 +910,8 @@ def _dora(now: dict[str, Any], before: dict[str, Any], unlinked: int) -> dict[st
             before["failure_rate"],
             failed=now["failed"],
             by_reason=now["failures_by_reason"],
+            by_class=now["by_class"],
+            by_type=now["by_type"],
         ),
         _kpi(
             "recovery_time",
@@ -989,6 +1169,10 @@ def delivery(ctx: MetricsContext, data: DeliveryData) -> dict[str, Any]:
         "batch": batch,
         "release": release,
         "deployments": window_deploys,
+        # NGK-136 (DVO-14): the incidents of the window, when the failure demand left any
+        "failure_demand": _failure_demand(ctx, data, deploys, start, end)
+        if data.incidents
+        else None,
         "low_confidence_sample": LOW_CONFIDENCE_SAMPLE,
     }
 

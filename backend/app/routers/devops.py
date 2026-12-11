@@ -74,10 +74,31 @@ _HOOK_SOURCES = (
     "launchdarkly",
     "unleash",
     "openfeature",
+    # F4 (NGK-136): incidents (DVO-14) and security findings (DVO-15).
+    "pagerduty",
+    "opsgenie",
+    "sentry",
+    "alertmanager",
+    "dependabot",
+    "snyk",
+    "trivy",
+    "codeql",
 )
 #: Tools that cannot sign a body send the integration's secret as ``X-Nagare-Token`` (or
 #: sign like the generic hook); Flux's ``generic-hmac`` provider signs as ``X-Signature``.
-_TOKEN_SOURCES = ("jenkins", "argocd", "flux", "tekton", "spinnaker", "openfeature")
+#: Opsgenie, Alertmanager/Grafana and a CI step posting a Trivy report send it as a custom
+#: header, a Bearer credential or the password of Basic auth.
+_TOKEN_SOURCES = (
+    "jenkins",
+    "argocd",
+    "flux",
+    "tekton",
+    "spinnaker",
+    "openfeature",
+    "opsgenie",
+    "alertmanager",
+    "trivy",
+)
 _Source = Literal[
     "github",
     "gitlab",
@@ -93,6 +114,14 @@ _Source = Literal[
     "launchdarkly",
     "unleash",
     "openfeature",
+    "pagerduty",
+    "opsgenie",
+    "sentry",
+    "alertmanager",
+    "dependabot",
+    "snyk",
+    "trivy",
+    "codeql",
 ]
 _CLOCK_SKEW_S = 300
 
@@ -483,8 +512,32 @@ def _hook_ok(source: str, secret: str, body: bytes, request: Request) -> bool:
         if given.lower().startswith("bearer "):
             given = given[7:].strip()
         return bool(given) and hmac.compare_digest(secret, given)
+    if source in ("dependabot", "codeql"):
+        # GitHub's own webhooks (dependabot_alert, code_scanning_alert).
+        return core.verify_signature(secret, body, headers.get("x-hub-signature-256"))
+    if source == "snyk":
+        return core.verify_signature(secret, body, headers.get("x-hub-signature"))
+    if source == "sentry":
+        return core.verify_signature(secret, body, headers.get("sentry-hook-signature"))
+    if source == "pagerduty":
+        # X-PagerDuty-Signature: "v1=<hex>[,v1=<hex>]" (one per secret while rotating).
+        given = [
+            part.strip()[3:]
+            for part in (headers.get("x-pagerduty-signature") or "").split(",")
+            if part.strip().startswith("v1=")
+        ]
+        return any(core.verify_signature(secret, body, value) for value in given)
     if source in _TOKEN_SOURCES:
         token = headers.get("x-nagare-token") or ""
+        auth = headers.get("authorization") or ""
+        if not token and source in ("opsgenie", "alertmanager", "trivy"):
+            if auth.lower().startswith("bearer "):
+                token = auth[7:].strip()
+            elif auth.lower().startswith("basic "):
+                try:
+                    token = base64.b64decode(auth[6:]).decode().split(":", 1)[-1]
+                except (ValueError, UnicodeDecodeError):
+                    return False
         if token:
             return hmac.compare_digest(secret, token)
         if source == "flux" and headers.get("x-signature"):

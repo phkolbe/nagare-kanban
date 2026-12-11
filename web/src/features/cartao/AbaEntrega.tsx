@@ -6,6 +6,9 @@
  *
  * F2 (NGK-134): com `devops_dev_feedback`, as secoes Esteira e Esperas; com `devops_dependencies`,
  * Depende de (ver `EntregaF2.tsx`). Elas aparecem mesmo sem dado de entrega.
+ *
+ * F4 (NGK-136): o incidente do cartao de falha com as mudancas recentes, os incidentes de que o
+ * cartao e mudanca recente e o achado de seguranca com o prazo (ver `EntregaF4.tsx`).
  */
 
 import { useState } from 'react'
@@ -31,6 +34,7 @@ import {
   tiposPresentes,
 } from '../devops/entrega'
 import { SecaoDependencias, SecaoEsperas, SecaoEsteira } from './EntregaF2'
+import { SecaoAchado, SecaoIncidente, SecaoMudancaDe } from './EntregaF4'
 
 export function AbaEntrega({
   cartao,
@@ -83,6 +87,15 @@ export function AbaEntrega({
     )
   }
 
+  // F4 (NGK-136): a API so manda estes com a flag ligada.
+  const f4 = (
+    <>
+      {d.incident && <SecaoIncidente incidente={d.incident} podeDecidir={podeMover} />}
+      {(d.recent_change_of ?? []).length > 0 && <SecaoMudancaDe incidentes={d.recent_change_of ?? []} cartaoId={cartao.id} podeDecidir={podeMover} />}
+      {d.finding && <SecaoAchado achado={d.finding} />}
+    </>
+  )
+
   const atual = ambienteAtualDaAba(d.environments)
   const abertas = propostasAbertas(d.proposals)
   const tipos = tiposPresentes(d.links)
@@ -96,6 +109,7 @@ export function AbaEntrega({
 
   return (
     <div className="ng-entrega">
+      {f4}
       <section className="ng-entrega-secao">
         <h3 className="ng-subtitulo">{t('entrega.ambientes')}</h3>
         {d.environments.length === 0 ? (

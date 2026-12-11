@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { useNagare } from '../../app/contexto'
 import { chaves, consulta, nagare } from '../../api/nagare'
 import type {
+  AjustesDevopsProjetos,
   Ambiente,
   Assinatura,
   CaixaSemCartao,
@@ -18,6 +19,7 @@ import type {
   EntregaDoCartao,
   Espera,
   EsteiraDoCartao,
+  Incidente,
   Integracao,
   LimitesDeEspera,
   Proposta,
@@ -210,5 +212,37 @@ export function useAcaoSemCartao<T = unknown>(quadroId: string) {
       void queryClient.invalidateQueries({ queryKey: chaves.semCartao(produto) })
       recarregar(quadroId)
     },
+  })
+}
+
+// ----------------------------------------------------------------- F4 (NGK-136): falha e seguranca
+
+/**
+ * Confirma uma mudanca recente como causa do incidente, descarta ou desfaz (`recent`). Refaz a
+ * aba Entrega dos cartoes abertos (o de falha e o da mudanca mostram o mesmo incidente).
+ */
+export function useDecidirMudanca() {
+  const produto = useNagare().produto
+  const queryClient = useQueryClient()
+  const avisar = useAvisos()
+  const { t } = useT()
+  return useMutation({
+    mutationFn: ({ incidente, cartao, decisao }: { incidente: string; cartao: string; decisao: 'confirmed' | 'dismissed' | 'recent' }) =>
+      nagare<Incidente>(produto, `/incidents/${encodeURIComponent(incidente)}/changes/${encodeURIComponent(cartao)}`, {
+        metodo: 'POST',
+        corpo: { decision: decisao },
+      }),
+    onError: (erro) => avisar(mensagemDeErro(erro, t), 'erro'),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['nagare', produto, 'cartao'] }),
+  })
+}
+
+/** Administracao › DevOps: a configuracao de falha e seguranca de cada projeto. */
+export function useAjustesDevopsProjetos(ligada = true) {
+  const produto = useNagare().produto
+  return useQuery({
+    queryKey: chaves.ajustesProjetos(produto),
+    queryFn: () => nagare<AjustesDevopsProjetos>(produto, '/devops/project-settings'),
+    enabled: ligada,
   })
 }

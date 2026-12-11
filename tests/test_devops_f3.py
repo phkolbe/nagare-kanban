@@ -245,7 +245,7 @@ def test_dora_bate_com_a_conta_a_mao(client, master, quadro, cenario) -> None:
     # Falha: mudancas = #1, #2 (falhou), #3, #4 (desfeito) = 4; falharam #2 e #4 = 50%.
     falha = kpi(p, "change_failure_rate")
     assert falha["value"] == pytest.approx(50.0)
-    assert falha["by_reason"] == {"failure": 1, "rolledback": 1, "rework": 0}
+    assert falha["by_reason"] == {"failure": 1, "rolledback": 1, "rework": 0, "incident": 0}
     assert falha["level"] == "low"
 
     # Recuperacao: #2 -> #3 = 24 h; #4 -> o rollback = 12 h; mediana 18 h.

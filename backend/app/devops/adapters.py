@@ -4,7 +4,11 @@ Only the standard library, like ``mcp/nagare_mcp.py``: the same functions run em
 the Nagare (``POST /hooks/{integration}/{source}``), and can be copied into the relay or a
 CI step (NGK-141). F1 brought the Git platforms (GitHub, GitLab, Azure DevOps, Bitbucket);
 F2 (NGK-134) the independent CI/CD tools (Jenkins, Argo CD, Flux, Tekton, Spinnaker);
-F3 (NGK-135) the feature flag tools (LaunchDarkly, Unleash, OpenFeature). Each translator
+F3 (NGK-135) the feature flag tools (LaunchDarkly, Unleash, OpenFeature); F4 (NGK-136) the
+incident tools (PagerDuty, Opsgenie, Sentry, Alertmanager/Grafana) and the security
+scanners (Dependabot, Snyk, Trivy, CodeQL). The relay and the CLI carry a tool's native
+JSON in a ``dev.nagare.ext.native`` CloudEvent and the Nagare translates it here, so the
+translators live in one place (``core.expand_native``). Each translator
 takes the request headers and the decoded JSON body and returns a list of CloudEvents 1.0
 dicts whose ``data`` follows CDEvents (``{"subject": {"id": ..., "content": {...}}}``).
 Events the Nagare does not use become an empty list (the hook still answers 202).
@@ -92,6 +96,11 @@ def _actor_kind(login: str | None, kind: str | None = None) -> str:
 
 def _github(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
     kind = _h(headers, "X-GitHub-Event")
+    # NGK-136: the repository's own webhook may carry its security alerts too.
+    if kind == "dependabot_alert":
+        return _dependabot(headers, body)
+    if kind == "code_scanning_alert":
+        return _codeql(headers, body)
     delivery = _h(headers, "X-GitHub-Delivery") or _digest(body)
     repo = body.get("repository") or {}
     full = str(repo.get("full_name") or "")
@@ -1288,6 +1297,543 @@ def _openfeature(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[
     )
 
 
+# ---------------------------------------------------------------------------
+# F4 (NGK-136, DV9): incidents — PagerDuty, Opsgenie, Sentry, Alertmanager/Grafana — and
+# security — Dependabot, Snyk, Trivy, CodeQL. An incident is ``incident.detected`` or
+# ``.resolved`` with the environment, the service and the severity as the tool says them
+# (the core maps the severity); a finding is ``vulnerability.found``, ``.fixed`` or
+# ``.dismissed`` with the identifier (CVE first), package, repository, rule and file that
+# make it the same finding whatever tool told it.
+# ---------------------------------------------------------------------------
+
+_INCIDENT = "dev.cdevents.incident.{}" + _V
+_VULN = "dev.nagare.ext.vulnerability.{}" + _V
+
+
+def _incident(
+    *,
+    stage: str,
+    source: str,
+    event_id: str,
+    subject_id: str,
+    title: str | None,
+    environment: Any,
+    service: Any,
+    severity: Any,
+    url: Any,
+    time: Any,
+    description: Any = None,
+    keys: Any = None,
+    actor: str | None = None,
+) -> dict[str, Any]:
+    return cloudevent(
+        type_=_INCIDENT.format(stage),
+        source=source,
+        event_id=event_id,
+        subject_id=subject_id,
+        content={
+            "title": title,
+            "description": description,
+            "environment": {"id": str(environment)} if environment else None,
+            "service": {"id": str(service)} if service else None,
+            "severity": severity,
+            "url": url,
+        },
+        time=_ms_iso(time) or (str(time) if time else None),
+        extensions={
+            **_keys_ext(keys),
+            "nagareactor": actor or "",
+            "nagareactorkind": "bot",
+        },
+    )
+
+
+def _pagerduty(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """PagerDuty V3 webhook (``{"event": {"event_type": "incident.triggered", "data": ...}}``).
+    The priority (P1-P5) is the severity; without one, the urgency (high, low)."""
+    event = body.get("event") if isinstance(body.get("event"), dict) else {}
+    kind = str(event.get("event_type") or "")
+    stage = {
+        "incident.triggered": "detected",
+        "incident.reopened": "detected",
+        "incident.priority_updated": "detected",
+        "incident.resolved": "resolved",
+    }.get(kind)
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    if stage is None or data.get("type") not in (None, "incident"):
+        return []
+    number = data.get("id") or data.get("number")
+    if not number:
+        return []
+    service = data.get("service") if isinstance(data.get("service"), dict) else {}
+    priority = data.get("priority") if isinstance(data.get("priority"), dict) else {}
+    urgency = {"high": "high", "low": "low"}.get(str(data.get("urgency") or ""))
+    agent = event.get("agent") if isinstance(event.get("agent"), dict) else {}
+    title = data.get("title") or data.get("summary")
+    return [
+        _incident(
+            stage=stage,
+            source="pagerduty",
+            event_id=f"pagerduty/{event.get('id') or _digest(body)}",
+            subject_id=f"pagerduty/{number}",
+            title=title,
+            environment=None,
+            service=service.get("summary") or service.get("name"),
+            severity=priority.get("summary") or urgency,
+            url=data.get("html_url"),
+            time=event.get("occurred_at"),
+            keys=_KEY.findall(str(title or "")),
+            actor=str(agent.get("summary") or ""),
+        )
+    ]
+
+
+def _tag(tags: Any, name: str) -> str | None:
+    """``env:prod`` style tags (Opsgenie, Sentry ``[["environment", "prod"]]``)."""
+    for tag in tags or []:
+        if isinstance(tag, (list, tuple)) and len(tag) == 2 and str(tag[0]).lower() == name:
+            return str(tag[1])
+        if isinstance(tag, str) and ":" in tag:
+            key, value = tag.split(":", 1)
+            if key.strip().lower() == name:
+                return value.strip()
+    return None
+
+
+def _opsgenie(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """Opsgenie's Webhook integration (``{"action": "Create", "alert": {...}}``): Create and
+    a priority change open, Close resolves. Environment and service from the alert's
+    details (``environment``, ``service``) or tags (``env:prod``, ``service:api``)."""
+    action = str(body.get("action") or "")
+    stage = {"Create": "detected", "UpdatePriority": "detected", "Close": "resolved"}.get(action)
+    alert = body.get("alert") if isinstance(body.get("alert"), dict) else {}
+    alert_id = alert.get("alertId") or alert.get("alias")
+    if stage is None or not alert_id:
+        return []
+    details = alert.get("details") if isinstance(alert.get("details"), dict) else {}
+    tags = alert.get("tags") or []
+    title = alert.get("message")
+    stamp = alert.get("updatedAt") or alert.get("createdAt")
+    return [
+        _incident(
+            stage=stage,
+            source="opsgenie",
+            event_id=f"opsgenie/{alert_id}/{action}/{stamp or _digest(body)}",
+            subject_id=f"opsgenie/{alert_id}",
+            title=title,
+            description=alert.get("description"),
+            environment=details.get("environment")
+            or details.get("env")
+            or _tag(tags, "env")
+            or _tag(tags, "environment"),
+            service=details.get("service") or _tag(tags, "service") or alert.get("entity"),
+            severity=alert.get("priority"),
+            url=details.get("url"),
+            time=stamp,
+            keys=details.get("nagare_cards") or _KEY.findall(" ".join(map(str, [title, *tags]))),
+            actor=str(alert.get("username") or ""),
+        )
+    ]
+
+
+def _sentry(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """Sentry's integration webhooks (``Sentry-Hook-Resource``): an issue created or
+    unresolved opens, resolved (or archived) resolves; an issue alert (``event_alert``)
+    opens the issue with its environment; a metric alert opens at ``critical``/``warning``
+    and resolves at ``resolved``. The Sentry project is the service."""
+    resource = _h(headers, "Sentry-Hook-Resource")
+    action = str(body.get("action") or "")
+    data = body.get("data") if isinstance(body.get("data"), dict) else {}
+    request_id = _h(headers, "Request-ID") or _digest(body)
+    if resource == "issue":
+        issue = data.get("issue") if isinstance(data.get("issue"), dict) else {}
+        stage = {
+            "created": "detected",
+            "unresolved": "detected",
+            "resolved": "resolved",
+            "archived": "resolved",
+            "ignored": "resolved",
+        }.get(action)
+        if stage is None or not issue.get("id"):
+            return []
+        project = issue.get("project") if isinstance(issue.get("project"), dict) else {}
+        title = issue.get("title")
+        when = issue.get("lastSeen") if stage == "detected" else None
+        return [
+            _incident(
+                stage=stage,
+                source="sentry",
+                event_id=f"sentry/{request_id}",
+                subject_id=f"sentry/{issue['id']}",
+                title=f"{issue.get('shortId')}: {title}" if issue.get("shortId") else title,
+                environment=None,
+                service=project.get("slug") or project.get("name"),
+                severity=issue.get("level"),
+                url=issue.get("permalink") or issue.get("web_url"),
+                time=when,
+                keys=_KEY.findall(str(title or "")),
+            )
+        ]
+    if resource == "event_alert":
+        event = data.get("event") if isinstance(data.get("event"), dict) else {}
+        issue_id = event.get("issue_id")
+        if action != "triggered" or not issue_id:
+            return []
+        title = event.get("title")
+        return [
+            _incident(
+                stage="detected",
+                source="sentry",
+                event_id=f"sentry/{request_id}",
+                subject_id=f"sentry/{issue_id}",
+                title=title,
+                environment=event.get("environment") or _tag(event.get("tags"), "environment"),
+                service=event.get("project_slug") or event.get("project"),
+                severity=event.get("level"),
+                url=event.get("web_url") or event.get("issue_url"),
+                time=event.get("datetime"),
+                keys=_KEY.findall(str(title or "")),
+            )
+        ]
+    if resource == "metric_alert":
+        alert = data.get("metric_alert") if isinstance(data.get("metric_alert"), dict) else {}
+        rule = alert.get("alert_rule") if isinstance(alert.get("alert_rule"), dict) else {}
+        stage = {"critical": "detected", "warning": "detected", "resolved": "resolved"}.get(action)
+        if stage is None or not alert.get("id"):
+            return []
+        title = data.get("description_title") or rule.get("name")
+        when = alert.get("date_closed") if stage == "resolved" else alert.get("date_detected")
+        projects = rule.get("projects") or []
+        return [
+            _incident(
+                stage=stage,
+                source="sentry",
+                event_id=f"sentry/{request_id}",
+                subject_id=f"sentry/metric/{alert['id']}",
+                title=title,
+                environment=rule.get("environment"),
+                service=projects[0] if projects else None,
+                severity=action if stage == "detected" else None,
+                url=data.get("web_url"),
+                time=when,
+                keys=_KEY.findall(str(title or "")),
+            )
+        ]
+    return []
+
+
+def _alertmanager(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """The Alertmanager webhook (version 4), the same shape Grafana's contact point sends:
+    each ``firing`` alert opens, ``resolved`` resolves. Environment from the label
+    ``environment``/``env``, service from ``service``/``job``, severity from ``severity``,
+    cards from ``nagare_cards`` (label or annotation). The id is the relay's, so the same
+    alert through both is one event."""
+    alerts = body.get("alerts")
+    if not isinstance(alerts, list):
+        return []
+    events = []
+    for alert in alerts[:_MAX_ITEMS]:
+        if not isinstance(alert, dict):
+            continue
+        labels = alert.get("labels") if isinstance(alert.get("labels"), dict) else {}
+        notes = alert.get("annotations") if isinstance(alert.get("annotations"), dict) else {}
+        resolved = str(alert.get("status") or body.get("status") or "firing").lower() == "resolved"
+        stage = "resolved" if resolved else "detected"
+        name = labels.get("alertname") or "alert"
+        fingerprint = alert.get("fingerprint") or _digest(labels)[:16]
+        starts = alert.get("startsAt") or ""
+        summary = notes.get("summary") or notes.get("description") or ""
+        keys = ",".join(
+            str(v) for v in (labels.get("nagare_cards"), notes.get("nagare_cards")) if v
+        )
+        events.append(
+            _incident(
+                stage=stage,
+                source="alertmanager",
+                event_id=f"alertmanager/{fingerprint}/{starts}/{stage}",
+                subject_id=str(fingerprint),
+                title=f"{name}: {summary}" if summary else name,
+                description=notes.get("description"),
+                environment=labels.get("environment") or labels.get("env"),
+                service=labels.get("service") or labels.get("job"),
+                severity=labels.get("severity"),
+                url=alert.get("generatorURL") or body.get("externalURL"),
+                time=alert.get("endsAt") if resolved else starts,
+                keys=keys or None,
+            )
+        )
+    return events
+
+
+def _vulnerability(
+    *,
+    stage: str,
+    source: str,
+    event_id: str,
+    subject_id: str,
+    scanner: str,
+    repository: str | None,
+    identifier: Any,
+    package: Any,
+    severity: Any,
+    title: Any,
+    url: Any,
+    time: Any,
+    rule: Any = None,
+    file: Any = None,
+    package_version: Any = None,
+    fixed_version: Any = None,
+    description: Any = None,
+    target: Any = None,
+) -> dict[str, Any]:
+    return cloudevent(
+        type_=_VULN.format(stage),
+        source=source,
+        event_id=event_id,
+        subject_id=subject_id,
+        content={
+            "title": title,
+            "description": (str(description)[:2000] if description else None),
+            "repository": {"id": repository} if repository else None,
+            "identifier": identifier,
+            "package": package,
+            "package_version": package_version,
+            "fixed_version": fixed_version,
+            "rule": rule,
+            "file": file,
+            "severity": severity,
+            "url": url,
+            "scanner": scanner,
+            "target": target,
+        },
+        time=_ms_iso(time) or (str(time) if time else None),
+        extensions={"nagareactorkind": "bot"},
+    )
+
+
+_GITHUB_ALERT_STAGE = {
+    "created": "found",
+    "reopened": "found",
+    "reintroduced": "found",
+    "auto_reopened": "found",
+    "reopened_by_user": "found",
+    "appeared_in_branch": "found",
+    "fixed": "fixed",
+    "dismissed": "dismissed",
+    "auto_dismissed": "dismissed",
+    "closed_by_user": "dismissed",
+}
+
+
+def _dependabot(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """GitHub's ``dependabot_alert`` webhook. The CVE is the identifier (else the GHSA)."""
+    if _h(headers, "X-GitHub-Event") not in ("", "dependabot_alert"):
+        return []
+    stage = _GITHUB_ALERT_STAGE.get(str(body.get("action") or ""))
+    alert = body.get("alert") if isinstance(body.get("alert"), dict) else {}
+    if stage is None or not alert.get("number"):
+        return []
+    repo = str((body.get("repository") or {}).get("full_name") or "")
+    advisory = alert.get("security_advisory") or {}
+    vulnerability = alert.get("security_vulnerability") or {}
+    dependency = alert.get("dependency") or {}
+    package = (dependency.get("package") or vulnerability.get("package") or {}).get("name")
+    patched = (vulnerability.get("first_patched_version") or {}).get("identifier")
+    when = (
+        {
+            "fixed": alert.get("fixed_at"),
+            "dismissed": alert.get("dismissed_at") or alert.get("auto_dismissed_at"),
+        }.get(stage)
+        or alert.get("updated_at")
+        or alert.get("created_at")
+    )
+    return [
+        _vulnerability(
+            stage=stage,
+            source=f"github/{repo}" if repo else "github",
+            event_id=_h(headers, "X-GitHub-Delivery") or f"dependabot/{_digest(body)}",
+            subject_id=f"dependabot/{repo}#{alert['number']}",
+            scanner="dependabot",
+            repository=repo or None,
+            identifier=advisory.get("cve_id") or advisory.get("ghsa_id"),
+            package=package,
+            severity=vulnerability.get("severity") or advisory.get("severity"),
+            title=advisory.get("summary"),
+            description=advisory.get("description"),
+            url=alert.get("html_url"),
+            time=when,
+            file=dependency.get("manifest_path"),
+            fixed_version=patched,
+        )
+    ]
+
+
+def _codeql(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """GitHub's ``code_scanning_alert`` webhook (CodeQL and any SARIF tool on code
+    scanning). No CVE: the rule and the file make the finding."""
+    if _h(headers, "X-GitHub-Event") not in ("", "code_scanning_alert"):
+        return []
+    stage = _GITHUB_ALERT_STAGE.get(str(body.get("action") or ""))
+    alert = body.get("alert") if isinstance(body.get("alert"), dict) else {}
+    if stage is None or not alert.get("number"):
+        return []
+    repo = str((body.get("repository") or {}).get("full_name") or "")
+    rule = alert.get("rule") or {}
+    instance = alert.get("most_recent_instance") or {}
+    location = instance.get("location") or {}
+    tool = str((alert.get("tool") or {}).get("name") or "CodeQL")
+    level = rule.get("security_severity_level") or {
+        "error": "high",
+        "warning": "medium",
+        "note": "low",
+    }.get(str(rule.get("severity") or ""), rule.get("severity"))
+    when = (
+        {"fixed": alert.get("fixed_at"), "dismissed": alert.get("dismissed_at")}.get(stage)
+        or alert.get("updated_at")
+        or alert.get("created_at")
+    )
+    return [
+        _vulnerability(
+            stage=stage,
+            source=f"github/{repo}" if repo else "github",
+            event_id=_h(headers, "X-GitHub-Delivery") or f"codeql/{_digest(body)}",
+            subject_id=f"codeql/{repo}#{alert['number']}",
+            scanner="codeql" if tool.lower() == "codeql" else tool.lower()[:40],
+            repository=repo or None,
+            identifier=None,
+            package=None,
+            severity=level,
+            title=rule.get("description") or rule.get("name") or rule.get("id"),
+            url=alert.get("html_url"),
+            time=when,
+            rule=rule.get("id"),
+            file=location.get("path"),
+        )
+    ]
+
+
+def _snyk_repo(project: dict[str, Any]) -> str | None:
+    """``org/repo:package.json`` (Snyk's name for an imported project) -> ``org/repo``."""
+    name = str(project.get("name") or "")
+    return name.split(":", 1)[0] or None if name else None
+
+
+def _snyk(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """Snyk's ``project_snapshot`` webhook: ``newIssues`` are found, ``removedIssues``
+    fixed. Only vulnerabilities (not license issues)."""
+    if not _h(headers, "X-Snyk-Event").startswith("project_snapshot") and "newIssues" not in body:
+        return []
+    project = body.get("project") if isinstance(body.get("project"), dict) else {}
+    repo = _snyk_repo(project)
+    target = str(project.get("name") or "") or None
+    digest = _digest(body)
+    events = []
+    for field_name, stage in (("newIssues", "found"), ("removedIssues", "fixed")):
+        for issue in (body.get(field_name) or [])[:_MAX_ITEMS]:
+            if not isinstance(issue, dict) or issue.get("issueType", "vuln") != "vuln":
+                continue
+            data = issue.get("issueData") if isinstance(issue.get("issueData"), dict) else {}
+            ids = data.get("identifiers") if isinstance(data.get("identifiers"), dict) else {}
+            cves = ids.get("CVE") or []
+            snyk_id = issue.get("id") or data.get("id")
+            versions = issue.get("pkgVersions") or []
+            fixed_in = (issue.get("fixInfo") or {}).get("fixedIn") or []
+            events.append(
+                _vulnerability(
+                    stage=stage,
+                    source=f"snyk/{project.get('id') or repo or 'project'}",
+                    event_id=f"snyk/{digest}/{snyk_id}/{stage}",
+                    subject_id=f"snyk/{project.get('id')}/{snyk_id}",
+                    scanner="snyk",
+                    repository=repo,
+                    identifier=(cves[0] if cves else snyk_id),
+                    package=issue.get("pkgName"),
+                    package_version=versions[0] if versions else None,
+                    fixed_version=fixed_in[0] if fixed_in else None,
+                    severity=data.get("severity"),
+                    title=data.get("title"),
+                    description=data.get("description"),
+                    url=data.get("url") or project.get("browseUrl"),
+                    time=None,
+                    target=target,
+                )
+            )
+    return events
+
+
+def _trivy_repo(headers: Mapping[str, str], body: dict[str, Any]) -> str | None:
+    given = _h(headers, "X-Nagare-Repository")
+    if given:
+        return given
+    meta = body.get("Metadata") if isinstance(body.get("Metadata"), dict) else {}
+    url = str(meta.get("RepoURL") or "")
+    if url:
+        text = url.split("://", 1)[-1].removesuffix(".git")
+        return text.split("/", 1)[1] if "/" in text else text
+    return str(body.get("ArtifactName") or "") or None
+
+
+def _trivy(headers: Mapping[str, str], body: dict[str, Any]) -> list[dict[str, Any]]:
+    """A Trivy JSON report (``trivy … --format json``), posted by a CI step: each
+    vulnerability is found, and the whole report is one scan of its target, so what the
+    tool had found there before and no longer lists is fixed. The repository comes from
+    ``X-Nagare-Repository``, the report's ``RepoURL`` or the artifact name."""
+    results = body.get("Results")
+    if not isinstance(results, list):
+        return []
+    repo = _trivy_repo(headers, body)
+    target = str(body.get("ArtifactName") or "") or None
+    created = body.get("CreatedAt") or _h(headers, "X-Nagare-Time") or _now()
+    scan_id = _h(headers, "X-Nagare-Scan-Id") or _digest(body)
+    events, present = [], []
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        for vuln in (result.get("Vulnerabilities") or [])[:2000]:
+            if not isinstance(vuln, dict) or not vuln.get("VulnerabilityID"):
+                continue
+            ident, package = vuln["VulnerabilityID"], vuln.get("PkgName")
+            present.append({"identifier": ident, "package": package})
+            events.append(
+                _vulnerability(
+                    stage="found",
+                    source=f"trivy/{repo or target or 'scan'}",
+                    event_id=f"trivy/{scan_id}/{ident}/{package}/{result.get('Target')}",
+                    subject_id=f"trivy/{repo}/{package}/{ident}",
+                    scanner="trivy",
+                    repository=repo,
+                    identifier=ident,
+                    package=package,
+                    package_version=vuln.get("InstalledVersion"),
+                    fixed_version=vuln.get("FixedVersion"),
+                    severity=vuln.get("Severity"),
+                    title=vuln.get("Title") or ident,
+                    description=vuln.get("Description"),
+                    url=vuln.get("PrimaryURL"),
+                    time=created,
+                    file=result.get("Target"),
+                    target=target,
+                )
+            )
+    events.append(
+        cloudevent(
+            type_=_VULN.format("scanned"),
+            source=f"trivy/{repo or target or 'scan'}",
+            event_id=f"trivy/{scan_id}/scanned",
+            subject_id=f"trivy/{repo}/{target}",
+            content={
+                "repository": {"id": repo} if repo else None,
+                "target": target,
+                "scanner": "trivy",
+                "present": present,
+            },
+            time=_ms_iso(created) or str(created),
+            extensions={"nagareactorkind": "bot"},
+        )
+    )
+    return events
+
+
 TRANSLATORS: dict[str, Callable[[Mapping[str, str], dict[str, Any]], list[dict[str, Any]]]] = {
     "github": _github,
     "gitlab": _gitlab,
@@ -1301,6 +1847,14 @@ TRANSLATORS: dict[str, Callable[[Mapping[str, str], dict[str, Any]], list[dict[s
     "launchdarkly": _launchdarkly,
     "unleash": _unleash,
     "openfeature": _openfeature,
+    "pagerduty": _pagerduty,
+    "opsgenie": _opsgenie,
+    "sentry": _sentry,
+    "alertmanager": _alertmanager,
+    "dependabot": _dependabot,
+    "snyk": _snyk,
+    "trivy": _trivy,
+    "codeql": _codeql,
 }
 #: Sources whose body may be a JSON list of items, each translated on its own.
 _LIST_SOURCES = ("openfeature",)

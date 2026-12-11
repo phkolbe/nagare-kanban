@@ -75,6 +75,7 @@ import {
 } from './assuntos'
 import { PainelDevolucao } from './PainelDevolucao'
 import { PainelEntrega } from './PainelEntrega'
+import { PainelSeguranca } from './PainelSeguranca'
 import { PainelKmm } from './PainelKmm'
 import { Alertas, Perguntas, perguntasDoFluxo } from './Perguntas'
 import { PainelPrevisao } from './PainelPrevisao'
@@ -896,6 +897,14 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                 <Bloqueado flag={flagDoPainel('rework')} />
               ) : (
                 <PainelDevolucao quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={ligado('rework')} />
+              )}
+            </MolduraPainel>
+            {/* F4 DevOps (NGK-136, DVO-15): so com a flag (Enterprise); sem ela, bloqueado pelo plano (MT9). */}
+            <MolduraPainel painel="seguranca" largo>
+              {flags.devops_security_demand === true ? (
+                <PainelSeguranca quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={quadro.isSuccess} />
+              ) : (
+                <Bloqueado flag="devops_security_demand" />
               )}
             </MolduraPainel>
           </Assunto>

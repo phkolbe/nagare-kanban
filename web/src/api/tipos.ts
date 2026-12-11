@@ -529,6 +529,15 @@ export type FonteIntegracao =
   | 'launchdarkly'
   | 'unleash'
   | 'openfeature'
+  // F4 (NGK-136): incidentes (DVO-14) e achados de seguranca (DVO-15).
+  | 'pagerduty'
+  | 'opsgenie'
+  | 'sentry'
+  | 'alertmanager'
+  | 'dependabot'
+  | 'snyk'
+  | 'trivy'
+  | 'codeql'
 export const FONTES_INTEGRACAO: FonteIntegracao[] = [
   'github',
   'gitlab',
@@ -544,6 +553,14 @@ export const FONTES_INTEGRACAO: FonteIntegracao[] = [
   'launchdarkly',
   'unleash',
   'openfeature',
+  'pagerduty',
+  'opsgenie',
+  'sentry',
+  'alertmanager',
+  'dependabot',
+  'snyk',
+  'trivy',
+  'codeql',
 ]
 export type EscopoIntegracao = 'events:write' | 'readiness:read'
 export const ESCOPOS_INTEGRACAO: EscopoIntegracao[] = ['events:write', 'readiness:read']
@@ -649,6 +666,159 @@ export interface EntregaDoCartao {
   proposals: Proposta[]
   /** F3 (NGK-135, DVO-11): em producao desde / liberado ao cliente desde. */
   dates?: DatasDoCartao
+  /** F4 (NGK-136, DVO-14): o incidente de que o cartao e a demanda de falha. */
+  incident?: Incidente | null
+  /** F4: os incidentes em que o cartao e uma mudanca recente. */
+  recent_change_of?: Incidente[]
+  /** F4 (DVO-15): o achado de seguranca do cartao, com o SLA de correcao. */
+  finding?: AchadoDeSeguranca | null
+}
+
+// ----------------------------------------------------------------- F4 DevOps (NGK-136)
+// Falha ligada a causa (flag `devops_failure_demand`) e seguranca como demanda
+// (`devops_security_demand`). Decisoes do Paulo de 10/12/2026 (decisoes-nagare §15).
+
+export type Severidade = 'critical' | 'high' | 'medium' | 'low' | 'info'
+export const SEVERIDADES: Severidade[] = ['critical', 'high', 'medium', 'low', 'info']
+
+/** Mudanca recente: lista mecanica dos cartoes do deploy ativo; a pessoa confirma ou descarta. */
+export type EstadoDaMudanca = 'recent' | 'confirmed' | 'dismissed'
+
+export interface MudancaRecente {
+  card_id: string
+  card_key: string
+  title: string
+  board_id: string
+  /** `deployment`: veio no deploy ativo; `named`: o incidente citou o cartao. */
+  origin: 'deployment' | 'named'
+  state: EstadoDaMudanca
+  decided_at: string | null
+  decided_by: string | null
+}
+
+export interface Incidente {
+  id: string
+  source: string
+  external_id: string
+  title: string | null
+  url: string | null
+  severity: Severidade
+  environment: string | null
+  service: string | null
+  state: 'open' | 'resolved'
+  detected_at: string
+  resolved_at: string | null
+  recovered_at: string | null
+  recovery_hours: number | null
+  project_id: string | null
+  card: { id: string; key: string; title: string } | null
+  /** Por que nao virou cartao: `disabled`, `environment`, `severity`, `no_project`... */
+  skipped: string | null
+  deployment: {
+    id: string
+    environment: string
+    service: string | null
+    version: string | null
+    commit: string | null
+    deployed_at: string
+    is_production: boolean
+  } | null
+  changes: MudancaRecente[]
+  counts_as_failure: boolean
+}
+
+export interface SlaDoAchado {
+  days: number | null
+  age_days: number
+  percent: number | null
+  breached: boolean
+  due_at: string | null
+}
+
+export interface AchadoDeSeguranca {
+  id: string
+  key: string
+  identifier: string | null
+  package: string | null
+  repository: string | null
+  rule: string | null
+  file: string | null
+  title: string | null
+  url: string | null
+  severity: Severidade
+  state: 'open' | 'fixed' | 'dismissed'
+  tools: string[]
+  found_at: string
+  fixed_at: string | null
+  closed_at: string | null
+  project_id: string | null
+  service_class: ClasseServico | null
+  card: { id: string; key: string; title: string } | null
+  sla: SlaDoAchado
+}
+
+export interface RegraDeSeveridade {
+  service_class: ClasseServico
+  days: number | null
+  /** Vira cartao; `false` so conta. */
+  card: boolean
+}
+
+/** A configuracao DevOps de um projeto (Administracao › DevOps › Projetos). */
+export interface AjusteDevopsProjeto {
+  project_id: string
+  project_key: string | null
+  project_name: string | null
+  is_default: boolean
+  failure_enabled: boolean
+  failure_board_id: string | null
+  failure_column_id: string | null
+  /** `null`: os de producao. */
+  failure_environments: string[] | null
+  failure_without_environment: boolean
+  failure_min_severity: Severidade | null
+  security_enabled: boolean
+  security_board_id: string | null
+  security_column_id: string | null
+  repositories: string[]
+  security_map: Record<Severidade, RegraDeSeveridade>
+  configured: boolean
+  updated_at: string | null
+}
+
+export interface AjustesDevopsProjetos {
+  items: AjusteDevopsProjeto[]
+  default_project_id: string | null
+  default_security_map: Record<Severidade, RegraDeSeveridade>
+  severities: Severidade[]
+}
+
+export interface LinhaDoSla {
+  severity: Severidade
+  sla_days: number[]
+  found: number
+  closed: number
+  in_sla: number
+  open: number
+  overdue: number
+  in_sla_rate: number | null
+  p50_days: number | null
+  p85_days: number | null
+}
+
+/** `GET /boards/{id}/metrics/security`: o SLA de correcao lido como o SLE. */
+export interface SlaDeSeguranca {
+  from: string
+  to: string
+  by_severity: LinhaDoSla[]
+  found: number
+  closed: number
+  in_sla: number
+  in_sla_rate: number | null
+  open: number
+  overdue: number
+  open_items: AchadoDeSeguranca[]
+  small_sample: boolean
 }
 
 export interface DatasDoCartao {
