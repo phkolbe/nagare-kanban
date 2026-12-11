@@ -1962,4 +1962,20 @@ PT: dict[str, str] = {
     "Vulnerability dismissed in {tool}: ready to deliver": (
         "Vulnerabilidade descartada em {tool}: pronta para entregar"
     ),
+    # NGK-137 (F5 DevOps, DVO-19): o aviso de piora do fluxo, no sino e no canal
+    "Weekly throughput dropped": "A vazão semanal caiu",
+    "The age of the work in progress rose": "A idade do trabalho em andamento subiu",
+    "More work is arriving than leaving": "Está chegando mais trabalho do que saindo",
+    "a point beyond the natural limit": "um ponto além do limite natural",
+    "eight weeks in a row on the worse side": "oito semanas seguidas do lado pior",
+    "three of four weeks near the limit": "três de quatro semanas perto do limite",
+    "a jump from one week to the next above the limit": (
+        "um salto de uma semana para a outra acima do limite"
+    ),
+    "{board}: {what}": "{board}: {what}",
+    "Week of {week}: {value} ({rule}; centre {centre}).": (
+        "Semana de {week}: {value} ({rule}; centro {centre})."
+    ),
+    "Where: {column}.": "Onde: {column}.",
+    "Cards: {cards}.": "Cartões: {cards}.",
 }

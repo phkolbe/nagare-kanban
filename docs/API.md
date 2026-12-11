@@ -1510,7 +1510,7 @@ created_at, last_delivery_at, last_error, pending}`.
 
 Events the Nagare publishes: `dev.nagare.card.committed`, `.moved`, `.blocked`,
 `.unblocked`, `.reworked`, `.accepted`, `.delivered`, `dev.nagare.wip.exceeded`,
-`dev.nagare.sle.breached` — each written to the outbox in the same transaction as the
+`dev.nagare.sle.breached` and, from the F5, `dev.nagare.flow.degraded` (§17.19) — each written to the outbox in the same transaction as the
 change, a structured CloudEvent whose `data` has `card` (with `url`), `from`, `to`,
 `actor` and a human `summary`. CloudEvents deliveries carry `X-Nagare-Event`,
 `X-Nagare-Delivery`, `X-Nagare-Timestamp` and
@@ -1958,6 +1958,108 @@ native --tool <source> --file report.json [--header Name:value] [--repo-name own
 **MCP**: `list_incidents`, `list_security_findings`, `get_security_sla` (read only) and
 `decide_incident_change` (a person decides: the agent asks first); `list_card_delivery`
 carries `incident`, `recent_change_of` and `finding`.
+### 17.19 F5: the flow's intelligence (NGK-137, 10/12/2026)
+
+Router `backend/app/routers/devops_f5.py`; engines `backend/app/flow/agents.py` (DVO-17),
+`backend/app/flow/process.py` (DVO-18) and `backend/app/flow/xmr.py` (DVO-19); the patterns
+in `backend/app/devops/agents.py`; the warnings in `backend/app/devops/degraded.py`.
+Migration `ng_0017`: column `product_settings.devops_settings` (JSON) and the commits'
+co-authors filled in from the raw payloads still kept. Plan `plano-integracao-devops.md` §6.
+The audit trail (DVO-16) comes later, after the F4 incidents.
+
+**Flags** `devops_ai_agents` and `devops_flow_insights` (Business, category `devops`, off in
+the products like the other DevOps flags). Off → `403 feature_disabled`. All three panels
+take the Metrics filters (`from`, `to`, `project_id`, `service_class`, `segment`) and need
+`read_boards_metrics`.
+
+**AI agents in the flow (DVO-17).** Every code change of the board's cards (a PR, or a
+commit merged without one) is `human`, `agent` or `bot`. The first rule that matches wins:
+the actor's login matches an agent login → agent; a commit's `Co-Authored-By` matches an
+agent co-author → agent; the event says `nagareactorkind: agent` → agent; the login
+matches a bot login or the event says `bot` → bot; anything else → human. Reviews
+(`change.reviewed`) are not authorship: they count in the review load. The ingestion keeps
+each commit's co-authors (`summary.commits[].coauthors`), since the message kept is cut
+at 300 characters and the trailer sits at its end. The classification happens when the
+panel is read, so changing a pattern reclassifies the history.
+
+| Method & path | Auth | Answer |
+|---|---|---|
+| `GET /boards/{id}/metrics/ai-agents` | `read_boards_metrics`; `devops_ai_agents` | see below |
+| `GET /devops/agent-patterns` | `read_boards_metrics`; `devops_ai_agents` | `{coauthors, agent_logins, bot_logins, defaults, is_default}` |
+| `PUT /devops/agent-patterns` | `manage_boards` | body `{coauthors, agent_logins, bot_logins}` (up to 50 each, 100 characters) |
+| `DELETE /devops/agent-patterns` | `manage_boards` | back to the Nagare's defaults |
+
+Defaults (Paulo, 10/12/2026): co-authors `Claude`, `Copilot`, `Cursor`, `Devin`, `Codex`,
+`Aider`, `Gemini` (a whole word of the trailer's name or e-mail); agent logins
+`claude[bot]`, `copilot-swe-agent[bot]`, `devin-ai-integration[bot]`, `cursor[bot]`,
+`codex[bot]`; bot logins `dependabot[bot]`, `renovate[bot]`, `github-actions[bot]`, `*[bot]`
+(a login matches whole; `*` is any run of characters). The standalone Nagare keeps its own
+in the `product_settings` row `nagare`.
+
+| Key | What |
+|---|---|
+| `changes` | the changes first seen in the period: `{total, by_kind: {human, agent, bot}, by_type: {pr, commit}, agent_share, weekly: [{week, human, agent, bot}]}` |
+| `groups[]` | `agent` (only agents' code), `human` (only people's), `mixed` (both): `{key, wip, delivered, lead_time_days: {p50, p85, sample_size, low_confidence}, rework_rate, reworked}`. Bots do not decide the group |
+| `delivered`, `delivered_without_code` | cards delivered in the period, and those with no code linked (or only a bot's) |
+| `review_load` | `{agent: {...}, human: {...}, share_of_human_reviews, human_reviews_total}`, each block `{prs, asked_review, waiting_now, human_reviews, reviews_per_pr, wait_hours: {p50, p85, total, sample_size, low_confidence}}`. A ready PR opens a review wait (F2); the wait ends at the first review, the merge or the close |
+| `patterns` | the patterns in force |
+
+No person is named or ranked (as the REP-15): logins are only matched.
+
+**Real flow against the drawn board (DVO-18).** `GET /boards/{id}/metrics/real-flow`
+(`devops_flow_insights`). Process mining over the moves of the cards that moved in the
+period and the delivery milestones of the F3 (merge, first deploy outside production,
+production deploy, flag released). It **only suggests**: nothing changes the board.
+
+| Key | What |
+|---|---|
+| `columns[]` | the board's columns in order: `{id, name, kind, entered, crossed_without_stopping, use_share, days_p50, cards}` |
+| `graph[]` | the directly-follows graph: `{from, to, count, cards, kind: forward\|skip\|back}` |
+| `variants[]` | the most common whole paths: `{columns, count, share}` |
+| `suggestions[]` | `{kind, column_id, column, cards, examples: [{id, key, title}], ...}` |
+| `sample_size`, `enough_sample`, `min_cards`, `min_evidence`, `only_suggests` | 8 cards that moved, 3 cards per suggestion |
+
+Suggestion kinds: `unused_column` (no card entered, cards crossed it; `upstream` when before
+the commitment point), `rarely_used` (20% or less of the cards that crossed it entered;
+`of`, `share`), `hidden_step` (a milestone `after`: `merged`, `staging`, `production` or
+`released`, came while the card sat in a column it was already in, and it stayed there a
+median `days_p50` of 1 day or more; the end columns are left out), `early_start` (the first
+commit came before the commitment point), `frequent_return` (cards go back from `column`
+to `to_column` in 20% or more of those that passed it; `of`, `share`).
+
+**Flow degradation alert (DVO-19).** `GET /boards/{id}/metrics/flow-signals`
+(`devops_flow_insights`). Process behaviour charts (XmR) of three weekly series: `throughput`
+(cards delivered; worse is down), `wip_age` (mean age of the WIP at the week's end, from the
+first commitment; worse is up) and `net_flow` (arrivals minus departures; worse is up).
+Whole weeks from Monday in the workspace's time zone, from the week of the board's first
+delivery, at most 52 up to the period's end (the period's start does not cut it).
+
+| Key | What |
+|---|---|
+| `charts[]` | `{series, worse: up\|down, points: [{week, value, moving_range, signals}], limits: {centre, upper, lower, mr_bar, mr_upper, provisional, baseline} \| null, enough_sample}` |
+| `alerts[]` | the signals active at the last whole week: `{series, rule, week, episode_week, value, centre, limit, provisional, why: {column_id, column, cards: [{id, key, title, age_days, column, assignee_id}], count}}` |
+| `weeks`, `min_points`, `baseline_points` | 6 and 20 |
+
+Limits (Paulo, 10/12/2026): under 6 points none, and nothing warns; from 6 they are
+provisional, from all the points; from 20 they are fixed on the first 20. Centre = mean;
+natural limits = centre ± 2.66 × mean moving range; moving range limit = 3.268 × it. Rules,
+on the worse side only: `beyond_limit`, `run_of_eight` (8 in a row on one side of the
+centre), `three_of_four` (3 of 4 in a row closer to the limit than to the centre),
+`moving_range` (a jump above the moving range limit, towards worse). The `why` is the column
+holding the most WIP age when the week ended and its oldest cards; for `net_flow`, the
+cards that arrived that week.
+
+**The warning.** A background round every `NAGARE_FLUXO_PIORA_INTERVALO` seconds (3600)
+reads the charts of every operational board whose product has the flag on. Each active
+signal is an episode (series, rule and the week it began), told once: the bell (standalone
+only; master, administrators and the people responsible for the cards in the `why`), and
+the outbound event `dev.nagare.flow.degraded` (subject = board id; `data: {board, series,
+rule, week, episode_week, value, centre, limit, provisional, why, summary, url}`; Slack,
+Teams and Google Chat get the summary and the link). The told episodes are kept in
+`product_settings.devops_settings.flow_degraded`. The bell's link opens the Metrics on the
+panel: `/metrics/<board>?painel=piora`.
+
+**MCP**: `get_ai_agent_metrics`, `get_real_flow`, `get_flow_signals` (read only; 69 tools).
 
 ---
 

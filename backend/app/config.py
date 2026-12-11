@@ -137,6 +137,11 @@ class Settings:
     devops_wait_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_DEVOPS_ESPERAS_INTERVALO", 300)
     )
+    #: Seconds between rounds of the flow degradation alert (NGK-137, DVO-19): the charts
+    #: count whole weeks, so an hour is plenty.
+    flow_degraded_interval_s: int = field(
+        default_factory=lambda: _env_int("NAGARE_FLUXO_PIORA_INTERVALO", 3600)
+    )
     #: Where the standalone Nagare's screens live, ``/nagare`` included (19/10/2026): the
     #: base of the card links outside the platform.
     public_url: str = field(
@@ -480,6 +485,23 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "name": "Security as demand",
         "description": "A vulnerability becomes a card in the project's Backlog with the class and fix deadline of its severity, once per finding; fixed proposes the delivery; the fix SLA measured like the SLE.",
         "min_plan": "enterprise",
+        "category": "devops",
+        "off_in_products": True,
+    },
+    # F5 (NGK-137): the flow's intelligence (DVO-17 to 19), Business (DV10, DV22).
+    {
+        "key": "devops_ai_agents",
+        "name": "AI agents in the flow",
+        "description": "Code authors marked as person, AI agent or bot; WIP, lead time and rework of the agents' cards against the people's, and the human review load the agents create. No ranking of people.",
+        "min_plan": "business",
+        "category": "devops",
+        "off_in_products": True,
+    },
+    {
+        "key": "devops_flow_insights",
+        "name": "Real flow and flow degradation alert",
+        "description": "Process mining over the moves and events: the steps that exist and are not on the board and the columns nobody uses (only suggests). Process behaviour charts (XmR) on weekly throughput, WIP age and arrivals × departures, warning in the bell and on the channel when the flow gets worse.",
+        "min_plan": "business",
         "category": "devops",
         "off_in_products": True,
     },

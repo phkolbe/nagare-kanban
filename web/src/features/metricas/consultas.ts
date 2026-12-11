@@ -22,6 +22,9 @@ export type Painel =
   | 'delivery'
   // F4 (NGK-136): o SLA de correcao de seguranca
   | 'security'
+  | 'ai-agents'
+  | 'real-flow'
+  | 'flow-signals'
 
 /** Paineis atras de `metrics_advanced` (o servidor recusa sem a flag; a tela mostra bloqueado). */
 export const AVANCADOS: ReadonlySet<Painel> = new Set(['cfd', 'scatter', 'aging', 'flow-efficiency', 'blockers', 'demand', 'littles-law'])
@@ -30,7 +33,21 @@ export function flagDoPainel(painel: Painel): string {
   if (painel === 'kmm') return 'kmm_dashboard'
   if (painel === 'delivery') return 'devops_delivery_metrics'
   if (painel === 'security') return 'devops_security_demand'
+  // F5 DevOps (NGK-137): agentes de IA (DVO-17); fluxo real e piora do fluxo (DVO-18, DVO-19)
+  if (painel === 'ai-agents') return 'devops_ai_agents'
+  if (painel === 'real-flow' || painel === 'flow-signals') return 'devops_flow_insights'
   return AVANCADOS.has(painel) ? 'metrics_advanced' : 'metrics_basic'
+}
+
+/**
+ * Os paineis das flags DevOps (Business): so com a flag ligada de fato (`true`); as outras
+ * flags das metricas valem enquanto nao vierem desligadas.
+ */
+export const SO_COM_FLAG_LIGADA: ReadonlySet<Painel> = new Set(['delivery', 'ai-agents', 'real-flow', 'flow-signals'])
+
+export function painelLigado(flags: Record<string, boolean | undefined>, painel: Painel): boolean {
+  const valor = flags[flagDoPainel(painel)]
+  return SO_COM_FLAG_LIGADA.has(painel) ? valor === true : valor !== false
 }
 
 export type Periodo = '30d' | '90d' | '182d' | '365d' | 'all' | 'custom'

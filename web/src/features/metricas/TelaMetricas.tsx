@@ -12,6 +12,10 @@
  * tendencia e o sinal, e os alertas do quadro; abaixo, os paineis numa pagina so, em oito
  * assuntos recolhiveis, com o indice lateral que acompanha a leitura, os filtros fixos ao rolar,
  * o endereco por painel, o "Como ler este grafico" e os paineis fixados pela pessoa.
+ *
+ * NGK-137 (F5 DevOps, 10/12/2026): o nono assunto, Inteligencia (agentes de IA no fluxo, fluxo
+ * real × quadro desenhado e piora do fluxo), cada painel atras da sua flag (Business), e a piora
+ * do fluxo nos alertas do topo.
  */
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
@@ -44,6 +48,7 @@ import { SeloAtualizado } from '../quadro/SeloAtualizado'
 import { PainelPessoas } from './PainelPessoas'
 import {
   flagDoPainel,
+  painelLigado,
   PERIODOS,
   useMetrica,
   type FiltrosMetricas,
@@ -73,7 +78,11 @@ import {
   type Foco,
   type PainelId,
 } from './assuntos'
+import type { SinaisDoFluxo } from './inteligencia'
+import { PainelAgentes } from './PainelAgentes'
 import { PainelDevolucao } from './PainelDevolucao'
+import { PainelFluxoReal } from './PainelFluxoReal'
+import { PainelPiora } from './PainelPiora'
 import { PainelEntrega } from './PainelEntrega'
 import { PainelSeguranca } from './PainelSeguranca'
 import { PainelKmm } from './PainelKmm'
@@ -182,7 +191,7 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
   const [cfdEntregues, setCfdEntregues] = useState(true)
   const [agrupamento, setAgrupamento] = useState<Agrupamento>('week')
   const criacao = quadro.data?.created_at ?? null
-  const ligado = (p: Painel) => flags[flagDoPainel(p)] !== false && quadro.isSuccess
+  const ligado = (p: Painel) => painelLigado(flags, p) && quadro.isSuccess
   const m = <T,>(p: Painel) => useMetrica<T>(quadroId, p, filtros, hoje, criacao, ligado(p))
   const resumo = m<Resumo>('summary')
   const vazao = useMetrica<Series>(quadroId, 'throughput', filtros, hoje, criacao, ligado('throughput'), { period: agrupamento })
@@ -197,6 +206,8 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
   const kmm = m<Kmm>('kmm')
   const doraLigado = flags.devops_delivery_metrics === true
   const dora = useMetrica<PainelEntregaDora>(quadroId, 'delivery', filtros, hoje, criacao, doraLigado && quadro.isSuccess)
+  // F5 (NGK-137): os sinais da piora do fluxo tambem alimentam os alertas do topo; so com a flag.
+  const sinais = useMetrica<SinaisDoFluxo>(quadroId, 'flow-signals', filtros, hoje, criacao, ligado('flow-signals'))
 
   // Meus paineis (MT8) e os assuntos recolhidos: da pessoa, em qualquer aparelho.
   const [fixadosGuardados, setFixados] = usePaineisFixados()
@@ -285,7 +296,7 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
   const classes = CLASSES.map((c) => ({ chave: c, rotulo: t(`classe.${c}`), cor: COR_CLASSE[c]!, forma: FORMA_CLASSE[c] }))
 
   const perguntas = perguntasDoFluxo({ sleDias: q.sle_days, resumo: resumo.data, eficiencia: eficiencia.data, bloqueios: bloqueios.data, dora: dora.data, doraLigado })
-  const alertas = alertasDoQuadro({ idade: idade.data, resumo: resumo.data, porProjeto })
+  const alertas = alertasDoQuadro({ idade: idade.data, resumo: resumo.data, porProjeto, sinais: ligado('flow-signals') ? sinais.data : undefined })
   const navegacao: Navegacao = {
     enderecoDoPainel: (painel) => `${window.location.origin}${hrefDaPagina}${escreverEndereco(filtros, padrao, { painel })}`,
     fixados,
@@ -905,6 +916,31 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                 <PainelSeguranca quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={quadro.isSuccess} />
               ) : (
                 <Bloqueado flag="devops_security_demand" />
+              )}
+            </MolduraPainel>
+          </Assunto>
+
+          {/* F5 DevOps (NGK-137): cada painel com a sua flag (Business); sem ela, bloqueado pelo plano (MT9). */}
+          <Assunto assunto="inteligencia">
+            <MolduraPainel painel="agentes" largo>
+              {painelLigado(flags, 'ai-agents') ? (
+                <PainelAgentes quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={quadro.isSuccess} />
+              ) : (
+                <Bloqueado flag={flagDoPainel('ai-agents')} />
+              )}
+            </MolduraPainel>
+            <MolduraPainel painel="fluxo-real" largo>
+              {painelLigado(flags, 'real-flow') ? (
+                <PainelFluxoReal quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={quadro.isSuccess} />
+              ) : (
+                <Bloqueado flag={flagDoPainel('real-flow')} />
+              )}
+            </MolduraPainel>
+            <MolduraPainel painel="piora" largo>
+              {painelLigado(flags, 'flow-signals') ? (
+                <PainelPiora quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={quadro.isSuccess} />
+              ) : (
+                <Bloqueado flag={flagDoPainel('flow-signals')} />
               )}
             </MolduraPainel>
           </Assunto>

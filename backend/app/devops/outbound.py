@@ -58,6 +58,8 @@ NAGARE_TYPES = (
     "dev.nagare.card.delivered",
     "dev.nagare.wip.exceeded",
     "dev.nagare.sle.breached",
+    # NGK-137 (DVO-19): the flow got worse (a process behaviour chart signal)
+    "dev.nagare.flow.degraded",
 )
 PING = "dev.nagare.ping"
 FLAG = "devops_outbound"
@@ -323,7 +325,7 @@ async def sle_breached(
 def _line(event: dict[str, Any]) -> tuple[str, str | None]:
     data = event.get("data") or {}
     text = str(data.get("summary") or event.get("type") or "")
-    url = (data.get("card") or {}).get("url")
+    url = (data.get("card") or {}).get("url") or data.get("url")
     return text, url
 
 

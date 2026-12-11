@@ -422,6 +422,36 @@ separate tool:
 The share of failure demand in the throughput is the signal to watch: when it grows, the
 system is spending its capacity on repairing itself.
 
+### Process behaviour, not targets: the flow degradation alert
+
+A weekly number moves every week; most of that movement is noise. Wheeler's process
+behaviour chart (XmR) tells noise from signal with the process's own history: the centre is
+the mean of the weeks, the natural limits sit 2.66 average moving ranges away from it, and a
+point beyond them, eight weeks in a row on one side, three of four weeks near a limit or a
+week-to-week jump beyond 3.268 average moving ranges is a signal that something changed.
+Nagare draws three charts — weekly throughput, the mean age of the work in progress and
+arrivals minus departures — and warns (in the bell and on the team channel) only when the
+signal is on the worse side, once per episode, naming the column holding the oldest work
+and its cards. The limits are provisional until there are 20 weeks: a young board gets
+the chart from its sixth week, with the warning that its limits will still move.
+
+### The board you drew against the board you run
+
+A board is a model of the process, and models drift. Process mining over the moves and the
+delivery events shows the path the cards really take: the columns most cards jump over, the
+returns that make a correction loop, the time a card waits after its merge while it still
+sits in "In progress" (a waiting-for-publication step the board does not draw), the work
+that starts before the commitment point. Nagare only suggests: changing the board is a
+decision of the people who run it, at the replenishment or the service delivery review.
+
+### Who does the work: people and AI agents
+
+When coding agents open pull requests, the work in progress multiplies and the bottleneck
+moves to human review. Nagare tells the agents' code from the people's (by the tool's actor
+type, the `Co-Authored-By` trailers and the bot logins) and compares the two flows — WIP,
+lead time and rework — and the review load the agents put on people. It never ranks people:
+the comparison is between kinds of work, which is where a system's improvement lives.
+
 ---
 
 ## 11. The Kanban Maturity Model, and which Nagare metric serves each level

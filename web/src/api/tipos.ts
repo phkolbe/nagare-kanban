@@ -884,6 +884,8 @@ export const TIPOS_PUBLICADOS = [
   'dev.nagare.card.delivered',
   'dev.nagare.wip.exceeded',
   'dev.nagare.sle.breached',
+  // F5 DevOps (NGK-137, DVO-19): a piora do fluxo, um aviso por episodio
+  'dev.nagare.flow.degraded',
 ] as const
 
 export interface Assinatura {

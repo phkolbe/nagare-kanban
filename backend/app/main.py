@@ -91,6 +91,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         from .devops.waits import wait_loop
 
         waiter = asyncio.create_task(wait_loop(database.sessions, settings.devops_wait_interval_s))
+    # NGK-137: the flow degradation alert (DVO-19), with the other DevOps rounds.
+    degrader: asyncio.Task[None] | None = None
+    if app.state.devops_waits_enabled:
+        from .devops.degraded import degraded_loop
+
+        degrader = asyncio.create_task(
+            degraded_loop(database.sessions, settings.flow_degraded_interval_s)
+        )
     # NGK-126: the "passed the SLE" notices of the standalone Nagare's bell.
     sle_checker: asyncio.Task[None] | None = None
     if app.state.sle_checks_enabled:
@@ -112,7 +120,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        for task in (sender, outsider, waiter, sle_checker, purger, scheduler):
+        for task in (sender, outsider, waiter, degrader, sle_checker, purger, scheduler):
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

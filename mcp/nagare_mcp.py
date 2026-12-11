@@ -2239,6 +2239,44 @@ def tool_get_delivery_metrics(client: NagareClient, args: dict[str, Any]) -> dic
     return payload
 
 
+# F5 DevOps (NGK-137): the flow's intelligence (DVO-17 to 19) — read only.
+
+
+def _metric_panel(client: NagareClient, args: dict[str, Any], path: str) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    params = {k: args.get(k) for k in _METRIC_FILTERS if args.get(k) is not None}
+    payload = client.get(f"/boards/{_q(board_id)}/metrics/{path}", params or None)
+    return payload if isinstance(payload, dict) else {"result": payload}
+
+
+def tool_get_ai_agent_metrics(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    payload = _metric_panel(client, args, "ai-agents")
+    changes = payload.get("changes")
+    if isinstance(changes, dict) and not args.get("details"):
+        changes.pop("weekly", None)
+    return payload
+
+
+def tool_get_real_flow(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    payload = _metric_panel(client, args, "real-flow")
+    if not args.get("details"):
+        for key in ("graph", "variants"):
+            payload.pop(key, None)
+    return payload
+
+
+def tool_get_flow_signals(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    payload = _metric_panel(client, args, "flow-signals")
+    charts = payload.get("charts")
+    if isinstance(charts, list) and not args.get("details"):
+        # the last 12 weeks of each chart keep the answer readable
+        for chart in charts:
+            if isinstance(chart, dict) and isinstance(chart.get("points"), list):
+                chart["earlier_points"] = max(0, len(chart["points"]) - 12)
+                chart["points"] = chart["points"][-12:]
+    return payload
+
+
 def tool_list_deployments(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
     params: dict[str, Any] = {}
     for key in ("environment", "service", "result", "from", "to"):
@@ -3003,6 +3041,66 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         },
         ["board_id"],
         tool_get_security_sla,
+    ),
+    (
+        "get_ai_agent_metrics",
+        "Read only: AI agents in a board's flow (DVO-17) — the code changes (PRs and "
+        "commits) of the board's cards by author kind (person, AI agent, bot, by the "
+        "product's patterns such as Co-Authored-By: Claude), the agents' cards against the "
+        "people's and the mixed ones (WIP now, lead time P50/P85, rework rate) and the "
+        "human review load the agents create (PRs that asked for review, reviews people "
+        "did, review wait in hours, share of all human reviews). No person is named. "
+        "Pass details for the weekly series. Needs the devops_ai_agents feature.",
+        {
+            "board_id": {"type": "string", "description": "Board id or slug."},
+            "from": {"type": "string", "description": "YYYY-MM-DD (default: 90 days ago)."},
+            "to": {"type": "string", "description": "YYYY-MM-DD (default: today)."},
+            "project_id": {"type": "string"},
+            "service_class": {"type": "string", "enum": _SERVICE_CLASSES},
+            "details": {"type": "boolean", "description": "Include the weekly series."},
+        },
+        ["board_id"],
+        tool_get_ai_agent_metrics,
+    ),
+    (
+        "get_real_flow",
+        "Read only: the real flow against the drawn board (DVO-18), by process mining over "
+        "the moves and the delivery events — each column's use (entered, crossed without "
+        "stopping) and the suggestions: unused or rarely used columns, steps the events "
+        "reveal that the board does not draw (time after the merge or a deploy with the "
+        "card still in the same column), work starting before the commitment, frequent "
+        "returns. It only suggests; nothing changes on the board. Needs at least 8 cards "
+        "that moved in the period (enough_sample). Pass details for the path graph and the "
+        "variants. Needs the devops_flow_insights feature.",
+        {
+            "board_id": {"type": "string", "description": "Board id or slug."},
+            "from": {"type": "string", "description": "YYYY-MM-DD (default: 90 days ago)."},
+            "to": {"type": "string", "description": "YYYY-MM-DD (default: today)."},
+            "project_id": {"type": "string"},
+            "service_class": {"type": "string", "enum": _SERVICE_CLASSES},
+            "details": {"type": "boolean", "description": "Include the graph and variants."},
+        },
+        ["board_id"],
+        tool_get_real_flow,
+    ),
+    (
+        "get_flow_signals",
+        "Read only: whether a board's flow got worse (DVO-19) — process behaviour charts "
+        "(XmR) of weekly throughput, mean WIP age and arrivals minus departures, their "
+        "limits (provisional under 20 weeks, none under 6) and the signals active at the "
+        "last whole week on the worse side (a point beyond the limit, 8 in a row on one "
+        "side, 3 of 4 near the limit, a moving range jump), each with why: the column and "
+        "its cards. The last 12 weeks of each chart unless details. Needs the "
+        "devops_flow_insights feature.",
+        {
+            "board_id": {"type": "string", "description": "Board id or slug."},
+            "to": {"type": "string", "description": "YYYY-MM-DD (default: today)."},
+            "project_id": {"type": "string"},
+            "service_class": {"type": "string", "enum": _SERVICE_CLASSES},
+            "details": {"type": "boolean", "description": "Every week of the charts."},
+        },
+        ["board_id"],
+        tool_get_flow_signals,
     ),
 ]
 

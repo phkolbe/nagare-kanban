@@ -54,6 +54,8 @@ TRANSLATED_MODULES: tuple[str, ...] = (
     # NGK-136 (F4 DevOps)
     "devops/failure.py",
     "devops/security.py",
+    # NGK-137 (F5 DevOps): o aviso de piora do fluxo
+    "devops/degraded.py",
 )
 MARKERS = {"_": 1, "N_": 1, "_n": 2}  # function -> how many leading args are catalog keys
 

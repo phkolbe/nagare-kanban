@@ -157,7 +157,26 @@ import {
 import { CATEGORIAS_BLOQUEIO, FONTES_INTEGRACAO, TIPOS_DE_DEPENDENCIA, TIPOS_DE_ESPERA, type Dependencia } from '../api/tipos'
 import { GATILHOS_DE_REGRA } from '../api/tipos'
 import { chaveDoMotivo, corDoNivel, fatiasDasFases, FASES, melhorou, valorDora } from '../features/metricas/entrega'
-import { flagDoPainel } from '../features/metricas/consultas'
+import { flagDoPainel, painelLigado } from '../features/metricas/consultas'
+import {
+  API_DOS_PAINEIS_F5,
+  arcosDoFluxo,
+  eixoDoXmr,
+  fraseDaSugestao,
+  lerListaDePadroes,
+  limitesDesenhados,
+  MARCOS,
+  nomeDoCaminho,
+  parcelasDosAutores,
+  REGRAS_XMR,
+  rotuloDosLimites,
+  semMudancas,
+  SERIES_XMR,
+  seriesComPiora,
+  TIPOS_DE_SUGESTAO,
+  type AlertaXmr,
+  type Sugestao,
+} from '../features/metricas/inteligencia'
 import {
   acoesDaMudanca,
   camposDoMapa,
@@ -174,7 +193,7 @@ import {
   MOTIVOS_SEM_CARTAO,
   tomDoSla,
 } from '../features/devops/demanda'
-import { SEVERIDADES, type RegraDeSeveridade, type Severidade } from '../api/tipos'
+import { SEVERIDADES, TIPOS_PUBLICADOS, type RegraDeSeveridade, type Severidade } from '../api/tipos'
 
 let falhas = 0
 let total = 0
@@ -1569,8 +1588,9 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
 // ----------------------------------------------------------------- NGK-142: navegacao das metricas
 {
   // MT3: nenhum painel da pagina antiga some; cada assunto tem painel e fecha as linhas sem buraco
-  confere('oito assuntos na ordem', ASSUNTOS, ['indicadores', 'fluxo', 'tempo', 'entrega', 'demanda', 'riscos', 'pessoas', 'maturidade'])
-  confere('dezoito paineis (F4: SLA de seguranca em Riscos)', PAINEIS.length, 18)
+  // F5 (NGK-137): Inteligencia entra logo depois de Riscos, com tres paineis
+  confere('nove assuntos na ordem', ASSUNTOS, ['indicadores', 'fluxo', 'tempo', 'entrega', 'demanda', 'riscos', 'inteligencia', 'pessoas', 'maturidade'])
+  confere('vinte e um paineis (F4: SLA de seguranca em Riscos; F5: tres em Inteligencia)', PAINEIS.length, 21)
   confere('todo assunto tem painel', ASSUNTOS.filter((a) => paineisDoAssunto(a).length === 0), [])
   confere(
     'os paineis de meia largura vao em pares',
@@ -1775,6 +1795,172 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   confere('as fontes da F4 no seletor', ['pagerduty', 'opsgenie', 'sentry', 'alertmanager', 'dependabot', 'snyk', 'trivy', 'codeql'].filter((f) => !(FONTES_INTEGRACAO as string[]).includes(f)), [])
   confere('o painel de seguranca segue a flag propria', flagDoPainel('security'), 'devops_security_demand')
   confere('o SLA de seguranca fica em Riscos', paineisDoAssunto('riscos'), ['bloqueios', 'devolucao', 'seguranca'])
+}
+
+// ----------------------------------------------------------------- NGK-137: F5 DevOps, a inteligencia do fluxo
+{
+  const trPt = traducao('pt-BR')
+  const trEn = traducao('en')
+
+  // MT9: cada painel na sua flag, e so com a flag ligada de fato
+  confere(
+    'os tres paineis da Inteligencia e as suas flags',
+    Object.entries(API_DOS_PAINEIS_F5).map(([painel, api]) => [painel, api, flagDoPainel(api)]),
+    [
+      ['agentes', 'ai-agents', 'devops_ai_agents'],
+      ['fluxo-real', 'real-flow', 'devops_flow_insights'],
+      ['piora', 'flow-signals', 'devops_flow_insights'],
+    ],
+  )
+  confere(
+    'flag DevOps ausente nao liga o painel; as outras ligam',
+    [
+      painelLigado({}, 'ai-agents'),
+      painelLigado({ devops_ai_agents: true }, 'ai-agents'),
+      painelLigado({ devops_ai_agents: true }, 'real-flow'),
+      painelLigado({ devops_flow_insights: true }, 'flow-signals'),
+      painelLigado({}, 'cfd'),
+      painelLigado({ metrics_advanced: false }, 'cfd'),
+    ],
+    [false, true, false, true, true, false],
+  )
+  confere(
+    'a Inteligencia tem os tres paineis largos, na ordem',
+    PAINEIS.filter((p) => p.assunto === 'inteligencia').map((p) => [p.id, p.largo]),
+    [
+      ['agentes', true],
+      ['fluxo-real', true],
+      ['piora', true],
+    ],
+  )
+  confere('o evento da piora do fluxo nas assinaturas', (TIPOS_PUBLICADOS as readonly string[]).includes('dev.nagare.flow.degraded'), true)
+
+  // MT7: a piora do fluxo nos alertas do topo, um alerta so com as series que pioraram
+  const alertaXmr = (series: AlertaXmr['series'], rule: AlertaXmr['rule']): AlertaXmr => ({
+    series,
+    rule,
+    week: '2026-11-30',
+    episode_week: '2026-11-23',
+    value: 2,
+    centre: 6,
+    limit: 3,
+    provisional: true,
+    why: { column_id: 'c1', column: 'Em construção', cards: [], count: 3 },
+  })
+  const sinais = { alerts: [alertaXmr('wip_age', 'run_of_eight'), alertaXmr('throughput', 'beyond_limit'), alertaXmr('wip_age', 'beyond_limit')] }
+  const comPiora = alertasDoQuadro({ porProjeto: true, sinais })
+  confere('alerta da piora: quantos sinais e as series na ordem dos graficos', comPiora, [
+    { tipo: 'piora', painel: 'piora', n: 3, series: ['throughput', 'wip_age'] },
+  ])
+  confere('sem sinal, sem alerta de piora', [alertasDoQuadro({ porProjeto: true, sinais: { alerts: [] } }), alertasDoQuadro({ porProjeto: true })], [[], []])
+  confere(
+    'frase do alerta de piora',
+    trPt.t('mt.alerta.piora', { series: seriesComPiora(sinais).map((s) => trPt.t(`f5.xmr.piorou.${s}`)).join(' · ') }),
+    'Piora do fluxo: vazão semanal caiu · idade do WIP subiu',
+  )
+  confere('a piora marca a Inteligencia no indice', [...assuntosComAlerta(comPiora, [])], ['inteligencia'])
+
+  // DVO-17: o estado vazio e a parte de cada autor
+  confere(
+    'sem mudanca de codigo, estado vazio',
+    [semMudancas({ changes: { total: 0 } } as never), semMudancas({ changes: { total: 3 } } as never), semMudancas(undefined)],
+    [true, false, true],
+  )
+  confere('parte de cada autor, agente primeiro', parcelasDosAutores({ human: 3, agent: 1, bot: 0 }), [
+    { tipo: 'agent', n: 1, pct: 25 },
+    { tipo: 'human', n: 3, pct: 75 },
+    { tipo: 'bot', n: 0, pct: 0 },
+  ])
+  confere('sem mudancas, nenhuma parte', parcelasDosAutores({ human: 0, agent: 0, bot: 0 }).map((p) => p.pct), [0, 0, 0])
+  confere('lista de padroes: um por linha, sem vazio nem repetido', lerListaDePadroes(' Claude \n\nclaude\nCopilot\r\n*[bot]'), ['Claude', 'Copilot', '*[bot]'])
+
+  // DVO-18: uma frase por tipo de sugestao
+  const sugestao = (extra: Partial<Sugestao>): Sugestao => ({ kind: 'unused_column', column_id: 'c', column: 'Revisão', cards: 4, examples: [], ...extra })
+  confere(
+    'frase de cada sugestao',
+    [
+      fraseDaSugestao(sugestao({ kind: 'unused_column', of: 4 }), trPt),
+      fraseDaSugestao(sugestao({ kind: 'unused_column', column: 'Em análise', upstream: true }), trPt),
+      fraseDaSugestao(sugestao({ kind: 'rarely_used', cards: 9, of: 10, share: 10 }), trPt),
+      fraseDaSugestao(sugestao({ kind: 'hidden_step', column: 'Em construção', after: 'merged', cards: 3, days_p50: 3 }), trPt),
+      fraseDaSugestao(sugestao({ kind: 'hidden_step', column: 'Em construção', after: 'staging', cards: 5, days_p50: 12 }), trPt),
+      fraseDaSugestao(sugestao({ kind: 'early_start', column: 'Em construção', cards: 6 }), trPt),
+      fraseDaSugestao(sugestao({ kind: 'frequent_return', column: 'Homologação', to_column: 'Em construção', cards: 3, of: 10, share: 30 }), trPt),
+    ],
+    [
+      'Ninguém entrou em Revisão no período: 4 cartões passaram direto. Se ela não é mais uma etapa, considere tirá-la.',
+      'Ninguém entrou em Em análise no período: 4 cartões passaram direto. Se ela não é mais uma etapa, considere tirá-la. Antes do compromisso, pode ser uma coluna opcional por política.',
+      '9 de 10 cartões pularam Revisão (10% entraram).',
+      'Em Em construção, 3 cartões ficaram em mediana 3,0 dias depois do merge até sair: parece uma etapa de espera de publicação que o quadro não desenha.',
+      'Em Em construção, 5 cartões ficaram em mediana 12 dias depois do deploy fora de produção até sair: parece uma etapa de validação/homologação que o quadro não desenha.',
+      'O trabalho de 6 cartões começou (primeiro commit) antes do compromisso em Em construção: o quadro diz que começou depois.',
+      '30% dos cartões que passaram por Homologação voltaram para Em construção (3 de 10): um ciclo de correção que o quadro não mostra.',
+    ],
+  )
+  confere(
+    'cada marco tem a sua frase de etapa escondida',
+    MARCOS.map((after) => fraseDaSugestao(sugestao({ kind: 'hidden_step', after, days_p50: 2 }), trEn).split(':')[0]),
+    [
+      'In Revisão, 4 cards stayed a median of 2.0 days after the merge until they left',
+      'In Revisão, 4 cards stayed a median of 2.0 days after the deploy outside production until they left',
+      'In Revisão, 4 cards stayed a median of 2.0 days after the deploy to production until they left',
+      'In Revisão, 4 cards stayed a median of 2.0 days after the release until they left',
+    ],
+  )
+  const colunasDoFluxo = [
+    { id: 'a', name: 'Próximos' },
+    { id: 'b', name: 'Em construção' },
+    { id: 'c', name: 'Homologação' },
+    { id: 'd', name: 'Concluído' },
+  ]
+  confere('caminho pelo nome das colunas', nomeDoCaminho({ columns: ['a', 'b', 'd'] }, colunasDoFluxo), 'Próximos → Em construção → Concluído')
+  confere(
+    'arcos: saltos e voltas, sem os passos para a frente, mais grossos com mais cartoes',
+    arcosDoFluxo(colunasDoFluxo, [
+      { from: 'a', to: 'b', count: 10, cards: 10, kind: 'forward' },
+      { from: 'b', to: 'd', count: 4, cards: 4, kind: 'skip' },
+      { from: 'c', to: 'b', count: 2, cards: 2, kind: 'back' },
+      { from: 'x', to: 'b', count: 9, cards: 9, kind: 'back' },
+    ]),
+    [
+      { de: 1, para: 3, cartoes: 4, tipo: 'skip', espessura: 7 },
+      { de: 2, para: 1, cartoes: 2, tipo: 'back', espessura: 4.3 },
+    ],
+  )
+
+  // DVO-19: os limites que o grafico desenha e o rotulo dos provisorios
+  const limites = { centre: 2, upper: 5, lower: -1, mr_bar: 1.1, mr_upper: 3.6, provisional: true, baseline: 9 }
+  confere('rotulo dos limites provisorios', rotuloDosLimites(limites, 20, trPt), 'limites provisórios (9 de 20 semanas)')
+  confere(
+    'limites fixos e sem limites nao tem rotulo',
+    [rotuloDosLimites({ ...limites, provisional: false, baseline: 20 }, 20, trPt), rotuloDosLimites(null, 20, trPt)],
+    [null, null],
+  )
+  confere(
+    'vazao e idade sem limite de baixo negativo; chegada − saida pode',
+    [
+      limitesDesenhados({ series: 'throughput', limits: limites }),
+      limitesDesenhados({ series: 'net_flow', limits: limites }),
+      limitesDesenhados({ series: 'wip_age', limits: null }),
+    ],
+    [{ centro: 2, superior: 5, inferior: null }, { centro: 2, superior: 5, inferior: -1 }, null],
+  )
+  confere(
+    'o eixo cabe os pontos e os limites',
+    eixoDoXmr({ series: 'net_flow', limits: limites, points: [{ week: 'w', value: 7, moving_range: null, signals: [] }] }).dominio,
+    [-2, 8],
+  )
+
+  // todo texto montado pelo nome existe nas duas linguas
+  const montadas: string[] = [
+    ...['devops_ai_agents', 'devops_flow_insights'].flatMap((f) => [`flag.${f}`, `flag.${f}.dica`]),
+    ...TIPOS_DE_SUGESTAO.map((k) => `f5.sug.titulo.${k}`),
+    ...MARCOS.map((m) => `f5.sug.hidden_step.${m}`),
+    ...SERIES_XMR.flatMap((s) => [`f5.xmr.serie.${s}`, `f5.xmr.nota.${s}`, `f5.xmr.piorou.${s}`]),
+    ...REGRAS_XMR.map((r) => `f5.xmr.regra.${r}`),
+    ...['agent', 'human', 'bot', 'mixed'].map((k) => `f5.ag.tipo.${k}`),
+  ]
+  confere('textos da F5 montados pelo nome', montadas.filter((chave) => !(chave in CATALOGOS['pt-BR'] && chave in CATALOGOS.en)), [])
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

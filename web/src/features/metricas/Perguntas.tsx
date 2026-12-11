@@ -213,12 +213,15 @@ export function Alertas({ alertas, ir }: { alertas: Alerta[]; ir: (alvo: { paine
       ? t('mt.alerta.sle', { n: a.n })
       : a.tipo === 'wip'
         ? t('mt.alerta.wip', { colunas: (a.colunas ?? []).join(', ') })
-        : t('mt.alerta.chegada', { n: numero(a.n, 0) })
+        : a.tipo === 'piora'
+          ? t('mt.alerta.piora', { series: (a.series ?? []).map((s) => t(`f5.xmr.piorou.${s}`)).join(' · ') })
+          : t('mt.alerta.chegada', { n: numero(a.n, 0) })
+  const icone: Record<Alerta['tipo'], string> = { sle: '⏱', wip: '⚠', chegada: '↘', piora: '📉' }
   return (
     <section className="ng-alertas" aria-label={t('mt.alertas')}>
       {alertas.map((a) => (
         <button key={a.tipo} type="button" className={`ng-alerta ${a.tipo === 'sle' ? 'perigo' : 'alerta'}`} onClick={() => ir({ painel: a.painel })}>
-          <span aria-hidden="true">{a.tipo === 'sle' ? '⏱' : a.tipo === 'wip' ? '⚠' : '↘'}</span>
+          <span aria-hidden="true">{icone[a.tipo]}</span>
           <span className="ng-alerta-frase">{frase(a)}</span>
           <span className="ng-alerta-ver">{t('mt.alerta.ver')} →</span>
         </button>

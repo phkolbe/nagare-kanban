@@ -7,12 +7,16 @@
  * F4 (NGK-136): com `devops_failure_demand` ou `devops_security_demand`, a configuracao de cada
  * projeto (o que vira cartao, onde nasce, os repositorios e o mapa de severidade); as fontes de
  * incidente e de seguranca no seletor das integracoes.
+ * F5 (NGK-137, DVO-17): com a flag `devops_ai_agents`, os padroes que marcam um autor como agente
+ * de IA ou bot (coautores, logins de agente e de bot); mudar reclassifica o historico.
  * So no Nagare sozinho: na plataforma nao ha Administracao.
  */
 
 import { useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Aviso, Carregando, ErroDeApi, Tag, Vazio } from '@pampufa/ui'
 
+import { useNagare } from '../../app/contexto'
 import { chaves } from '../../api/nagare'
 import {
   CLASSES,
@@ -45,10 +49,11 @@ import { copiar } from '../../componentes/copiar'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
 import { useT, type Chave } from '../../i18n'
-import { useAjustesDevopsProjetos, useAmbientes, useAssinaturas, useGravarDevops, useIntegracoes, useLimitesDeEspera, useRegrasDeEvento } from '../devops/consultas'
+import { useAjustesDevopsProjetos, useAmbientes, useAssinaturas, useGravarDevops, useIntegracoes, useLimitesDeEspera, usePadroesDeAgente, useRegrasDeEvento } from '../devops/consultas'
 import { camposDoMapa, chaveDaSeveridade, corpoDoAjuste, corpoDoMapa, lerRepositorios, type CamposDoMapa } from '../devops/demanda'
 import { camposDoGatilho, lerMapaDeAmbientes, textoDoMapa, trocarPosicao, urlDoHook } from '../devops/entrega'
 import { camposDosLimites, corpoDosLimites, TIPOS_DE_LIMITE, type CampoDeLimite, type TipoDeLimite } from '../devops/ondeEspera'
+import { lerListaDePadroes, MAXIMO_DE_PADROES, type PadroesDeAgente, type PadroesSalvos } from '../metricas/inteligencia'
 import { useProjetos, useQuadro, useQuadros } from '../quadro/consultas'
 import { ordenarColunas } from '../quadro/regras'
 
@@ -60,6 +65,7 @@ export function AdminDevops() {
       <Ambientes />
       <RegrasDoQuadro />
       {eu?.flags.devops_dev_feedback === true && <LimitesDoQuadro />}
+      {eu?.flags.devops_ai_agents === true && <AgentesDeIa />}
       {eu?.flags.devops_outbound === true && <Assinaturas />}
       {(eu?.flags.devops_failure_demand === true || eu?.flags.devops_security_demand === true) && (
         <ProjetosDevops falha={eu?.flags.devops_failure_demand === true} seguranca={eu?.flags.devops_security_demand === true} />
@@ -932,6 +938,103 @@ function FormLimites({ limites, leitura }: { limites: LimitesDeEspera; leitura: 
             {t('comum.salvar')}
           </button>
         </div>
+      )}
+    </form>
+  )
+}
+
+// ----------------------------------------------------------------- agentes de IA (F5, DVO-17)
+
+const LISTAS_DE_PADROES: { campo: keyof PadroesDeAgente; rotulo: Chave; dica: Chave }[] = [
+  { campo: 'coauthors', rotulo: 'f5.adm.coautores', dica: 'f5.adm.coautores.dica' },
+  { campo: 'agent_logins', rotulo: 'f5.adm.agent_logins', dica: 'f5.adm.agent_logins.dica' },
+  { campo: 'bot_logins', rotulo: 'f5.adm.bot_logins', dica: 'f5.adm.bot_logins.dica' },
+]
+
+function AgentesDeIa() {
+  const { t, eu } = useT()
+  const padroes = usePadroesDeAgente()
+  return (
+    <Secao titulo={t('f5.adm.titulo')} dica={t('f5.adm.dica')}>
+      {padroes.isPending ? (
+        <Carregando texto={t('comum.carregando')} />
+      ) : padroes.isError ? (
+        <ErroDeApi erro={padroes.error} />
+      ) : (
+        <FormPadroes key={JSON.stringify(padroes.data)} padroes={padroes.data} leitura={!eu?.capabilities.manage_boards} />
+      )}
+    </Secao>
+  )
+}
+
+function FormPadroes({ padroes, leitura }: { padroes: PadroesSalvos; leitura: boolean }) {
+  const { t } = useT()
+  const produto = useNagare().produto
+  const queryClient = useQueryClient()
+  const gravar = useGravarDevops<PadroesSalvos>(chaves.padroesDeAgente)
+  const [textos, setTextos] = useState<Record<keyof PadroesDeAgente, string>>(() => ({
+    coauthors: padroes.coauthors.join('\n'),
+    agent_logins: padroes.agent_logins.join('\n'),
+    bot_logins: padroes.bot_logins.join('\n'),
+  }))
+  const [voltar, setVoltar] = useState(false)
+  const listas: PadroesDeAgente = {
+    coauthors: lerListaDePadroes(textos.coauthors),
+    agent_logins: lerListaDePadroes(textos.agent_logins),
+    bot_logins: lerListaDePadroes(textos.bot_logins),
+  }
+  const demais = LISTAS_DE_PADROES.filter((l) => listas[l.campo].length > MAXIMO_DE_PADROES).map((l) => l.campo)
+  // mudar um padrao reclassifica o historico: o painel das metricas e refeito
+  const refazerMetricas = () => void queryClient.invalidateQueries({ queryKey: ['nagare', produto, 'metricas'] })
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!leitura && demais.length === 0) gravar.mutate({ caminho: '/devops/agent-patterns', metodo: 'PUT', corpo: listas }, { onSuccess: refazerMetricas })
+      }}
+    >
+      {leitura && <Aviso tipo="info">{t('quadro.aviso_so_leitura')}</Aviso>}
+      <p className="mini">
+        {t('f5.adm.ordem')} <Tag cor={padroes.is_default ? 'cinza' : 'azul'}>{t(padroes.is_default ? 'f5.adm.e_padrao' : 'f5.adm.personalizado')}</Tag>
+      </p>
+      <div className="ng-f5-padroes">
+        {LISTAS_DE_PADROES.map((l) => (
+          <label key={l.campo} className="campo">
+            <span>{t(l.rotulo)}</span>
+            <textarea
+              className="mono"
+              rows={7}
+              value={textos[l.campo]}
+              disabled={leitura}
+              aria-invalid={demais.includes(l.campo) || undefined}
+              placeholder={padroes.defaults[l.campo].join('\n')}
+              onChange={(e) => setTextos((atual) => ({ ...atual, [l.campo]: e.target.value }))}
+            />
+            <small className="mini">{t(l.dica)}</small>
+            <small className="mini">{t('f5.adm.um_por_linha', { n: MAXIMO_DE_PADROES })}</small>
+            {demais.includes(l.campo) && <small className="erro-campo">{t('f5.adm.demais', { n: MAXIMO_DE_PADROES })}</small>}
+          </label>
+        ))}
+      </div>
+      {!leitura && (
+        <div className="acoes">
+          <button className="btn sm" type="submit" disabled={demais.length > 0 || gravar.isPending}>
+            {t('comum.salvar')}
+          </button>
+          <button className="btn sm sec" type="button" disabled={padroes.is_default || gravar.isPending} onClick={() => setVoltar(true)}>
+            {t('f5.adm.voltar_padrao')}
+          </button>
+        </div>
+      )}
+      {voltar && (
+        <Confirmar
+          titulo={t('f5.adm.voltar_padrao_titulo')}
+          texto={t('f5.adm.voltar_padrao_texto')}
+          botao={t('f5.adm.voltar_padrao')}
+          fechar={() => setVoltar(false)}
+          confirmar={() => gravar.mutate({ caminho: '/devops/agent-patterns', metodo: 'DELETE' }, { onSuccess: refazerMetricas })}
+        />
       )}
     </form>
   )

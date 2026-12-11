@@ -30,6 +30,7 @@ import { useAvisos } from '../../componentes/Avisos'
 import { mensagemDeErro, useT, type Chave } from '../../i18n'
 import { useRecarregarQuadro } from '../quadro/consultas'
 import type { Devolucao } from '../quadro/DevolverCartao'
+import type { PadroesSalvos } from '../metricas/inteligencia'
 
 /** A aba Entrega do cartao (so com a flag `devops_events`). */
 export function useEntrega(cartaoId: string, ligada = true) {
@@ -129,6 +130,18 @@ export function useGravarDevops<T = unknown>(refazer: (produto: string) => Query
     },
     onError: (erro) => avisar(mensagemDeErro(erro, t), 'erro'),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: refazer(produto) }),
+  })
+}
+
+// ----------------------------------------------------------------- F5 (NGK-137): agentes de IA
+
+/** Os padroes de agente e bot do produto (Administracao › DevOps; flag `devops_ai_agents`). */
+export function usePadroesDeAgente(ligada = true) {
+  const produto = useNagare().produto
+  return useQuery({
+    queryKey: chaves.padroesDeAgente(produto),
+    queryFn: () => nagare<PadroesSalvos>(produto, '/devops/agent-patterns'),
+    enabled: ligada,
   })
 }
 

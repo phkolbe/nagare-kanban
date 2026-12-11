@@ -66,6 +66,8 @@ export const chaves = {
   esperas: (produto: string, cartaoId: string) => ['nagare', produto, 'cartao', cartaoId, 'esperas'] as const,
   dependencias: (produto: string, cartaoId: string) => ['nagare', produto, 'cartao', cartaoId, 'dependencias'] as const,
   limitesDeEspera: (produto: string, quadroId: string) => ['nagare', produto, 'devops', 'limites', quadroId] as const,
+  /** F5 DevOps (NGK-137, DVO-17): os padroes que marcam um autor como agente de IA ou bot. */
+  padroesDeAgente: (produto: string) => ['nagare', produto, 'devops', 'padroes-de-agente'] as const,
   /** A caixa Sem cartao e o contador do quadro, refeitos juntos. */
   semCartao: (produto: string) => ['nagare', produto, 'devops', 'sem-cartao'] as const,
   caixaSemCartao: (produto: string, quadroId: string, ignorados: boolean) => ['nagare', produto, 'devops', 'sem-cartao', quadroId, ignorados] as const,

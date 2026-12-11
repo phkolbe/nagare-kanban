@@ -167,6 +167,20 @@ def base_type(type_: str) -> str:
     return match.group("base") if match else type_
 
 
+#: ``Co-Authored-By: Name <email>`` on a line of its own, as git writes the trailer.
+_TRAILER = re.compile(r"^\s*co-authored-by:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def coauthors_in(text: Any) -> list[str]:
+    """The co-authors a commit message names (``Name <email>``), at most 10 (DVO-17)."""
+    seen: list[str] = []
+    for match in _TRAILER.finditer(text if isinstance(text, str) else ""):
+        value = match.group(1)[:200]
+        if value not in seen:
+            seen.append(value)
+    return seen[:10]
+
+
 def _text(value: Any, limit: int = 2000) -> str | None:
     if value is None or value == "":
         return None
@@ -265,6 +279,9 @@ class Normalized:
                         ("id", c.get("id")),
                         ("message", (c.get("message") or "")[:300]),
                         ("time", c.get("time")),
+                        # NGK-137 (DVO-17): the trailers sit at the end of the message, past
+                        # the 300 characters kept
+                        ("coauthors", coauthors_in(c.get("message")) or None),
                     )
                     if value is not None
                 }

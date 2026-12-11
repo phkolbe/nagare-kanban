@@ -794,6 +794,10 @@ class ProductSettings(Base):
     projects_new_url: Mapped[str | None] = mapped_column(String(300))
     #: DV5 (NGK-132): this product's WIP policy; empty means the workspace's.
     wip_policy: Mapped[str | None] = mapped_column(String(10))
+    #: NGK-137 (ng_0017, F5): what the DevOps intelligence sets for this product, today the
+    #: patterns that mark an author as an AI agent or a bot (``{"agents": {...}}``, DVO-17).
+    #: Empty means the Nagare's defaults. The standalone Nagare keeps its own in row ``nagare``.
+    devops_settings: Mapped[dict[str, Any] | None] = mapped_column(Json)
     updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 

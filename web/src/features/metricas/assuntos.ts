@@ -1,16 +1,21 @@
 /**
  * Navegacao da pagina de Metricas (NGK-142, RM-28, decisoes MT1–MT15 de 09/12/2026): o catalogo
- * dos oito assuntos e dos paineis de cada um (nenhum painel da pagina antiga some), o endereco
+ * dos assuntos e dos paineis de cada um (nenhum painel da pagina antiga some), o endereco
  * (filtros, assunto e painel na busca, para o link de um painel abrir a pagina nele com os mesmos
  * filtros), os alertas do topo (so os que a API ja da) e o sinal de cada uma das seis perguntas.
  * Tudo puro: conferido em `npm run check`.
+ *
+ * F5 DevOps (NGK-137, 10/12/2026): o nono assunto, Inteligencia, logo depois de Riscos, com os
+ * paineis Agentes de IA no fluxo, Fluxo real × quadro desenhado e Piora do fluxo (XmR); a piora
+ * do fluxo entra nos alertas do topo.
  */
 
 import { CLASSES, type ClasseServico, type SegmentoVisao } from '../../api/tipos'
 import type { Chave } from '../../i18n'
 import { PERIODOS, type FiltrosMetricas, type Periodo, type Resumo, type Series, type ValorMetrica } from './consultas'
+import { seriesComPiora, type SerieXmr, type SinaisDoFluxo } from './inteligencia'
 
-export type AssuntoId = 'indicadores' | 'fluxo' | 'tempo' | 'entrega' | 'demanda' | 'riscos' | 'pessoas' | 'maturidade'
+export type AssuntoId = 'indicadores' | 'fluxo' | 'tempo' | 'entrega' | 'demanda' | 'riscos' | 'inteligencia' | 'pessoas' | 'maturidade'
 
 export type PainelId =
   | 'principais'
@@ -30,10 +35,13 @@ export type PainelId =
   | 'devolucao'
   // F4 DevOps (NGK-136): o SLA de correcao de seguranca
   | 'seguranca'
+  | 'agentes'
+  | 'fluxo-real'
+  | 'piora'
   | 'pessoas'
   | 'kmm'
 
-export const ASSUNTOS: AssuntoId[] = ['indicadores', 'fluxo', 'tempo', 'entrega', 'demanda', 'riscos', 'pessoas', 'maturidade']
+export const ASSUNTOS: AssuntoId[] = ['indicadores', 'fluxo', 'tempo', 'entrega', 'demanda', 'riscos', 'inteligencia', 'pessoas', 'maturidade']
 
 /**
  * Os paineis na ordem da pagina. `largo` ocupa a linha inteira; os outros vao de dois em dois,
@@ -58,6 +66,10 @@ export const PAINEIS: { id: PainelId; assunto: AssuntoId; largo: boolean }[] = [
   { id: 'bloqueios', assunto: 'riscos', largo: false },
   { id: 'devolucao', assunto: 'riscos', largo: false },
   { id: 'seguranca', assunto: 'riscos', largo: true },
+  // F5 DevOps (NGK-137): tabelas e graficos largos, cada um na linha inteira
+  { id: 'agentes', assunto: 'inteligencia', largo: true },
+  { id: 'fluxo-real', assunto: 'inteligencia', largo: true },
+  { id: 'piora', assunto: 'inteligencia', largo: true },
   { id: 'pessoas', assunto: 'pessoas', largo: true },
   { id: 'kmm', assunto: 'maturidade', largo: true },
 ]
@@ -158,16 +170,18 @@ export function escreverEndereco(filtros: FiltrosMetricas, padrao: FiltrosMetric
 
 // ------------------------------------------------------------------ alertas (MT7)
 
-export type TipoDeAlerta = 'sle' | 'wip' | 'chegada'
+export type TipoDeAlerta = 'sle' | 'wip' | 'chegada' | 'piora'
 
 export interface Alerta {
   tipo: TipoDeAlerta
   /** O painel que explica o alerta (o clique leva ate ele). */
   painel: PainelId
-  /** Quantos cartoes (SLE), quantas colunas (WIP) ou o saldo do fluxo (chegada). */
+  /** Quantos cartoes (SLE), quantas colunas (WIP), o saldo do fluxo (chegada) ou quantos sinais (piora). */
   n: number
   /** As colunas acima do WIP, para a frase. */
   colunas?: string[]
+  /** As series que pioraram (piora do fluxo), para a frase. */
+  series?: SerieXmr[]
 }
 
 interface CategoriaDaIdade {
@@ -179,10 +193,11 @@ interface CategoriaDaIdade {
 
 /**
  * Os alertas do quadro que a API ja da (MT7): cartoes em andamento acima do SLE e colunas acima
- * do WIP (da idade do WIP) e chegada maior que saida (o saldo do fluxo do resumo). A "piora do
- * fluxo" e da F5 e ainda nao existe.
+ * do WIP (da idade do WIP), chegada maior que saida (o saldo do fluxo do resumo) e a piora do
+ * fluxo (F5, DVO-19: os sinais XmR ativos na ultima semana inteira, um alerta so com as series
+ * que pioraram; `sinais` so vem com a flag `devops_flow_insights`).
  */
-export function alertasDoQuadro(dados: { idade?: Series; resumo?: Resumo; porProjeto: boolean }): Alerta[] {
+export function alertasDoQuadro(dados: { idade?: Series; resumo?: Resumo; porProjeto: boolean; sinais?: Pick<SinaisDoFluxo, 'alerts'> }): Alerta[] {
   const alertas: Alerta[] = []
   const pontos = dados.idade?.series.find((s) => s.key === 'cards')?.points ?? []
   const acimaDoSle = pontos.filter((p) => p.over_sle === true).length
@@ -191,6 +206,8 @@ export function alertasDoQuadro(dados: { idade?: Series; resumo?: Resumo; porPro
   if (colunas.length > 0) alertas.push({ tipo: 'wip', painel: 'idade', n: colunas.length, colunas: colunas.map((c) => c.name) })
   const saldo = dados.resumo?.metrics.net_flow?.value
   if (saldo != null && saldo > 0) alertas.push({ tipo: 'chegada', painel: dados.porProjeto ? 'demanda-projeto' : 'cfd', n: saldo })
+  const sinais = dados.sinais?.alerts ?? []
+  if (sinais.length > 0) alertas.push({ tipo: 'piora', painel: 'piora', n: sinais.length, series: seriesComPiora(dados.sinais) })
   return alertas
 }
 
