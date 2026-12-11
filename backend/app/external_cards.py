@@ -97,6 +97,46 @@ async def _assignee(
     return user.id if user else None
 
 
+async def _hours(
+    s: AsyncSession, gateway: Any, product_id: str, card: dict[str, Any], hours: dict[str, Any]
+) -> None:
+    """CONS-3: the hour logged in the service without a task. The card is born from it and
+    carries it: one entry per card, so sending the card again (a retry) replaces the entry
+    instead of doubling it."""
+    from datetime import date
+
+    from sqlalchemy import delete
+
+    from .models import TimeEntry, User
+
+    try:
+        worked_on = date.fromisoformat(str(hours.get("dia") or "")[:10])
+        minutes = int(hours.get("minutos") or 0)
+    except ValueError as erro:
+        raise BadRequest("Invalid hour entry.", code="invalid_hours") from erro
+    if not 0 < minutes <= 1440:
+        raise BadRequest("Minutes must be 1 to 1440.", code="invalid_hours")
+    person = hours.get("pessoa") or {}
+    user_id = await _assignee(s, gateway, product_id, person)
+    user = as_dict(await s.get(User, user_id)) if user_id else None
+    name = (user or {}).get("name") or str(person.get("nome") or "") or "?"
+    await s.execute(delete(TimeEntry).where(TimeEntry.card_id == card["id"]))
+    s.add(
+        TimeEntry(
+            id=new_id(),
+            product_id=product_id,
+            card_id=card["id"],
+            project_id=card.get("project_id"),
+            user_id=user_id,
+            user_name=str(name)[:200],
+            worked_on=worked_on.isoformat(),
+            minutes=minutes,
+            description=(str(hours.get("descricao") or "").strip() or None),
+            created_at=utcnow(),
+        )
+    )
+
+
 def _event(
     s: AsyncSession,
     card: dict[str, Any],
@@ -378,6 +418,8 @@ async def upsert_card(
                 .where(ExternalRef.source == source, ExternalRef.external_id == external_id)
                 .values(state="open", closed_at=None)
             )
+    if payload.get("horas"):
+        await _hours(s, gateway, product_id, card, payload["horas"])
     await s.commit()
 
     warning = None

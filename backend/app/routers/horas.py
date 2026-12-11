@@ -286,6 +286,43 @@ async def minutes_by_project(
     return [_entry_out(as_dict(e) or {}, {"key": key, "title": title}) for e, key, title in rows]
 
 
+async def minutes_for_billing(
+    s: AsyncSession, project_ids: list[str], case_ids: list[str], frm: date, to: date
+) -> list[dict[str, Any]]:
+    """CONS-3: the entries of these projects and of the cards linked to these cases, in the
+    order they were worked (the package allowance is used up in that order), each with the
+    person's ``user_sub``."""
+    if not project_ids and not case_ids:
+        return []
+    from sqlalchemy import or_
+
+    from ..models import User
+
+    onde = []
+    if project_ids:
+        onde.append(TimeEntry.project_id.in_(project_ids))
+    if case_ids:
+        onde.append(Card.case_id.in_(case_ids))
+    rows = (
+        await s.execute(
+            select(TimeEntry, Card.key, Card.title, User.external_subject)
+            .join(Card, Card.id == TimeEntry.card_id)
+            .outerjoin(User, User.id == TimeEntry.user_id)
+            .where(
+                or_(*onde),
+                TimeEntry.worked_on >= frm.isoformat(),
+                TimeEntry.worked_on <= to.isoformat(),
+                *in_product(TimeEntry),
+            )
+            .order_by(TimeEntry.worked_on, TimeEntry.created_at, TimeEntry.id)
+        )
+    ).all()
+    return [
+        {**_entry_out(as_dict(e) or {}, {"key": key, "title": title}), "user_sub": sub}
+        for e, key, title, sub in rows
+    ]
+
+
 async def total_minutes(s: AsyncSession, frm: date, to: date) -> int:
     return int(
         await s.scalar(
