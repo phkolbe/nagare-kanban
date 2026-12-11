@@ -212,3 +212,56 @@ def _board_of(client, token: str, card_id: str) -> str:  # type: ignore[no-untyp
     r = client.get(f"{API}/cards/{card_id}", headers=headers(token))
     assert r.status_code == 200, r.text
     return str(r.json()["board_id"])
+
+
+def test_the_hour_logged_without_a_task_is_a_delivered_card_billed_by_case(
+    client, pampufa, db: Database
+) -> None:
+    """CONS-3 (PPLAT-450): the hour logged in the SR Adv without a task becomes a delivered
+    card carrying it; the billing read finds it by case, with the person's subject."""
+    servico = _servico(pampufa)
+    pessoa = str(uuid.uuid4())
+    pampufa.directory[PRODUCT] = [
+        {"sub": pessoa, "email": "bia@grupo-sr.test", "nome": "Bia", "papeis": ["nagare.editor"]}
+    ]
+    caso = str(uuid.uuid4())
+    ref = f"hora-{uuid.uuid4()}"
+    hora = {
+        "dia": "2026-12-09",
+        "minutos": 45,
+        "descricao": "Ligação com o contador",
+        "pessoa": {"sub": pessoa, "nome": "Bia"},
+    }
+    corpo = _etapa(
+        titulo="Horas: Ligação com o contador",
+        estagio="entregue",
+        etiquetas=["Horas"],
+        tipo="tarefa",
+        caso_id=caso,
+        responsavel={"sub": pessoa, "nome": "Bia"},
+        horas=hora,
+    )
+    card = _put(client, servico, ref, corpo)["card"]
+    assert card["estagio"] == "entregue"
+    # A retry (the answer was lost) replaces the entry instead of doubling it.
+    _put(client, servico, ref, corpo)
+    linhas = db.q("SELECT minutes, user_name FROM time_entries WHERE card_id = ?", card["id"])
+    assert [(x["minutes"], x["user_name"]) for x in linhas] == [(45, "Bia")]
+
+    r = client.get(
+        f"{API}/integration/time",
+        params={"from": "2026-12-01", "to": "2026-12-31", "case_id": caso},
+        headers=headers(servico),
+    )
+    assert r.status_code == 200, r.text
+    itens = r.json()["items"]
+    assert [(i["minutes"], i["user_sub"], i["card_key"]) for i in itens] == [
+        (45, pessoa, card["chave"])
+    ]
+
+    ruim = client.put(
+        f"{API}/integration/cards/sradv/{ref}",
+        json={**corpo, "horas": {**hora, "minutos": 0}},
+        headers=headers(servico),
+    )
+    assert ruim.status_code == 422

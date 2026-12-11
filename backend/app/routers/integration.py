@@ -198,6 +198,15 @@ async def resolved_at_origin(
 # ---------------------------------------------------------------------------
 
 
+class ExternalHoursIn(BaseModel):
+    """CONS-3: the hour logged in the service without a task (the card is born from it)."""
+
+    dia: DayText
+    minutos: int = Field(gt=0, le=1440)
+    descricao: str | None = Field(default=None, max_length=2000)
+    pessoa: Person
+
+
 class ExternalCardIn(BaseModel):
     """The step as the service keeps it; the card is brought to it."""
 
@@ -215,6 +224,8 @@ class ExternalCardIn(BaseModel):
     caso_rotulo: str | None = Field(default=None, max_length=200)
     cliente_id: str | None = Field(default=None, max_length=64)
     cliente_nome: str | None = Field(default=None, max_length=200)
+    #: CONS-3: the card carries this hour (one entry per card; sending again replaces it).
+    horas: ExternalHoursIn | None = None
 
 
 class ExternalStateIn(BaseModel):
@@ -526,20 +537,23 @@ async def upsert_external_project(
     return {"project_id": project.id, "key": project.key}
 
 
-@router.get("/time", summary="Hour entries of projects in a period (GJ-4 billing)")
+@router.get("/time", summary="Hour entries of projects or cases in a period (GJ-4, CONS-3)")
 async def time_for_billing(
     frm: date = Query(..., alias="from"),
     to: date = Query(...),
     project_id: list[str] = Query(default_factory=list),
+    case_id: list[str] = Query(default_factory=list),
     page: Page = Depends(page_params(5000)),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(system_only),
 ) -> dict[str, Any]:
     """Without ``limit`` every entry of the period comes back, as SR Adv expects;
-    ``total_minutes`` is always the period's whole sum (NGK-124)."""
-    from .horas import minutes_by_project
+    ``total_minutes`` is always the period's whole sum (NGK-124). CONS-3: ``case_id`` adds
+    the entries on cards linked to the case (the SR Adv processo or pasta); each entry
+    carries ``user_sub``, the person's Pampufa subject (the billing rate is by person)."""
+    from .horas import minutes_for_billing
 
-    items = await minutes_by_project(s, project_id, frm, to)
+    items = await minutes_for_billing(s, project_id, case_id, frm, to)
     return page.envelope(*page_slice(items, page), total_minutes=sum(i["minutes"] for i in items))
 
 
