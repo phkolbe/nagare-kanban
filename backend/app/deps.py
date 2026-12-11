@@ -125,6 +125,7 @@ _PUBLIC_USER_FIELDS = (
     "name",
     "role",
     "is_active",
+    "is_auditor",
     "created_at",
     "last_login_at",
     "locale",

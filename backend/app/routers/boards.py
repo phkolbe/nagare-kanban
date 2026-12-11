@@ -50,6 +50,7 @@ from ..deps import (
     require_flag,
     require_roles,
 )
+from ..devops import audit as devops_audit
 from ..devops import core as devops_core
 from ..errors import BadRequest, Conflict, Forbidden, NotFound
 from ..models import (
@@ -2449,6 +2450,8 @@ async def drain_column(
             await s.execute(update(Card).where(Card.id == card["id"]).values(**values))
 
         await s.execute(insert(CardMovement), movements)
+        # NGK-137 (DVO-16): a Core insert skips the ledger's flush hook
+        await s.run_sync(lambda ss: devops_audit.capture_movements(ss.connection(), movements))
         await s.execute(insert(CardEvent), events)
     await s.commit()
 

@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..errors import BadRequest, Forbidden
+from .auditoria import AUDIT_TEMPLATES
 from .entrega import DELIVERY_TEMPLATES
 from .extras import EXTRAS
 from .modelos import BASE_TEMPLATES, Template
@@ -31,6 +32,8 @@ TEMPLATES: dict[str, Template] = {
     **{t.id: t for t in EXTRAS},
     # NGK-135 (F3 DevOps): REP-16 Delivery and DORA.
     **{t.id: t for t in DELIVERY_TEMPLATES},
+    # NGK-137 (F5 DevOps, DVO-16): REP-17 Change trail for audit.
+    **{t.id: t for t in AUDIT_TEMPLATES},
 }
 
 
@@ -44,11 +47,20 @@ def template_or_400(template_id: str) -> Template:
 
 
 def can_read(template: Template, user: Mapping[str, Any]) -> bool:
-    """Whether the person's role opens this template (REP-15 is for admins only, R16)."""
+    """Whether the person's role opens this template (REP-15 is for admins only, R16; REP-17
+    also for the people marked as auditors, DVO-16)."""
+    if template.auditor_only:
+        return user.get("role") in ADMIN_ROLES or bool(user.get("is_auditor"))
     return not template.admin_only or user.get("role") in ADMIN_ROLES
 
 
 def check_reader(template: Template, user: Mapping[str, Any]) -> None:
+    if not can_read(template, user) and template.auditor_only:
+        raise Forbidden(
+            "Only master, administrators and auditors read the change trail.",
+            code="report_auditor_only",
+            details={"template": template.id},
+        )
     if not can_read(template, user):
         raise Forbidden(
             "Only whoever manages the workspace reads this report.",

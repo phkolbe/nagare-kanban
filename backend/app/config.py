@@ -142,6 +142,15 @@ class Settings:
     flow_degraded_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_FLUXO_PIORA_INTERVALO", 3600)
     )
+    #: NGK-137 (DVO-16): seconds between the sealings of the audit ledger (the facts are
+    #: written at once; the seal chains them a few seconds later) and between the checks
+    #: of every chain.
+    audit_seal_interval_s: int = field(
+        default_factory=lambda: _env_int("NAGARE_AUDITORIA_SELO_INTERVALO", 5)
+    )
+    audit_check_interval_s: int = field(
+        default_factory=lambda: _env_int("NAGARE_AUDITORIA_CONFERENCIA_INTERVALO", 21600)
+    )
     #: Where the standalone Nagare's screens live, ``/nagare`` included (19/10/2026): the
     #: base of the card links outside the platform.
     public_url: str = field(
@@ -502,6 +511,15 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "name": "Real flow and flow degradation alert",
         "description": "Process mining over the moves and events: the steps that exist and are not on the board and the columns nobody uses (only suggests). Process behaviour charts (XmR) on weekly throughput, WIP age and arrivals × departures, warning in the bell and on the channel when the flow gets worse.",
         "min_plan": "business",
+        "category": "devops",
+        "off_in_products": True,
+    },
+    # NGK-137 (DVO-16): the change trail for audit, Enterprise (DV10).
+    {
+        "key": "devops_audit_trail",
+        "name": "Change trail for audit",
+        "description": "Every change from the commits to the incidents (approvals, pipeline, deploy, acceptance) in an append-only ledger chained by hash, read per period or per deploy and exported as CSV, Excel, JSON or print; for master, administrators and the people marked as auditors.",
+        "min_plan": "enterprise",
         "category": "devops",
         "off_in_products": True,
     },

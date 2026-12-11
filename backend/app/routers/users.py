@@ -124,6 +124,7 @@ def _public(row: dict[str, Any]) -> dict[str, Any]:
     """Strip the password hash and coerce sqlite integers to booleans."""
     data = {key: value for key, value in row.items() if key != "password_hash"}
     data["is_active"] = bool(row.get("is_active", 1))
+    data["is_auditor"] = bool(row.get("is_auditor", 0))
     return data
 
 
@@ -399,6 +400,13 @@ async def update_user(
 
     if payload.password is not None:
         changes["password_hash"] = hash_password(payload.password)
+
+    # NGK-137 (DVO-16): who reads the audit trail besides master and administrators; the
+    # route already needs manage_users, so only they mark or unmark
+    if payload.is_auditor is not None and bool(payload.is_auditor) != bool(
+        target.get("is_auditor")
+    ):
+        changes["is_auditor"] = bool(payload.is_auditor)
 
     if not changes:
         return UserOut(**_public(target))

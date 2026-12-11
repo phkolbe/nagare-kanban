@@ -1162,7 +1162,7 @@ answers `403 standalone_only`. Every route needs the `reports` flag (Business) a
 |---|---|---|
 | `GET /reports/templates` | — | `{items: [{id, code, title, description, scope, flag, admin_only, issuable, available}]}` — the catalogue in the caller's language; `available` is whether the template's flag is effective and the caller's role opens it (`admin_only`: master and administrators only) |
 | `GET /reports/{template}` | the common query below | The report, live, as a **Document** |
-| `GET /reports/{template}/export` | `format=xlsx\|csv` (default `xlsx`) + the common query | The same Document as a file, `Content-Disposition: attachment; filename="rep-01-<scope>-<first day>.xlsx"` |
+| `GET /reports/{template}/export` | `format=xlsx\|csv\|json` (default `xlsx`; `json` is the Document itself, NGK-137) + the common query | The same Document as a file, `Content-Disposition: attachment; filename="rep-01-<scope>-<first day>.xlsx"` |
 
 **Common query.** `period` = `week` (default), `month` or `custom`; `date` = a day inside
 the week or month (default: the last **complete** week or month); `from` / `to` for
@@ -1249,7 +1249,7 @@ and `/nagare/reports/issued/<id>`; the client page is `/nagare/r/<token>`.
 | `POST /reports/issued` | `{template, period, date?, from?, to?, board_id?, project_id?, project_ids?, column_id?}` (`project_ids` a list or comma-separated) — the live report's parameters | `201` the issued report **with** its frozen `document`; `issue_reports` |
 | `GET /reports/issued` | `template?`, `limit` (1–200, default 50), `offset` | `{items: [...], total, has_more}` newest first, without the Document |
 | `GET /reports/issued/{id}` | — | The issued report with `document` and `links` (`links` only for `share_reports`; empty otherwise) |
-| `GET /reports/issued/{id}/export` | `format=xlsx\|csv` | The frozen Document as a spreadsheet, labelled in the language it was issued in |
+| `GET /reports/issued/{id}/export` | `format=xlsx\|csv\|json` | The frozen Document as a spreadsheet, labelled in the language it was issued in |
 | `POST /reports/issued/{id}/links` | `{days?}` (1–90, default **7**, R19) | `201` the link with `token` and `path` (`/r/<token>`) — **the only time the token is shown**; `share_reports` |
 | `DELETE /reports/issued/{id}/links/{link_id}` | — | The link with `revoked_at` set (idempotent); `share_reports` |
 
@@ -1965,7 +1965,7 @@ Router `backend/app/routers/devops_f5.py`; engines `backend/app/flow/agents.py` 
 in `backend/app/devops/agents.py`; the warnings in `backend/app/devops/degraded.py`.
 Migration `ng_0017`: column `product_settings.devops_settings` (JSON) and the commits'
 co-authors filled in from the raw payloads still kept. Plan `plano-integracao-devops.md` §6.
-The audit trail (DVO-16) comes later, after the F4 incidents.
+The audit trail (DVO-16) is §17.20.
 
 **Flags** `devops_ai_agents` and `devops_flow_insights` (Business, category `devops`, off in
 the products like the other DevOps flags). Off → `403 feature_disabled`. All three panels
@@ -2059,7 +2059,81 @@ Teams and Google Chat get the summary and the link). The told episodes are kept 
 `product_settings.devops_settings.flow_degraded`. The bell's link opens the Metrics on the
 panel: `/metrics/<board>?painel=piora`.
 
-**MCP**: `get_ai_agent_metrics`, `get_real_flow`, `get_flow_signals` (read only; 69 tools).
+**MCP**: `get_ai_agent_metrics`, `get_real_flow`, `get_flow_signals` (read only; 73 tools
+with F4).
+
+### 17.20 F5: the change trail for audit (NGK-137, 11/12/2026, DVO-16)
+
+Ledger `backend/app/devops/audit.py`; report `backend/app/reports/auditoria.py` (REP-17);
+router `backend/app/routers/devops_audit.py`. Migration `ng_0018`: tables `audit_entries`
+and `audit_heads`, column `users.is_auditor`, and the starting point (below). Plan
+`plano-integracao-devops.md` §6; Paulo's answers of 11/12/2026.
+
+**Flag** `devops_audit_trail` (Enterprise, category `devops`, off in the products). Off →
+`403 feature_disabled`. **Who reads:** master, administrators and the people marked as
+auditors (`is_auditor`, on top of their role; `PATCH /users/{id}` `{"is_auditor": true}`,
+by whoever has `manage_users`). Anyone else → `403 audit_forbidden` (routes) or
+`403 report_auditor_only` (report).
+
+**The ledger.** Every fact of the trail is written when it happens, in the same transaction
+(a `Session` `after_flush` hook, plus the board's bulk move, which inserts without the ORM):
+
+| `kind` | When | `ref_id` | What `content` keeps |
+|---|---|---|---|
+| `event` | a DevOps event received | the event row | source, id, type, kind, subject, time, result, card keys, summary (commits, actor, review state, pipeline, outcome, environment, version...) |
+| `move` | a card move (operational boards; not `simulation`) | the move | card, board, from, to, `accepted` (into the board's ready column, or the delivery point when it has none), `delivered`, `backward`, `rework`, source, `by {id, name, email}` |
+| `deployment` | a deploy, and a later change of its cards or result (`update: true`) | the deploy | environment, service, version, commit, result, when, actor, url, cards |
+| `incident` | detected, and each change of state | the incident | the incident and its card |
+| `incident_change` | a recent change tied to an incident, and each decision | `incident:card` | the incident, the card, origin, state, when, `decided_by` |
+| `start` | once per product, at ng_0018 | — | `facts_before`: how many facts came from before the ledger |
+| `chain_broken` | a check found a new break | — | the problems |
+
+A background round (`NAGARE_AUDITORIA_SELO_INTERVALO`, 5 s) **seals** the pending entries
+of each product, in the order they were recorded: the next `seq`, `prev_hash` = the hash
+before it (64 zeros for the first) and
+
+```
+hash = SHA-256(prev_hash + "\n" + JSON({v: 1, seq, product_id, kind, ref_id, occurred_at,
+                                      recorded_at, card_ids, actor, content}))
+```
+
+with the keys sorted, no spaces (`separators=(",", ":")`) and UTF-8 (`ensure_ascii=False`).
+`audit_heads` keeps each chain's last `seq` and hash. Editing, removing or reordering an
+entry shows on the next check. Nothing in the Nagare updates or deletes an entry.
+
+**The check** recomputes the chain from the first entry: `edited` (the hash does not match
+the content), `relinked` (`prev_hash` is not the previous hash), `missing` (a gap in `seq`)
+and `head` (the end does not match `audit_heads`). It runs every
+`NAGARE_AUDITORIA_CONFERENCIA_INTERVALO` seconds (21600), on the "Check the chain" button
+and whenever REP-17 opens. A break not told before enters the chain as a `chain_broken`
+fact and warns master and administrators in the bell (standalone only; kind
+`audit_chain_broken`, link `/reports/change_audit`). Nothing is fixed.
+
+**The starting point.** ng_0018 writes the history that already exists (events still kept,
+deploys, moves, incidents and decisions) once, after a `start` entry per product, in time
+order, and seals it. It proves nothing changed after the migration, not before it. The raw
+payloads keep their 90 days (DV17); the ledger keeps the summary for good.
+
+| Method & path | Answer |
+|---|---|
+| `GET /audit/chain` | `{product_id, entries, pending, last_hash, checked_at, check_ok, broken_seq, algorithm}` |
+| `POST /audit/check` | seals, recomputes: `{ok, entries, pending, last_seq, last_hash, problems: [{seq, reason, expected, found}], checked_at, algorithm}` |
+| `GET /audit/entries?from=&to=&card_id=&after_seq=&limit=` | the sealed entries in chain order `{items: [{seq, kind, ref_id, occurred_at, recorded_at, card_ids, actor, content, prev_hash, hash, product_id}], next_after_seq, algorithm}`; `limit` up to 5000 |
+
+**REP-17 Change trail for audit** (`GET /reports/change_audit?board_id=&period=` or
+`&deployment_id=`). Per period, the board's cards with a fact in it; per deploy, that
+deploy's cards (404 `deployment_not_found` when the ledger has no such deploy). Sections:
+`chain` (the check, done when it opens), `trail` (card, step, when, who, what, where, the
+entry's `seq` and hash), `deployments` and `how` (the algorithm). Steps: commits, approval
+(`change.reviewed` with a state, or `approval.*`), merge, pipeline (finished), deploy (the
+deploy entries), acceptance, delivery, rework (backward or with a rework reason), release
+(feature flag) and incident (the incident and the decisions). Read live only: not issued
+nor scheduled (`issuable: false`), and `auditor_only: true` in `/reports/templates`.
+Exports: `/reports/change_audit/export?format=csv|xlsx|json`; the JSON is the document
+plus `ledger: {algorithm, check, entries}`, every entry of the trail's cards, enough to
+recompute each hash outside the Nagare. Print from the screen.
+
+**MCP**: `get_change_trail` (read only) and `check_audit_chain` (75 tools).
 
 ---
 

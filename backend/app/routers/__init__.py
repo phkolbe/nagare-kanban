@@ -29,6 +29,7 @@ ROUTER_MODULES: tuple[str, ...] = (
     "devops_f3",
     "devops_f4",
     "devops_f5",
+    "devops_audit",
     "public",
 )
 

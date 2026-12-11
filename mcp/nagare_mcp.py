@@ -2277,6 +2277,35 @@ def tool_get_flow_signals(client: NagareClient, args: dict[str, Any]) -> dict[st
     return payload
 
 
+def tool_get_change_trail(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    """REP-17 (DVO-16): the change trail of a board, per period or per deploy."""
+    board_id = _require(args, "board_id")
+    params: dict[str, Any] = {"board_id": board_id}
+    if args.get("deployment_id"):
+        params["deployment_id"] = str(args["deployment_id"])
+    if args.get("from") or args.get("to"):
+        params["period"] = "custom"
+        for key in ("from", "to"):
+            if args.get(key):
+                params[key] = str(args[key])
+    else:
+        params["period"] = str(args.get("period") or "month")
+    payload = client.get("/reports/change_audit", params)
+    if not isinstance(payload, dict):
+        return {"result": payload}
+    if not args.get("details"):
+        ledger = payload.get("ledger")
+        if isinstance(ledger, dict):
+            ledger["entries_count"] = len(ledger.get("entries") or [])
+            ledger.pop("entries", None)
+    return payload
+
+
+def tool_check_audit_chain(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    """DVO-16: seal what is pending and recompute the product's audit chain."""
+    return client.post("/audit/check")
+
+
 def tool_list_deployments(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
     params: dict[str, Any] = {}
     for key in ("environment", "service", "result", "from", "to"):
@@ -3101,6 +3130,40 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         },
         ["board_id"],
         tool_get_flow_signals,
+    ),
+    (
+        "get_change_trail",
+        "Read only: the change trail for audit of a board (DVO-16, report REP-17) — per "
+        "card, every step from the commits to the incidents: commits, approvals (who), "
+        "merge, pipeline, deploy (who, when, where), acceptance, delivery, rework, incidents "
+        "and the decisions on them, read from the append-only ledger chained by SHA-256, "
+        "with each step's ledger entry and hash. Per period (from/to or period) or per "
+        "deploy (deployment_id: only that deploy's cards). The chain is checked first and "
+        "the result comes in the 'chain' section. Pass details for the ledger entries "
+        "themselves (enough to recompute every hash). For master, administrators and "
+        "people marked as auditors; needs the devops_audit_trail feature.",
+        {
+            "board_id": {"type": "string", "description": "Board id or slug."},
+            "deployment_id": {"type": "string", "description": "Only this deploy's cards."},
+            "period": {"type": "string", "enum": ["week", "month"]},
+            "from": {"type": "string", "description": "YYYY-MM-DD."},
+            "to": {"type": "string", "description": "YYYY-MM-DD."},
+            "details": {"type": "boolean", "description": "Include the ledger entries."},
+        },
+        ["board_id"],
+        tool_get_change_trail,
+    ),
+    (
+        "check_audit_chain",
+        "Check the audit ledger (DVO-16): seals the facts still pending and recomputes the "
+        "product's whole SHA-256 chain. Returns ok, the number of entries, the last hash "
+        "and, when broken, where and why (edited, relinked, missing, head). A new break is "
+        "written into the chain as a fact of its own and warns master and administrators "
+        "in the bell; nothing is fixed. For master, administrators and auditors; needs the "
+        "devops_audit_trail feature.",
+        {},
+        [],
+        tool_check_audit_chain,
     ),
 ]
 

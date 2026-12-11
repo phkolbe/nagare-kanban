@@ -159,6 +159,11 @@ class User(Base):
     locale: Mapped[str | None] = mapped_column(String(10))
     #: screen preferences of the person (18/10/2026): ``{"board_toolbar": "bar" | "panel"}``
     preferences: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    #: NGK-137 (DVO-16, ng_0018): reads the audit trail, on top of the role (Paulo,
+    #: 11/12/2026). Master and administrators read it always and are the ones who set it.
+    is_auditor: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1568,3 +1573,56 @@ def json_dumps(value: Any) -> str:
         except (ValueError, json.JSONDecodeError):
             return json.dumps(value)
     return json.dumps(value, separators=(",", ":"), default=str)
+
+
+# ---------------------------------------------------------------------------
+# NGK-137 (DVO-16, ng_0018): the audit ledger, append only, hash chained
+# ---------------------------------------------------------------------------
+
+
+class AuditEntry(Base):
+    """One fact of the change trail, written when it happened and never changed.
+
+    ``seq``, ``prev_hash`` and ``hash`` are set when the entry is sealed into its product's
+    chain (a few seconds later, :mod:`.devops.audit`); until then the entry is pending.
+    ``hash`` is the SHA-256 of the previous hash and the entry's content, so editing,
+    removing or reordering a sealed entry shows on the next check.
+    """
+
+    __tablename__ = "audit_entries"
+    __table_args__ = (
+        UniqueConstraint("product_id", "seq"),
+        Index("idx_audit_entries_time", "product_id", "occurred_at"),
+        Index("idx_audit_entries_pending", "product_id", "seq", "recorded_at"),
+        Index("idx_audit_entries_ref", "ref_id"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    seq: Mapped[int | None] = mapped_column(Integer)
+    #: ``event`` (DevOps), ``move``, ``deployment``, ``incident``, ``incident_change``,
+    #: ``start`` (the history before ng_0018) and ``chain_broken``
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    #: the row the fact came from (event, movement, deploy, incident) or ``incident:card``
+    ref_id: Mapped[str | None] = mapped_column(String(80))
+    occurred_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    card_ids: Mapped[list[Any]] = mapped_column(Json, nullable=False, default=list)
+    actor: Mapped[str | None] = mapped_column(String(320))
+    content: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    prev_hash: Mapped[str | None] = mapped_column(String(64))
+    hash: Mapped[str | None] = mapped_column(String(64))
+
+
+class AuditHead(Base):
+    """The end of each product's chain, and the last check of it (DVO-16)."""
+
+    __tablename__ = "audit_heads"
+
+    product_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    checked_at: Mapped[str | None] = mapped_column(Instant)
+    #: ``None`` (never checked), ``True`` (whole) or ``False`` (broken at ``broken_seq``)
+    check_ok: Mapped[bool | None] = mapped_column(Boolean)
+    broken_seq: Mapped[int | None] = mapped_column(Integer)

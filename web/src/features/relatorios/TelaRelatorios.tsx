@@ -12,6 +12,9 @@
  *   de colunas e filtros salvos nas preferencias da pessoa, e nao e emitida nem agendada; o
  *   aceite na homologacao (REP-14) escolhe a coluna da homologacao (padrao: a antes da entrega).
  *
+ * - F5 DevOps (NGK-137, DVO-16, 11/12/2026): a trilha de mudanca para auditoria (REP-17) escolhe
+ *   o deploy, confere a cadeia de hash e baixa o JSON com as entradas do livro.
+ *
  * As Metricas servem para explorar; os Reports, para prestar contas de um periodo fechado.
  */
 
@@ -89,7 +92,16 @@ function Catalogo() {
               <p>{m.description}</p>
               {!m.available && (
                 <p className="mini">
-                  🔒 {t(motivoDoFechado(m, eu?.role) === 'papel' ? 'relatorios.so_administracao' : 'relatorios.indisponivel')}
+                  🔒{' '}
+                  {t(
+                    (
+                      {
+                        papel: 'relatorios.so_administracao',
+                        auditoria: 'auditoria.so_auditores',
+                        plano: 'relatorios.indisponivel',
+                      } as const
+                    )[motivoDoFechado(m, eu?.role, eu?.is_auditor) ?? 'plano'],
+                  )}
                 </p>
               )}
             </li>
@@ -155,7 +167,16 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
         <Cabecalho
           kicker={t('relatorios.titulo')}
           titulo={modelo.title}
-          acoes={<AcoesDoRelatorio modeloId={modeloId} p={p} habilitado={Boolean(doc) && pronto} emitivel={modelo.issuable !== false} />}
+          acoes={
+            <AcoesDoRelatorio
+              modeloId={modeloId}
+              p={p}
+              habilitado={Boolean(doc) && pronto}
+              emitivel={modelo.issuable !== false}
+              json={modeloId === 'change_audit'}
+              conferir={modeloId === 'change_audit' ? () => void relatorio.refetch() : undefined}
+            />
+          }
         />
         <div className="ng-barra ng-relatorio-barra">
           {(modelo.scope === 'board' || modelo.scope === 'cards') && (
@@ -176,6 +197,9 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
                   </option>
                 ))}
             </select>
+          )}
+          {modeloId === 'change_audit' && (
+            <SeletorDeDeploy valor={p.deployment_id} mudar={(deploy) => mudar({ deployment_id: deploy })} />
           )}
           {modeloId === 'homologation_acceptance' && p.board_id && (
             <SeletorDeColuna
@@ -278,7 +302,23 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
   )
 }
 
-function AcoesDoRelatorio({ modeloId, p, habilitado, emitivel }: { modeloId: string; p: Parametros; habilitado: boolean; emitivel: boolean }) {
+function AcoesDoRelatorio({
+  modeloId,
+  p,
+  habilitado,
+  emitivel,
+  json = false,
+  conferir,
+}: {
+  modeloId: string
+  p: Parametros
+  habilitado: boolean
+  emitivel: boolean
+  /** a trilha (REP-17) baixa tambem o JSON com as entradas do livro */
+  json?: boolean
+  /** a trilha (REP-17): conferir a cadeia de novo e reabrir o relatorio */
+  conferir?: () => void
+}) {
   const { t, eu } = useT()
   const { produto, rota } = useNagare()
   const navegar = useNavigate()
@@ -297,7 +337,12 @@ function AcoesDoRelatorio({ modeloId, p, habilitado, emitivel }: { modeloId: str
     },
   })
 
-  const baixar = async (formato: 'xlsx' | 'csv') => {
+  const conferencia = useMutation({
+    mutationFn: () => nagare<{ ok: boolean }>(produto, '/audit/check', { metodo: 'POST' }),
+    onSuccess: () => conferir?.(),
+  })
+
+  const baixar = async (formato: 'xlsx' | 'csv' | 'json') => {
     setBaixando(true)
     setErro(false)
     try {
@@ -330,6 +375,21 @@ function AcoesDoRelatorio({ modeloId, p, habilitado, emitivel }: { modeloId: str
       <button type="button" className="btn sm ghost" disabled={!habilitado || baixando} onClick={() => baixar('csv')}>
         {t('relatorios.csv')}
       </button>
+      {json && (
+        <button type="button" className="btn sm ghost" disabled={!habilitado || baixando} title={t('auditoria.dica_json')} onClick={() => baixar('json')}>
+          {t('auditoria.json')}
+        </button>
+      )}
+      {conferir && (
+        <button type="button" className="btn sm" disabled={conferencia.isPending} title={t('auditoria.dica_conferir')} onClick={() => conferencia.mutate()}>
+          {conferencia.isPending ? t('auditoria.conferindo') : t('auditoria.conferir')}
+        </button>
+      )}
+      {conferencia.isError && (
+        <span className="ng-ruim mini" role="alert">
+          {mensagemDeErro(conferencia.error, t)}
+        </span>
+      )}
       {podeEmitir && (
         <button type="button" className="btn sm" disabled={!habilitado || emitir.isPending} title={t('relatorios.dica_emitir')} onClick={() => emitir.mutate()}>
           {emitir.isPending ? t('relatorios.emitindo') : t('relatorios.emitir')}
@@ -352,6 +412,37 @@ function AcoesDoRelatorio({ modeloId, p, habilitado, emitivel }: { modeloId: str
         </span>
       )}
     </div>
+  )
+}
+
+interface DeployDaLista {
+  id: string
+  environment_key: string
+  service: string | null
+  version: string | null
+  deployed_at: string
+}
+
+/** A trilha de um deploy so (REP-17): os ultimos deploys do produto; vazio, o periodo. */
+function SeletorDeDeploy({ valor, mudar }: { valor: string | undefined; mudar: (deploy: string | undefined) => void }) {
+  const { t, dataHora } = useT()
+  const { produto } = useNagare()
+  const deploys = useQuery({
+    queryKey: ['nagare', produto, 'deploys', 'trilha'],
+    queryFn: () => nagare<{ items: DeployDaLista[] }>(produto, `/deployments${consulta({ limit: 100 })}`),
+    staleTime: 60_000,
+  })
+  return (
+    <select aria-label={t('auditoria.deploy')} value={valor ?? ''} onChange={(e) => mudar(e.target.value || undefined)}>
+      <option value="">{t('auditoria.todo_periodo')}</option>
+      {(deploys.data?.items ?? []).map((d) => (
+        <option key={d.id} value={d.id}>
+          {dataHora(d.deployed_at)} · {d.environment_key}
+          {d.service ? ` · ${d.service}` : ''}
+          {d.version ? ` · ${d.version}` : ''}
+        </option>
+      ))}
+    </select>
   )
 }
 

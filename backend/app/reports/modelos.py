@@ -127,6 +127,8 @@ class Template:
     admin_only: bool = False
     #: can be issued and scheduled (the free card list, REP-07, cannot)
     issuable: bool = True
+    #: only master, administrators and the people marked as auditors (REP-17, DVO-16)
+    auditor_only: bool = False
 
     def card(self) -> dict[str, Any]:
         """The catalogue entry, in the caller's language."""
@@ -139,6 +141,7 @@ class Template:
             "flag": self.flag,
             "admin_only": self.admin_only,
             "issuable": self.issuable,
+            "auditor_only": self.auditor_only,
         }
 
 

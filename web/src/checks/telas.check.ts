@@ -337,6 +337,17 @@ confere(
     ],
     ['papel', 'plano', 'plano', null],
   )
+  // NGK-137 (DVO-16): a trilha de auditoria abre para master, administradores e auditores.
+  confere(
+    'REP-17 fechado para quem nao e auditor; aberto pela marca',
+    [
+      motivoDoFechado({ available: false, auditor_only: true }, 'editor'),
+      motivoDoFechado({ available: false, auditor_only: true }, 'editor', true),
+      motivoDoFechado({ available: false, auditor_only: true }, 'administrator'),
+      motivoDoFechado({ available: true, auditor_only: true }, 'viewer', true),
+    ],
+    ['auditoria', 'plano', 'plano', null],
+  )
 
   // REP-07: a lista livre de cartoes.
   confere(

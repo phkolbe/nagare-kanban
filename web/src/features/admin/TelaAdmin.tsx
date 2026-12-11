@@ -29,6 +29,8 @@ interface Usuario {
   name: string
   role: Papel
   is_active: boolean
+  /** le a trilha de auditoria, por cima do papel (NGK-137, DVO-16) */
+  is_auditor?: boolean
   created_at: string | null
   last_login_at: string | null
 }
@@ -162,6 +164,8 @@ function Usuarios() {
     onError: (erro) => avisar(mensagemDeErro(erro, t), 'erro'),
   })
   const papeisQuePode = PAPEIS.filter((p) => p !== 'system' && (p !== 'master' || eu?.role === 'master'))
+  // NGK-137 (DVO-16): a marca de auditor so aparece com a trilha de auditoria ligada
+  const trilha = Boolean(eu?.flags.devops_audit_trail)
 
   return (
     <section className="card">
@@ -214,6 +218,7 @@ function Usuarios() {
                 <th>{t('admin.usuario')}</th>
                 <th>{t('admin.papel')}</th>
                 <th>{t('admin.ativo')}</th>
+                {trilha && <th title={t('auditoria.dica_marca')}>{t('auditoria.auditor')}</th>}
                 <th>{t('admin.criado')}</th>
                 <th>{t('admin.ultimo_acesso')}</th>
                 <th aria-label={t('estrutura.acoes')} />
@@ -256,6 +261,25 @@ function Usuarios() {
                         />
                       </label>
                     </td>
+                    {trilha && (
+                      <td>
+                        {u.role === 'master' || u.role === 'administrator' ? (
+                          <span className="mini" title={t('auditoria.dica_sempre')}>
+                            {t('auditoria.sempre')}
+                          </span>
+                        ) : (
+                          <label className="ng-alternar" title={titulo ?? t('auditoria.dica_marca')}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(u.is_auditor)}
+                              disabled={Boolean(trava) || u.role === 'system'}
+                              aria-label={t('auditoria.auditor_de', { nome: u.name })}
+                              onChange={(e) => alterar.mutate({ id: u.id, corpo: { is_auditor: e.target.checked } })}
+                            />
+                          </label>
+                        )}
+                      </td>
+                    )}
                     <td className="mini">{dataHora(u.created_at)}</td>
                     <td className="mini">{u.last_login_at ? dataHora(u.last_login_at) : '—'}</td>
                     <td>

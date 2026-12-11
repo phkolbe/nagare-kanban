@@ -35,6 +35,7 @@ TEMPLATES = (
     "homologation_acceptance",
     "people_focus",
     "delivery_dora",
+    "change_audit",
 )
 
 
@@ -117,6 +118,7 @@ def test_every_reader_of_metrics_sees_the_catalogue(client, auth) -> None:
             "REP-12",
             "REP-14",
             "REP-16",
+            "REP-17",
         }
 
 

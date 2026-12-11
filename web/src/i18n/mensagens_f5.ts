@@ -189,6 +189,28 @@ export const ptF5 = {
   'f5.adm.voltar_padrao': 'Voltar ao padrão',
   'f5.adm.voltar_padrao_titulo': 'Voltar aos padrões?',
   'f5.adm.voltar_padrao_texto': 'As três listas voltam aos padrões do Nagare e todo o histórico é reclassificado.',
+
+  // a trilha de mudanca para auditoria (DVO-16, 11/12/2026)
+  'flag.devops_audit_trail': 'Trilha de mudança para auditoria',
+  'flag.devops_audit_trail.dica':
+    'Cada mudança do commit aos incidentes (aprovações, pipeline, deploy, aceite) num livro só de acréscimo encadeado por hash, lida por período ou por deploy e exportada em CSV, Excel, JSON ou impressão. Para master, administradores e quem tem a marca de auditor.',
+  'auditoria.so_auditores': 'Só para master, administradores e auditores.',
+  'auditoria.deploy': 'Deploy',
+  'auditoria.todo_periodo': 'Todos os deploys do período',
+  'auditoria.conferir': 'Conferir a cadeia',
+  'auditoria.conferindo': 'Conferindo…',
+  'auditoria.dica_conferir':
+    'Sela os fatos pendentes e recalcula a cadeia de hash inteira. Uma quebra aparece onde está, entra na própria cadeia e avisa master e administradores no sino; nada é corrigido.',
+  'auditoria.json': 'JSON',
+  'auditoria.dica_json': 'O relatório com as entradas do livro e o algoritmo, para refazer cada hash fora do Nagare.',
+  'auditoria.auditor': 'Auditor',
+  'auditoria.auditor_de': '{nome} é auditor',
+  'auditoria.dica_marca': 'Quem tem a marca lê a trilha de auditoria, por cima do papel.',
+  'auditoria.sempre': 'sempre',
+  'auditoria.dica_sempre': 'Master e administradores sempre leem a trilha de auditoria.',
+  'erro.audit_forbidden': 'Só master, administradores e auditores leem a trilha de auditoria.',
+  'erro.report_auditor_only': 'Só master, administradores e auditores abrem a trilha de mudança.',
+  'erro.deployment_not_found': 'Esse deploy não está na trilha.',
 } as const
 
 export const enF5: Record<keyof typeof ptF5, string> = {
@@ -367,4 +389,26 @@ export const enF5: Record<keyof typeof ptF5, string> = {
   'f5.adm.voltar_padrao': 'Back to defaults',
   'f5.adm.voltar_padrao_titulo': 'Back to the defaults?',
   'f5.adm.voltar_padrao_texto': "The three lists go back to Nagare's defaults and the whole history is reclassified.",
+
+  // the change trail for audit (DVO-16, 11/12/2026)
+  'flag.devops_audit_trail': 'Change trail for audit',
+  'flag.devops_audit_trail.dica':
+    'Every change from the commits to the incidents (approvals, pipeline, deploy, acceptance) in an append-only ledger chained by hash, read per period or per deploy and exported as CSV, Excel, JSON or print. For master, administrators and the people marked as auditors.',
+  'auditoria.so_auditores': 'Only for master, administrators and auditors.',
+  'auditoria.deploy': 'Deploy',
+  'auditoria.todo_periodo': "All the period's deploys",
+  'auditoria.conferir': 'Check the chain',
+  'auditoria.conferindo': 'Checking…',
+  'auditoria.dica_conferir':
+    'Seals the pending facts and recomputes the whole hash chain. A break shows where it is, enters the chain itself and warns master and administrators in the bell; nothing is fixed.',
+  'auditoria.json': 'JSON',
+  'auditoria.dica_json': 'The report with the ledger entries and the algorithm, to recompute every hash outside the Nagare.',
+  'auditoria.auditor': 'Auditor',
+  'auditoria.auditor_de': '{nome} is an auditor',
+  'auditoria.dica_marca': 'Whoever has the mark reads the audit trail, on top of their role.',
+  'auditoria.sempre': 'always',
+  'auditoria.dica_sempre': 'Master and administrators always read the audit trail.',
+  'erro.audit_forbidden': 'Only master, administrators and auditors read the audit trail.',
+  'erro.report_auditor_only': 'Only master, administrators and auditors open the change trail.',
+  'erro.deployment_not_found': 'That deploy is not in the trail.',
 }

@@ -234,3 +234,8 @@ async def session_scope(database: Database) -> AsyncIterator[AsyncSession]:
         except BaseException:
             await session.rollback()
             raise
+
+
+# NGK-137 (DVO-16): the audit ledger's capture is a ``Session`` hook. Importing it here, after
+# everything above, makes every way of writing (server, CLI, tests) record the facts.
+from .devops import audit as _audit  # noqa: E402,F401

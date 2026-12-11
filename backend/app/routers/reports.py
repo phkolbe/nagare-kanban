@@ -26,6 +26,7 @@ The public page of a link is ``GET /public/reports/{token}`` (:mod:`.public`).
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
@@ -81,7 +82,15 @@ __all__ = ["router"]
 _CONTENT_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "csv": "text/csv; charset=utf-8",
+    "json": "application/json; charset=utf-8",
 }
+
+
+def _exported(document: dict[str, Any], format: str) -> bytes:
+    """The document as a file: spreadsheet, CSV or (NGK-137, DVO-16) the JSON itself."""
+    if format == "json":
+        return json.dumps(document, ensure_ascii=False, indent=2, default=str).encode("utf-8")
+    return to_xlsx(document) if format == "xlsx" else to_csv(document)
 
 
 def _day(value: str | None, name: str) -> date | None:
@@ -114,6 +123,7 @@ def report_query(
     tag: str | None = Query(None, description="REP-07: a tag."),
     date_field: str | None = Query(None, description="REP-07: created (default) or delivered."),
     fields: str | None = Query(None, description="REP-07: comma-separated table columns."),
+    deployment_id: str | None = Query(None, description="REP-17: the trail of one deploy."),
 ) -> dict[str, Any]:
     if period not in PERIOD_KINDS:
         raise BadRequest(
@@ -127,6 +137,7 @@ def report_query(
         "tag": _text(tag),
         "date_field": _text(date_field),
         "fields": _text(fields),
+        "deployment_id": _text(deployment_id),
     }
     return {
         "period": period,
@@ -417,7 +428,7 @@ async def get_issued(
 @router.get("/issued/{id}/export", summary="An issued report as a spreadsheet (xlsx or csv)")
 async def export_issued(
     id: str,
-    format: str = Query("xlsx", pattern="^(xlsx|csv)$"),
+    format: str = Query("xlsx", pattern="^(xlsx|csv|json)$"),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("read_reports")),
 ) -> Response:
@@ -425,7 +436,7 @@ async def export_issued(
     # The sheet's own labels in the language the frozen texts were written in.
     set_locale(row.locale)
     document = row.document
-    content = to_xlsx(document) if format == "xlsx" else to_csv(document)
+    content = _exported(document, format)
     name = file_name(document, format)
     return Response(
         content=content,
@@ -699,16 +710,16 @@ async def get_report(
     return await _build(s, template, query, user)
 
 
-@router.get("/{template}/export", summary="One report as a spreadsheet (xlsx or csv)")
+@router.get("/{template}/export", summary="One report as a spreadsheet (xlsx or csv) or JSON")
 async def export_report(
     template: str,
-    format: str = Query("xlsx", pattern="^(xlsx|csv)$"),
+    format: str = Query("xlsx", pattern="^(xlsx|csv|json)$"),
     query: dict[str, Any] = Depends(report_query),
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(require_capability("read_reports")),
 ) -> Response:
     document = await _build(s, template, query, user)
-    content = to_xlsx(document) if format == "xlsx" else to_csv(document)
+    content = _exported(document, format)
     name = file_name(document, format)
     return Response(
         content=content,

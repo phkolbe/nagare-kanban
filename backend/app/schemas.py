@@ -328,6 +328,8 @@ class UserOut(Schema):
     name: str
     role: Role
     is_active: bool = True
+    #: NGK-137 (DVO-16): reads the audit trail, on top of the role
+    is_auditor: bool = False
     created_at: str | None = None
     last_login_at: str | None = None
 
@@ -353,6 +355,8 @@ class UserUpdate(Schema):
     password: Password | None = None
     role: Role | None = None
     is_active: bool | None = None
+    #: NGK-137 (DVO-16): mark or unmark the person as an auditor (master and administrators)
+    is_auditor: bool | None = None
 
 
 class RoleInfo(Schema):

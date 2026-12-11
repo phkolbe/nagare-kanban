@@ -84,12 +84,20 @@ export interface ModeloDeRelatorio {
   admin_only?: boolean
   /** pode ser emitido e agendado (a lista livre, REP-07, nao pode) */
   issuable?: boolean
+  /** so master, administradores e quem tem a marca de auditor (REP-17, DVO-16) */
+  auditor_only?: boolean
 }
 
 /** Por que o relatorio aparece fechado no catalogo: o papel da pessoa ou o plano do produto. */
-export function motivoDoFechado(modelo: Pick<ModeloDeRelatorio, 'available' | 'admin_only'>, papel: string | undefined): 'papel' | 'plano' | null {
+export function motivoDoFechado(
+  modelo: Pick<ModeloDeRelatorio, 'available' | 'admin_only' | 'auditor_only'>,
+  papel: string | undefined,
+  auditor = false,
+): 'papel' | 'auditoria' | 'plano' | null {
   if (modelo.available) return null
-  if (modelo.admin_only && papel !== 'master' && papel !== 'administrator') return 'papel'
+  const administra = papel === 'master' || papel === 'administrator'
+  if (modelo.auditor_only && !administra && !auditor) return 'auditoria'
+  if (modelo.admin_only && !administra) return 'papel'
   return 'plano'
 }
 
@@ -113,6 +121,8 @@ export interface Parametros {
   date_field?: string
   /** as colunas escolhidas da tabela, separadas por virgula */
   fields?: string
+  /** a trilha de um deploy so (REP-17, DVO-16) */
+  deployment_id?: string
 }
 
 const CHAVES: (keyof Parametros)[] = [
@@ -129,6 +139,7 @@ const CHAVES: (keyof Parametros)[] = [
   'tag',
   'date_field',
   'fields',
+  'deployment_id',
 ]
 
 /** Os parametros a partir da busca da URL (`?period=month&board_id=...`). */

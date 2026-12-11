@@ -72,6 +72,8 @@ export interface Eu {
   email: string
   name: string
   role: string
+  /** le a trilha de auditoria, por cima do papel (NGK-137, DVO-16) */
+  is_auditor?: boolean
   capabilities: Record<string, boolean>
   granted: string[]
   flags: Record<string, boolean>

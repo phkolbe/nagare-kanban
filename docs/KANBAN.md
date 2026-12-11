@@ -452,6 +452,18 @@ type, the `Co-Authored-By` trailers and the bot logins) and compares the two flo
 lead time and rework — and the review load the agents put on people. It never ranks people:
 the comparison is between kinds of work, which is where a system's improvement lives.
 
+### The change trail: evidence the flow already produces
+
+An auditor asks, of a change in production, who asked for it, who wrote and approved it,
+what tested it, who deployed it where and when, who accepted it and what broke after. A
+team that runs a pull system already produces every answer as a by-product: the card, its
+commits and reviews, the pipeline, the deploy, the move into the ready column and the
+incidents that point back to the deploy. Nagare writes each of those facts when it happens
+into an append-only ledger and chains them by hash, so the trail is evidence and not a
+report assembled afterwards: editing or removing a past fact breaks the chain, and the
+check says where. The evidence costs the team nothing extra, which is the point — controls
+that ride on the flow do not slow it down.
+
 ---
 
 ## 11. The Kanban Maturity Model, and which Nagare metric serves each level
