@@ -731,6 +731,9 @@ async def close_card(s: AsyncSession, card: dict[str, Any], *, delivered: bool) 
     await s.execute(
         update(ExternalRef).where(ExternalRef.id == ref["id"]).values(state=state, closed_at=now)
     )
+    if ref["source"] != SOURCE:
+        # A card kept by another service (CONS-2): that service reads the state back itself.
+        return
     await enqueue_webhook(
         s,
         EVENT_DELIVERED if delivered else EVENT_ARCHIVED,

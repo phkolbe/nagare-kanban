@@ -194,6 +194,80 @@ async def resolved_at_origin(
 
 
 # ---------------------------------------------------------------------------
+# cards kept by another service (CONS-2: the steps of an SR Adv folder)
+# ---------------------------------------------------------------------------
+
+
+class ExternalCardIn(BaseModel):
+    """The step as the service keeps it; the card is brought to it."""
+
+    titulo: str = Field(min_length=1, max_length=500)
+    descricao: str | None = Field(default=None, max_length=5000)
+    prazo: DayText | None = None
+    responsavel: Person | None = None
+    #: a_fazer | fazendo | aguardando | entregue (any flow reads the same way).
+    estagio: str = Field(default="a_fazer", max_length=20)
+    arquivado: bool = False
+    etiquetas: list[str] = Field(default_factory=list, max_length=10)
+    tipo: str | None = Field(default=None, max_length=80)
+    url: str | None = Field(default=None, max_length=300)
+    caso_id: str | None = Field(default=None, max_length=64)
+    caso_rotulo: str | None = Field(default=None, max_length=200)
+    cliente_id: str | None = Field(default=None, max_length=64)
+    cliente_nome: str | None = Field(default=None, max_length=200)
+
+
+class ExternalStateIn(BaseModel):
+    ids: list[str] = Field(default_factory=list, max_length=500)
+
+
+@router.put(
+    "/cards/{source}/{external_id}",
+    summary="Create or update the card kept by another service (CONS-2)",
+)
+async def upsert_external_card(
+    source: str,
+    external_id: str,
+    payload: ExternalCardIn,
+    request: Request,
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(system_only),
+) -> dict[str, Any]:
+    """Idempotent: repeating the call leaves the card as it is. A delivered card is never
+    sent back; reopening the step opens a new card (``reopened``)."""
+    from ..external_cards import upsert_card
+
+    return await upsert_card(
+        s,
+        source=source[:20],
+        external_id=external_id[:80],
+        payload=payload.model_dump(),
+        user=dict(user),
+        gateway=getattr(request.app.state, "pampufa", None),
+    )
+
+
+@router.post(
+    "/cards/{source}/state",
+    summary="Where the cards kept by a service stand (CONS-2)",
+)
+async def external_cards_state(
+    source: str,
+    payload: ExternalStateIn,
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(system_only),
+) -> dict[str, Any]:
+    """Stage, archived, due date, assignee and title of each card: the service brings back
+    what people changed on the board."""
+    from ..external_cards import cards_state
+
+    itens = await cards_state(
+        s, source=source[:20], external_ids=payload.ids, product_id=str(user["product_id"])
+    )
+    return {"itens": itens}
+
+
+# ---------------------------------------------------------------------------
 # the product's project and board
 # ---------------------------------------------------------------------------
 

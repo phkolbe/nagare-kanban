@@ -86,8 +86,9 @@ router = APIRouter(tags=["movements"])
 
 __all__ = ["MoveBody", "move_card", "reorder_card", "router"]
 
-#: Roles allowed to force a backward move (SPEC §6.2).
-FORCE_ROLES = frozenset({"master", "administrator"})
+#: Roles allowed to force a backward move (SPEC §6.2). ``system``: a service whose own record
+#: went back (CONS-2: the SR Adv step returned to "a fazer") brings its card along.
+FORCE_ROLES = frozenset({"master", "administrator", "system"})
 
 
 class MoveBody(MoveRequest):
