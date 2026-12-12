@@ -308,7 +308,8 @@ def xmr(ctx: MetricsContext, *, explain: Callable[[str, str], str] | None = None
         points = values[name]
         lim = limits(points)
         per_point = marks(name, points, lim)
-        moving = [None] + [abs(b - a) for a, b in itertools.pairwise(points)]
+        # no whole week yet (first delivery this week, or none): no point and no moving range
+        moving = ([None] + [abs(b - a) for a, b in itertools.pairwise(points)])[: len(points)]
         chart = {
             "series": name,
             "worse": "up" if WORSE[name] > 0 else "down",
