@@ -345,6 +345,16 @@ def test_fluxo_real_sugere_coluna_sem_uso_e_etapa_escondida(
 # ---------------------------------------------------------------------------
 
 
+def test_sinais_do_fluxo_sem_semana_inteira(client, master, quadro) -> None:
+    # quadro sem entrega: nenhuma semana inteira; antes quebrava no zip(strict=True)
+    # (rodada de piora na hml, 11/12/2026)
+    painel = client.get(f"{API}/boards/{quadro['id']}/metrics/flow-signals", headers=master)
+    assert painel.status_code == 200, painel.text
+    corpo = painel.json()
+    assert corpo["weeks"] == 0
+    assert all(grafico["points"] == [] for grafico in corpo["charts"])
+
+
 def test_limites_e_regras_do_xmr() -> None:
     assert xmr.limits([3, 3, 3, 3, 3]) is None  # abaixo de 6, sem grafico
     base = [4.0, 6.0, 4.0, 6.0, 4.0, 6.0]
