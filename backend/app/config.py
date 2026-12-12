@@ -269,9 +269,22 @@ PLANS: list[dict[str, Any]] = [
         "price_month": 79.0,
         "price_year": 790.0,
         "currency": "USD",
-        "description": "Everything in Business plus portfolio roll-up, SSO-ready RBAC and support SLAs.",
+        "description": (
+            "Everything in Business plus portfolio roll-up, cross-team dependencies, security "
+            "findings as demand with fix SLAs, and a tamper-evident change trail for audit."
+        ),
     },
 ]
+
+#: Descriptions this code once shipped, by plan slug. ``nagare migrar`` replaces a stored
+#: description that still equals one of these with the current one, and leaves any
+#: description an operator wrote by hand alone (NGK-119: the Enterprise plan stopped
+#: advertising SSO-ready RBAC and support SLAs, which it never delivered).
+PLAN_DESCRIPTIONS_RETIRED: dict[str, frozenset[str]] = {
+    "enterprise": frozenset(
+        {"Everything in Business plus portfolio roll-up, SSO-ready RBAC and support SLAs."}
+    ),
+}
 
 PLAN_TIERS: dict[str, int] = {p["slug"]: int(p["tier_order"]) for p in PLANS}
 

@@ -392,9 +392,9 @@ Two independent switches gate every optional capability:
 | **Free** | 0 | Upstream & downstream boards, column WIP limits, classes of service, card history, basic metrics (lead time, throughput, WIP), multiple projects |
 | **Team** | 1 | + Unified flow view, group and whole-flow WIP limits, sealed envelopes, custom fields, REST API tokens |
 | **Business** | 2 | + Advanced metrics (CFD, flow efficiency, aging, SLE), Monte Carlo forecasting, KMM dashboard, simulator boards, MCP integration, full role matrix, Reports (`reports`) |
-| **Enterprise** | 3 | + The portfolio report (`reports_portfolio`); the plan also advertises portfolio roll-up and SSO-ready RBAC |
+| **Enterprise** | 3 | + Governance: the portfolio report (`reports_portfolio`), dependencies between teams (`devops_dependencies`), security findings as demand with fix SLAs (`devops_security_demand`) and the change trail for audit (`devops_audit_trail`). SSO and per-project roles are not built yet (NGK-145) |
 
-21 flags in 7 categories (`config.FEATURE_FLAGS`; `GET /flags/catalogue` serves the
+32 flags in 8 categories (`config.FEATURE_FLAGS`; `GET /flags/catalogue` serves the
 table).
 
 The frontend hides or locks UI from `GET /api/v1/flags/effective` and the API refuses

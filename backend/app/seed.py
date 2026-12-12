@@ -36,7 +36,7 @@ from typing import Any, ClassVar
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .config import FEATURE_FLAGS, PLANS, flags_for_plan, settings
+from .config import FEATURE_FLAGS, PLAN_DESCRIPTIONS_RETIRED, PLANS, flags_for_plan, settings
 from .db import Database, iso, migrate, new_id
 from .models import (
     Blocker,
@@ -697,6 +697,15 @@ async def _sync_plans_and_flags(s: AsyncSession) -> tuple[dict[str, str], int, i
             await s.execute(
                 update(Plan).where(Plan.id == existing).values(flags=flags_for_plan(spec["slug"]))
             )
+            # A description this code once shipped gives way to the current one; a
+            # description the operator wrote is theirs (NGK-119).
+            retired = PLAN_DESCRIPTIONS_RETIRED.get(spec["slug"])
+            if retired:
+                await s.execute(
+                    update(Plan)
+                    .where(Plan.id == existing, Plan.description.in_(sorted(retired)))
+                    .values(description=spec["description"])
+                )
             continue
         plan_id = _plan_id(spec["slug"])
         s.add(

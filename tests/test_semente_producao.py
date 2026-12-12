@@ -11,12 +11,12 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from backend.app.config import _DEV_JWT_SECRET, Settings
+from backend.app.config import _DEV_JWT_SECRET, PLAN_DESCRIPTIONS_RETIRED, PLANS, Settings
 from backend.app.db import Database
 from backend.app.models import Board, Plan, User
 from backend.app.security import verify_password
 from backend.app.seed import create_admin, migrate_and_seed
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 
 def _url(tmp_path: Path) -> str:
@@ -88,3 +88,39 @@ def test_producao_recusa_segredo_de_dev_e_semente(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("NAGARE_SEMENTE_DEMO", "true")
     with pytest.raises(SystemExit, match="NAGARE_SEMENTE_DEMO"):
         Settings().check_production()
+
+
+async def _descricoes(url: str) -> dict[str, str]:
+    database = Database(url)
+    try:
+        async with database.sessions() as s:
+            return {p.slug: p.description for p in (await s.scalars(select(Plan))).all()}
+    finally:
+        await database.dispose()
+
+
+async def _gravar_descricao(url: str, slug: str, texto: str) -> None:
+    database = Database(url)
+    try:
+        async with database.sessions() as s:
+            await s.execute(update(Plan).where(Plan.slug == slug).values(description=texto))
+            await s.commit()
+    finally:
+        await database.dispose()
+
+
+def test_migrar_troca_a_descricao_antiga_do_plano_e_respeita_a_editada(tmp_path: Path) -> None:
+    """NGK-119: o Enterprise deixou de prometer SSO e SLA de suporte nos bancos que já existem."""
+    url = _url(tmp_path)
+    asyncio.run(migrate_and_seed(url, demo=False))
+    (antiga,) = PLAN_DESCRIPTIONS_RETIRED["enterprise"]
+    atual = next(p["description"] for p in PLANS if p["slug"] == "enterprise")
+    assert "SSO" not in atual and "support" not in atual
+
+    asyncio.run(_gravar_descricao(url, "enterprise", antiga))
+    asyncio.run(migrate_and_seed(url, demo=False))
+    assert asyncio.run(_descricoes(url))["enterprise"] == atual
+
+    asyncio.run(_gravar_descricao(url, "enterprise", "Texto do operador."))
+    asyncio.run(migrate_and_seed(url, demo=False))
+    assert asyncio.run(_descricoes(url))["enterprise"] == "Texto do operador."
