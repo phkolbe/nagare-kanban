@@ -76,6 +76,7 @@ SPEC_MATRIX: dict[str, set[str]] = {
     },
     "issue_reports": {"master", "administrator"},
     "share_reports": {"master", "administrator"},
+    "status_page": {"master", "administrator"},
 }
 
 #: Flag keys that the Business plan unlocks but Free does not (SPEC §3).
@@ -696,6 +697,7 @@ def _matrix_cases() -> list[tuple[str, str, str, dict[str, Any] | None]]:
         ("read_boards_metrics", "GET", "/users", None),
         ("read_boards_metrics", "GET", "/flags/effective", None),
         ("read_boards_metrics", "GET", "/workspace", None),
+        ("status_page", "GET", "/status", None),
     ]
 
 

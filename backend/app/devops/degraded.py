@@ -29,7 +29,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from .. import texts
+from .. import heartbeat, texts
 from ..config import settings
 from ..db import utcnow
 from ..deps import is_flag_effective
@@ -225,8 +225,10 @@ async def degraded_loop(sessions: async_sessionmaker[AsyncSession], interval_s: 
             told = await check_degraded(sessions)
             if told:
                 log.info("devops.flow_degraded told=%s", told)
+            heartbeat.beat("flow_degraded")
         except asyncio.CancelledError:
             raise
-        except Exception:  # pragma: no cover - one bad round must not kill the loop
+        except Exception as exc:  # pragma: no cover - one bad round must not kill the loop
             log.exception("devops.flow_degraded_failed")
+            heartbeat.fail("flow_degraded", exc)
         await asyncio.sleep(interval_s)

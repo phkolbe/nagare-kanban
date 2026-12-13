@@ -609,6 +609,9 @@ ROLE_CAPABILITIES: dict[str, tuple[str, ...]] = {
     #: forecast for REP-09) and creating a client link are for whoever manages boards
     "issue_reports": ("master", "administrator"),
     "share_reports": ("master", "administrator"),
+    #: the status page of the standalone Nagare (13/12/2026, NGK-146): seeing it and
+    #: recording incidents and maintenance
+    "status_page": ("master", "administrator"),
 }
 
 ROLE_LABELS: dict[str, str] = {

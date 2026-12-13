@@ -41,7 +41,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from . import texts
+from . import heartbeat, texts
 from .db import iso, parse_iso, seconds_between, utcnow
 from .devops import outbound
 from .models import PRODUCT_STANDALONE, Board, Card, CardSleNotice, Notification, User, as_dict
@@ -341,10 +341,12 @@ async def sle_loop(sessions: async_sessionmaker[AsyncSession], interval_s: float
             noticed = await check_sle(sessions)
             if noticed:
                 log.info("avisos.sle_round noticed=%s", noticed)
+            heartbeat.beat("sle_notices")
         except asyncio.CancelledError:
             raise
-        except Exception:  # pragma: no cover - uma rodada ruim nao pode matar o laco
+        except Exception as exc:  # pragma: no cover - uma rodada ruim nao pode matar o laco
             log.exception("avisos.sle_round_failed")
+            heartbeat.fail("sle_notices", exc)
         await asyncio.sleep(interval_s)
 
 
@@ -378,8 +380,10 @@ async def purge_loop(
             purged = await purge_read(sessions, days)
             if purged:
                 log.info("avisos.purge_round purged=%s days=%s", purged, days)
+            heartbeat.beat("notice_purge")
         except asyncio.CancelledError:
             raise
-        except Exception:  # pragma: no cover - uma rodada ruim nao pode matar o laco
+        except Exception as exc:  # pragma: no cover - uma rodada ruim nao pode matar o laco
             log.exception("avisos.purge_round_failed")
+            heartbeat.fail("notice_purge", exc)
         await asyncio.sleep(interval_s)

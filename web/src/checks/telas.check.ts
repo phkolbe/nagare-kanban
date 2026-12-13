@@ -67,6 +67,16 @@ import {
   VALIDADE_PADRAO,
 } from '../features/relatorios/emitidos'
 import { TRILHO, bloqueioDoItem } from '../sozinho/trilho'
+import {
+  CHAVES_MONTADAS as CHAVES_DO_STATUS,
+  commitCurto as commitCurtoDoStatus,
+  corDoEstado as corDoEstadoDoStatus,
+  intervaloEmTexto,
+  latenciaEmTexto,
+  localParaIso,
+  servicosDoGrupo,
+  situacaoInicial,
+} from '../features/admin/status'
 import { faseDoCartao } from '../features/projetos/fase'
 import { corpoDaAgenda, ESCOLHA_PADRAO, horaDaAgenda, nomeDoDia, podeNaAgenda } from '../features/relatorios/agenda'
 import {
@@ -1972,6 +1982,37 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     ...['agent', 'human', 'bot', 'mixed'].map((k) => `f5.ag.tipo.${k}`),
   ]
   confere('textos da F5 montados pelo nome', montadas.filter((chave) => !(chave in CATALOGOS['pt-BR'] && chave in CATALOGOS.en)), [])
+}
+
+// ----------------------------------------------------------------- status page (NGK-146)
+{
+  confere(
+    'intervalo dos loops em texto',
+    [intervaloEmTexto(5), intervaloEmTexto(600), intervaloEmTexto(3600), intervaloEmTexto(5400)],
+    ['5 s', '10 min', '1 h', '1 h 30 min'],
+  )
+  confere('latencia em texto', [latenciaEmTexto(12.6), latenciaEmTexto(0.3), latenciaEmTexto(null)], ['13 ms', '<1 ms', '—'])
+  confere('commit curto do status', [commitCurtoDoStatus('4fcbb04d1e2a9f'), commitCurtoDoStatus(null)], ['4fcbb04', '—'])
+  confere(
+    'cor de cada estado',
+    (['operational', 'degraded', 'outage', 'off', 'starting'] as const).map((e) => corDoEstadoDoStatus(e)),
+    ['verde', 'amarelo', 'vermelho', 'cinza', 'azul'],
+  )
+  confere('estado inicial do incidente e da manutencao', [situacaoInicial('incident'), situacaoInicial('maintenance')], ['investigating', 'scheduled'])
+  confere('datetime-local vazio vira null', localParaIso(''), null)
+  confere('datetime-local vira ISO', typeof localParaIso('2026-12-20T02:00'), 'string')
+  const servicos = [
+    { key: 'api', group: 'core' as const, state: 'operational' as const, latency_ms: null, checked_at: null, detail: {} },
+    { key: 'sle_notices', group: 'loop' as const, state: 'off' as const, latency_ms: null, checked_at: null, detail: {} },
+    { key: 'database', group: 'core' as const, state: 'operational' as const, latency_ms: 1, checked_at: null, detail: {} },
+  ]
+  confere('servicos do grupo na ordem da API', servicosDoGrupo(servicos, 'core').map((s) => s.key), ['api', 'database'])
+  confere('aba Status so para quem tem status_page', bloqueioDoItem({ capacidade: 'status_page' }, {}, { status_page: false }), 'papel')
+  confere(
+    'textos da status page montados pelo nome',
+    CHAVES_DO_STATUS.filter((chave) => !(chave in CATALOGOS['pt-BR'] && chave in CATALOGOS.en)),
+    [],
+  )
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

@@ -38,6 +38,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session, attributes
 
+from .. import heartbeat
 from ..db import new_id, utcnow
 from ..models import (
     PRODUCT_STANDALONE,
@@ -1137,10 +1138,12 @@ async def audit_loop(
                             product,
                             result["problems"][0] if result["problems"] else None,
                         )
+            heartbeat.beat("audit_seal")
         except asyncio.CancelledError:
             raise
-        except Exception:  # pragma: no cover - one bad round must not kill the loop
+        except Exception as exc:  # pragma: no cover - one bad round must not kill the loop
             log.exception("audit.round_failed")
+            heartbeat.fail("audit_seal", exc)
         await asyncio.sleep(seal_s)
 
 

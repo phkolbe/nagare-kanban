@@ -2503,3 +2503,126 @@ a.ng-pilula.ng-sem-cartao:hover {
   gap: 4px;
   font-size: 13px;
 }
+
+/* ---------------------------------------------------------- status page (NGK-146) -- */
+.ng-status {
+  display: grid;
+  gap: 16px;
+}
+.ng-status h3 {
+  margin: 0 0 10px;
+}
+.ng-status-faixa {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-left: 6px solid var(--green);
+  background: color-mix(in srgb, var(--green) 8%, var(--card));
+}
+.ng-status-faixa h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.ng-status-faixa p {
+  margin: 2px 0 0;
+}
+.ng-status-ponto {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: 0 0 14px;
+  background: var(--green);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 22%, transparent);
+}
+.ng-status-degraded {
+  border-left-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 9%, var(--card));
+}
+.ng-status-degraded .ng-status-ponto {
+  background: var(--amber);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 22%, transparent);
+}
+.ng-status-outage {
+  border-left-color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, var(--card));
+}
+.ng-status-outage .ng-status-ponto {
+  background: var(--red);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 22%, transparent);
+}
+.ng-status-tabela td:first-child {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ng-status-tabela td.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ng-status-erro {
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+.ng-status-versao {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+}
+.ng-status-versao dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.ng-status-versao dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ng-status-incidente {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 4px;
+}
+.ng-status-incidente:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.ng-status-incidente .ng-barra {
+  margin-bottom: 4px;
+}
+.ng-status-linha {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.ng-status-componentes {
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.ng-status-componentes legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.ng-status-nota {
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.ng-status-nota:first-of-type {
+  border-top: 0;
+}
+.ng-status-nota h4 {
+  margin: 0 0 4px;
+}
+.ng-status-nota ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.ng-status-nota.atual {
+  background: color-mix(in srgb, var(--green) 6%, transparent);
+  border-radius: 8px;
+  padding: 8px 10px;
+}

@@ -24,6 +24,7 @@ import httpx
 from sqlalchemy import delete, null, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from .. import heartbeat
 from ..db import iso, new_id, parse_iso, utcnow
 from ..deps import is_flag_effective
 from ..integration import card_url
@@ -508,8 +509,10 @@ async def outbound_loop(
             if _time.monotonic() - last_purge >= purge_every_s:
                 await purge_raw(sessions, retention_days)
                 last_purge = _time.monotonic()
+            heartbeat.beat("devops_outbound")
         except asyncio.CancelledError:
             raise
-        except Exception:  # pragma: no cover - a bad round must not kill the loop
+        except Exception as exc:  # pragma: no cover - a bad round must not kill the loop
             log.exception("devops.outbound_round_failed")
+            heartbeat.fail("devops_outbound", exc)
         await asyncio.sleep(interval_s)

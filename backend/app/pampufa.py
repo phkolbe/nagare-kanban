@@ -31,7 +31,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from . import observability
+from . import heartbeat, observability
 from .config import Settings
 from .db import add_days, advisory_lock, iso, new_id, parse_iso, utcnow
 from .errors import Unauthorized
@@ -376,8 +376,10 @@ async def webhook_loop(
     while True:
         try:
             await deliver_pending(sessions, gateway)
+            heartbeat.beat("pampufa_webhooks")
         except asyncio.CancelledError:
             raise
-        except Exception:  # pragma: no cover - a bad round must not kill the loop
+        except Exception as exc:  # pragma: no cover - a bad round must not kill the loop
             log.exception("pampufa.webhook_round_failed")
+            heartbeat.fail("pampufa_webhooks", exc)
         await asyncio.sleep(interval_s)

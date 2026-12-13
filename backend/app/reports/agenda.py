@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from .. import texts
+from .. import heartbeat, texts
 from ..db import iso, parse_iso, utcnow
 from ..deps import CurrentUser, check_flag
 from ..errors import ApiError
@@ -248,8 +248,10 @@ async def schedule_loop(sessions: async_sessionmaker[AsyncSession], interval_s: 
             issued = await run_due(sessions)
             if issued:
                 log.info("agenda.round issued=%s", issued)
+            heartbeat.beat("report_schedules")
         except asyncio.CancelledError:
             raise
-        except Exception:  # pragma: no cover - uma rodada ruim nao pode matar o laco
+        except Exception as exc:  # pragma: no cover - uma rodada ruim nao pode matar o laco
             log.exception("agenda.round_failed")
+            heartbeat.fail("report_schedules", exc)
         await asyncio.sleep(interval_s)

@@ -32,6 +32,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from .. import heartbeat
 from ..db import new_id, seconds_between, utcnow
 from ..models import (
     Blocker,
@@ -654,8 +655,10 @@ async def wait_loop(sessions: async_sessionmaker[AsyncSession], interval_s: floa
             opened = await check_waits(sessions)
             if opened:
                 log.info("devops.waits_round blocked=%s", opened)
+            heartbeat.beat("devops_waits")
         except asyncio.CancelledError:
             raise
-        except Exception:  # pragma: no cover - a bad round must not kill the loop
+        except Exception as exc:  # pragma: no cover - a bad round must not kill the loop
             log.exception("devops.waits_round_failed")
+            heartbeat.fail("devops_waits", exc)
         await asyncio.sleep(interval_s)
