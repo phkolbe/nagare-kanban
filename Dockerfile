@@ -38,7 +38,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 COPY --from=ghcr.io/astral-sh/uv:0.11.24 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /app
-COPY pyproject.toml uv.lock README.md ./
+# CHANGELOG.md: as notas da versao da tela Admin > Status (NGK-146).
+COPY pyproject.toml uv.lock README.md CHANGELOG.md ./
 COPY backend backend
 # Modo editavel: BASE_DIR (config.py) continua sendo /app, onde ficam web/dist e
 # backend/migrations.
@@ -56,6 +57,12 @@ COPY --from=deps /app /app
 COPY --from=telas /src/web/dist web/dist
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 NAGARE_HOST=0.0.0.0 NAGARE_PORT=8770 \
     NAGARE_DEV=false NAGARE_AUTO_MIGRATE=false NAGARE_IGNORE_DOTENV=1
+# A versao, o commit e a data do build (NGK-146), do imagem.yml (docker/metadata-action, a
+# partir da tag). O GET /versao le daqui; vazio, responde versao "local". O APP_NO_AR_DESDE
+# (quando a versao entrou no ar) e o APP_AMBIENTE vem do deploy (implantar.sh da Pampufa).
+# Por ultimo, para so esta camada mudar a cada build.
+ARG APP_VERSAO="" APP_COMMIT="" APP_DATA_BUILD=""
+ENV APP_VERSAO=${APP_VERSAO} APP_COMMIT=${APP_COMMIT} APP_DATA_BUILD=${APP_DATA_BUILD}
 USER servico
 EXPOSE 8770
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

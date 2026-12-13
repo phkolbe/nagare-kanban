@@ -28,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from sqlalchemy import func, select
 
-from . import __version__, observability
+from . import __version__, heartbeat, observability, status
 from .avisos import purge_loop, sle_loop
 from .config import settings
 from .db import Database, migrate
@@ -66,6 +66,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.auto_migrate:
         await migrate(database.url)
     log.info("Nagare Kanban API ready — database at %r", database)
+    # NGK-146: every loop starts as ``off``; each one started below registers its task.
+    heartbeat.reset()
+    app.state.started_at = datetime.now(UTC)
 
     # Pampufa integration: the gateway may already be there (tests inject a double).
     if getattr(app.state, "pampufa", None) is None and settings.pampufa_enabled:
@@ -76,6 +79,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             webhook_loop(database.sessions, app.state.pampufa, settings.webhook_interval_s)
         )
         log.info("Pampufa integration on — %s", settings.pampufa_url or "test double")
+        heartbeat.register("pampufa_webhooks", sender, settings.webhook_interval_s)
     # NGK-133: the DevOps subscriptions (webhooks, chat) and the raw events' retention; with
     # or without the Pampufa.
     outsider: asyncio.Task[None] | None = None
@@ -85,12 +89,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 database.sessions, settings.webhook_interval_s, settings.devops_retention_days
             )
         )
+        heartbeat.register("devops_outbound", outsider, settings.webhook_interval_s)
     # NGK-134: the DevOps waits that turn into blockers (DVO-06, DVO-08).
     waiter: asyncio.Task[None] | None = None
     if app.state.devops_waits_enabled:
         from .devops.waits import wait_loop
 
         waiter = asyncio.create_task(wait_loop(database.sessions, settings.devops_wait_interval_s))
+        heartbeat.register("devops_waits", waiter, settings.devops_wait_interval_s)
     # NGK-137: the flow degradation alert (DVO-19), with the other DevOps rounds.
     degrader: asyncio.Task[None] | None = None
     if app.state.devops_waits_enabled:
@@ -99,6 +105,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         degrader = asyncio.create_task(
             degraded_loop(database.sessions, settings.flow_degraded_interval_s)
         )
+        heartbeat.register("flow_degraded", degrader, settings.flow_degraded_interval_s)
     # NGK-137: the audit ledger's seal and checks (DVO-16).
     auditor: asyncio.Task[None] | None = None
     if app.state.devops_waits_enabled:
@@ -111,10 +118,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 settings.audit_check_interval_s,
             )
         )
+        heartbeat.register("audit_seal", auditor, settings.audit_seal_interval_s)
     # NGK-126: the "passed the SLE" notices of the standalone Nagare's bell.
     sle_checker: asyncio.Task[None] | None = None
     if app.state.sle_checks_enabled:
         sle_checker = asyncio.create_task(sle_loop(database.sessions, settings.sle_interval_s))
+        heartbeat.register("sle_notices", sle_checker, settings.sle_interval_s)
     # NGK-130: a read notice leaves the database 30 days after being read (R44).
     purger: asyncio.Task[None] | None = None
     if app.state.notice_purge_enabled:
@@ -123,12 +132,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 database.sessions, settings.read_notice_days, settings.notice_purge_interval_s
             )
         )
+        heartbeat.register("notice_purge", purger, settings.notice_purge_interval_s)
     # NGK-121: the Reports' schedules (issued by themselves, told in the bell).
     scheduler: asyncio.Task[None] | None = None
     if app.state.schedules_enabled:
         scheduler = asyncio.create_task(
             schedule_loop(database.sessions, settings.schedule_interval_s)
         )
+        heartbeat.register("report_schedules", scheduler, settings.schedule_interval_s)
     try:
         yield
     finally:
@@ -251,6 +262,8 @@ def create_app(
 
     # ---- observability: /metrics for the platform's collector (before the SPA catch-all)
     app.include_router(observability.metrics_router)
+    # ---- /versao: the platform's common version contract (NGK-146), open like /health
+    app.include_router(status.version_router)
 
     # ---- meta ------------------------------------------------------------
 
@@ -340,7 +353,16 @@ CLIENT_PAGE_HEADERS = {
     "Referrer-Policy": "no-referrer",
 }
 #: Paths that are not screens: never redirected to /nagare.
-_NOT_SCREENS = ("/api", "/docs", "/redoc", "/openapi.json", "/grupo-sr", "/metrics", "/health")
+_NOT_SCREENS = (
+    "/api",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "/grupo-sr",
+    "/metrics",
+    "/health",
+    "/versao",
+)
 #: The Portuguese route names used before 19/10/2026, and their English names in the URL.
 _OLD_NAMES = {
     "quadro": "board",

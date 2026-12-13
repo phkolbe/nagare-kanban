@@ -1,0 +1,100 @@
+# Notas da versão do Nagare Kanban
+
+O que entrou em cada versão publicada. A versão vem do `pyproject.toml`, a fonte única, e a tag
+da imagem é `v` + a mesma versão em semver: `2.0.0rc10` no pyproject vira a tag `v2.0.0-rc.10`
+(NGK-146). A tela **Admin › Status** do Nagare sozinho mostra estas notas e destaca a versão
+que está no ar.
+
+Como manter:
+
+- Junte cada mudança em **Não publicado** no mesmo commit que a faz. Escreva uma linha, do ponto de
+  vista de quem usa, com o cartão entre parênteses.
+- Na hora de publicar, troque **Não publicado** pela versão e pela data (`## [2.0.0-rc.11] — 2026-12-15`).
+  Suba a versão no `pyproject.toml` e no `web/package.json` (o `tools/conferir_versao.py` confere
+  os dois) e só então crie a tag.
+- O devops (CLI, ações de CI e relay) tem versão e tag próprias (`devops-v*`) e fica fora daqui.
+
+## [Não publicado]
+
+- Status page do Nagare sozinho, em **Admin › Status**, só para master e administradores. Mostra o
+  estado geral; a API, o banco, as rotinas de fundo, a Pampufa (JWKS e webhooks) e as integrações
+  DevOps, com estado, latência e hora da checagem; a versão, o commit e as datas; os incidentes e as
+  manutenções programadas, registrados na própria tela; e estas notas da versão. A página se atualiza
+  sozinha (NGK-146).
+- `GET /versao` no contrato comum da plataforma (`servico`, `versao`, `commit`, `data_build`,
+  `no_ar_desde`, `ambiente`). A imagem recebe a versão, o commit e a data do build vindos da tag
+  (NGK-146).
+- Cada rotina de fundo registra a última execução e o último erro (NGK-146).
+- Versão única no `pyproject.toml`: o backend, o `web/package.json` e a tag da imagem acompanham
+  esse número (NGK-146).
+
+## [2.0.0-rc.10] — 2026-12-11
+
+- Os sinais do fluxo sem uma semana inteira não quebram mais o gráfico XmR da piora do fluxo
+  (NGK-137).
+
+## [2.0.0-rc.9] — 2026-12-11
+
+- F3 DevOps, entrega e DORA: frequência de deploy, lead time de mudança, falha e recuperação
+  (NGK-135).
+- F4 DevOps: a falha ligada à causa e a segurança tratada como demanda (NGK-136).
+- F5 DevOps: agentes de IA no fluxo, fluxo real contra o quadro desenhado, piora do fluxo (XmR) e a
+  trilha de mudança para auditoria, selada numa cadeia de hash (NGK-137, DVO-16).
+- Navegação da página de Métricas por perguntas, com índice lateral (NGK-142).
+- Título do quadro em duas linhas fixas e escolha de língua só no topo (NGK-143).
+- Horas por caso e hora lançada sem tarefa; cartão mantido por outro serviço (CONS-2, CONS-3).
+- `@pampufa/ui` v0.28.0 (PPLAT-447).
+
+## [2.0.0-rc.8] — 2026-12-09
+
+- `@pampufa/ui` v0.27.0: ícone e cor escolhidos na tela Produtos (PPLAT-472).
+
+## [2.0.0-rc.7] — 2026-12-07
+
+- F2 DevOps, "onde o dev espera": esperas por pipeline, revisão, aprovação e dependência viram
+  bloqueio no cartão (NGK-134).
+- Ações de CI e o `nagare-relay` para quem tem a esteira numa rede fechada (NGK-141).
+
+## [2.0.0-rc.6] — 2026-12-06
+
+- Só uma falha devolve o cartão: o evento de avanço não propõe mais uma volta (NGK-133).
+
+## [2.0.0-rc.5] — 2026-12-06
+
+- CLI em português e merge sem PR ligado pelo commit (NGK-133).
+
+## [2.0.0-rc.4] — 2026-12-06
+
+- O cartão novo traz o projeto do módulo (PPLAT-453).
+
+## [2.0.0-rc.3] — 2026-12-06
+
+- F1 DevOps: a base dos eventos, a aba Entrega no cartão e as assinaturas de saída (NGK-133).
+- Telas carregadas em partes, sob demanda (NGK-127).
+
+## [2.0.0-rc.2] — 2026-12-06
+
+- WIP como sinal, com política por produto, e a volta registrada como devolução (NGK-132).
+- A entrada se recupera sozinha de uma falha de conexão (NGK-131).
+- Correções: o campo de cor mostra a cor escolhida e o popup aberto segura a roda do mouse
+  (NGK-138, NGK-139).
+
+## [2.0.0-rc.1] — 2026-12-01
+
+- Área de Reports do Nagare sozinho: catálogo, emissão, link de cliente e agenda dos relatórios,
+  com aviso no sino (NGK-121, NGK-122).
+- Avisos do sino: cartão bloqueado, cartão que passou do SLE e menção em comentário. O sino mostra
+  só os não lidos e apaga os lidos depois de 30 dias (NGK-126, NGK-130).
+- MCP completo, com 56 ferramentas (NGK-125). Paginação opcional das listas (NGK-124).
+- As Métricas mostram o que a API já calculava (NGK-123). Ordem dos cartões na coluna e marca da
+  classe de serviço (NGK-129).
+- Página própria do cartão, com o endereço pela chave. O Nagare sozinho fica sob `/nagare`, com as
+  funcionalidades em inglês na URL.
+- Tipos de cartão por produto, cartão ligado ao caso do SR Adv, horas por projeto e fuso, plano e
+  flags separados por produto.
+- Imagem também para amd64 (A-IMP-15).
+
+## [1.0.0] — 2026-08-18
+
+- Primeira versão do Nagare Kanban: quadro com montante e jusante, políticas de WIP, histórico de
+  movimentos, métricas de fluxo, previsão probabilística e simulador de cenários.

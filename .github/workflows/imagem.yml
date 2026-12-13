@@ -11,6 +11,10 @@
 # roda nativo no runner e permite o plano B numa VPS x86 (hospedagem-e-ambientes.md §3.3) e
 # a mesma imagem na maquina de desenvolvimento; o `docker pull` escolhe a arquitetura
 # sozinho. O secret PAMPUFA_SDK_TOKEN (leitura do pampufa-sdk) entra como secret do BuildKit.
+#
+# Versao (NGK-146): a tag tem de bater com a versao do pyproject.toml, a fonte unica
+# (tools/conferir_versao.py). A imagem recebe APP_VERSAO (a tag, ou sha-<curto> no
+# workflow_dispatch), APP_COMMIT e APP_DATA_BUILD, que o GET /versao devolve.
 name: Imagem
 
 on:
@@ -35,6 +39,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Confere a versao com a tag
+        if: github.ref_type == 'tag'
+        run: python3 tools/conferir_versao.py --tag "$GITHUB_REF_NAME"
       - name: Confere o secret do SDK
         env:
           TOKEN: ${{ secrets.PAMPUFA_SDK_TOKEN }}
@@ -69,6 +76,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSAO=${{ steps.meta.outputs.version }}
+            APP_COMMIT=${{ github.sha }}
+            APP_DATA_BUILD=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
           secrets: |
             pampufa_sdk_token=${{ secrets.PAMPUFA_SDK_TOKEN }}
           cache-from: type=gha

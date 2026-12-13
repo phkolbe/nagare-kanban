@@ -73,6 +73,7 @@ CAPABILITY_LABELS: dict[str, str] = {
     "read_reports": "Read and export reports",
     "issue_reports": "Issue reports and register forecasts",
     "share_reports": "Create client links to issued reports",
+    "status_page": "See the status page and record incidents",
 }
 
 #: Order the matrix is rendered in — identical to the table in SPEC §4.
@@ -87,6 +88,7 @@ CAPABILITY_ORDER: tuple[str, ...] = (
     "read_reports",
     "issue_reports",
     "share_reports",
+    "status_page",
 )
 
 #: Roles a caller must be a ``master`` to grant, revoke or edit.

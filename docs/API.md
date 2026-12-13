@@ -23,10 +23,11 @@ app generates (`app.openapi()`) and checked against every router in
   `cards` (16), `card_types` (5), `movements` (4), `metrics` (12), `simulator` (8),
   `integration` (13), `horas` (4, tag `hours`), `notifications` (3), `reports` (3). Every
   one is listed below. Outside the OpenAPI document there is also the Prometheus
-  `GET /metrics` (not under `/api/v1`, §17).
+  `GET /metrics` (not under `/api/v1`, §17). `GET /versao`, the platform's common version
+  contract, sits at the root too (§18).
 - **Two modes, one API.** Most routes work in both modes. **Standalone only** (a Pampufa
   token answers `403 standalone_only`): users (§5), flags, plans and workspace (§6), the
-  simulator (§12), Reports (§15) and the bell (§16).
+  simulator (§12), Reports (§15), the bell (§16) and the status page (§18).
 - **Lists** answer `{"items": [...], "total": n}` uniformly; ids are UUID v7 as dashed
   text, instants ISO-8601 `Z` strings.
 
@@ -56,7 +57,8 @@ document follows the code. The decisions behind that work are in the Obsidian va
 15. [Reports (standalone)](#15-reports-standalone)
 16. [Notifications: the standalone bell](#16-notifications-the-standalone-bell)
 17. [DevOps integration (F1)](#17-devops-integration-f1-ngk-133-06122026)
-18. [Appendix: implementation notes](#18-appendix-implementation-notes)
+18. [Status page and version (NGK-146)](#18-status-page-and-version-ngk-146-13122026)
+19. [Appendix: implementation notes](#19-appendix-implementation-notes)
 
 ---
 
@@ -367,6 +369,7 @@ consumed by the API guards, `GET /users/roles` and `GET /auth/me`:
 | `read_reports` | every role (whoever reads metrics; decision R21, 24/11/2026) |
 | `issue_reports` | master, administrator (issue reports, register forecasts; R21, 25/11/2026) |
 | `share_reports` | master, administrator (client links to issued reports; R21, 25/11/2026) |
+| `status_page` | master, administrator (the status page, its incidents and maintenance; NGK-146, 13/12/2026) |
 
 Guards come in three shapes:
 
@@ -2137,7 +2140,60 @@ recompute each hash outside the Nagare. Print from the screen.
 
 ---
 
-## 18. Appendix: implementation notes
+## 18. Status page and version (NGK-146, 13/12/2026)
+
+**`GET /versao`** — at the service's root, not under `/api/v1`, and open like `/health`.
+It is the version contract common to every service of the Pampufa platform. The Pampufa's
+own status page reads it from each service's internal port (`:8770` here). Through the
+gateway it is `/nagare/versao`, and a direct call is not redirected to `/nagare`:
+
+```json
+{"servico": "nagare", "versao": "v2.0.0-rc.11", "commit": "4fcbb04…",
+ "data_build": "2026-12-13T15:00:00.000Z", "no_ar_desde": "2026-12-13T16:30:00Z", "ambiente": "hml"}
+```
+
+| Field | Source |
+|---|---|
+| `versao` | `APP_VERSAO`: the image's tag (`docker/metadata-action` in `imagem.yml`), or `sha-<short>` on a manual build; `"local"` when unset |
+| `commit` | `APP_COMMIT` (`github.sha`), build-arg of the image |
+| `data_build` | `APP_DATA_BUILD` (the `org.opencontainers.image.created` label), build-arg |
+| `no_ar_desde` | `APP_NO_AR_DESDE`, written by the platform's `implantar.sh` when the version changes; `null` when unset |
+| `ambiente` | `APP_AMBIENTE` (`hml`, `prd`), else `NAGARE_AMBIENTE` |
+
+One version: `pyproject.toml` holds it (PEP 440, `2.0.0rc10`). `web/package.json` holds it
+too, in semver (`2.0.0-rc.10`), and the image's tag is `v` + semver. `tools/conferir_versao.py`
+checks the three, and the `imagem.yml` runs it before building a `v*` tag. `GET /health`
+reports the same `version`. The DevOps tools (`devops-v*`) keep their own version.
+
+**`GET /status`** (`status_page`, standalone only) — the page of **Admin › Status**:
+
+| Field | What |
+|---|---|
+| `overall` | `operational`, `degraded` or `outage`. The API or the database down, or a `critical` incident open, is an outage. Any other service degraded or down, a `minor`/`major` incident open, or a maintenance `in_progress` is degraded. Services `off` or `starting` do not count |
+| `checked_at` | when the page was built |
+| `version` | the `/versao` fields plus `code_version` (the `pyproject.toml` one) |
+| `services[]` | `{key, group, state, latency_ms, checked_at, detail}`; `group` is `core` (`api`, `database`), `loop` (the eight background loops) or `external` (`pampufa_jwks`, `pampufa_outbox`, `devops_integrations`, `devops_subscriptions`); `state` is `operational`, `degraded`, `outage`, `off` or `starting` |
+| `incidents` | `{active, maintenance, recent}`: open incidents, maintenance scheduled or in progress, and what ended in the last 30 days (20 at most), each with its `updates[]`, newest first |
+| `release_notes[]` | the latest six sections of `CHANGELOG.md`, `{version, date, items, current}`; `version` is `unreleased` for the section not published yet, and `current` marks the running one (`unreleased` in development) |
+
+The loops' heartbeat (`backend/app/heartbeat.py`): each loop records its last round, its last
+error and its counts, in the process (no history). A loop is `off` when not started here,
+`starting` before its first round, `degraded` when the last round failed or none came for
+three intervals plus a minute, and `outage` when its task ended. There is no 90-day
+availability: the Nagare keeps no history of its checks.
+
+Incidents and maintenance (`status_page`), recorded by hand on the screen:
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /status/incidents` | `{kind: incident\|maintenance, title, impact?: none\|minor\|major\|critical, state?, components?: [service key], starts_at?, ends_at?, body}`; a maintenance needs `starts_at` and `ends_at` (422) | `201` the incident with its first update; `impact` defaults to `minor` (incident) or `none` (maintenance) |
+| `PATCH /status/incidents/{id}` | `{title?, impact?, components?, starts_at?, ends_at?}` | `200` |
+| `POST /status/incidents/{id}/updates` | `{state, body}`; an incident moves through `investigating`, `identified`, `monitoring` and `resolved`, a maintenance through `scheduled`, `in_progress` and `completed` (else `400 status_state_mismatch`) | `201`; `resolved` sets `ends_at` now; `completed` sets it now when the window was still open |
+| `DELETE /status/incidents/{id}` | — | `204` (for what was recorded by mistake; the updates go with it) |
+
+---
+
+## 19. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 

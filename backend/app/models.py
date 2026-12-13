@@ -74,6 +74,8 @@ __all__ = [
     "ReportLink",
     "ReportSchedule",
     "SimulationRun",
+    "StatusIncident",
+    "StatusIncidentUpdate",
     "User",
     "WebhookOutbox",
     "WipLimitChange",
@@ -1626,3 +1628,63 @@ class AuditHead(Base):
     #: ``None`` (never checked), ``True`` (whole) or ``False`` (broken at ``broken_seq``)
     check_ok: Mapped[bool | None] = mapped_column(Boolean)
     broken_seq: Mapped[int | None] = mapped_column(Integer)
+
+
+# ---------------------------------------------------------------------------
+# Status page (NGK-146, 13/12/2026): incidents and scheduled maintenance
+# ---------------------------------------------------------------------------
+
+STATUS_KINDS = ("incident", "maintenance")
+STATUS_IMPACTS = ("none", "minor", "major", "critical")
+#: an incident goes investigating -> identified -> monitoring -> resolved; a maintenance
+#: scheduled -> in_progress -> completed
+INCIDENT_STATES = ("investigating", "identified", "monitoring", "resolved")
+MAINTENANCE_STATES = ("scheduled", "in_progress", "completed")
+STATUS_STATES = INCIDENT_STATES + MAINTENANCE_STATES
+
+
+class StatusIncident(Base):
+    """An incident or a maintenance window on the status page (ng_0019, NGK-146).
+
+    Recorded by hand on the screen by the master or an administrator (decision of
+    13/12/2026): the whole Nagare instance, not a product. ``components`` are the keys of
+    the services it touches (``database``, ``pampufa_jwks``, a loop...). ``ends_at`` is the
+    resolution of an incident, or the planned end of a maintenance.
+    """
+
+    __tablename__ = "status_incidents"
+    __table_args__ = (
+        CheckConstraint(_in("kind", STATUS_KINDS), name="kind"),
+        CheckConstraint(_in("impact", STATUS_IMPACTS), name="impact"),
+        CheckConstraint(_in("state", STATUS_STATES), name="state"),
+        Index("idx_status_incidents_open", "kind", "state", "starts_at"),
+    )
+
+    id: Mapped[str] = _id()
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    impact: Mapped[str] = mapped_column(String(10), nullable=False, default="minor")
+    state: Mapped[str] = mapped_column(String(20), nullable=False)
+    components: Mapped[list[Any]] = mapped_column(Json, nullable=False, default=list)
+    starts_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    ends_at: Mapped[str | None] = mapped_column(Instant)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
+
+
+class StatusIncidentUpdate(Base):
+    """One line of an incident's or maintenance's story: the state it moved to and why."""
+
+    __tablename__ = "status_incident_updates"
+    __table_args__ = (
+        CheckConstraint(_in("state", STATUS_STATES), name="state"),
+        Index("idx_status_updates_incident", "incident_id", "created_at"),
+    )
+
+    id: Mapped[str] = _id()
+    incident_id: Mapped[str] = _fk("status_incidents.id", "CASCADE", nullable=False)
+    state: Mapped[str] = mapped_column(String(20), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
