@@ -395,7 +395,8 @@ def release_notes(running: str | None = None, path: Path | None = None) -> list[
 
     ``version`` is ``unreleased`` for the "Não publicado" section. ``current`` marks the
     section of the version that is running (``APP_VERSAO`` without the ``v``); in
-    development (``local``) that is the unreleased one.
+    development (``local``) that is the unreleased one. An empty "Não publicado" (right
+    after a release) is left out; in development the latest release is then the current one.
     """
     try:
         lines = (path or CHANGELOG).read_text(encoding="utf-8").splitlines()
@@ -406,6 +407,7 @@ def release_notes(running: str | None = None, path: Path | None = None) -> list[
     for line in lines:
         heading = _HEADING.match(line)
         if heading:
+            _drop_empty_unreleased(sections)
             if len(sections) == RELEASE_NOTES_MAX:
                 break
             raw = heading.group("version")
@@ -420,7 +422,15 @@ def release_notes(running: str | None = None, path: Path | None = None) -> list[
             sections[-1]["items"].append(line[2:].strip())
         elif sections and line.startswith("  ") and line.strip() and sections[-1]["items"]:
             sections[-1]["items"][-1] += " " + line.strip()
+    _drop_empty_unreleased(sections)
+    if running_version is None and sections and not any(s["current"] for s in sections):
+        sections[0]["current"] = True
     return sections
+
+
+def _drop_empty_unreleased(sections: list[dict[str, Any]]) -> None:
+    if sections and sections[-1]["version"] == "unreleased" and not sections[-1]["items"]:
+        sections.pop()
 
 
 # ---------------------------------------------------------------------------

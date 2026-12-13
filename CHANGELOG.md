@@ -16,6 +16,11 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.11] — 2026-12-13
+
+- A descrição do plano Enterprise diz o que ele entrega: portfólio, dependências entre times,
+  segurança como demanda com SLA de correção e trilha de auditoria. Saiu a promessa de SSO e SLAs
+  de suporte, que nunca existiram (NGK-119).
 - Status page do Nagare sozinho, em **Admin › Status**, só para master e administradores. Mostra o
   estado geral; a API, o banco, as rotinas de fundo, a Pampufa (JWKS e webhooks) e as integrações
   DevOps, com estado, latência e hora da checagem; a versão, o commit e as datas; os incidentes e as
