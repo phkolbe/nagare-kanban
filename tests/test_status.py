@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 import time
 import tomllib
@@ -464,11 +465,13 @@ def test_overall_band() -> None:
 
 
 def test_release_notes_come_from_the_changelog() -> None:
-    notes = status_module.release_notes("local")
-    assert notes and notes[0]["version"] == "unreleased" and notes[0]["current"] is True
-    assert all(isinstance(item, str) and item for item in notes[0]["items"])
+    """The real ``CHANGELOG.md`` has a section for the version in the code."""
+    version = json.loads((ROOT / "web" / "package.json").read_text("utf-8"))["version"]
+    notes = status_module.release_notes(f"v{version}")
+    assert notes and all(isinstance(i, str) and i for n in notes for i in n["items"])
     released = [n for n in notes if n["version"] != "unreleased"]
     assert released and all(n["date"] for n in released)
+    assert [n["version"] for n in notes if n["current"]] == [version]
 
 
 def test_release_notes_mark_the_running_version(tmp_path: Path) -> None:
@@ -490,3 +493,15 @@ def test_release_notes_mark_the_running_version(tmp_path: Path) -> None:
 def test_the_status_carries_the_release_notes(client, auth, no_app_vars) -> None:
     body = client.get(f"{API}/status", headers=auth("master")).json()
     assert body["release_notes"][0]["current"] is True
+
+
+def test_release_notes_skip_an_empty_unreleased_section(tmp_path) -> None:
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(
+        "# Notas\n\n## [Não publicado]\n\n## [2.0.0-rc.11] — 2026-12-13\n\n- a\n",
+        encoding="utf-8",
+    )
+    notes = status_module.release_notes("local", changelog)
+    assert [(n["version"], n["items"], n["current"]) for n in notes] == [
+        ("2.0.0-rc.11", ["a"], True)
+    ]
