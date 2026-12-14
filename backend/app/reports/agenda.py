@@ -38,7 +38,8 @@ from .documento import resolve_period
 from .emitidos import new_issue
 from .modelos import ReportRequest
 
-log = logging.getLogger(__name__)
+#: Under ``nagare``: the console format and the OTLP export to the collector (NGK-147).
+log = logging.getLogger("nagare.reports.agenda")
 
 __all__ = [
     "CADENCES",

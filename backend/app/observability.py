@@ -10,6 +10,10 @@ platform's collector sees it as one more node of the picture:
   parameters) and httpx (the webhooks to the Pampufa carry the ``traceparent``).
 * **Logs** — every line of the ``nagare`` loggers also goes to the collector by OTLP,
   with ``trace_id``/``span_id`` attached; on the console, ``trace_id`` is printed too.
+  Every request (probes aside) writes one ``http`` line on ``nagare.http``, the same
+  event the platform's services write: ``metodo``, ``rota`` (the template),
+  ``status``, ``product_id`` and ``ms`` as attributes (NGK-147). Without it the Nagare
+  only spoke at startup and on errors, and a quiet day left nothing in Loki.
 * **Metrics** — ``/metrics`` in the Prometheus format for the collector to scrape:
   HTTP requests and latency by route template, plus the webhook outbox backlog.
   Protected by ``NAGARE_METRICS_TOKEN`` (the platform's ``METRICS_TOKEN``) or, without
@@ -47,6 +51,8 @@ EXCLUDED_URLS = "/api/v1/health,/metrics"
 LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
 
 log = logging.getLogger("nagare.observability")
+#: The per-request ``http`` line (NGK-147); a 5xx is a warning, the rest is info.
+http_log = logging.getLogger("nagare.http")
 
 _provider: Any = None
 _log_provider: Any = None
@@ -128,9 +134,21 @@ class RequestMetrics(BaseHTTPMiddleware):
             # invented header cannot create series (the platform's rule, OBS-E).
             product = request.scope.get("state", {}).get("product_id") or NO_PRODUCT
             if request.url.path not in EXCLUDED_URLS.split(","):
+                elapsed = time.perf_counter() - started
                 HTTP_REQUESTS.labels(route, request.method, str(status), product).inc()
-                HTTP_LATENCY.labels(route, request.method, product).observe(
-                    time.perf_counter() - started
+                HTTP_LATENCY.labels(route, request.method, product).observe(elapsed)
+                # The platform's ``http`` event (the SDK's names), with the trace ids the
+                # logging handler attaches: the Loki line opens the trace in Tempo.
+                http_log.log(
+                    logging.WARNING if status >= 500 else logging.INFO,
+                    "http",
+                    extra={
+                        "metodo": request.method,
+                        "rota": route,
+                        "status": status,
+                        "product_id": product,
+                        "ms": round(elapsed * 1000, 1),
+                    },
                 )
             span = trace.get_current_span()
             if span.get_span_context().is_valid:
