@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.12] — 2026-12-14
+
 - Cada requisição, fora as sondas (`/api/v1/health` e `/metrics`), deixa uma linha `http` no log,
   o mesmo evento dos serviços da plataforma: método, rota, status, produto, duração e o `trace_id`.
   Antes o Nagare só escrevia na partida e em erro, e um dia sem erro não deixava nada no Loki. Os
