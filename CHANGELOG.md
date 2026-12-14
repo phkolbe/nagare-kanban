@@ -16,6 +16,11 @@ Como manter:
 
 ## [Não publicado]
 
+- Cada requisição, fora as sondas (`/api/v1/health` e `/metrics`), deixa uma linha `http` no log,
+  o mesmo evento dos serviços da plataforma: método, rota, status, produto, duração e o `trace_id`.
+  Antes o Nagare só escrevia na partida e em erro, e um dia sem erro não deixava nada no Loki. Os
+  avisos do sino e a agenda dos relatórios passam a escrever no log do Nagare também (NGK-147).
+
 ## [2.0.0-rc.11] — 2026-12-13
 
 - A descrição do plano Enterprise diz o que ele entrega: portfólio, dependências entre times,

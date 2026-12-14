@@ -56,3 +56,37 @@ def test_without_a_collector_nothing_is_installed(app) -> None:
     assert observability._provider is None
     span = observability.tracer().start_span("x")
     assert not span.get_span_context().is_valid
+
+
+def test_every_request_writes_one_http_line_but_the_probes(client) -> None:
+    # NGK-147: without it the Nagare only spoke at startup and on errors, and a quiet
+    # day left nothing in Loki. The same ``http`` event as the platform's services.
+    lines: list[logging.LogRecord] = []
+    collect = logging.Handler()
+    collect.emit = lines.append  # type: ignore[method-assign]
+    logger = logging.getLogger("nagare.http")
+    logger.addHandler(collect)
+    try:
+        client.get("/api/v1/health")
+        client.get("/metrics")
+        client.get("/api/v1/boards")  # 401
+    finally:
+        logger.removeHandler(collect)
+    assert len(lines) == 1
+    [line] = lines
+    assert line.getMessage() == "http"
+    assert line.levelno == logging.INFO
+    assert line.metodo == "GET"  # type: ignore[attr-defined]
+    assert line.rota == "/api/v1/boards"  # type: ignore[attr-defined]
+    assert line.status == 401  # type: ignore[attr-defined]
+    assert line.product_id == "-"  # type: ignore[attr-defined]
+    assert isinstance(line.ms, float)  # type: ignore[attr-defined]
+
+
+def test_the_background_loggers_live_under_nagare() -> None:
+    # Only the ``nagare`` loggers reach the console format and the collector.
+    from backend.app import avisos
+    from backend.app.reports import agenda
+
+    assert avisos.log.name.startswith("nagare.")
+    assert agenda.log.name.startswith("nagare.")

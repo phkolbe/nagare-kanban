@@ -47,7 +47,8 @@ from .devops import outbound
 from .models import PRODUCT_STANDALONE, Board, Card, CardSleNotice, Notification, User, as_dict
 from .texts import _
 
-log = logging.getLogger(__name__)
+#: Under ``nagare``: the console format and the OTLP export to the collector (NGK-147).
+log = logging.getLogger("nagare.avisos")
 
 __all__ = [
     "KIND_BLOCKED",
