@@ -67,6 +67,7 @@ import {
   VALIDADE_PADRAO,
 } from '../features/relatorios/emitidos'
 import { TRILHO, bloqueioDoItem } from '../sozinho/trilho'
+import { indiceDaSeta, tabDoGrupo } from '../componentes/setasNoGrupo'
 import {
   CHAVES_MONTADAS as CHAVES_DO_STATUS,
   commitCurto as commitCurtoDoStatus,
@@ -2013,6 +2014,17 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     CHAVES_DO_STATUS.filter((chave) => !(chave in CATALOGOS['pt-BR'] && chave in CATALOGOS.en)),
     [],
   )
+}
+
+// ----------------------------------------------------------------- acessibilidade (NGK-168)
+{
+  confere(
+    'setas nas abas: anda, volta ao comeco e vai as pontas',
+    [indiceDaSeta('ArrowRight', 0, 3), indiceDaSeta('ArrowRight', 2, 3), indiceDaSeta('ArrowLeft', 0, 3), indiceDaSeta('ArrowUp', 1, 3), indiceDaSeta('Home', 2, 3), indiceDaSeta('End', 0, 3)],
+    [1, 0, 2, 0, 0, 2],
+  )
+  confere('outras teclas nao mexem nas abas', [indiceDaSeta('Enter', 1, 3), indiceDaSeta('a', 1, 3)], [null, null])
+  confere('so o escolhido entra no Tab', [tabDoGrupo(true), tabDoGrupo(false)], [0, -1])
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

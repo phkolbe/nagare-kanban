@@ -22,6 +22,7 @@ import { useQuadro, useQuadros, useVinculo } from '../quadro/consultas'
 import { useAcaoSemCartao, useCaixaSemCartao } from './consultas'
 import { chaveDoEstado, corDoEstado } from './entrega'
 import { acoesDoItem, chaveDigitada, nomeDoItem, textoDaCobertura } from './ondeEspera'
+import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 
 const TIPOS: TipoSemCartao[] = ['pr', 'branch', 'deployment']
 
@@ -128,11 +129,11 @@ function SemCartaoDoQuadro({ quadroId }: { quadroId: string }) {
 
             <section className="card">
               <div className="ng-barra">
-                <div className="abas ng-abas-mini" role="tablist" aria-label={t('semcartao.filtro')}>
-                  <button type="button" role="tab" aria-selected={!ignorados} onClick={() => setIgnorados(false)}>
+                <div className="abas ng-abas-mini" role="tablist" aria-label={t('semcartao.filtro')} onKeyDown={setasNoGrupo}>
+                  <button type="button" role="tab" aria-selected={!ignorados} tabIndex={tabDoGrupo(!ignorados)} onClick={() => setIgnorados(false)}>
                     {t('semcartao.pendentes', { n: numero(d.pending) })}
                   </button>
-                  <button type="button" role="tab" aria-selected={ignorados} onClick={() => setIgnorados(true)}>
+                  <button type="button" role="tab" aria-selected={ignorados} tabIndex={tabDoGrupo(ignorados)} onClick={() => setIgnorados(true)}>
                     {t('semcartao.ignorados')}
                   </button>
                 </div>

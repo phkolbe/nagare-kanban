@@ -56,6 +56,7 @@ import {
   removerFiltro,
   salvarFiltro,
 } from './listaLivre'
+import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 
 function useModelos() {
   const { produto } = useNagare()
@@ -228,13 +229,14 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
                 ))}
             </select>
           )}
-          <div className="abas" role="tablist" aria-label={t('relatorios.periodo')}>
+          <div className="abas" role="tablist" aria-label={t('relatorios.periodo')} onKeyDown={setasNoGrupo}>
             {(['week', 'month', 'custom'] as TipoDePeriodo[]).map((tipo) => (
               <button
                 key={tipo}
                 type="button"
                 role="tab"
                 aria-selected={p.period === tipo}
+                tabIndex={tabDoGrupo(p.period === tipo)}
                 onClick={() =>
                   mudar(
                     tipo === 'custom'

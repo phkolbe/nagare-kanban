@@ -24,6 +24,7 @@ import { relatoriosNaoLidos, Sino, useAvisosDoSino } from './Sino'
 import { useSessao } from './sessao'
 import { aplicarTema, temaGuardado, type Tema } from './tema'
 import { TRILHO, bloqueioDoItem } from './trilho'
+import { setasNoGrupo, tabDoGrupo } from '../componentes/setasNoGrupo'
 
 interface Espaco {
   name: string
@@ -161,7 +162,7 @@ export function ShellSozinho() {
                   </div>
                   <div className="ng-menu-preferencia">
                     <span className="mini">{t('quadro.formato_ferramentas')}</span>
-                    <div className="abas ng-abas-mini" role="radiogroup" aria-label={t('quadro.formato_ferramentas')}>
+                    <div className="abas ng-abas-mini" role="radiogroup" aria-label={t('quadro.formato_ferramentas')} onKeyDown={setasNoGrupo}>
                       {(['bar', 'panel'] as const).map((f) => (
                         <button
                           key={f}
@@ -169,6 +170,7 @@ export function ShellSozinho() {
                           role="radio"
                           aria-checked={formatoFerramentas === f}
                           aria-selected={formatoFerramentas === f}
+                          tabIndex={tabDoGrupo(formatoFerramentas === f)}
                           onClick={() => trocarFormatoFerramentas(f)}
                         >
                           {t(f === 'bar' ? 'quadro.formato_barra' : 'quadro.formato_painel')}

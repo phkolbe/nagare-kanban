@@ -106,12 +106,12 @@ export function TelaAdmin() {
       <nav className="abas" aria-label={t('admin.kicker')}>
         {abas.map((a) =>
           a.pode ? (
-            <NavLink key={a.chave} to={rota(`admin/${a.chave}`)} role="tab" aria-selected={a.chave === aba}>
+            <NavLink key={a.chave} to={rota(`admin/${a.chave}`)}>
               {t(`admin.${a.chave}` as Chave)}
             </NavLink>
           ) : (
             <span key={a.chave} className="ng-aba-bloqueada" title={t(a.motivo ?? 'menu.bloqueado_papel')} aria-disabled="true">
-              🔒 {t(`admin.${a.chave}` as Chave)}
+              <span aria-hidden="true">🔒</span> {t(`admin.${a.chave}` as Chave)}
             </span>
           ),
         )}

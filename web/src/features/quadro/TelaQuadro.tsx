@@ -49,6 +49,7 @@ import {
   useTeclasDaVisualizacao,
   useTelaCheia,
 } from './visualizacao'
+import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 
 export function TelaQuadro() {
   const { quadroId } = useParams()
@@ -233,13 +234,14 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       ver={
         <>
           {segmentosLigados.length > 1 && (
-            <div className="abas" role="tablist" aria-label={t('quadro.segmento')}>
+            <div className="abas" role="tablist" aria-label={t('quadro.segmento')} onKeyDown={setasNoGrupo}>
               {segmentosLigados.map((s) => (
                 <button
                   key={s}
                   type="button"
                   role="tab"
                   aria-selected={segmento === s}
+                  tabIndex={tabDoGrupo(segmento === s)}
                   onClick={() => trocarBusca((b) => (s === segmentosLigados[0] ? b.delete('segmento') : b.set('segmento', s)))}
                 >
                   {t(`segmento.${s}`)}
@@ -283,7 +285,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
         </>
       }
       formato={
-        <div className="abas ng-abas-mini" role="radiogroup" aria-label={t('quadro.formato_ferramentas')}>
+        <div className="abas ng-abas-mini" role="radiogroup" aria-label={t('quadro.formato_ferramentas')} onKeyDown={setasNoGrupo}>
           {(['bar', 'panel'] as const).map((f) => (
             <button
               key={f}
@@ -291,6 +293,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
               role="radio"
               aria-checked={formato === f}
               aria-selected={formato === f}
+              tabIndex={tabDoGrupo(formato === f)}
               onClick={() => {
                 if (f === formato) return
                 setPainelAberto(f === 'panel')

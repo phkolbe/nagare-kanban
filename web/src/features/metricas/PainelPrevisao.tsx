@@ -23,6 +23,7 @@ import { buscaDosParametros } from '../relatorios/formato'
 import { MonteCarlo } from '../simulador/ResultadoDoRun'
 import { emDias, type ResultadoMonteCarlo } from '../simulador/tipos'
 import { Bloqueado } from './TelaMetricas'
+import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 
 type Pergunta = 'when' | 'how_many'
 
@@ -101,7 +102,7 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
               registrar.reset()
             }}
           >
-            <div className="abas" role="radiogroup" aria-label={t('previsao.pergunta')}>
+            <div className="abas" role="radiogroup" aria-label={t('previsao.pergunta')} onKeyDown={setasNoGrupo}>
               {(['when', 'how_many'] as const).map((p) => (
                 <button
                   key={p}
@@ -109,6 +110,7 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
                   role="radio"
                   aria-checked={rascunho.pergunta === p}
                   aria-selected={rascunho.pergunta === p}
+                  tabIndex={tabDoGrupo(rascunho.pergunta === p)}
                   onClick={() => setRascunho({ ...rascunho, pergunta: p })}
                 >
                   {t(p === 'when' ? 'simulador.quando' : 'simulador.quantos')}

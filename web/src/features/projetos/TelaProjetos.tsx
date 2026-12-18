@@ -14,6 +14,7 @@ import { useProjetos, useQuadros, useVinculo } from '../quadro/consultas'
 import { FormProjeto } from './FormProjeto'
 import { TrocarFluxo } from './TrocarFluxo'
 import { VazaoDoProjeto } from './VazaoDoProjeto'
+import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 
 export function TelaProjetos() {
   const { t, eu, dataHora } = useT()
@@ -97,9 +98,9 @@ export function TelaProjetos() {
         </section>
       )}
 
-      <div className="abas" role="tablist" aria-label={t('projetos.situacao')}>
+      <div className="abas" role="tablist" aria-label={t('projetos.situacao')} onKeyDown={setasNoGrupo}>
         {(['', ...SITUACOES_PROJETO] as const).map((s) => (
-          <button key={s || 'todos'} type="button" role="tab" aria-selected={situacao === s} onClick={() => setSituacao(s)}>
+          <button key={s || 'todos'} type="button" role="tab" aria-selected={situacao === s} tabIndex={tabDoGrupo(situacao === s)} onClick={() => setSituacao(s)}>
             {s ? t(`projeto.situacao.${s}`) : t('filtros.todos')}
           </button>
         ))}
