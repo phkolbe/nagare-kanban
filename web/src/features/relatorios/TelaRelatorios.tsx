@@ -18,7 +18,7 @@
  * As Metricas servem para explorar; os Reports, para prestar contas de um periodo fechado.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Aviso, Cabecalho, Carregando, ErroDeApi, Icone, hojeISO } from '@pampufa/ui'
@@ -27,6 +27,7 @@ import { useNagare } from '../../app/contexto'
 import { consulta, nagare } from '../../api/nagare'
 import { baixarLocal } from '../../api/sessaoLocal'
 import { useProdutoSozinho } from '../../sozinho/produto'
+import { anunciar } from '../../componentes/anunciar'
 import { mensagemDeErro, useT } from '../../i18n'
 import { useProjetos, useQuadro, useQuadros, useVinculo } from '../quadro/consultas'
 import { useFiltrosSalvos } from '../quadro/visualizacao'
@@ -146,6 +147,18 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
     enabled: pronto && Boolean(modelo?.available),
     placeholderData: (anterior) => anterior,
   })
+  // Trocar filtro ou periodo refaz o relatorio no lugar: o leitor de tela ouve que mudou (WCAG 4.1.3, NGK-168).
+  const atualizadoEm = relatorio.dataUpdatedAt
+  const jaMostrou = useRef(false)
+  useEffect(() => {
+    if (!atualizadoEm) return
+    if (!jaMostrou.current) {
+      jaMostrou.current = true
+      return
+    }
+    anunciar(t('a11y.relatorio_atualizado', { periodo: relatorio.data?.period?.label ?? '' }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atualizadoEm])
 
   if (modelos.isPending) return <Carregando texto={t('comum.carregando')} />
   if (modelos.isError) return <ErroDeApi erro={modelos.error} />
@@ -293,7 +306,7 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
       ) : relatorio.isError ? (
         <ErroDeApi erro={relatorio.error} />
       ) : (
-        <div className={relatorio.isFetching ? 'ng-relatorio-ocupado' : undefined}>
+        <div className={relatorio.isFetching ? 'ng-relatorio-ocupado' : undefined} aria-busy={relatorio.isFetching || undefined}>
           <Documento doc={relatorio.data} abrirProduto={modeloId === 'portfolio' ? abrirProduto : undefined} />
         </div>
       )}

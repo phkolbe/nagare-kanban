@@ -498,7 +498,12 @@ export function BarrasHorizontais({
       {({ largura, foco, focar }) => {
         const sx = linear([0, maximo || 1], [larguraRotulo, largura - larguraNota])
         return (
-          <svg width={largura} height={altura} role="img" aria-label={comum.titulo}>
+          <svg
+            width={largura}
+            height={altura}
+            role="img"
+            aria-label={`${comum.titulo}: ${linhas.map((l) => `${l.rotulo} ${l.segmentos.map((s) => formatarValor(s.valor)).join(' + ')}`).join('; ')}`}
+          >
             {linhas.map((l, i) => {
               let x = larguraRotulo
               const y = i * alturaLinha + 4

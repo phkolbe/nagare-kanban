@@ -6,7 +6,6 @@
 
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Carregando } from '@pampufa/ui'
 
 import { caminhoEmIngles, ProvedorNagare } from '../app/contexto'
 import {
@@ -23,6 +22,7 @@ import {
 } from '../app/telasSobDemanda'
 import { ProvedorAvisos } from '../componentes/Avisos'
 import { DicaDeSiglas } from '../componentes/DicaDeSiglas'
+import { Esperando } from '../componentes/Esperando'
 import { NaoEncontrada } from '../componentes/NaoEncontrada'
 import { PaginaCartao, PaginaCartaoDoProduto } from '../features/cartao/PaginaCartao'
 import { TelaQuadro } from '../features/quadro/TelaQuadro'
@@ -79,7 +79,7 @@ function LinksAntigos() {
 function Rotas() {
   const { estado } = useSessao()
   const local = useLocation()
-  if (estado.situacao === 'carregando') return <Carregando texto="…" />
+  if (estado.situacao === 'carregando') return <Esperando />
   if (estado.situacao === 'sem_conexao') return <TelaSemConexao />
   if (estado.situacao === 'anonimo') {
     return (

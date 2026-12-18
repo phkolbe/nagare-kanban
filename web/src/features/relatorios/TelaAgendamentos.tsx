@@ -93,7 +93,7 @@ export function TelaAgendamentos() {
               <th>{t('agenda.proxima')}</th>
               <th>{t('agenda.ultima')}</th>
               <th>{t('agenda.dono')}</th>
-              <th />
+              <th aria-label={t('estrutura.acoes')} />
             </tr>
           </thead>
           <tbody>
@@ -103,7 +103,9 @@ export function TelaAgendamentos() {
                 <tr key={a.id} className={a.active ? undefined : 'pausada'}>
                   <td>
                     <b>{a.code}</b>{' '}
-                    <Link to={rota(`relatorios/${a.template}`) + escopoNaBusca(a)}>{t('agenda.abrir')}</Link>
+                    <Link to={rota(`relatorios/${a.template}`) + escopoNaBusca(a)} aria-label={t('a11y.acao_de', { acao: t('agenda.abrir'), nome: a.code })}>
+                      {t('agenda.abrir')}
+                    </Link>
                   </td>
                   <td>
                     {quando(a)}
@@ -128,7 +130,13 @@ export function TelaAgendamentos() {
                   <td>{a.owner?.name ?? '—'}</td>
                   <td className="ng-agenda-acoes">
                     {pode.pausar && (
-                      <button type="button" className="btn sm ghost" disabled={pausar.isPending} onClick={() => pausar.mutate(a)}>
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        disabled={pausar.isPending}
+                        aria-label={t('a11y.acao_de', { acao: a.active ? t('agenda.pausar') : t('agenda.retomar'), nome: a.code })}
+                        onClick={() => pausar.mutate(a)}
+                      >
                         {a.active ? t('agenda.pausar') : t('agenda.retomar')}
                       </button>
                     )}
@@ -137,6 +145,7 @@ export function TelaAgendamentos() {
                         type="button"
                         className="btn sm ghost"
                         disabled={excluir.isPending}
+                        aria-label={t('a11y.acao_de', { acao: t('agenda.excluir'), nome: a.code })}
                         onClick={() => {
                           if (window.confirm(t('agenda.confirmar_exclusao', { codigo: a.code }))) excluir.mutate(a)
                         }}

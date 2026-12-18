@@ -94,10 +94,16 @@ export function AjudaDeAtalhos({ fechar }: { fechar: () => void }) {
   return (
     <Janela titulo={t('atalhos.titulo')} fechar={fechar} largura={460}>
       <table className="ng-tabela">
+        <thead className="visualmente-oculto">
+          <tr>
+            <th scope="col">{t('a11y.atalho')}</th>
+            <th scope="col">{t('a11y.o_que_faz')}</th>
+          </tr>
+        </thead>
         <tbody>
           {LINHAS.filter(([teclas]) => !(modo === 'plataforma' && ehSoDoNagare(teclas))).map(([teclas, chave]) => (
             <tr key={teclas}>
-              <td>
+              <td role="rowheader">
                 <kbd>{teclas}</kbd>
               </td>
               <td>{t(chave)}</td>

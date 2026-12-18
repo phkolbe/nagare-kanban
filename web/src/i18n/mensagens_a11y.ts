@@ -47,6 +47,10 @@ export const ptA11y = {
   'a11y.salvo': 'Salvo.',
   'a11y.item_posicao': '{nome} agora na posição {n} de {total}.',
   'a11y.alvo': 'alvo {valor}',
+  'a11y.acao_de': '{acao}: {nome}',
+  'a11y.relatorio_atualizado': 'Relatório atualizado: {periodo}.',
+  'a11y.atalho': 'Atalho',
+  'a11y.o_que_faz': 'O que faz',
   'a11y.copiar_o': 'Copiar {o}',
 } as const
 
@@ -90,5 +94,9 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.salvo': 'Saved.',
   'a11y.item_posicao': '{nome} is now at position {n} of {total}.',
   'a11y.alvo': 'target {valor}',
+  'a11y.acao_de': '{acao}: {nome}',
+  'a11y.relatorio_atualizado': 'Report updated: {periodo}.',
+  'a11y.atalho': 'Shortcut',
+  'a11y.o_que_faz': 'What it does',
   'a11y.copiar_o': 'Copy {o}',
 }

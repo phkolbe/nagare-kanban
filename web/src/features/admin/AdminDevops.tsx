@@ -246,13 +246,13 @@ function Integracoes() {
                     <td>
                       {i.is_active && (
                         <div className="acoes">
-                          <button type="button" className="link" onClick={() => setEditando(i)}>
+                          <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('comum.editar'), nome: i.name })} onClick={() => setEditando(i)}>
                             {t('comum.editar')}
                           </button>
-                          <button type="button" className="link" onClick={() => setRotacionar(i)}>
+                          <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('devops.rotacionar'), nome: i.name })} onClick={() => setRotacionar(i)}>
                             {t('devops.rotacionar')}
                           </button>
-                          <button type="button" className="link" onClick={() => setRevogar(i)}>
+                          <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('devops.revogar'), nome: i.name })} onClick={() => setRevogar(i)}>
                             {t('devops.revogar')}
                           </button>
                         </div>
@@ -487,10 +487,10 @@ function Ambientes() {
                   </td>
                   <td>
                     <div className="acoes">
-                      <button type="button" className="link" onClick={() => setEditando(a)}>
+                      <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('comum.editar'), nome: a.name })} onClick={() => setEditando(a)}>
                         {t('comum.editar')}
                       </button>
-                      <button type="button" className="link" onClick={() => setApagar(a)}>
+                      <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('devops.apagar'), nome: a.name })} onClick={() => setApagar(a)}>
                         {t('devops.apagar')}
                       </button>
                     </div>
@@ -558,7 +558,16 @@ function FormAmbiente({ ambiente, proxima, fechar }: { ambiente: Ambiente | null
               {t('devops.chave')}
               <Obrigatorio />
             </span>
-            <input className="mono" value={chave} maxLength={40} autoFocus required placeholder="hml" onChange={(e) => setChave(e.target.value)} />
+            <input
+              className="mono"
+              value={chave}
+              maxLength={40}
+              autoFocus
+              required
+              placeholder="hml"
+              aria-describedby="ng-dica-chave-ambiente"
+              onChange={(e) => setChave(e.target.value)}
+            />
           </label>
           <label className="campo">
             <span>
@@ -568,7 +577,9 @@ function FormAmbiente({ ambiente, proxima, fechar }: { ambiente: Ambiente | null
             <input value={nome} maxLength={120} required placeholder={t('devops.ambiente_nome_dica')} onChange={(e) => setNome(e.target.value)} />
           </label>
         </div>
-        <small className="mini">{t('devops.chave_dica')}</small>
+        <small className="mini" id="ng-dica-chave-ambiente">
+          {t('devops.chave_dica')}
+        </small>
         <label className="ng-alternar">
           <input type="checkbox" checked={producao} onChange={(e) => setProducao(e.target.checked)} />
           <span>
@@ -663,7 +674,9 @@ function RegrasDoQuadro() {
               </tr>
             </thead>
             <tbody>
-              {lista.map((r) => (
+              {lista.map((r) => {
+                const nomeDaRegra = `${t(`devops.gatilho.${r.trigger}` as Chave)} → ${r.column_name}`
+                return (
                 <tr key={r.id} className={r.is_active ? undefined : 'ng-inativa'}>
                   <td>{t(`devops.gatilho.${r.trigger}` as Chave)}</td>
                   <td className="mini">
@@ -681,7 +694,7 @@ function RegrasDoQuadro() {
                         type="checkbox"
                         checked={r.is_active}
                         disabled={leitura || gravar.isPending}
-                        aria-label={t('devops.ativa_de', { regra: t(`devops.gatilho.${r.trigger}` as Chave) })}
+                        aria-label={t('devops.ativa_de', { regra: nomeDaRegra })}
                         onChange={(e) => gravar.mutate({ caminho: `/event-rules/${r.id}`, metodo: 'PATCH', corpo: { is_active: e.target.checked } })}
                       />
                     </label>
@@ -689,17 +702,18 @@ function RegrasDoQuadro() {
                   <td>
                     {!leitura && (
                       <div className="acoes">
-                        <button type="button" className="link" onClick={() => setEditando(r)}>
+                        <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('comum.editar'), nome: nomeDaRegra })} onClick={() => setEditando(r)}>
                           {t('comum.editar')}
                         </button>
-                        <button type="button" className="link" onClick={() => setApagar(r)}>
+                        <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('devops.apagar'), nome: nomeDaRegra })} onClick={() => setApagar(r)}>
                           {t('devops.apagar')}
                         </button>
                       </div>
                     )}
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -1133,6 +1147,7 @@ function Assinaturas() {
                           type="button"
                           className="link"
                           disabled={testar.isPending}
+                          aria-label={t('a11y.acao_de', { acao: t('devops.testar'), nome: a.name })}
                           onClick={() =>
                             testar.mutate(
                               { caminho: `/subscriptions/${a.id}/test`, metodo: 'POST' },
@@ -1148,10 +1163,10 @@ function Assinaturas() {
                         >
                           {t('devops.testar')}
                         </button>
-                        <button type="button" className="link" onClick={() => setEditando(a)}>
+                        <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('comum.editar'), nome: a.name })} onClick={() => setEditando(a)}>
                           {t('comum.editar')}
                         </button>
-                        <button type="button" className="link" onClick={() => setApagar(a)}>
+                        <button type="button" className="link" aria-label={t('a11y.acao_de', { acao: t('devops.apagar'), nome: a.name })} onClick={() => setApagar(a)}>
                           {t('devops.apagar')}
                         </button>
                       </div>
@@ -1460,7 +1475,7 @@ function FormProjetoDevops({
               </select>
             </label>
           </div>
-          <div className="campo" role="group" aria-label={t('f4.admin.ambientes')}>
+          <div className="campo" role="group" aria-label={t('f4.admin.ambientes')} aria-describedby="ng-dica-ambientes-seguidos">
             <span>{t('f4.admin.ambientes')}</span>
             <span className="ng-par" style={{ flexWrap: 'wrap', gap: '4px 12px' }}>
               {(ambientes.data ?? []).map((x) => (
@@ -1470,7 +1485,9 @@ function FormProjetoDevops({
                 </label>
               ))}
             </span>
-            <small className="mini">{t('f4.admin.ambientes_dica')}</small>
+            <small className="mini" id="ng-dica-ambientes-seguidos">
+              {t('f4.admin.ambientes_dica')}
+            </small>
           </div>
           <label className="ng-alternar">
             <input type="checkbox" checked={a.failure_without_environment} onChange={(e) => mudar({ failure_without_environment: e.target.checked })} />

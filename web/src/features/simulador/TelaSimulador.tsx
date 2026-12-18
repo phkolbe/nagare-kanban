@@ -40,7 +40,13 @@ export function TelaSimulador() {
     )
   }
   if (eu && !eu.capabilities.simulator_boards) {
-    return <Aviso tipo="alerta">{t('simulador.sem_papel')}</Aviso>
+    return (
+      <>
+        {/* Sem o cabecalho, a tela ainda tem o h1 (WCAG 2.4.6, NGK-168). */}
+        <h1 className="visualmente-oculto">{t('simulador.titulo')}</h1>
+        <Aviso tipo="alerta">{t('simulador.sem_papel')}</Aviso>
+      </>
+    )
   }
   return quadroId ? <Bancada key={quadroId} quadroId={quadroId} /> : <IndiceDoSimulador />
 }
