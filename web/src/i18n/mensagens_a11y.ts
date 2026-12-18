@@ -19,6 +19,9 @@ export const ptA11y = {
   'a11y.cartao_movido': 'Movendo o cartão {chave} para {coluna}.',
   'a11y.cartoes_visiveis': '{n} cartões na tela.',
   'a11y.novo_cartao_em': 'Novo cartão em {coluna}',
+  // casca do Nagare sozinho
+  'a11y.nao_lidos': 'não lidos',
+  'a11y.quadros_achados': '{n} quadros encontrados.',
 } as const
 
 type ChaveA11y = keyof typeof ptA11y
@@ -37,4 +40,6 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.cartao_movido': 'Moving card {chave} to {coluna}.',
   'a11y.cartoes_visiveis': '{n} cards on screen.',
   'a11y.novo_cartao_em': 'New card in {coluna}',
+  'a11y.nao_lidos': 'unread',
+  'a11y.quadros_achados': '{n} boards found.',
 }

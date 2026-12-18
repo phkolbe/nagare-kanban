@@ -5,7 +5,7 @@
  * trilho, o seletor de produto para quem tambem abre os produtos da Pampufa (18/10/2026).
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as TeclaDoReact, type ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Icone, MarcaProduto, Tag } from '@pampufa/ui'
@@ -25,6 +25,8 @@ import { useSessao } from './sessao'
 import { aplicarTema, temaGuardado, type Tema } from './tema'
 import { TRILHO, bloqueioDoItem } from './trilho'
 import { setasNoGrupo, tabDoGrupo } from '../componentes/setasNoGrupo'
+import { anunciar } from '../componentes/anunciar'
+import { usePopoverPeloTeclado } from '../componentes/popoverPeloTeclado'
 
 interface Espaco {
   name: string
@@ -51,6 +53,12 @@ export function ShellSozinho() {
   const [tema, setTema] = useState<Tema>(temaGuardado)
   const [ajuda, setAjuda] = useState(false)
   const refMenu = useFecharFora<HTMLDivElement>(menu, () => setMenu(false))
+  usePopoverPeloTeclado(menu, () => setMenu(false), refMenu)
+  // Os itens do menu da pessoa levam a outra tela: o menu fecha (NGK-168).
+  const irPara = (caminho: string) => {
+    setMenu(false)
+    navegar(montarRota('sozinho', PRODUTO_SOZINHO, caminho))
+  }
   const [formatoFerramentas, trocarFormatoFerramentas] = useFormatoFerramentas()
   const [marcaDaClasse, trocarMarcaDaClasse] = useMarcaDaClasse()
   // Menu lateral recolhido so com os icones (19/10/2026), como o da Pampufa; lembrado no navegador.
@@ -83,7 +91,12 @@ export function ShellSozinho() {
               <>
                 <Icone nome={item.icone} />
                 <span className="rotulo">{t(item.rotulo)}</span>
-                {item.caminho === 'relatorios' && !bloqueio && relatoriosNovos > 0 && <span className="contador">{relatoriosNovos}</span>}
+                {item.caminho === 'relatorios' && !bloqueio && relatoriosNovos > 0 && (
+                  <span className="contador">
+                    {relatoriosNovos}
+                    <span className="visualmente-oculto"> {t('a11y.nao_lidos')}</span>
+                  </span>
+                )}
                 {bloqueio && (
                   <span className="rotulo ng-cadeado" aria-hidden="true">
                     🔒
@@ -91,17 +104,28 @@ export function ShellSozinho() {
                 )}
               </>
             )
+            const motivo = bloqueio ? t(bloqueio === 'plano' ? 'menu.bloqueado_plano' : 'menu.bloqueado_papel') : ''
+            // Bloqueado: alcancavel pelo Tab, como link desativado, com o motivo para o leitor de
+            // tela; no menu recolhido o nome vem do aria-label (o rotulo some) (WCAG 2.1.1, 4.1.2, NGK-168).
             return bloqueio ? (
               <span
                 key={item.caminho}
                 className="ng-item-bloqueado"
-                title={`${recolhido ? `${t(item.rotulo)}: ` : ''}${t(bloqueio === 'plano' ? 'menu.bloqueado_plano' : 'menu.bloqueado_papel')}`}
+                title={`${recolhido ? `${t(item.rotulo)}: ` : ''}${motivo}`}
+                role="link"
+                tabIndex={0}
                 aria-disabled="true"
+                aria-label={`${t(item.rotulo)}: ${motivo}`}
               >
                 {conteudo}
               </span>
             ) : (
-              <NavLink key={item.caminho} to={montarRota('sozinho', PRODUTO_SOZINHO, item.caminho)} title={recolhido ? t(item.rotulo) : undefined}>
+              <NavLink
+                key={item.caminho}
+                to={montarRota('sozinho', PRODUTO_SOZINHO, item.caminho)}
+                title={recolhido ? t(item.rotulo) : undefined}
+                aria-label={recolhido ? t(item.rotulo) : undefined}
+              >
                 {conteudo}
               </NavLink>
             )
@@ -142,7 +166,7 @@ export function ShellSozinho() {
               <button
                 type="button"
                 className="ng-avatar ng-avatar-grande"
-                aria-haspopup="menu"
+                aria-haspopup="dialog"
                 aria-expanded={menu}
                 aria-label={t('menu.pessoa')}
                 title={eu?.name}
@@ -151,7 +175,8 @@ export function ShellSozinho() {
                 {iniciaisDe(eu?.name ?? '?')}
               </button>
               {menu && (
-                <div className="popover ng-menu-pop" role="menu">
+                // Tem preferencias (radios) alem das acoes: um dialogo nao modal, nao um role=menu (NGK-168).
+                <div className="popover ng-menu-pop" role="dialog" aria-label={t('menu.pessoa')}>
                   <div className="popover-titulo">
                     {eu?.name}
                     <div className="mini">{eu?.email}</div>
@@ -184,31 +209,36 @@ export function ShellSozinho() {
                     </div>
                   )}
                   {capacidades.manage_users && (
-                    <button type="button" role="menuitem" onClick={() => navegar(montarRota('sozinho', PRODUTO_SOZINHO, 'admin/usuarios'))}>
+                    <button type="button" onClick={() => irPara('admin/usuarios')}>
                       {t('admin.usuarios')}
                     </button>
                   )}
                   {capacidades.manage_plans_flags && (
                     <>
-                      <button type="button" role="menuitem" onClick={() => navegar(montarRota('sozinho', PRODUTO_SOZINHO, 'admin/flags'))}>
+                      <button type="button" onClick={() => irPara('admin/flags')}>
                         {t('admin.flags')}
                       </button>
-                      <button type="button" role="menuitem" onClick={() => navegar(montarRota('sozinho', PRODUTO_SOZINHO, 'admin/planos'))}>
+                      <button type="button" onClick={() => irPara('admin/planos')}>
                         {t('admin.planos')}
                       </button>
                     </>
                   )}
                   {capacidades.manage_boards && eu?.flags?.devops_events === true && (
-                    <button type="button" role="menuitem" onClick={() => navegar(montarRota('sozinho', PRODUTO_SOZINHO, 'admin/devops'))}>
+                    <button type="button" onClick={() => irPara('admin/devops')}>
                       {t('admin.devops')}
                     </button>
                   )}
-                  <button type="button" role="menuitem" onClick={() => setAjuda(true)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenu(false)
+                      setAjuda(true)
+                    }}
+                  >
                     {t('atalhos.titulo')}
                   </button>
                   <button
                     type="button"
-                    role="menuitem"
                     onClick={() => {
                       trocarProduto(PRODUTO_SOZINHO)
                       sair()
@@ -245,6 +275,30 @@ function BuscaDeQuadros() {
   const achados = texto.trim()
     ? (quadros.data?.items ?? []).filter((q) => q.name.toLowerCase().includes(texto.trim().toLowerCase())).slice(0, 8)
     : []
+  // Quantos quadros a busca achou, para o leitor de tela (WCAG 4.1.3, NGK-168).
+  const quantos = achados.length
+  useEffect(() => {
+    if (!texto.trim()) return
+    const espera = window.setTimeout(() => anunciar(t('a11y.quadros_achados', { n: quantos })), 500)
+    return () => window.clearTimeout(espera)
+  }, [texto, quantos, t])
+  // Seta para baixo no campo vai aos resultados; nas setas entre eles; Esc volta ao campo.
+  const setasNosAchados = (e: TeclaDoReact<HTMLElement>) => {
+    const botoes = Array.from(e.currentTarget.closest('.ng-busca-global')?.querySelectorAll<HTMLElement>('.ng-busca-pop button') ?? [])
+    const campo = e.currentTarget.closest('.ng-busca-global')?.querySelector<HTMLInputElement>('input')
+    const atual = botoes.indexOf(document.activeElement as HTMLElement)
+    if (e.key === 'ArrowDown' && botoes.length) {
+      e.preventDefault()
+      botoes[atual < 0 ? 0 : Math.min(atual + 1, botoes.length - 1)]!.focus()
+    } else if (e.key === 'ArrowUp' && atual >= 0) {
+      e.preventDefault()
+      if (atual === 0) campo?.focus()
+      else botoes[atual - 1]!.focus()
+    } else if (e.key === 'Escape' && atual >= 0) {
+      e.preventDefault()
+      campo?.focus()
+    }
+  }
   return (
     <div className="ng-busca-global">
       <input
@@ -256,6 +310,7 @@ function BuscaDeQuadros() {
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
         onKeyDown={(e) => {
+          setasNosAchados(e)
           if (e.key === 'Escape') setTexto('')
           if (e.key === 'Enter' && achados[0]) {
             navegar(montarRota('sozinho', PRODUTO_SOZINHO, `${achados[0].kind === 'simulator' ? 'simulador' : 'quadro'}/${achados[0].id}`))
@@ -264,7 +319,7 @@ function BuscaDeQuadros() {
         }}
       />
       {achados.length > 0 && (
-        <ul className="popover ng-busca-pop" role="listbox">
+        <ul className="popover ng-busca-pop" aria-label={t('menu.buscar_quadro')} onKeyDown={setasNosAchados}>
           {achados.map((q) => (
             <li key={q.id}>
               <button
@@ -295,6 +350,7 @@ function SeletorProduto({ nomeEspaco }: { nomeEspaco: string }) {
   const { produto, trocar } = useProdutoSozinho()
   const [aberto, setAberto] = useState(false)
   const ref = useFecharFora<HTMLDivElement>(aberto, () => setAberto(false))
+  usePopoverPeloTeclado(aberto, () => setAberto(false), ref, true)
   const produtos = useQuery({
     queryKey: ['nagare', 'produtos'],
     queryFn: () => nagare<{ items: ProdutoDisponivel[] }>(PRODUTO_SOZINHO, '/integration/products'),
@@ -358,10 +414,12 @@ function SeletorProduto({ nomeEspaco }: { nomeEspaco: string }) {
         </span>
       </button>
       {aberto && (
-        <div className="popover seletor-lista" role="menu">
-          <div className="popover-titulo">{t('produto.trocar')}</div>
+        <div className="popover seletor-lista" role="menu" aria-label={t('produto.trocar')}>
+          <div className="popover-titulo" aria-hidden="true">
+            {t('produto.trocar')}
+          </div>
           {lista.map((p) => (
-            <button key={p.id} type="button" role="menuitem" onClick={() => escolher(p.id)}>
+            <button key={p.id} type="button" role="menuitemradio" aria-checked={p.id === produto} onClick={() => escolher(p.id)}>
               {marca(p.id, 24)}
               <span>
                 {nomeDe(p)}

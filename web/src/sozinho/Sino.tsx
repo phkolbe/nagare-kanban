@@ -17,6 +17,7 @@ import { Icone } from '@pampufa/ui'
 import { PRODUTO_SOZINHO } from '../app/contexto'
 import { nagare } from '../api/nagare'
 import { useT } from '../i18n'
+import { usePopoverPeloTeclado } from '../componentes/popoverPeloTeclado'
 
 export interface AvisoDoSino {
   id: string
@@ -87,6 +88,7 @@ export function Sino() {
     setAberto(false)
     setVendoLidos(false)
   }
+  usePopoverPeloTeclado(aberto, fechar, ref)
   useEffect(() => {
     if (!aberto) return
     const clique = (e: MouseEvent) => {
@@ -119,6 +121,7 @@ export function Sino() {
         className="sino"
         aria-label={t('sino.rotulo', { quantos: naoLidos })}
         title={t('sino.titulo')}
+        aria-haspopup="dialog"
         aria-expanded={aberto}
         onClick={() => (aberto ? fechar() : setAberto(true))}
       >
@@ -126,11 +129,20 @@ export function Sino() {
         {naoLidos > 0 && <span className="contador">{naoLidos > 99 ? '99+' : naoLidos}</span>}
       </button>
       {aberto && (
-        <div className="popover sino-lista">
+        <div className="popover sino-lista" role="dialog" aria-label={vendoLidos ? t('sino.titulo_lidos') : t('sino.titulo')}>
           <div className="popover-titulo">{vendoLidos ? t('sino.titulo_lidos') : t('sino.titulo')}</div>
           {itens.length === 0 ? (
             <p className="mini" style={{ padding: '6px 14px 12px' }}>
-              {lista.isLoading ? '…' : vendoLidos ? t('sino.lidos_vazio') : t('sino.vazio')}
+              {lista.isLoading ? (
+                <>
+                  <span aria-hidden="true">…</span>
+                  <span className="visualmente-oculto">{t('comum.carregando')}</span>
+                </>
+              ) : vendoLidos ? (
+                t('sino.lidos_vazio')
+              ) : (
+                t('sino.vazio')
+              )}
             </p>
           ) : (
             <ul>
@@ -163,7 +175,13 @@ export function Sino() {
                       title={t('sino.marcar_um')}
                       aria-label={`${t('sino.marcar_um')}: ${a.title}`}
                       disabled={lerUm.isPending && lerUm.variables === a.id}
-                      onClick={() => lerUm.mutate(a.id)}
+                      onClick={(e) => {
+                        // O aviso lido sai da lista: o foco vai ao proximo (ou ao anterior, ou ao rodape) (NGK-168).
+                        const li = e.currentTarget.closest('li')
+                        const vizinho = (li?.nextElementSibling ?? li?.previousElementSibling)?.querySelector<HTMLElement>('.ng-sino-ler')
+                        const rodape = e.currentTarget.closest('.sino-lista')?.querySelector<HTMLElement>('.ng-sino-pe button:last-child')
+                        lerUm.mutate(a.id, { onSettled: () => (vizinho ?? rodape)?.focus() })
+                      }}
                     >
                       <Icone nome="check" />
                     </button>
@@ -187,7 +205,15 @@ export function Sino() {
             ) : (
               <>
                 {naoLidos > 0 && (
-                  <button type="button" className="btn sm ghost" onClick={() => lerTodos.mutate()}>
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={(e) => {
+                      // O botao some quando nao sobra aviso: o foco vai ao "ver lidos" (NGK-168).
+                      const rodape = e.currentTarget.closest('.sino-lista')?.querySelector<HTMLElement>('.ng-sino-pe button:last-child')
+                      lerTodos.mutate(undefined, { onSettled: () => rodape?.focus() })
+                    }}
+                  >
                     {t('sino.marcar_todos')}
                   </button>
                 )}
