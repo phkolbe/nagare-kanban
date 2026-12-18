@@ -228,6 +228,8 @@ export function ConteudoDoCartao({
         ))}
       </div>
       <div className="ng-gaveta-aba" role="tabpanel" id={`${idAbas}-painel`} aria-labelledby={`${idAbas}-${aba}`}>
+        {/* Na pagina o titulo e h1 e as abas usam h3: o h2 oculto evita o salto (WCAG 1.3.1, NGK-168). */}
+        {naPagina && <h2 className="visualmente-oculto">{t(`cartao.aba.${aba}`)}</h2>}
         {aba === 'detalhes' && <AbaDetalhes cartao={c} quadro={quadro} editavel={editavel && !lacrado} />}
         {aba === 'tarefas' && <AbaTarefas cartao={c} editavel={editavel} />}
         {aba === 'horas' && <AbaHoras cartao={c} editavel={editavel} />}

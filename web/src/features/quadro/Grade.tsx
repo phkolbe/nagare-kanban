@@ -483,11 +483,14 @@ function CabecalhoColuna({
               </span>
             )}
             <b>{coluna.name}</b>
+            {coluna.description && <span className="visualmente-oculto">: {coluna.description}</span>}
           </div>
           <div className="ng-cabecalho-info">
             <span className="ng-tipo" title={t(`tipo_coluna.${coluna.kind}.dica`)}>
               {t(`tipo_coluna.${coluna.kind}`)}
+              <span className="visualmente-oculto"> ({t(`tipo_coluna.${coluna.kind}.dica`)})</span>
             </span>
+            {wip?.state === 'over' && <span className="visualmente-oculto">{t('quadro.coluna_acima_do_wip')}</span>}
             {wip && <EditorWip alvo={{ tipo: 'coluna', id: coluna.id, quadroId }} celula={wip} podeEditar={podePoliticas} />}
           </div>
         </>

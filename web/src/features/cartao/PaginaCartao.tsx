@@ -40,6 +40,8 @@ function CartaoNaoEncontrado({ chave, texto }: { chave: string; texto?: string }
   const { rota } = useNagare()
   return (
     <section className="card">
+      {/* O Vazio do @pampufa/ui usa <b>: a tela ganha o h1 oculto (WCAG 1.3.1, NGK-168). */}
+      <h1 className="visualmente-oculto">{texto ?? t('cartao.nao_encontrado', { chave })}</h1>
       <Vazio titulo={texto ?? t('cartao.nao_encontrado', { chave })}>
         <Link className="btn sm" to={rota('quadro')}>
           {t('comum.ir_ao_quadro')}

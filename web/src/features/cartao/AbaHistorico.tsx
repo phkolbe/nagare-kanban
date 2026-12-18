@@ -144,6 +144,7 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
             {ef.esteiraS > 0
               ? t('historico.tempos_esteira', { trabalho: dias(ef.trabalhoS), esteira: dias(ef.esteiraS), espera: dias(ef.esperaS), envelope: dias(ef.envelopeS) })
               : t('historico.tempos', { trabalho: dias(ef.trabalhoS), espera: dias(ef.esperaS), envelope: dias(ef.envelopeS) })}
+            {ef.esteiraS > 0 && <span className="visualmente-oculto"> {t('historico.esteira_dica')}</span>}
           </p>
         </div>
       )}
