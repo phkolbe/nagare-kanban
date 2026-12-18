@@ -1338,7 +1338,6 @@ kbd {
   color: var(--text);
   font-size: 12.5px;
   line-height: 1.35;
-  pointer-events: none;
 }
 
 /* A linha do ponto de compromisso dentro do CFD (18/10/2026). */
