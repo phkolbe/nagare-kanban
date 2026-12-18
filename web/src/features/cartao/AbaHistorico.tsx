@@ -26,6 +26,23 @@ const EVENTOS = new Set([
   'task_completed',
 ])
 
+/** NGK-144: a linha "updated"/"timeline" guarda `{reason, changes: [{what, to?, before, after}]}`. */
+type Correcao = { reason: string; changes: { what: string; to?: string | null; before?: string | null; after?: string | null }[] }
+
+function lerCorrecao(valor: string | null): Correcao {
+  try {
+    const dado = JSON.parse(valor ?? '{}') as Partial<Correcao>
+    return { reason: dado.reason ?? '', changes: Array.isArray(dado.changes) ? dado.changes : [] }
+  } catch {
+    return { reason: '', changes: [] }
+  }
+}
+
+/** As datas que a pessoa corrigiu (criacao e movimentos); compromisso, entrega e abertura sao recalculados. */
+function datasPedidas(correcao: Correcao) {
+  return correcao.changes.filter((c) => c.what === 'created_at' || c.what === 'movement')
+}
+
 export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colunas: Coluna[] }) {
   const { t, dataHora, numero, eu } = useT()
   const produto = useNagare().produto
@@ -53,9 +70,27 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
       const escopo = e.old_value === 'group' || e.old_value === 'flow' ? e.old_value : 'column'
       return t('historico.acima_do_wip', { onde: `${t(`historico.wip.${escopo}`)} ${e.new_value ?? ''}` })
     }
+    // NGK-144: correcao das datas reais (o motivo e quantas datas mudaram).
+    if (e.event_type === 'updated' && e.field === 'timeline') {
+      const correcao = lerCorrecao(e.new_value)
+      return t('historico.datas_corrigidas', { n: String(datasPedidas(correcao).length), motivo: correcao.reason })
+    }
     return EVENTOS.has(e.event_type)
       ? t(`historico.evento.${e.event_type}` as Chave, { campo: e.field ?? '', valor: e.new_value ?? '' })
       : e.event_type
+  }
+
+  /** NGK-144: o antes e o depois da criacao e de cada movimento corrigido. */
+  const detalheDoEvento = (e: Historico['events'][number]) => {
+    if (e.event_type !== 'updated' || e.field !== 'timeline') return null
+    return (
+      datasPedidas(lerCorrecao(e.new_value))
+        .map((c) => {
+          const qual = c.what === 'created_at' ? t('historico.datas_criacao') : t('historico.datas_entrada', { coluna: c.to ?? '?' })
+          return `${qual}: ${c.before ? dataHora(c.before) : '—'} → ${c.after ? dataHora(c.after) : '—'}`
+        })
+        .join('; ') || null
+    )
   }
 
   const linhas = [
@@ -80,7 +115,7 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
         quem: e.actor_name,
         texto: textoDoEvento(e),
         nota: null as string | null,
-        detalhe: null as string | null,
+        detalhe: detalheDoEvento(e),
       })),
   ].sort((a, b) => b.quando.localeCompare(a.quando))
 

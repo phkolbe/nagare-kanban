@@ -78,6 +78,8 @@ ENTRY_KINDS = (
     "incident",
     "incident_change",
     "chain_broken",
+    # NGK-144: a correction of a card's real dates (its sealed moves are never rewritten)
+    "timeline",
 )
 _BATCH = 500
 _MANAGERS = ("master", "administrator")

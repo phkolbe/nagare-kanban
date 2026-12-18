@@ -2399,6 +2399,25 @@ def tool_forecast_to_production(client: NagareClient, args: dict[str, Any]) -> d
     return payload
 
 
+def tool_correct_card_timeline(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    """NGK-144: the card's real dates (creation and movements), with the reason."""
+    card_id = _require(args, "card_id")
+    body: dict[str, Any] = {"reason": _require(args, "reason")}
+    if args.get("created_at"):
+        body["created_at"] = args["created_at"]
+    if args.get("movements"):
+        body["movements"] = [
+            {"movement_id": m["movement_id"], "moved_at": m["moved_at"]} for m in args["movements"]
+        ]
+    result = client.patch(f"/cards/{urllib.parse.quote(card_id)}/timeline", body)
+    return {
+        "corrected": True,
+        "card": _compact_card(result.get("card") or {}),
+        "movements": result.get("movements") or [],
+        "changes": result.get("changes") or [],
+    }
+
+
 _ID = {"type": "string"}
 _PAGE_PROPS = {
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Page size."},
@@ -3164,6 +3183,40 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         {},
         [],
         tool_check_audit_chain,
+    ),
+    (
+        "correct_card_timeline",
+        "Correct the real dates of an existing card (NGK-144): its creation date and the date "
+        "of movements of its history (ids from get_card's movements; the creation movement "
+        "follows created_at). Commitment, delivery, envelope opening and the time in each "
+        "column are recalculated, so the metrics read as if the card had moved on those "
+        "dates. Dates in order (each strictly after the previous) and not in the future; "
+        "without an offset they are read in the product's time zone. A reason is mandatory; "
+        "the correction becomes a history line and an audit fact. Master and administrator "
+        "only. For loads of old cards: create and move through the API, then correct.",
+        {
+            "card_id": _CARD_ID,
+            "created_at": {
+                "type": "string",
+                "description": "New creation date, ISO (2026-11-12T14:00:00-03:00 or 2026-11-12).",
+            },
+            "movements": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "movement_id": {"type": "string"},
+                        "moved_at": {"type": "string", "description": "New date, ISO."},
+                    },
+                    "required": ["movement_id", "moved_at"],
+                    "additionalProperties": False,
+                },
+                "description": "Movements to re-date; the ones left out keep their date.",
+            },
+            "reason": {"type": "string", "description": "Why the dates change (mandatory)."},
+        },
+        ["card_id", "reason"],
+        tool_correct_card_timeline,
     ),
 ]
 
