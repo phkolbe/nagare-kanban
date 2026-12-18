@@ -93,7 +93,7 @@ function Catalogo() {
               <p>{m.description}</p>
               {!m.available && (
                 <p className="mini">
-                  🔒{' '}
+                  <span aria-hidden="true">🔒</span>{' '}
                   {t(
                     (
                       {

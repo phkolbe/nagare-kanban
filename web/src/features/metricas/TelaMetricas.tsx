@@ -998,7 +998,9 @@ function Indicador({
     return (
       <div className="ng-indicador fechado" title={t('metricas.plano_avancado')}>
         <div className="ng-indicador-rotulo">{rotulo}</div>
-        <div className="ng-indicador-valor">🔒</div>
+        <div className="ng-indicador-valor" aria-hidden="true">
+          🔒
+        </div>
         <div className="mini">{t('metricas.plano_avancado')}</div>
       </div>
     )

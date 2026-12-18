@@ -62,7 +62,10 @@ export function AdminStatus() {
   const nomes = dados.services.map((s) => s.key)
   return (
     <div className="ng-status">
-      <section className={`card ng-status-faixa ng-status-${dados.overall}`} role="status" aria-live="polite">
+      <section className={`card ng-status-faixa ng-status-${dados.overall}`}>
+        <span className="visualmente-oculto" role="status">
+          {t(`status.geral.${dados.overall}` as Chave)}
+        </span>
         <span className="ng-status-ponto" aria-hidden="true" />
         <div>
           <h2>{t(`status.geral.${dados.overall}` as Chave)}</h2>

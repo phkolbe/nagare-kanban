@@ -34,6 +34,8 @@ export const ptA11y = {
   'a11y.piorou': 'piorou',
   'a11y.melhor': 'melhor',
   'a11y.pior': 'pior',
+  'a11y.sim': 'sim',
+  'a11y.nao': 'não',
 } as const
 
 type ChaveA11y = keyof typeof ptA11y
@@ -63,4 +65,6 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.piorou': 'got worse',
   'a11y.melhor': 'better',
   'a11y.pior': 'worse',
+  'a11y.sim': 'yes',
+  'a11y.nao': 'no',
 }

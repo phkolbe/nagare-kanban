@@ -243,7 +243,7 @@ export function CartaoMini({
           )}
           {tempo && <SeloDoTempo {...tempo} />}
           {cartao.assignee_name && (
-            <span className="ng-avatar" title={cartao.assignee_name}>
+            <span className="ng-avatar" title={cartao.assignee_name} aria-hidden="true">
               {iniciaisDe(cartao.assignee_name)}
             </span>
           )}
@@ -291,7 +291,7 @@ export function CartaoMini({
           <span className="ng-espaco" />
           {tempo && <SeloDoTempo {...tempo} />}
           {cartao.assignee_name && (
-            <span className="ng-avatar" title={cartao.assignee_name}>
+            <span className="ng-avatar" title={cartao.assignee_name} aria-hidden="true">
               {iniciaisDe(cartao.assignee_name)}
             </span>
           )}
