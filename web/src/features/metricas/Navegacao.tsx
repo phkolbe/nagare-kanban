@@ -231,13 +231,24 @@ export function MenuDosAssuntos() {
   const nav = useNavegacao()
   const [aberto, setAberto] = useState(false)
   const caixa = useRef<HTMLDivElement>(null)
+  const botao = useRef<HTMLButtonElement>(null)
+  const idLista = useId()
+  // Pelo teclado (WCAG 2.4.3, NGK-168): ao abrir, o foco entra na lista; Esc ou a escolha
+  // fecham e devolvem o foco ao botao.
+  const fechar = () => {
+    setAberto(false)
+    botao.current?.focus()
+  }
   useEffect(() => {
     if (!aberto) return
+    caixa.current?.querySelector<HTMLElement>('.ng-menu-assuntos-lista a[href], .ng-menu-assuntos-lista button')?.focus()
     const fora = (e: MouseEvent) => {
       if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false)
     }
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAberto(false)
+      if (e.key !== 'Escape') return
+      setAberto(false)
+      if (caixa.current?.contains(document.activeElement)) botao.current?.focus()
     }
     document.addEventListener('mousedown', fora)
     document.addEventListener('keydown', tecla)
@@ -248,14 +259,14 @@ export function MenuDosAssuntos() {
   }, [aberto])
   return (
     <div className="ng-menu-assuntos" ref={caixa}>
-      <button type="button" className="ng-pilula" aria-expanded={aberto} aria-haspopup="true" title={t('mt.indice_dica')} onClick={() => setAberto(!aberto)}>
+      <button ref={botao} type="button" className="ng-pilula" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined} title={t('mt.indice_dica')} onClick={() => setAberto(!aberto)}>
         {nav.atual.assunto ? t(nomeDoAssunto(nav.atual.assunto)) : t('mt.indice')}
         {nav.comAlerta.size > 0 && <span className="ng-ponto-alerta" aria-hidden="true" />}
         <span aria-hidden="true">▾</span>
       </button>
       {aberto && (
-        <nav className="ng-menu-assuntos-lista" aria-label={t('mt.indice')}>
-          <ListaDoIndice aoIr={() => setAberto(false)} />
+        <nav id={idLista} className="ng-menu-assuntos-lista" aria-label={t('mt.indice')}>
+          <ListaDoIndice aoIr={fechar} />
         </nav>
       )}
     </div>

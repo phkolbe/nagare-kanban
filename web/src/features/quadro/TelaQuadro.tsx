@@ -51,6 +51,7 @@ import {
 } from './visualizacao'
 import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 import { anunciar, manterFocoNoCartao } from '../../componentes/anunciar'
+import { usePopoverPeloTeclado } from '../../componentes/popoverPeloTeclado'
 
 export function TelaQuadro() {
   const { quadroId } = useParams()
@@ -153,6 +154,22 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   )
   const alternarTelaCheia = useCallback(() => setTelaCheia(!telaCheia), [telaCheia, setTelaCheia])
   const sairDaTelaCheia = useCallback(() => setTelaCheia(false), [setTelaCheia])
+  // Tela cheia (WCAG 2.4.3, NGK-168): o botao que a ligou some; o foco vai para "Sair" e, ao
+  // sair, volta ao botao de tela cheia, so quando ele se perdeu (ficou no body ou num item oculto).
+  const botaoTelaCheia = useRef<HTMLButtonElement>(null)
+  const telaCheiaAntes = useRef(telaCheia)
+  useEffect(() => {
+    if (telaCheiaAntes.current === telaCheia) return
+    telaCheiaAntes.current = telaCheia
+    const quadro = window.requestAnimationFrame(() => {
+      const ativo = document.activeElement as HTMLElement | null
+      const perdido = !ativo || ativo === document.body || !ativo.isConnected || ativo.getClientRects().length === 0
+      if (!perdido) return
+      if (telaCheia) document.querySelector<HTMLElement>('.ng-sair-tela-cheia')?.focus()
+      else botaoTelaCheia.current?.focus()
+    })
+    return () => window.cancelAnimationFrame(quadro)
+  }, [telaCheia])
   useTeclasDaVisualizacao({ alternarTelaCheia, sairDaTelaCheia, alternarFerramentas })
 
   const alternarRecolhida = useCallback(
@@ -354,6 +371,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
                 type="button"
                 className={`btn sm ${ferramentasAbertas ? '' : 'sec'}`}
                 aria-expanded={ferramentasAbertas}
+                aria-haspopup={formato === 'panel' ? 'dialog' : undefined}
                 aria-label={t('quadro.visualizacao')}
                 title={t('quadro.visualizacao_dica')}
                 onClick={alternarFerramentas}
@@ -366,6 +384,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
               </button>
             </PainelFlutuante>
             <button
+              ref={botaoTelaCheia}
               type="button"
               className="btn sm ghost"
               aria-label={t('quadro.tela_cheia')}
@@ -673,6 +692,8 @@ function PainelFlutuante({
 }) {
   const { t } = useT()
   const ref = useRef<HTMLDivElement>(null)
+  // Ao abrir, o foco entra no painel; Esc fecha e devolve o foco ao botao (WCAG 2.4.3, NGK-168).
+  usePopoverPeloTeclado(aberto, fechar, ref)
   useEffect(() => {
     if (!aberto) return
     const clique = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && fechar()

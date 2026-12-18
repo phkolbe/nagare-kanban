@@ -98,6 +98,9 @@ export function DicaDeSiglas() {
       if (!quadro) quadro = window.requestAnimationFrame(achar)
     }
     const esconder = () => setDica(null)
+    // Esc dispensa a dica sem mexer o ponteiro (WCAG 1.4.13, NGK-168).
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setDica(null)
+    document.addEventListener('keydown', tecla)
     document.addEventListener('mousemove', mover, { passive: true })
     document.addEventListener('scroll', esconder, { capture: true, passive: true })
     document.addEventListener('mousedown', esconder)
@@ -106,6 +109,7 @@ export function DicaDeSiglas() {
       document.removeEventListener('mousemove', mover)
       document.removeEventListener('scroll', esconder, { capture: true })
       document.removeEventListener('mousedown', esconder)
+      document.removeEventListener('keydown', tecla)
       window.removeEventListener('blur', esconder)
       if (quadro) window.cancelAnimationFrame(quadro)
     }
