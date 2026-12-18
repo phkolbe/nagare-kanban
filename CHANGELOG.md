@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.16] — 2026-12-18
+
 - Relatório de impacto (`GET /impact-report` e a ferramenta MCP `get_impact_report`): os números de um
   estudo de caso para quaisquer quadros e período — SLE cumprido desde o compromisso, lead time do
   cliente e do sistema (p50, p85), onde o trabalho espera, vazão antes e depois de uma data de mudança,
