@@ -1183,6 +1183,10 @@ clients find the metadata through the `resource_metadata` address and the OpenID
 `/nagare/.well-known/openid-configuration`. The RFC 8414 root paths
 (`/.well-known/oauth-authorization-server/nagare`, `/.well-known/oauth-protected-resource/nagare/mcp`)
 are served too, when the edge forwards them to the Nagare.
+An access proxy in front of the host (Cloudflare Access, an SSO gateway) must let `/nagare/mcp`,
+`/nagare/oauth/*` and `/nagare/.well-known/*` through: the assistant's servers cannot sign in to it, and the
+Nagare's own login protects these paths. Keep the edge from rewriting `Cache-Control` on `/nagare/oauth/token`
+(it answers `no-store`).
 
 ## 14. Integration with the Pampufa platform
 
