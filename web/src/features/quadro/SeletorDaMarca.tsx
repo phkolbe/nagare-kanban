@@ -15,7 +15,7 @@ export function SeletorDaMarca({ marca, trocar }: { marca: MarcaDaClasse; trocar
       {t('quadro.marca_classe')}
       <span className="abas ng-abas-mini" role="radiogroup" aria-label={t('quadro.marca_classe')} onKeyDown={setasNoGrupo}>
         {(['badge', 'icon'] as const).map((m) => (
-          <button key={m} type="button" role="radio" aria-checked={marca === m} aria-selected={marca === m} tabIndex={tabDoGrupo(marca === m)} onClick={() => trocar(m)}>
+          <button key={m} type="button" role="radio" aria-checked={marca === m} tabIndex={tabDoGrupo(marca === m)} onClick={() => trocar(m)}>
             {t(m === 'badge' ? 'quadro.marca_selo' : 'quadro.marca_icone')}
           </button>
         ))}

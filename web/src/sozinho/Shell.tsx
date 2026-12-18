@@ -197,7 +197,6 @@ export function ShellSozinho() {
                           type="button"
                           role="radio"
                           aria-checked={formatoFerramentas === f}
-                          aria-selected={formatoFerramentas === f}
                           tabIndex={tabDoGrupo(formatoFerramentas === f)}
                           onClick={() => trocarFormatoFerramentas(f)}
                         >

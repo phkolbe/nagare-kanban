@@ -263,14 +263,12 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       ver={
         <>
           {segmentosLigados.length > 1 && (
-            <div className="abas" role="tablist" aria-label={t('quadro.segmento')} onKeyDown={setasNoGrupo}>
+            <div className="abas" role="group" aria-label={t('quadro.segmento')}>
               {segmentosLigados.map((s) => (
                 <button
                   key={s}
                   type="button"
-                  role="tab"
-                  aria-selected={segmento === s}
-                  tabIndex={tabDoGrupo(segmento === s)}
+                  aria-pressed={segmento === s}
                   onClick={() => trocarBusca((b) => (s === segmentosLigados[0] ? b.delete('segmento') : b.set('segmento', s)))}
                 >
                   {t(`segmento.${s}`)}
@@ -321,7 +319,6 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
               type="button"
               role="radio"
               aria-checked={formato === f}
-              aria-selected={formato === f}
               tabIndex={tabDoGrupo(formato === f)}
               onClick={() => {
                 if (f === formato) return

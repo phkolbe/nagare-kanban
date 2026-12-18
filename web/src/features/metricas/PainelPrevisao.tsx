@@ -109,7 +109,6 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
                   type="button"
                   role="radio"
                   aria-checked={rascunho.pergunta === p}
-                  aria-selected={rascunho.pergunta === p}
                   tabIndex={tabDoGrupo(rascunho.pergunta === p)}
                   onClick={() => setRascunho({ ...rascunho, pergunta: p })}
                 >

@@ -90,7 +90,6 @@ import { PainelSeguranca } from './PainelSeguranca'
 import { PainelKmm } from './PainelKmm'
 import { Alertas, Perguntas, perguntasDoFluxo } from './Perguntas'
 import { PainelPrevisao } from './PainelPrevisao'
-import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 
 const TOM_PERCENTIL: Record<string, Percentil['tom']> = { p50: 'info', p70: 'sucesso', p85: 'alerta', p95: 'perigo' }
 
@@ -343,9 +342,9 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
       />
       <div className="ng-barra ng-barra-metricas ng-barra-fixa" ref={setBarra}>
         <MenuDosAssuntos />
-        <div className="abas" role="tablist" aria-label={t('metricas.periodo')} onKeyDown={setasNoGrupo}>
+        <div className="abas" role="group" aria-label={t('metricas.periodo')}>
           {PERIODOS.map((p) => (
-            <button key={p.chave} type="button" role="tab" aria-selected={filtros.periodo === p.chave} tabIndex={tabDoGrupo(filtros.periodo === p.chave)} onClick={() => mudarFiltros({ ...filtros, periodo: p.chave as Periodo })}>
+            <button key={p.chave} type="button" aria-pressed={filtros.periodo === p.chave} onClick={() => mudarFiltros({ ...filtros, periodo: p.chave as Periodo })}>
               {t(`metricas.periodo.${p.chave}`)}
             </button>
           ))}
@@ -381,9 +380,9 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
           </select>
         )}
         {segmentos.length > 1 && (
-          <div className="abas" role="tablist" aria-label={t('quadro.segmento')} onKeyDown={setasNoGrupo}>
+          <div className="abas" role="group" aria-label={t('quadro.segmento')}>
             {segmentos.map((s) => (
-              <button key={s} type="button" role="tab" aria-selected={filtros.segmento === s} tabIndex={tabDoGrupo(filtros.segmento === s)} onClick={() => mudarFiltros({ ...filtros, segmento: s })}>
+              <button key={s} type="button" aria-pressed={filtros.segmento === s} onClick={() => mudarFiltros({ ...filtros, segmento: s })}>
                 {t(`segmento.${s}`)}
               </button>
             ))}
@@ -750,9 +749,9 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                     titulo={t('metricas.vazao_titulo')}
                     nota={t('metricas.vazao_nota')}
                     acoes={
-                      <div className="abas" role="tablist" aria-label={t('metricas.vazao_por')} onKeyDown={setasNoGrupo}>
+                      <div className="abas" role="group" aria-label={t('metricas.vazao_por')}>
                         {AGRUPAMENTOS.map((a) => (
-                          <button key={a} type="button" role="tab" aria-selected={agrupamento === a} tabIndex={tabDoGrupo(agrupamento === a)} onClick={() => setAgrupamento(a)}>
+                          <button key={a} type="button" aria-pressed={agrupamento === a} onClick={() => setAgrupamento(a)}>
                             {t(`metricas.vazao.${a}`)}
                           </button>
                         ))}
