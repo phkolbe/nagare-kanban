@@ -76,13 +76,15 @@ export function AdminDevops() {
 
 // ----------------------------------------------------------------- pecas comuns
 
-function BotaoCopiar({ texto, rotulo }: { texto: string; rotulo?: string }) {
+/** `oQue` entra no nome do botao ("Copiar token"): ha varios Copiar na mesma tela (WCAG 2.4.6, NGK-168). */
+function BotaoCopiar({ texto, rotulo, oQue }: { texto: string; rotulo?: string; oQue?: string }) {
   const { t } = useT()
   const avisar = useAvisos()
   return (
     <button
       type="button"
       className="btn sm sec"
+      aria-label={oQue ? t('a11y.copiar_o', { o: oQue }) : undefined}
       onClick={() => void copiar(texto).then((ok) => avisar(t(ok ? 'devops.copiado' : 'devops.nao_copiado'), ok ? 'ok' : 'info'))}
     >
       {rotulo ?? t('devops.copiar')}
@@ -96,8 +98,8 @@ function ValorParaCopiar({ rotulo, valor }: { rotulo: string; valor: string }) {
     <label className="campo">
       <span>{rotulo}</span>
       <span className="ng-copiar-valor">
-        <input className="mono" readOnly value={valor} onFocus={(e) => e.currentTarget.select()} />
-        <BotaoCopiar texto={valor} />
+        <input className="mono" readOnly aria-label={rotulo} value={valor} onFocus={(e) => e.currentTarget.select()} />
+        <BotaoCopiar texto={valor} oQue={rotulo} />
       </span>
     </label>
   )
@@ -230,7 +232,7 @@ function Integracoes() {
                       {i.source !== 'cli' && i.is_active ? (
                         <span className="ng-copiar-valor">
                           <span className="mono mini ng-hook">{hook}</span>
-                          <BotaoCopiar texto={hook} />
+                          <BotaoCopiar texto={hook} oQue={`${t('devops.url_do_hook')} · ${i.name}`} />
                         </span>
                       ) : (
                         <span className="mini">—</span>
@@ -389,13 +391,20 @@ function FormIntegracao({ integracao, fechar, criada }: { integracao: Integracao
               </span>
             </label>
           ))}
-          {escopos.length === 0 && <small className="erro-campo">{t('devops.escopo_obrigatorio')}</small>}
+          {escopos.length === 0 && <small className="erro-campo" role="alert">{t('devops.escopo_obrigatorio')}</small>}
         </fieldset>
         <label className="campo">
           <span>{t('devops.mapa')}</span>
-          <textarea className="mono" rows={3} value={mapa} placeholder={'homologacao = hml\nproduction = prod'} onChange={(e) => setMapa(e.target.value)} />
+          <textarea
+            className="mono"
+            rows={3}
+            value={mapa}
+            aria-invalid={lido.erros.length > 0 || undefined}
+            placeholder={'homologacao = hml\nproduction = prod'}
+            onChange={(e) => setMapa(e.target.value)}
+          />
           <small className="mini">{t('devops.mapa_dica')}</small>
-          {lido.erros.length > 0 && <small className="erro-campo">{t('devops.mapa_erro', { linhas: lido.erros.join(', ') })}</small>}
+          {lido.erros.length > 0 && <small className="erro-campo" role="alert">{t('devops.mapa_erro', { linhas: lido.erros.join(', ') })}</small>}
         </label>
       </form>
     </Janela>
@@ -916,6 +925,7 @@ function FormLimites({ limites, leitura }: { limites: LimitesDeEspera; leitura: 
                   inputMode="numeric"
                   aria-label={`${t(`limites.${tipo}` as Chave)} — ${t('limites.horas')}`}
                   aria-invalid={invalido || undefined}
+                  aria-describedby={invalido ? `ng-erro-limite-${tipo}` : undefined}
                   value={campo.horas}
                   disabled={campo.desligado || leitura}
                   onChange={(e) => mudar(tipo, { horas: e.target.value })}
@@ -927,7 +937,11 @@ function FormLimites({ limites, leitura }: { limites: LimitesDeEspera; leitura: 
                 </label>
               </span>
               <small className="mini">{t('limites.padrao', { n: limites.defaults[`${tipo}_hours`] })}</small>
-              {invalido && <small className="erro-campo">{t('limites.invalido')}</small>}
+              {invalido && (
+                <small id={`ng-erro-limite-${tipo}`} className="erro-campo" role="alert">
+                  {t('limites.invalido')}
+                </small>
+              )}
             </fieldset>
           )
         })}
@@ -1013,7 +1027,7 @@ function FormPadroes({ padroes, leitura }: { padroes: PadroesSalvos; leitura: bo
             />
             <small className="mini">{t(l.dica)}</small>
             <small className="mini">{t('f5.adm.um_por_linha', { n: MAXIMO_DE_PADROES })}</small>
-            {demais.includes(l.campo) && <small className="erro-campo">{t('f5.adm.demais', { n: MAXIMO_DE_PADROES })}</small>}
+            {demais.includes(l.campo) && <small className="erro-campo" role="alert">{t('f5.adm.demais', { n: MAXIMO_DE_PADROES })}</small>}
           </label>
         ))}
       </div>
@@ -1263,7 +1277,7 @@ function FormAssinatura({ assinatura, fechar, criada }: { assinatura: Assinatura
               </li>
             ))}
           </ul>
-          {tipos.length === 0 && <small className="erro-campo">{t('devops.tipo_obrigatorio')}</small>}
+          {tipos.length === 0 && <small className="erro-campo" role="alert">{t('devops.tipo_obrigatorio')}</small>}
         </fieldset>
         <div className="ng-linha-campos">
           <label className="campo">
@@ -1446,7 +1460,7 @@ function FormProjetoDevops({
               </select>
             </label>
           </div>
-          <div className="campo">
+          <div className="campo" role="group" aria-label={t('f4.admin.ambientes')}>
             <span>{t('f4.admin.ambientes')}</span>
             <span className="ng-par" style={{ flexWrap: 'wrap', gap: '4px 12px' }}>
               {(ambientes.data ?? []).map((x) => (
@@ -1533,10 +1547,15 @@ function FormProjetoDevops({
                             style={{ width: 90 }}
                             aria-label={`${t('f4.admin.prazo')} — ${t(chaveDaSeveridade(s))}`}
                             aria-invalid={invalido || undefined}
+                            aria-describedby={invalido ? `ng-erro-prazo-${s}` : undefined}
                             value={mapa[s].dias}
                             onChange={(e) => mudarRegra(s, { dias: e.target.value })}
                           />
-                          {invalido && <small className="erro-campo">{t('f4.admin.prazo_invalido')}</small>}
+                          {invalido && (
+                            <small id={`ng-erro-prazo-${s}`} className="erro-campo" role="alert">
+                              {t('f4.admin.prazo_invalido')}
+                            </small>
+                          )}
                         </td>
                         <td>
                           <input

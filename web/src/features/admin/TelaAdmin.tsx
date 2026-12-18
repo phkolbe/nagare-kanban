@@ -373,8 +373,19 @@ function FormUsuario({ usuario, papeis, fechar }: { usuario: Usuario | null; pap
             {t('entrar.email')}
             <Obrigatorio />
           </span>
-          <input type="email" value={email} required onChange={(e) => setEmail(e.target.value)} />
-          {emailTomado && <small className="erro-campo">{t('admin.email_tomado')}</small>}
+          <input
+            type="email"
+            value={email}
+            required
+            aria-invalid={emailTomado || undefined}
+            aria-describedby={emailTomado ? 'ng-erro-email-tomado' : undefined}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          {emailTomado && (
+            <small id="ng-erro-email-tomado" className="erro-campo" role="alert">
+              {t('admin.email_tomado')}
+            </small>
+          )}
         </label>
         {!proprio && (
           <div className="ng-linha-campos">
