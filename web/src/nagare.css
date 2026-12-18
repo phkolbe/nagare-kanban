@@ -2626,3 +2626,111 @@ a.ng-pilula.ng-sem-cartao:hover {
   border-radius: 8px;
   padding: 8px 10px;
 }
+
+/* ------------------------------------------------------------------ IA (NGK-189 a NGK-198) */
+.ng-ia-admin {
+  display: grid;
+  gap: 14px;
+}
+.ng-ia-form {
+  display: grid;
+  gap: 14px;
+}
+.ng-ia-form .ng-acoes,
+.ng-ia-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ng-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.ng-ia-modelo {
+  min-width: 150px;
+}
+.ng-ia-dias {
+  max-width: 220px;
+}
+.ng-ia-uso-tabelas {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+/* o botao discreto que chama a IA, e a marca do que veio dela (IA9) */
+.ng-ia-botao {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ng-ia-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.ng-ia-bloco {
+  border: 1px solid color-mix(in srgb, var(--ng-standard) 30%, var(--line));
+  background: color-mix(in srgb, var(--ng-standard) 5%, var(--card));
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+.ng-ia-bloco h4 {
+  margin: 0;
+}
+.ng-ia-bloco ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.ng-ia-texto {
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+.ng-ia-sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ng-ia-painel {
+  display: grid;
+  gap: 12px;
+}
+.ng-ia-painel nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ng-ia-secao {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ng-ia-secao:last-child {
+  border-bottom: 0;
+}
+.ng-ia-acoes > .ng-ia-painel,
+.ng-ia-acoes > .ng-ia-bloco,
+.ng-ia-acoes > [role='alert'] {
+  flex-basis: 100%;
+}
+/* NGK-188: o endereco do MCP remoto, para copiar */
+.ng-mcp-url {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ng-standard) 8%, var(--card));
+  overflow-wrap: anywhere;
+}
+.ng-ia-parecidos {
+  list-style: none;
+  padding: 0 !important;
+  display: grid;
+  gap: 6px;
+}

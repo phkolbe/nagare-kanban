@@ -16,6 +16,50 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.17] — 2026-12-18
+
+- IA com a chave do cliente (Admin › IA): o administrador escolhe o provedor — Anthropic (Claude, pelo
+  SDK oficial) ou compatível com OpenAI (OpenAI, Gemini, Groq, OpenRouter, Ollama, LM Studio) —, cola
+  a chave (guardada cifrada, nunca mostrada de volta), ajusta o modelo de cada função, vê o que vai
+  para o provedor (nomes de pessoas trocados por papéis; comentários opcionais), o limite de pedidos
+  por pessoa por dia (50) e os tetos do mês em dólar e em tokens, com aviso no sino aos 70% e
+  desligamento no teto; painel de uso por dia, função e pessoa com o custo estimado. Flag `ai`, no
+  Enterprise e no add-on IA (NGK-189).
+- Escrever o cartão com IA: no novo cartão, "Escrever com IA" recebe o pedido colado (texto solto ou
+  e-mail) e propõe título, descrição com critérios de aceite, tipo, classe, demanda e tamanho, com o
+  que falta saber; na aba IA do cartão, "Reescrever com IA". Nada muda sem o clique da pessoa, e o
+  histórico do cartão conta que a IA ajudou (`ai_assist`) (NGK-190).
+- Classificação com IA: "Sugerir tipo e classe" no novo cartão e na aba IA mostra só o que muda no
+  tipo, na classe de serviço e na demanda (falha, valor ou manutenção), com o porquê; a pessoa aceita
+  com um clique (NGK-192).
+- Cartões parecidos com IA: "Já fizemos algo assim?" lista cartões abertos e entregues sobre o mesmo
+  trabalho, os possíveis duplicados primeiro; ao criar, o Nagare confere sozinho e, achando um
+  duplicado, mostra e pede "Criar mesmo assim". Uma busca local escolhe os candidatos e, sem nenhum
+  perto, nada vai para a IA (NGK-191).
+- Resumo do cartão com IA: na aba IA, "Resumir o cartão" conta em que pé está, o que foi decidido e o
+  que falta, lendo os movimentos, os bloqueios e (se o administrador deixou) os comentários; o resumo
+  fica no cartão com a marca da IA (NGK-195).
+- Pergunte ao quadro: o botão "✦ IA" do quadro abre o painel da IA; em "Perguntar", a resposta aponta
+  os cartões e os painéis das Métricas e sugere limites de WIP, que só mudam com o clique em
+  "Aplicar" (NGK-193).
+- Resumo da semana: entregue, parado, métricas e o que precisa de decisão, guardado no quadro com o
+  histórico; "Gerar agora" no painel e, se o administrador ligar, sozinho no dia e hora marcados
+  (segunda, 8h, por padrão), avisando no sino (NGK-194).
+- Causa provável dos bloqueios: a IA agrupa os bloqueios do período pela causa, diz o que travou o
+  fluxo e sugere uma ação por grupo (NGK-196).
+- Refinamento com IA: para os cartões do upstream (ou um cartão, na aba IA), as perguntas abertas, o
+  que falta e um tamanho, que só vai para o cartão com o clique (NGK-197).
+- Alerta de anomalia no fluxo: a rodada automática da IA (nova linha na página de status) explica no
+  sino os sinais do XmR (vazão, idade do WIP, chegada maior que a saída) e um tipo de cartão
+  envelhecendo acima do SLE, cada episódio uma vez; sem a IA, sai o aviso simples. Com ela ligada, o
+  aviso de piora do fluxo deixa o sino para ela (NGK-198).
+- MCP remoto com login: com a flag `mcp_server` e a chave Admin › IA › MCP remoto ligadas (ela nasce
+  desligada), o Nagare sozinho serve as mesmas ferramentas do MCP em `/nagare/mcp`. A pessoa cola o
+  endereço no Claude (Conectores › Adicionar conector personalizado) ou no Claude Code e entra com o
+  e-mail e a senha na página do próprio Nagare (registro dinâmico, PKCE, consentimento). Cada
+  ferramenta roda com o papel de quem entrou; o administrador vê e revoga os acessos. Nada é
+  publicado em diretório (NGK-188).
+
 ## [2.0.0-rc.16] — 2026-12-18
 
 - Relatório de impacto (`GET /impact-report` e a ferramenta MCP `get_impact_report`): os números de um

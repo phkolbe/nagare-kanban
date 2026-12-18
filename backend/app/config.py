@@ -124,6 +124,9 @@ class Settings:
     notice_purge_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_AVISOS_LIMPEZA_INTERVALO", 3600)
     )
+    #: Seconds between the AI's automatic rounds (NGK-194, NGK-198): the week's summary on
+    #: its day and hour, and the flow anomalies.
+    ai_interval_s: int = field(default_factory=lambda: _env_int("NAGARE_IA_INTERVALO", 900))
     #: Seconds between rounds of the Reports' schedules (NGK-121).
     schedule_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_AGENDA_INTERVALO", 60)
@@ -458,6 +461,19 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "category": "metrics",
         "addon": "reports",
         "default_enabled": False,
+    },
+    # NGK-189 and the AI wave (PR7, IA13 and IA17 of 18/12/2026): one flag, Enterprise,
+    # sold as the AI add-on to Team and Business when add-ons exist. Born on, but nothing
+    # runs without the customer's key; the functions are switched inside the AI settings.
+    # Off in every Pampufa product until the product switches it on (IA17).
+    {
+        "key": "ai",
+        "name": "AI with your own key",
+        "description": "Claude, OpenAI-compatible or local models with the customer's own key: write and classify cards, find similar ones, summarise, ask the board, weekly summary, blockers' causes, refinement preparation and flow anomalies. A daily limit per person and monthly caps in dollars and tokens.",
+        "min_plan": "enterprise",
+        "category": "integration",
+        "addon": "ai",
+        "off_in_products": True,
     },
     # DevOps (NGK-133, plano DevOps §8): on in the standalone Nagare, off in every Pampufa
     # product until someone switches it on there (DV11, ``off_in_products``).

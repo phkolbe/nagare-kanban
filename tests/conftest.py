@@ -98,6 +98,7 @@ def app(database_url: str):
         notice_purge_enabled=False,
         devops_outbound_enabled=False,
         devops_waits_enabled=False,
+        ai_rounds_enabled=False,
     )
 
 

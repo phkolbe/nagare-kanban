@@ -742,6 +742,9 @@ def _event_label(event: dict[str, Any]) -> str:
         asked = ("created_at", "movement")
         count = len([c for c in content.get("changes") or [] if c.get("what") in asked])
         return f"Dates corrected ({count}) — {content.get('reason') or ''}".rstrip(" —")
+    if kind == "updated" and field == "ai_assist":
+        # NGK-190 (IA9): the person applied a proposal of an AI function.
+        return f"Applied an AI proposal ({new})"
     label = (field or "field").replace("_", " ")
     if old in (None, "") and new not in (None, ""):
         return f"Set {label} to {_quote(new)}"

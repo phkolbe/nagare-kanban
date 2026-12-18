@@ -1978,4 +1978,54 @@ PT: dict[str, str] = {
     ),
     "Where: {column}.": "Onde: {column}.",
     "Cards: {cards}.": "Cartões: {cards}.",
+    # NGK-189 (IA6): o teto do mês da IA, no sino
+    "The AI reached this month's cap and is off until next month": (
+        "A IA chegou ao teto do mês e fica desligada até o mês que vem"
+    ),
+    "The AI used {pct}% of this month's cap": "A IA usou {pct}% do teto do mês",
+    "Spent this month: US$ {usd} and {tokens} tokens.": (
+        "Gasto no mês: US$ {usd} e {tokens} tokens."
+    ),
+    # NGK-193 a NGK-197: as notas da IA (o texto da IA vem no idioma de quem pediu)
+    "Missing": "Falta",
+    "Summary of {key}": "Resumo do {key}",
+    "Stuck": "Travou",
+    "Metrics": "Métricas",
+    "Needs a decision": "Pede decisão",
+    "Week of {board}: {start} to {end}": "Semana de {board}: {start} a {end}",
+    "The week's summary of {board} is ready": "O resumo da semana de {board} está pronto",
+    "Blockers of {board}: last {days} days": "Bloqueios de {board}: últimos {days} dias",
+    "Open questions": "Perguntas abertas",
+    "Suggested size": "Tamanho sugerido",
+    "Refinement of {key}": "Refinamento do {key}",
+    # NGK-198: o aviso sem a IA de um tipo de cartao envelhecendo
+    "{board}: cards of type {type} are getting old": (
+        "{board}: os cartões do tipo {type} estão envelhecendo"
+    ),
+    "Median age {value} days, above the SLE of {sle} days. Cards: {cards}.": (
+        "Idade mediana de {value} dias, acima do SLE de {sle} dias. Cartões: {cards}."
+    ),
+    # NGK-188: a pagina de login e consentimento do MCP remoto
+    "Connect to the Nagare": "Conectar ao Nagare",
+    "{client} wants to use the Nagare as you.": "{client} quer usar o Nagare como você.",
+    "It will read and change the boards with your role's permissions.": (
+        "Ele vai ler e mudar os quadros com as permissões do seu papel."
+    ),
+    "Return address: {host}": "Endereço de volta: {host}",
+    "You can revoke this access in Admin › IA › MCP remoto.": (
+        "Você pode revogar este acesso em Admin › IA › MCP remoto."
+    ),
+    "E-mail": "E-mail",
+    "Password": "Senha",
+    "Allow": "Autorizar",
+    "Cancel": "Cancelar",
+    "The remote MCP of this Nagare is switched off.": "O MCP remoto deste Nagare está desligado.",
+    "Email or password is incorrect.": "E-mail ou senha incorretos.",
+    "This account cannot authorize applications.": "Esta conta não pode autorizar aplicativos.",
+    "This application is not registered with the Nagare.": (
+        "Este aplicativo não está registrado no Nagare."
+    ),
+    "The return address is not the one this application registered.": (
+        "O endereço de volta não é o que este aplicativo registrou."
+    ),
 }

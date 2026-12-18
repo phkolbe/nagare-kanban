@@ -292,6 +292,9 @@ Found by searching every `code=` / `Conflict(...)` / `ApiError(...)` in `backend
 | 403 | `timeline_forbidden` | `timeline.py` | Correcting a card's dates is for master and administrator (§10.1) |
 | 400 | `board_required` / `too_many_boards` / `invalid_period` / `invalid_change_date` | `impact.py` | The impact report or a case without boards, with more than 20, a period that does not run forward or a change date outside it (§11.3, §11.4) |
 | 404 | `case_not_found` | `impact.py`, `public.py` | A case of another product or unknown; on the public page also a draft, a withdrawn case or a product with `impact_cases` off (§11.4) |
+| 409 | `ai_not_configured` / `ai_function_off` / `ai_key_unreadable` | `ai/service.py` | No provider key, the function switched off, or the key unreadable after a secret rotation (§19) |
+| 429 | `ai_daily_limit` / `ai_monthly_cap` | `ai/service.py` | The person's requests of the day, or the month's cap in dollars or tokens (§19) |
+| 422/502 | `ai_refused` / `ai_truncated` / `ai_bad_output` / `ai_auth` / `ai_rate_limit` / `ai_model_not_found` / `ai_bad_request` / `ai_unavailable` | `ai/service.py` | The provider declined, cut the answer, answered outside the schema, refused the key, limited the rate, did not know the model, refused the request or could not be reached (§19) |
 | 409 | `case_numbers_frozen` / `case_slug_taken` / `case_already_published` / `case_not_published` / `case_published` | `impact.py` | The numbers of a published case never change; the address is taken; publish twice; withdraw what is not published; delete a published case (§11.4) |
 | 400 | `rework_not_backward` | `movements.py` | `rework_category`/`rework_reason` on a forward move |
 | 409 | `rework_after_delivery` | `movements.py` | A delivered card (or one in the delivery column) sent back as rework |
@@ -1142,6 +1145,48 @@ covered by `tests/test_mcp_completo.py`. The `mcp_server` flag (business) descri
 process itself only needs a token whose role allows each call.
 
 ---
+
+### 13.1 The remote MCP with an OAuth login (NGK-188, 18/12/2026)
+
+The standalone Nagare also serves the same MCP over the network at **`/nagare/mcp`**
+(Streamable HTTP, answered in plain JSON; protocols `2025-06-18`, `2025-03-26` and
+`2024-11-05`), and is its own OAuth 2.1 authorization server, so a person adds the Nagare to
+Claude (Settings › Connectors › Add custom connector) or to Claude Code (`claude mcp add
+--transport http nagare https://<host>/nagare/mcp`) by pasting the address and signing in.
+Nothing is published to any directory of connectors (IA12).
+
+| Route | What |
+|---|---|
+| `POST /mcp` | One JSON-RPC message (or a batch). Without a valid token: `401` with `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource", scope="mcp"`. A notification answers `202`. `GET` and `DELETE` answer `405` (no stream, no session) |
+| `GET /.well-known/oauth-protected-resource` | RFC 9728: `resource` (the `/mcp` address), `authorization_servers` (the issuer, `https://<host>/nagare`) |
+| `GET /.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` | RFC 8414 / OpenID discovery: the endpoints below, `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported: ["none"]` |
+| `POST /oauth/register` | RFC 7591 dynamic registration of a public client: `{client_name, redirect_uris (1–5, https or http on localhost)}` → `201 {client_id, ...}`. Clients nobody authorized are forgotten after 30 days; at most 500 |
+| `GET /oauth/authorize` | The Nagare's own page (pt or en by `Accept-Language`): what the application wants, its return address, e-mail and password, Allow or Cancel. `response_type=code`, PKCE `S256` required; a client or return address that does not match shows the error on the page and never redirects |
+| `POST /oauth/authorize` | The form: wrong password stays on the page (same throttle as `/auth/login`); allowed → `302` to the return address with `code` (ten minutes, single use), `state` and `iss`; cancelled → `error=access_denied` |
+| `POST /oauth/token` | Form or JSON. `authorization_code` (with `code_verifier`) or `refresh_token` → `{access_token (1 hour), token_type: "Bearer", expires_in, refresh_token (30 days, rotated on each use), scope: "mcp"}`. A failed code exchange burns the code |
+
+**As whom.** The access token is a Nagare token of the person who signed in, naming the
+authorization (`grant`) and the audience (the `/mcp` address); `/mcp` accepts only such tokens
+(a screen token gets `401`). The tools run as that person: `/mcp` hands the message to the same
+`MCPServer` of `mcp/nagare_mcp.py`, whose REST calls come back into the app in-process, so the
+role, the flags and every board rule apply.
+
+**Gates.** The standalone Nagare only (IA16), the `mcp_server` flag (Business) and the Admin's
+**MCP remoto** switch (Admin › IA), born off. `GET /mcp-remote` (master and administrators)
+answers `{enabled, flag, url, grants[{id, client_name, user_name, user_email, created_at,
+last_used_at}]}`; `PUT /mcp-remote {enabled}` switches it; `DELETE /mcp-remote/grants/{id}`
+revokes one access. Off or revoked, `/mcp` and the refresh stop at once; an access token
+already issued still reaches the REST API until its hour ends.
+
+**The edge.** Behind the gateway the Nagare lives under `/nagare`, so the issuer has a path;
+clients find the metadata through the `resource_metadata` address and the OpenID path
+`/nagare/.well-known/openid-configuration`. The RFC 8414 root paths
+(`/.well-known/oauth-authorization-server/nagare`, `/.well-known/oauth-protected-resource/nagare/mcp`)
+are served too, when the edge forwards them to the Nagare.
+An access proxy in front of the host (Cloudflare Access, an SSO gateway) must let `/nagare/mcp`,
+`/nagare/oauth/*` and `/nagare/.well-known/*` through: the assistant's servers cannot sign in to it, and the
+Nagare's own login protects these paths. Keep the edge from rewriting `Cache-Control` on `/nagare/oauth/token`
+(it answers `no-store`).
 
 ## 14. Integration with the Pampufa platform
 
@@ -2325,7 +2370,88 @@ Incidents and maintenance (`status_page`), recorded by hand on the screen:
 
 ---
 
-## 19. Appendix: implementation notes
+## 19. AI with the customer's own key (NGK-189, 18/12/2026, decisoes-nagare §25)
+
+The `ai` flag (Enterprise; the AI add-on for Team and Business when add-ons exist; off in every
+Pampufa product until switched on there) gates it, and nothing runs without a provider set up:
+no key, no AI (PR7). Each product has its own settings (`ai_settings`, ng_0021).
+
+**Providers (IA1).** `anthropic` — Claude through the official `anthropic` SDK: adaptive
+thinking with the function's effort, structured output (`output_config.format`), automatic
+prompt caching and the server-side refusal fallback (`fallbacks: "default"`); `stop_reason`
+`refusal` and `max_tokens` become `ai_refused` and `ai_truncated`. `openai_compatible` —
+`POST {base_url}/chat/completions` of OpenAI, Gemini, Groq, OpenRouter, Ollama or LM Studio,
+asking for a `json_schema` answer and falling back to `json_object`; local servers need no key.
+`fake` — development and tests only (refused elsewhere with `invalid_ai_provider`).
+
+**The key (IA2).** Write-only: `PUT /ai/settings {api_key}` stores it with AES-256-GCM under a
+key derived from `NAGARE_IA_SEGREDO` (or the JWT secret); no answer, log or error carries it.
+After a secret rotation the stored key cannot be read (`409 ai_key_unreadable`): paste it again.
+
+**Functions and models (IA3, IA14).** `write_card`, `classify`, `similar`, `card_summary`,
+`ask_board`, `weekly_summary`, `blocker_causes`, `refinement`, `anomaly`. On Claude the default
+is `claude-haiku-5-5` for `classify` and `similar`, `claude-opus-5-5` for the rest; on the
+other providers, the `default_model`. Each one may have its own model. The ones a person asks
+for are born on; the automatic ones (`weekly_summary`, `anomaly`) are born off.
+
+**What leaves (IA4).** Only what each function needs (`functions[].sends`). People become
+roles (`Pessoa 2 (editor)`), their names and e-mails in any text too, and come back in the
+answer; other e-mails become `[e-mail]` and anything after `senha`, `password`, `token`,
+`chave` or `api key` becomes `[omitido]`. `include_comments: false` stops sending comments.
+
+**Limits (IA5, IA6, IA19).** `daily_limit` requests per person per day (50; `429
+ai_daily_limit`), in the product's time zone. Month caps in dollars (`monthly_cap_usd`,
+estimated by the model's price: the Claude table or the administrator's `prices`) and in
+tokens (`monthly_cap_tokens`); the bell warns the master and the administrators at 70% of a cap
+(`ai_cap_warning`) and when it is reached (`ai_cap_reached`), once each a month; at the cap
+every function answers `429 ai_monthly_cap` until the next month.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /ai/status` | anyone signed in | `{enabled, flag, configured, capped, functions[], daily_limit, used_today, remaining_today, include_comments}`: the screens show the AI buttons from it |
+| `GET /ai/settings` | master, administrator | the settings without the key (`has_key`, `key_set_at`), `functions[]` with `enabled`, `model`, `default_model`, `sends` and `price_known`, and `month` (`{month, tokens, usd, calls}`) |
+| `PUT /ai/settings` | master, administrator | any of `provider`, `base_url`, `api_key`, `clear_key`, `default_model`, `models{function: model}`, `functions{function: bool}`, `include_comments`, `daily_limit`, `monthly_cap_usd`, `monthly_cap_tokens`, `prices{model: {input, output}}` (US$ per million tokens), `weekly{weekday 0-6 (Monday 0), hour}`; another provider drops the per-function models |
+| `POST /ai/settings/test` | master, administrator | a tiny call with the classification model: `{ok, model}` or `{ok: false, reason, message}` |
+| `GET /ai/usage?days=30` | master, administrator | `by_day`, `by_function`, `by_person` (the automatic rounds as one line) with `requests`, `failed`, tokens and `cost_usd`; `month`, `caps` and `share` (the largest share of a cap used) |
+
+Every call is a row of `ai_usage` (person, function, provider, model, tokens, estimated cost,
+`ok` and the error), also when it failed.
+
+**The functions (IA9).** Whatever is read-only or a notice goes out by itself, marked as made
+by the AI (`ai: {function, model, at, ai: true}`); a change to a card is a *proposal* a person
+applies with the ordinary card routes, passing `ai_assist: "<function>"` in `POST /cards` or
+`PATCH /cards/{id}` — the card's history then gets an `updated` event on the field `ai_assist`
+(value: the function), shown as "Applied the AI proposal". A `PATCH` that changes nothing writes
+no such event. Every function answers in the caller's language and goes through the guards
+above (`feature_disabled`, `ai_not_configured`, `ai_function_off`, `ai_daily_limit`,
+`ai_monthly_cap`) and the provider errors (`ai_auth`, `ai_rate_limit`, `ai_unavailable`,
+`ai_refused`, `ai_truncated`, `ai_bad_output`...).
+
+| Route | Who | What |
+|---|---|---|
+| `POST /ai/write-card` (NGK-190) | who writes on the board | `{board_id, text}` (a rough request, an e-mail) or `{card_id, text?}` (improve the card): `{proposal: {title, description (context, what to deliver, acceptance criteria as a checklist), value_area, service_class, demand_type, size, tags[]}, questions[], ai}`; values outside the product's lists come back `null` (or the default class and demand type) |
+| `POST /ai/classify` (NGK-192) | who writes on the board | `{board_id, title, description?}` or `{card_id}`: `{suggestion: {value_area, service_class, demand_type}, reason, ai}` with the fast model; apply with `PATCH /cards/{id}` and `ai_assist: "classify"` |
+| `POST /ai/similar` (NGK-191) | anyone signed in | `{board_id, title, description?}` or `{card_id}`: `{matches: [{id, key, title, board_name, column_name, delivered, kind: duplicate\|similar, reason}], answer, searched, ai}` — open and delivered cards of the product's operational boards (archived ones and the card itself left out), duplicates first. A local word search picks up to 25 close cards; with none, the answer is empty and **no call is made** (`ai: null`) |
+| `POST /ai/cards/{card_id}/summary` (NGK-195) | who can read the card | Where the card stands, what was decided and what is missing, from its moves, blockers and (with comments on, IA4) comments: an AI note `{where_it_stands, decided[], missing[]}` kept on the card |
+| `POST /ai/ask` (NGK-193) | who can read the board | `{board_id, question}`: `{question, answer, cards[{id,key,title}], charts[] (Metrics panels: principais, cfd, idade, little, eficiencia, dispersao, distribuicao, previsao, vazao, mix, bloqueios, devolucao), wip_suggestions[{column_id, column, current, suggested, reason}], ai}`. The answer reads the board's metrics of 90 days, the weekly throughput, the open cards and the blockers; nothing is kept. A suggested WIP limit is a proposal: apply it with `PATCH /columns/{id}` |
+| `POST /ai/boards/{board_id}/weekly-summary` (NGK-194) | who can read the board | The last 7 days: an AI note `{headline, delivered[], stuck[], metrics[], decisions[], from, to}` kept on the board; the bell (Nagare alone) tells the master, the administrators and who asked, with the link `/board/{id}?ia=semana`. With the function on, the automatic round writes it on the day and hour of the settings (`weekly: {weekday, hour}`, Monday 8h by default, in the product's time zone), once a week per board |
+| `POST /ai/boards/{board_id}/blocker-causes` (NGK-196) | who can read the board | `{days}` (7–180, 30 by default): an AI note `{groups[{cause, cards[], action}], flow ("what held the flow back"), days, blockers}` |
+| `POST /ai/boards/{board_id}/refinement` (NGK-197) | who writes on the board | `{card_id?}`: the upstream cards (up to 30) or one card get each an AI note `{questions[], missing[], size, current_size, ready, card}`; returns `{cards: [notes], ai}`. The size is a proposal: apply with `PATCH /cards/{id}` `{size, ai_assist: "refinement"}` |
+| `GET /ai/notes` | who can read the board or card | `?function=&board_id=\|card_id=&limit=`: the kept notes, newest first, each `{id, function, board_id, card_id, title, body, data, model, created_by, created_by_name, automatic, created_at}` |
+
+**The automatic round (NGK-194, NGK-198).** Every `NAGARE_IA_INTERVALO` seconds (900 by default; status
+page loop `ai_rounds`) the round visits each operational board whose product has the `ai` flag, a
+provider and the function on — both automatic functions are born off. The **flow anomaly** reads the
+same signals as the flow degradation alert (XmR of throughput, WIP age and net flow) plus a card type
+whose cards in flight have a median age above the SLE (at least 3 cards); each episode is told once:
+the AI writes what changed, what held the flow back and what to look at first, kept as an
+`anomaly` note and sent to the bell (`ai_flow_anomaly`, the master, the administrators and the
+owners of the cards named) with a link to the Metrics panel. If the AI cannot answer (cap,
+provider down) the plain notice goes out instead. With the AI anomaly on, the plain bell notice of
+`devops_flow_insights` steps back for it; the channel event stays. Automatic calls have no person,
+so no daily limit; the month's caps still apply.
+
+## 20. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 

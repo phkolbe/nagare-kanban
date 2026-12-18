@@ -10,6 +10,8 @@ docs
 tests
 tools
 mcp
+# NGK-188: o MCP remoto roda o servidor MCP dentro da imagem
+!mcp/nagare_mcp.py
 refs
 compare
 shots

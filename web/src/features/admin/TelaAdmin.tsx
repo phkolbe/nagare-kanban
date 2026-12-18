@@ -19,6 +19,7 @@ import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio
 import { mensagemDeErro, useT, type Chave } from '../../i18n'
 import { AdminDevops } from './AdminDevops'
 import { AdminStatus } from './AdminStatus'
+import { AdminIa } from '../ia/AdminIa'
 import { iniciaisDe } from '../quadro/CartaoMini'
 import { travaDoUsuario } from './travas'
 
@@ -75,7 +76,7 @@ interface Espaco {
   plans: Plano[]
 }
 
-type Aba = 'usuarios' | 'papeis' | 'flags' | 'planos' | 'devops' | 'status'
+type Aba = 'usuarios' | 'papeis' | 'flags' | 'planos' | 'devops' | 'status' | 'ia'
 
 export function TelaAdmin() {
   // Na URL o nome vem em ingles (`users`, `roles`, `plans`, 19/10/2026).
@@ -97,6 +98,12 @@ export function TelaAdmin() {
     },
     // NGK-146: a status page, para o master e os administradores
     { chave: 'status', pode: Boolean(capacidades.status_page) },
+    // NGK-189: a IA com a chave do cliente, para o master e os administradores (flag `ai`)
+    {
+      chave: 'ia',
+      pode: Boolean(capacidades.manage_boards) && eu?.flags.ai === true,
+      motivo: capacidades.manage_boards && eu?.flags.ai !== true ? 'ia.flag_desligada' : undefined,
+    },
   ]
   const atual = abas.find((a) => a.chave === aba)
   if (!atual) return <Navigate to={rota('admin/usuarios')} replace />
@@ -129,6 +136,8 @@ export function TelaAdmin() {
         <AdminDevops />
       ) : aba === 'status' ? (
         <AdminStatus />
+      ) : aba === 'ia' ? (
+        <AdminIa />
       ) : (
         <Planos />
       )}

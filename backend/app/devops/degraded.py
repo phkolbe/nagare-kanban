@@ -202,8 +202,12 @@ async def check_degraded(sessions: async_sessionmaker[AsyncSession], now: str | 
                 if not new:
                     continue
                 moment = now or utcnow()
+                # IA18 (NGK-198): with the AI anomaly on, the AI's round tells the bell.
+                from ..ai.rounds import anomaly_takes_over
+
+                ai_tells = await anomaly_takes_over(s)
                 for alert in new:
-                    if product == PRODUCT_STANDALONE:
+                    if product == PRODUCT_STANDALONE and not ai_tells:
                         await _notify(s, board, alert)
                     await _emit(s, board, alert, moment)
                     seen.append(_episode(alert))
