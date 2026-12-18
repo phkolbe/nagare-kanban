@@ -97,6 +97,8 @@ export function TelaProjetos() {
         </section>
       )}
 
+      {/* Os cartoes dos projetos usam h3: o h2 oculto evita o salto de h1 para h3 (WCAG 1.3.1, NGK-168). */}
+      <h2 className="visualmente-oculto">{t('projetos.titulo')}</h2>
       <div className="abas" role="group" aria-label={t('projetos.situacao')}>
         {(['', ...SITUACOES_PROJETO] as const).map((s) => (
           <button key={s || 'todos'} type="button" aria-pressed={situacao === s} onClick={() => setSituacao(s)}>

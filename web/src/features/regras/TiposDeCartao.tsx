@@ -11,6 +11,7 @@ import { Aviso, Carregando, ErroDeApi, Tag } from '@pampufa/ui'
 import { useNagare } from '../../app/contexto'
 import { chaves, nagare } from '../../api/nagare'
 import type { TipoDeCartao, TiposDeCartao as Lista } from '../../api/tipos'
+import { anunciar } from '../../componentes/anunciar'
 import { mensagemDeErro, useT } from '../../i18n'
 import { moverTipo, rotuloDoTipo } from '../cartao/tiposDeCartao'
 import { useTiposDeCartao } from '../quadro/consultas'
@@ -98,7 +99,12 @@ export function TiposDeCartao() {
                       aria-label={t('tipos.subir', { nome: nome(x) })}
                       title={t('tipos.subir', { nome: nome(x) })}
                       disabled={i === 0 || pedir.isPending}
-                      onClick={() => pedir.mutate({ caminho: '/card-types/order', metodo: 'POST', corpo: { keys: moverTipo(chaves_, x.key, -1) } })}
+                      onClick={() =>
+                        pedir.mutate(
+                          { caminho: '/card-types/order', metodo: 'POST', corpo: { keys: moverTipo(chaves_, x.key, -1) } },
+                          { onSuccess: () => anunciar(t('a11y.item_posicao', { nome: nome(x), n: i, total: chaves_.length })) },
+                        )
+                      }
                     >
                       ↑
                     </button>
@@ -108,7 +114,12 @@ export function TiposDeCartao() {
                       aria-label={t('tipos.descer', { nome: nome(x) })}
                       title={t('tipos.descer', { nome: nome(x) })}
                       disabled={i === ordem.length - 1 || pedir.isPending}
-                      onClick={() => pedir.mutate({ caminho: '/card-types/order', metodo: 'POST', corpo: { keys: moverTipo(chaves_, x.key, 1) } })}
+                      onClick={() =>
+                        pedir.mutate(
+                          { caminho: '/card-types/order', metodo: 'POST', corpo: { keys: moverTipo(chaves_, x.key, 1) } },
+                          { onSuccess: () => anunciar(t('a11y.item_posicao', { nome: nome(x), n: i + 2, total: chaves_.length })) },
+                        )
+                      }
                     >
                       ↓
                     </button>

@@ -137,17 +137,17 @@ function NumerosPorProduto({ nome }: { nome: (id: string) => string }) {
         <table>
           <thead>
             <tr>
-              <th>{t('pessoas.produto')}</th>
-              <th className="num">{t('pessoas.em_andamento')}</th>
-              <th className="num">{t('pessoas.entregues')}</th>
-              <th className="num">{t('pessoas.no_prazo')}</th>
-              <th className="num">{t('pessoas.horas')}</th>
+              <th scope="col">{t('pessoas.produto')}</th>
+              <th scope="col" className="num">{t('pessoas.em_andamento')}</th>
+              <th scope="col" className="num">{t('pessoas.entregues')}</th>
+              <th scope="col" className="num">{t('pessoas.no_prazo')}</th>
+              <th scope="col" className="num">{t('pessoas.horas')}</th>
             </tr>
           </thead>
           <tbody>
             {numeros.data.products.map((p) => (
               <tr key={p.product_id}>
-                <td>{nome(p.product_id)}</td>
+                <td role="rowheader">{nome(p.product_id)}</td>
                 <td className="num">{p.wip}</td>
                 <td className="num">{p.delivered}</td>
                 <td className="num">{textoNoPrazo(p)}</td>

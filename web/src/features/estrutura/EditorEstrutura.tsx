@@ -12,6 +12,7 @@ import { chaves, nagare } from '../../api/nagare'
 import { TIPOS_COLUNA, type Coluna, type PoliticaWip, type Grupo, type Quadro, type Segmento, type TipoColuna } from '../../api/tipos'
 import { useAvisos } from '../../componentes/Avisos'
 import { Janela } from '../../componentes/Sobreposicao'
+import { anunciar } from '../../componentes/anunciar'
 import { mensagemDeErro, useT } from '../../i18n'
 import { useRecarregarQuadro } from '../quadro/consultas'
 import { ordenarColunas } from '../quadro/regras'
@@ -58,7 +59,11 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
     const alvo = indice + passo
     if (alvo < 0 || alvo >= ids.length) return
     ;[ids[indice], ids[alvo]] = [ids[alvo]!, ids[indice]!]
-    gravar.mutate({ caminho: `/boards/${q.id}/columns/reorder`, metodo: 'POST', corpo: { ordered_ids: ids } })
+    gravar.mutate(
+      { caminho: `/boards/${q.id}/columns/reorder`, metodo: 'POST', corpo: { ordered_ids: ids } },
+      // A nova posicao e anunciada (WCAG 4.1.3, NGK-168).
+      { onSuccess: () => anunciar(t('a11y.item_posicao', { nome: colunas[indice]!.name, n: alvo + 1, total: ids.length })) },
+    )
   }
   const excluir = (coluna: Coluna) =>
     gravar.mutate(
@@ -115,11 +120,15 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
         <label className="ng-alternar" title={t('estrutura.liberar_volta_dica')}>
           <input
             type="checkbox"
+            aria-describedby="ng-dica-liberar-volta"
             checked={Boolean(q.allow_rework)}
             disabled={q.read_only}
             onChange={(e) => gravar.mutate({ caminho: `/boards/${q.id}`, metodo: 'PATCH', corpo: { allow_rework: e.target.checked } })}
           />
           {t('estrutura.liberar_volta')}
+          <span id="ng-dica-liberar-volta" hidden>
+            {t('estrutura.liberar_volta_dica')}
+          </span>
         </label>
         {flags.envelope !== false && (
           <label className="ng-alternar">
@@ -137,6 +146,7 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
         <label className="campo" title={t('estrutura.politica_wip_dica')}>
           <span>{t('estrutura.politica_wip')}</span>
           <select
+            aria-describedby="ng-dica-politica-wip"
             value={q.wip_policy ?? 'signal'}
             disabled={!podePolitica}
             onChange={(e) => gravar.mutate({ caminho: '/workspace', metodo: 'PATCH', corpo: { wip_policy: e.target.value } })}
@@ -148,7 +158,9 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
             ))}
           </select>
         </label>
-        <p className="mini">{t('estrutura.politica_wip_dica')}</p>
+        <p className="mini" id="ng-dica-politica-wip">
+          {t('estrutura.politica_wip_dica')}
+        </p>
         {!podePolitica && <p className="mini">{t('estrutura.politica_wip_so_admin')}</p>}
       </section>
 
@@ -342,6 +354,7 @@ function LinhaColuna({
           disabled={travado}
           aria-label={`${t('estrutura.tipo')} — ${coluna.name}`}
           title={t(`tipo_coluna.${coluna.kind}.dica`)}
+          aria-describedby={`ng-dica-tipo-${coluna.id}`}
           onChange={(e) => gravar({ kind: e.target.value as TipoColuna })}
         >
           {TIPOS_COLUNA.map((k) => (
@@ -350,6 +363,9 @@ function LinhaColuna({
             </option>
           ))}
         </select>
+        <span id={`ng-dica-tipo-${coluna.id}`} hidden>
+          {t(`tipo_coluna.${coluna.kind}.dica`)}
+        </span>
       </td>
       <td>
         <span className="mini">{grupos.find((g) => g.id === coluna.group_id)?.name ?? '—'}</span>
@@ -405,8 +421,12 @@ function LinhaColuna({
           disabled={somenteLeitura}
           aria-label={`${t('estrutura.cor')} — ${coluna.name}`}
           title={t('estrutura.cor_coluna_dica')}
+          aria-describedby={`ng-dica-cor-${coluna.id}`}
           onChange={(e) => gravar({ color: e.target.value })}
         />
+        <span id={`ng-dica-cor-${coluna.id}`} hidden>
+          {t('estrutura.cor_coluna_dica')}
+        </span>
       </td>
       <td>
         <button type="button" className="link" disabled={travado} aria-label={`${t('comum.excluir')}: ${coluna.name}`} onClick={excluir}>
@@ -538,8 +558,12 @@ function LinhaGrupo({
         disabled={somenteLeitura}
         aria-label={`${t('estrutura.cor')} — ${grupo.name}`}
         title={t('estrutura.cor_grupo_dica')}
+        aria-describedby={`ng-dica-cor-grupo-${grupo.id}`}
         onChange={(e) => gravar({ color: e.target.value })}
       />
+      <span id={`ng-dica-cor-grupo-${grupo.id}`} hidden>
+        {t('estrutura.cor_grupo_dica')}
+      </span>
       <button type="button" className="link" disabled={travado} aria-label={`${t('comum.excluir')}: ${grupo.name}`} onClick={excluir}>
         {t('comum.excluir')}
       </button>

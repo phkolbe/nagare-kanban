@@ -14,6 +14,7 @@ import { CLASSES, type ClasseServico, type Regra, type Regras } from '../../api/
 import { CaixaDeLista } from '../../componentes/CaixaDeLista'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
+import { useDicaDoCampo } from '../../componentes/dicaDoCampo'
 import { mensagemDeErro, useT, type Chave } from '../../i18n'
 import { itensDePessoas } from '../projetos/listas'
 import { TiposDeCartao } from './TiposDeCartao'
@@ -121,6 +122,9 @@ function FormRegra({
   fechar: () => void
 }) {
   const { t } = useT()
+  const dicaTipo = useDicaDoCampo(t('regras.tipo'))
+  const dicaPrazo = useDicaDoCampo(t('regras.prazo'))
+  const dicaMotivo = useDicaDoCampo(t('regras.motivo'))
   const produto = useProduto().id
   const queryClient = useQueryClient()
   const [servico, setServico] = useState(regra?.servico ?? 'financeiro')
@@ -184,13 +188,16 @@ function FormRegra({
           <label className="campo">
             <span>{t('regras.tipo')}</span>
             <input
+              {...dicaTipo.campo}
               value={tipo}
               disabled={Boolean(regra)}
               placeholder="*"
               pattern="^(\*|[a-z0-9_.\-]+)$"
               onChange={(e) => setTipo(e.target.value)}
             />
-            <small className="mini">{t('regras.tipo_dica')}</small>
+            <small className="mini" {...dicaTipo.dica}>
+              {t('regras.tipo_dica')}
+            </small>
           </label>
         </div>
         <CaixaDeLista
@@ -203,8 +210,10 @@ function FormRegra({
         <div className="ng-linha-campos">
           <label className="campo">
             <span>{t('regras.prazo')}</span>
-            <input type="number" min={0} max={365} value={prazo} onChange={(e) => setPrazo(e.target.value)} />
-            <small className="mini">{t('regras.prazo_dica')}</small>
+            <input type="number" {...dicaPrazo.campo} min={0} max={365} value={prazo} onChange={(e) => setPrazo(e.target.value)} />
+            <small className="mini" {...dicaPrazo.dica}>
+              {t('regras.prazo_dica')}
+            </small>
           </label>
           <label className="campo">
             <span>{t('regras.classe')}</span>
@@ -222,8 +231,10 @@ function FormRegra({
             {t('regras.motivo')}
             <Obrigatorio />
           </span>
-          <input value={motivo} minLength={3} maxLength={500} required onChange={(e) => setMotivo(e.target.value)} />
-          <small className="mini">{t('regras.motivo_dica')}</small>
+          <input {...dicaMotivo.campo} value={motivo} minLength={3} maxLength={500} required onChange={(e) => setMotivo(e.target.value)} />
+          <small className="mini" {...dicaMotivo.dica}>
+            {t('regras.motivo_dica')}
+          </small>
         </label>
       </form>
       {gravar.isError && <Aviso tipo="erro">{mensagemDeErro(gravar.error, t)}</Aviso>}
