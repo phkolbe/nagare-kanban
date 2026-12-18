@@ -63,6 +63,7 @@ __all__ = [
     "ExternalRef",
     "FeatureFlag",
     "ForecastRecord",
+    "ImpactCase",
     "Integration",
     "Notification",
     "OutboundSubscription",
@@ -552,6 +553,50 @@ class ReportIssue(Base):
     #: ng_0011 (NGK-121): the schedule that issued it (``None``: issued by hand). No foreign
     #: key, so deleting a schedule keeps its reports.
     schedule_id: Mapped[str | None] = mapped_column(Id)
+
+
+class ImpactCase(Base):
+    """A case study published from an impact report (ng_0020, NGK-202, EC7, EC13 to EC15).
+
+    The administrator writes a draft (the boards with the label each one shows, the period,
+    the change date, the text and the quote) and publishes it: publishing freezes the
+    numbers in ``report``, already without board names (the labels replace them), and
+    nothing in it names a card or a person. Texts may change afterwards, numbers never;
+    withdrawing takes it off the public page. The ``slug`` is the public address, unique
+    across products (the public page lists every product's cases).
+    """
+
+    __tablename__ = "impact_cases"
+    __table_args__ = (
+        CheckConstraint("status IN ('draft','published','withdrawn')", name="status"),
+        Index("idx_impact_cases_product", "product_id", "status"),
+        Index("idx_impact_cases_slug", "slug", unique=True),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    slug: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="draft")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    customer_name: Mapped[str | None] = mapped_column(String(120))
+    summary: Mapped[str | None] = mapped_column(String(500))
+    body: Mapped[str | None] = mapped_column(Text)
+    quote: Mapped[str | None] = mapped_column(Text)
+    quote_author: Mapped[str | None] = mapped_column(String(200))
+    #: ``[{"board_id", "label"}]``: the boards and the name each one shows in public.
+    boards: Mapped[list[dict[str, Any]]] = mapped_column(Json, nullable=False, default=list)
+    #: ``{"from", "to", "change_date", "bulk_threshold"}`` as the administrator gave them.
+    params: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    #: The frozen, anonymised impact report (``None`` until published).
+    report: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    format_version: Mapped[int | None] = mapped_column(Integer)
+    locale: Mapped[str] = mapped_column(String(10), nullable=False, default="pt-BR")
+    created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    published_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    published_at: Mapped[str | None] = mapped_column(Instant)
+    withdrawn_at: Mapped[str | None] = mapped_column(Instant)
 
 
 class ReportSchedule(Base):

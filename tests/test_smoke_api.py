@@ -366,7 +366,15 @@ def test_feature_flags_and_plans_are_complete(db: Database) -> None:
 
     flags = {row["key"] for row in db.q("SELECT key FROM feature_flags")}
     assert flags == {flag["key"] for flag in FEATURE_FLAGS}
-    assert all(row["is_enabled"] for row in db.q("SELECT is_enabled FROM feature_flags"))
+    # Every flag is born on, except the ones that ask to be born off (PS1: impact_cases).
+    born = {
+        row["key"]: bool(row["is_enabled"])
+        for row in db.q("SELECT key, is_enabled FROM feature_flags")
+    }
+    assert born == {
+        flag["key"]: flag.get("default_enabled", True) is not False for flag in FEATURE_FLAGS
+    }
+    assert born["impact_cases"] is False
 
     plans = {row["slug"]: row for row in db.q("SELECT * FROM plans")}
     assert set(plans) == {plan["slug"] for plan in PLANS}

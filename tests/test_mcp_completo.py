@@ -129,8 +129,9 @@ def test_catalogue_has_the_new_tools_with_closed_schemas() -> None:
     nomes = {t["name"] for t in mcp.TOOLS}
     assert nomes == set(mcp.HANDLERS)
     assert nomes >= NOVAS
-    # + 3 do NGK-133, 3 do NGK-134, 4 do NGK-135, 4 do NGK-136, 3 do NGK-137 e 1 do NGK-144
-    assert len(nomes) == len(mcp.TOOLS) == 76
+    # + 3 do NGK-133, 3 do NGK-134, 4 do NGK-135, 4 do NGK-136, 3 do NGK-137, 1 do NGK-144,
+    # 1 do NGK-201 e 7 do NGK-202
+    assert len(nomes) == len(mcp.TOOLS) == 84
     for tool in mcp.TOOLS:
         schema = tool["inputSchema"]
         assert schema["additionalProperties"] is False
@@ -351,3 +352,42 @@ def test_correct_card_timeline_through_the_mcp(cliente, quadro) -> None:
         "2026-02-03T10:00:00Z",
     ]
     assert {c["what"] for c in saida["changes"]} >= {"created_at", "movement", "committed_at"}
+
+
+def test_impact_report_and_cases(cliente, quadro) -> None:
+    """NGK-201 e 202: o relatório de impacto e o caso, do rascunho à retirada."""
+    feito = _cartao(cliente, quadro, "entregue")
+    for coluna in ("In Progress", "Done"):
+        destino = next(c["id"] for c in quadro["columns"] if c["name"] == coluna)
+        cliente.post(f"/cards/{feito['id']}/move", {"to_column_id": destino})
+    relatorio = _chamar(cliente, "get_impact_report", board_ids=[quadro["id"]])
+    assert relatorio["boards"][0]["deliveries"]["counted"] == 1
+    with pytest.raises(mcp.ToolError, match="at least one board"):
+        _chamar(cliente, "get_impact_report", board_ids=[])
+
+    cliente.patch("/flags/impact_cases", {"is_enabled": True})
+    try:
+        hoje = relatorio["period"]["to"][:10]
+        caso = _chamar(
+            cliente,
+            "create_impact_case",
+            title=f"Caso MCP {uuid.uuid4().hex[:6]}",
+            boards=[{"board_id": quadro["id"], "label": "Um produto"}],
+            **{"from": "2026-01-01", "to": hoje},
+        )["case"]
+        assert caso["status"] == "draft" and caso["has_frozen_numbers"] is False
+        previa = _chamar(cliente, "preview_impact_case", case_id=caso["id"])
+        assert previa["report"]["boards"][0]["label"] == "Um produto"
+        editado = _chamar(cliente, "update_impact_case", case_id=caso["id"], quote="Abro o quadro")
+        assert editado["case"]["id"] == caso["id"]
+        with pytest.raises(mcp.ToolError):
+            _chamar(cliente, "update_impact_case", case_id=caso["id"])
+        publicado = _chamar(cliente, "publish_impact_case", case_id=caso["id"])
+        assert publicado["case"]["has_frozen_numbers"] is True
+        assert publicado["public_url"].endswith(f"/api/v1/public/cases/{caso['slug']}")
+        lista = _chamar(cliente, "list_impact_cases", status="published")
+        assert caso["id"] in {c["id"] for c in lista["cases"]}
+        assert _chamar(cliente, "withdraw_impact_case", case_id=caso["id"])["withdrawn"]
+        assert _chamar(cliente, "delete_impact_case", case_id=caso["id"])["deleted"]
+    finally:
+        cliente.patch("/flags/impact_cases", {"is_enabled": False})

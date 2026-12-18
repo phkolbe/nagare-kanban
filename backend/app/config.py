@@ -440,6 +440,25 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "min_plan": "enterprise",
         "category": "metrics",
     },
+    # NGK-201 and 202 (EC6, EC12, EC13 of 18/12/2026). ``addon`` names the add-on that sells
+    # the flag below its plan (PR6): the plans showcase (NGK-173) reads it when add-ons exist.
+    {
+        "key": "impact_report",
+        "name": "Impact report",
+        "description": "The numbers of a case study for any boards and period: SLE met, customer and system lead time, where work waits, throughput before and after a change, WIP age and failure demand, from deliveries with trustworthy dates only.",
+        "min_plan": "business",
+        "category": "metrics",
+        "addon": "reports",
+    },
+    {
+        "key": "impact_cases",
+        "name": "Public case page",
+        "description": "Administrators publish an impact report as a case study, with text and a quote; the numbers freeze on publishing and no card or person name ever leaves; served on a public page without sign-in.",
+        "min_plan": "business",
+        "category": "metrics",
+        "addon": "reports",
+        "default_enabled": False,
+    },
     # DevOps (NGK-133, plano DevOps §8): on in the standalone Nagare, off in every Pampufa
     # product until someone switches it on there (DV11, ``off_in_products``).
     {
