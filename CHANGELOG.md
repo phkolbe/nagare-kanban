@@ -16,6 +16,14 @@ Como manter:
 
 ## [Não publicado]
 
+- IA com a chave do cliente (Admin › IA): o administrador escolhe o provedor — Anthropic (Claude, pelo
+  SDK oficial) ou compatível com OpenAI (OpenAI, Gemini, Groq, OpenRouter, Ollama, LM Studio) —, cola
+  a chave (guardada cifrada, nunca mostrada de volta), ajusta o modelo de cada função, vê o que vai
+  para o provedor (nomes de pessoas trocados por papéis; comentários opcionais), o limite de pedidos
+  por pessoa por dia (50) e os tetos do mês em dólar e em tokens, com aviso no sino aos 70% e
+  desligamento no teto; painel de uso por dia, função e pessoa com o custo estimado. Flag `ai`, no
+  Enterprise e no add-on IA (NGK-189).
+
 ## [2.0.0-rc.16] — 2026-12-18
 
 - Relatório de impacto (`GET /impact-report` e a ferramenta MCP `get_impact_report`): os números de um

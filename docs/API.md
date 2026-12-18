@@ -292,6 +292,9 @@ Found by searching every `code=` / `Conflict(...)` / `ApiError(...)` in `backend
 | 403 | `timeline_forbidden` | `timeline.py` | Correcting a card's dates is for master and administrator (§10.1) |
 | 400 | `board_required` / `too_many_boards` / `invalid_period` / `invalid_change_date` | `impact.py` | The impact report or a case without boards, with more than 20, a period that does not run forward or a change date outside it (§11.3, §11.4) |
 | 404 | `case_not_found` | `impact.py`, `public.py` | A case of another product or unknown; on the public page also a draft, a withdrawn case or a product with `impact_cases` off (§11.4) |
+| 409 | `ai_not_configured` / `ai_function_off` / `ai_key_unreadable` | `ai/service.py` | No provider key, the function switched off, or the key unreadable after a secret rotation (§19) |
+| 429 | `ai_daily_limit` / `ai_monthly_cap` | `ai/service.py` | The person's requests of the day, or the month's cap in dollars or tokens (§19) |
+| 422/502 | `ai_refused` / `ai_truncated` / `ai_bad_output` / `ai_auth` / `ai_rate_limit` / `ai_model_not_found` / `ai_bad_request` / `ai_unavailable` | `ai/service.py` | The provider declined, cut the answer, answered outside the schema, refused the key, limited the rate, did not know the model, refused the request or could not be reached (§19) |
 | 409 | `case_numbers_frozen` / `case_slug_taken` / `case_already_published` / `case_not_published` / `case_published` | `impact.py` | The numbers of a published case never change; the address is taken; publish twice; withdraw what is not published; delete a published case (§11.4) |
 | 400 | `rework_not_backward` | `movements.py` | `rework_category`/`rework_reason` on a forward move |
 | 409 | `rework_after_delivery` | `movements.py` | A delivered card (or one in the delivery column) sent back as rework |
@@ -2325,7 +2328,54 @@ Incidents and maintenance (`status_page`), recorded by hand on the screen:
 
 ---
 
-## 19. Appendix: implementation notes
+## 19. AI with the customer's own key (NGK-189, 18/12/2026, decisoes-nagare §25)
+
+The `ai` flag (Enterprise; the AI add-on for Team and Business when add-ons exist; off in every
+Pampufa product until switched on there) gates it, and nothing runs without a provider set up:
+no key, no AI (PR7). Each product has its own settings (`ai_settings`, ng_0021).
+
+**Providers (IA1).** `anthropic` — Claude through the official `anthropic` SDK: adaptive
+thinking with the function's effort, structured output (`output_config.format`), automatic
+prompt caching and the server-side refusal fallback (`fallbacks: "default"`); `stop_reason`
+`refusal` and `max_tokens` become `ai_refused` and `ai_truncated`. `openai_compatible` —
+`POST {base_url}/chat/completions` of OpenAI, Gemini, Groq, OpenRouter, Ollama or LM Studio,
+asking for a `json_schema` answer and falling back to `json_object`; local servers need no key.
+`fake` — development and tests only (refused elsewhere with `invalid_ai_provider`).
+
+**The key (IA2).** Write-only: `PUT /ai/settings {api_key}` stores it with AES-256-GCM under a
+key derived from `NAGARE_IA_SEGREDO` (or the JWT secret); no answer, log or error carries it.
+After a secret rotation the stored key cannot be read (`409 ai_key_unreadable`): paste it again.
+
+**Functions and models (IA3, IA14).** `write_card`, `classify`, `similar`, `card_summary`,
+`ask_board`, `weekly_summary`, `blocker_causes`, `refinement`, `anomaly`. On Claude the default
+is `claude-haiku-5-5` for `classify` and `similar`, `claude-opus-5-5` for the rest; on the
+other providers, the `default_model`. Each one may have its own model. The ones a person asks
+for are born on; the automatic ones (`weekly_summary`, `anomaly`) are born off.
+
+**What leaves (IA4).** Only what each function needs (`functions[].sends`). People become
+roles (`Pessoa 2 (editor)`), their names and e-mails in any text too, and come back in the
+answer; other e-mails become `[e-mail]` and anything after `senha`, `password`, `token`,
+`chave` or `api key` becomes `[omitido]`. `include_comments: false` stops sending comments.
+
+**Limits (IA5, IA6, IA19).** `daily_limit` requests per person per day (50; `429
+ai_daily_limit`), in the product's time zone. Month caps in dollars (`monthly_cap_usd`,
+estimated by the model's price: the Claude table or the administrator's `prices`) and in
+tokens (`monthly_cap_tokens`); the bell warns the master and the administrators at 70% of a cap
+(`ai_cap_warning`) and when it is reached (`ai_cap_reached`), once each a month; at the cap
+every function answers `429 ai_monthly_cap` until the next month.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /ai/status` | anyone signed in | `{enabled, flag, configured, capped, functions[], daily_limit, used_today, remaining_today, include_comments}`: the screens show the AI buttons from it |
+| `GET /ai/settings` | master, administrator | the settings without the key (`has_key`, `key_set_at`), `functions[]` with `enabled`, `model`, `default_model`, `sends` and `price_known`, and `month` (`{month, tokens, usd, calls}`) |
+| `PUT /ai/settings` | master, administrator | any of `provider`, `base_url`, `api_key`, `clear_key`, `default_model`, `models{function: model}`, `functions{function: bool}`, `include_comments`, `daily_limit`, `monthly_cap_usd`, `monthly_cap_tokens`, `prices{model: {input, output}}` (US$ per million tokens), `weekly{weekday 0-6 (Monday 0), hour}`; another provider drops the per-function models |
+| `POST /ai/settings/test` | master, administrator | a tiny call with the classification model: `{ok, model}` or `{ok: false, reason, message}` |
+| `GET /ai/usage?days=30` | master, administrator | `by_day`, `by_function`, `by_person` (the automatic rounds as one line) with `requests`, `failed`, tokens and `cost_usd`; `month`, `caps` and `share` (the largest share of a cap used) |
+
+Every call is a row of `ai_usage` (person, function, provider, model, tokens, estimated cost,
+`ok` and the error), also when it failed.
+
+## 20. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 

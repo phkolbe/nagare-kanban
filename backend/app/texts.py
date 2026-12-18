@@ -1978,4 +1978,12 @@ PT: dict[str, str] = {
     ),
     "Where: {column}.": "Onde: {column}.",
     "Cards: {cards}.": "Cartões: {cards}.",
+    # NGK-189 (IA6): o teto do mês da IA, no sino
+    "The AI reached this month's cap and is off until next month": (
+        "A IA chegou ao teto do mês e fica desligada até o mês que vem"
+    ),
+    "The AI used {pct}% of this month's cap": "A IA usou {pct}% do teto do mês",
+    "Spent this month: US$ {usd} and {tokens} tokens.": (
+        "Gasto no mês: US$ {usd} e {tokens} tokens."
+    ),
 }

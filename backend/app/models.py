@@ -41,6 +41,9 @@ from .sqltypes import Day, Id, Instant, Json
 
 __all__ = [
     "PRODUCT_STANDALONE",
+    "AiNote",
+    "AiSettings",
+    "AiUsage",
     "Base",
     "Blocker",
     "Board",
@@ -1734,3 +1737,93 @@ class StatusIncidentUpdate(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[str] = mapped_column(Instant, nullable=False)
     created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+
+
+# ---------------------------------------------------------------------------
+# AI with the customer's own key (ng_0021, NGK-189 and the AI wave, decisoes-nagare §25)
+# ---------------------------------------------------------------------------
+
+
+class AiSettings(Base):
+    """What a product sets for its AI (IA1 to IA8, IA13 to IA19): one row per product.
+
+    ``provider`` is ``anthropic`` (the official SDK), ``openai_compatible`` (OpenAI, Gemini,
+    Groq, OpenRouter, Ollama, LM Studio: ``base_url`` says where) or ``fake`` (development
+    and tests only). The key is kept ciphered in ``api_key_cipher`` and never leaves the
+    server (IA2). ``models`` maps a function to its model (IA3), ``functions`` switches each
+    function on or off (IA14); empty entries take the defaults of :mod:`backend.app.ai`.
+    ``notices`` remembers what was already told this month (70% and the cap, IA6) and what
+    the automatic rounds already did (weekly summaries, anomaly episodes).
+    """
+
+    __tablename__ = "ai_settings"
+
+    product_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(30), nullable=False, default="anthropic")
+    base_url: Mapped[str | None] = mapped_column(String(300))
+    api_key_cipher: Mapped[str | None] = mapped_column(Text)
+    api_key_set_at: Mapped[str | None] = mapped_column(Instant)
+    default_model: Mapped[str | None] = mapped_column(String(120))
+    models: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    functions: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    include_comments: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    daily_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
+    monthly_cap_usd: Mapped[float | None] = mapped_column(Float)
+    monthly_cap_tokens: Mapped[int | None] = mapped_column(Integer)
+    #: ``{model: {"input": usd per million, "output": usd per million}}`` for models
+    #: outside the built-in Claude table.
+    prices: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    #: ``{"weekday": 0..6 (Monday 0), "hour": 0..23}`` of the weekly summary (IA16).
+    weekly: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    notices: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    updated_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+
+
+class AiUsage(Base):
+    """One call to the provider (IA5 to IA7): who, which function and model, the tokens and
+    the estimated cost. ``user_id`` is empty for the automatic rounds. A call that failed
+    is kept with ``ok`` false and its error code (it may have spent tokens)."""
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (
+        Index("idx_ai_usage_product_time", "product_id", "created_at"),
+        Index("idx_ai_usage_user_time", "product_id", "user_id", "created_at"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    user_id: Mapped[str | None] = _fk("users.id", "SET NULL")
+    function: Mapped[str] = mapped_column(String(30), nullable=False)
+    provider: Mapped[str] = mapped_column(String(30), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cost_usd: Mapped[float | None] = mapped_column(Float)
+    ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    error: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+
+
+class AiNote(Base):
+    """What the AI wrote that stays (IA9): a card's summary, the refinement preparation, the
+    weekly summary, the blockers' causes, an anomaly explained. Always marked as made by the
+    AI; ``created_by`` is the person who asked, empty when it came out by itself."""
+
+    __tablename__ = "ai_notes"
+    __table_args__ = (
+        Index("idx_ai_notes_board", "board_id", "function", "created_at"),
+        Index("idx_ai_notes_card", "card_id", "function", "created_at"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    board_id: Mapped[str | None] = _fk("boards.id", "CASCADE")
+    card_id: Mapped[str | None] = _fk("cards.id", "CASCADE")
+    function: Mapped[str] = mapped_column(String(30), nullable=False)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    data: Mapped[dict[str, Any]] = mapped_column(Json, nullable=False, default=dict)
+    model: Mapped[str | None] = mapped_column(String(120))
+    created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
