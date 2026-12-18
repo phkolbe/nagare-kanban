@@ -16,6 +16,12 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.15] — 2026-12-18
+
+- Em tela estreita (até 900 px, como no zoom de 200%), o botão ☰ à esquerda da busca abre o menu
+  principal por cima; Esc e o clique fora fecham e o foco volta ao botão, e o menu fechado sai do Tab
+  (NGK-199).
+
 ## [2.0.0-rc.14] — 2026-12-18
 
 - Acessibilidade (WCAG 2.2 AA) sem mudar o visual: foco preso nas janelas e devolvido ao fechar, Esc em
