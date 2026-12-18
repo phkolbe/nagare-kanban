@@ -24,10 +24,14 @@ export function TiposDeCartao() {
   const tipos = useTiposDeCartao()
   const [novo, setNovo] = useState('')
   const [renomeando, setRenomeando] = useState<{ chave: string; nome: string } | null>(null)
+  // Ao salvar ou cancelar a renomeacao o formulario some: o foco volta ao "Renomear" do tipo (NGK-168).
+  const voltarAoRenomear = (chave: string) =>
+    window.requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-renomear="${chave}"]`)?.focus())
   const pedir = useMutation({
     mutationFn: ({ caminho, metodo, corpo }: Pedido) => nagare<Lista>(produto, caminho, { metodo, corpo }),
     onSuccess: (lista) => {
       queryClient.setQueryData(chaves.tipos(produto), lista)
+      if (renomeando) voltarAoRenomear(renomeando.chave)
       setRenomeando(null)
     },
   })
@@ -66,7 +70,14 @@ export function TiposDeCartao() {
                 <button className="btn sm" type="submit" disabled={pedir.isPending}>
                   {t('comum.salvar')}
                 </button>
-                <button className="btn sm ghost" type="button" onClick={() => setRenomeando(null)}>
+                <button
+                  className="btn sm ghost"
+                  type="button"
+                  onClick={() => {
+                    setRenomeando(null)
+                    voltarAoRenomear(x.key)
+                  }}
+                >
                   {t('comum.cancelar')}
                 </button>
               </form>
@@ -101,13 +112,20 @@ export function TiposDeCartao() {
                     >
                       ↓
                     </button>
-                    <button type="button" className="link" onClick={() => setRenomeando({ chave: x.key, nome: x.name ?? nome(x) })}>
+                    <button
+                      type="button"
+                      className="link"
+                      data-renomear={x.key}
+                      aria-label={`${t('tipos.renomear')}: ${nome(x)}`}
+                      onClick={() => setRenomeando({ chave: x.key, nome: x.name ?? nome(x) })}
+                    >
                       {t('tipos.renomear')}
                     </button>
                     <button
                       type="button"
                       className="link"
                       disabled={pedir.isPending}
+                      aria-label={`${x.archived ? t('tipos.reativar') : t('tipos.arquivar')}: ${nome(x)}`}
                       onClick={() => pedir.mutate({ caminho: `/card-types/${x.key}`, metodo: 'PATCH', corpo: { archived: !x.archived } })}
                     >
                       {x.archived ? t('tipos.reativar') : t('tipos.arquivar')}
@@ -116,6 +134,7 @@ export function TiposDeCartao() {
                       type="button"
                       className="link"
                       disabled={pedir.isPending}
+                      aria-label={`${t('tipos.excluir')}: ${nome(x)}`}
                       onClick={() => pedir.mutate({ caminho: `/card-types/${x.key}`, metodo: 'DELETE' })}
                     >
                       {t('tipos.excluir')}

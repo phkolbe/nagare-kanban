@@ -25,6 +25,10 @@ export const ptA11y = {
   // detalhe do cartao
   'a11y.sugestoes': '{n} pessoas sugeridas. Setas escolhem, Enter menciona.',
   'a11y.comentario_enviado': 'Comentário enviado.',
+  // consolidado
+  'a11y.contagem': '{n} cartões',
+  'a11y.contagem_wip': '{n} de {max} cartões no WIP',
+  'a11y.wip_cheio': 'WIP cheio',
 } as const
 
 type ChaveA11y = keyof typeof ptA11y
@@ -47,4 +51,7 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.quadros_achados': '{n} boards found.',
   'a11y.sugestoes': '{n} people suggested. Arrows choose, Enter mentions.',
   'a11y.comentario_enviado': 'Comment sent.',
+  'a11y.contagem': '{n} cards',
+  'a11y.contagem_wip': '{n} of {max} cards in WIP',
+  'a11y.wip_cheio': 'WIP full',
 }

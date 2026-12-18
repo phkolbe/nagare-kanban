@@ -64,10 +64,24 @@ export function TelaConsolidado() {
                 const limite = raia.wip[etapa]
                 const cheio = limite != null && cartoes.length >= limite
                 return (
-                  <div key={`${raia.product_id}-${etapa}`} className="ng-celula ng-celula-consolidada">
+                  <div
+                    key={`${raia.product_id}-${etapa}`}
+                    className="ng-celula ng-celula-consolidada"
+                    role="group"
+                    aria-label={`${nome(raia.product_id)} · ${t(`etapa.${etapa}`)}`}
+                  >
                     <div className={`ng-contagem${cheio ? ' cheio' : ''}`}>
-                      {cartoes.length}
-                      {limite != null && <span className="mini">/{limite}</span>}
+                      <span aria-hidden="true">{cartoes.length}</span>
+                      {limite != null && (
+                        <span className="mini" aria-hidden="true">
+                          /{limite}
+                        </span>
+                      )}
+                      <span className="visualmente-oculto">
+                        {limite != null
+                          ? t('a11y.contagem_wip', { n: cartoes.length, max: limite }) + (cheio ? ` (${t('a11y.wip_cheio')})` : '')
+                          : t('a11y.contagem', { n: cartoes.length })}
+                      </span>
                     </div>
                     {cartoes.slice(0, 12).map((c) => (
                       <Link
@@ -76,7 +90,11 @@ export function TelaConsolidado() {
                         to={`/${raia.product_id}/tarefas/quadro/${raia.board.id}?cartao=${c.id}`}
                       >
                         <span className="ng-chave">{c.key}</span>
-                        {c.is_blocked && <span className="ng-sinal bloqueado">⛔</span>}
+                        {c.is_blocked && (
+                          <span className="ng-sinal bloqueado" role="img" aria-label={t('cartao.bloqueado')}>
+                            ⛔
+                          </span>
+                        )}
                         <span className="ng-titulo">{c.sealed ? t('cartao.lacrado') : c.title}</span>
                         <span className="mini">
                           {c.assignee_name ?? t('cartao.sem_responsavel')}

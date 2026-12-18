@@ -26,8 +26,10 @@ export function VazaoDoProjeto({ projetoId, quadroId }: { projetoId: string; qua
   if (!ligado || valores.length < 2) return null
   return (
     <div className="ng-vazao-projeto">
-      <MiniLinha valores={valores} rotulo={t('projetos.vazao')} />
-      <span className="mini">{t('projetos.vazao')}</span>
+      <MiniLinha valores={valores} rotulo={`${t('projetos.vazao')}: ${valores.join(', ')}`} />
+      <span className="mini" aria-hidden="true">
+        {t('projetos.vazao')}
+      </span>
     </div>
   )
 }

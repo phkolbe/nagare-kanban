@@ -57,15 +57,15 @@ export function TelaRegras() {
         <section className="card">
           <p className="mini">{t('regras.ordem')}</p>
           <div className="tabela-rolagem">
-            <table className="ng-tabela">
+            <table className="ng-tabela" aria-label={t('regras.titulo')}>
               <thead>
                 <tr>
-                  <th>{t('regras.servico')}</th>
-                  <th>{t('regras.tipo')}</th>
-                  <th>{t('regras.responsavel')}</th>
-                  <th>{t('regras.prazo')}</th>
-                  <th>{t('regras.classe')}</th>
-                  <th>{t('regras.atualizada')}</th>
+                  <th scope="col">{t('regras.servico')}</th>
+                  <th scope="col">{t('regras.tipo')}</th>
+                  <th scope="col">{t('regras.responsavel')}</th>
+                  <th scope="col">{t('regras.prazo')}</th>
+                  <th scope="col">{t('regras.classe')}</th>
+                  <th scope="col">{t('regras.atualizada')}</th>
                   <th aria-label={t('estrutura.acoes')} />
                 </tr>
               </thead>
@@ -90,7 +90,7 @@ export function TelaRegras() {
                     </td>
                     <td>
                       {regras.data.pode_alterar && (
-                        <button type="button" className="link" onClick={() => setEditando(r)}>
+                        <button type="button" className="link" aria-label={`${t('comum.editar')}: ${servico(r.servico)} · ${tipo(r.tipo)}`} onClick={() => setEditando(r)}>
                           {t('comum.editar')}
                         </button>
                       )}

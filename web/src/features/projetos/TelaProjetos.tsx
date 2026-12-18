@@ -149,7 +149,7 @@ export function TelaProjetos() {
                 <a className="link" href={p.external_url}>{t('projeto.abrir_externo')}</a>
               ) : (
                 podeGerir && (
-                  <button type="button" className="link" onClick={() => setEditando(p)}>
+                  <button type="button" className="link" aria-label={`${t('comum.editar')}: ${p.name}`} onClick={() => setEditando(p)}>
                     {t('comum.editar')}
                   </button>
                 )
