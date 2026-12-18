@@ -1,6 +1,8 @@
 /**
  * Novo cartao numa coluna: titulo, projeto, tipo (lista do produto, PPLAT-312), caso do SR Adv
- * (PPLAT-310) e classe; o resto se edita no cartao.
+ * (PPLAT-310) e classe; o resto se edita no cartao. Com a IA ligada (NGK-190), a pessoa cola o
+ * pedido e usa a proposta da IA: a descricao, o tipo de demanda e o tamanho vao junto, e o
+ * historico do cartao diz que a IA ajudou (IA9).
  */
 
 import { useEffect, useState } from 'react'
@@ -18,6 +20,9 @@ import { mensagemDeErro, useT } from '../../i18n'
 import { SEM_CASO, vinculoDoCaso, type VinculoDoCaso } from '../cartao/casos'
 import { SeletorDeCaso, useCaso } from '../cartao/SeletorDeCaso'
 import { opcoesDeTipo, tipoInicial } from '../cartao/tiposDeCartao'
+import { MarcaIa } from '../ia/comum'
+import { EscreverComIa, type PropostaCartao } from '../ia/EscreverComIa'
+import { useIa } from '../ia/ia'
 import { FormProjeto } from '../projetos/FormProjeto'
 import { itensDeProjetos, podeCriarProjeto, projetoInicial } from '../projetos/listas'
 import { useProjetos, useRecarregarQuadro, useTiposDeCartao, useVinculo } from './consultas'
@@ -53,6 +58,9 @@ export function NovoCartao({
   // Vazio ate a pessoa escolher: vale o primeiro da lista do produto.
   const [tipo, setTipo] = useState('')
   const [caso, setCaso] = useState<VinculoDoCaso>(casoInicial ?? SEM_CASO)
+  // NGK-190: a proposta da IA que a pessoa usou (a descricao e o resto vao junto ao criar).
+  const [daIa, setDaIa] = useState<PropostaCartao | null>(null)
+  const ia = useIa()
   const tipoMostrado = tipo || tipoInicial(tipos.data?.items)
   const projetoMostrado = projeto ?? projetoInicial(eu, vinculo.data, projetos.data?.items)
   // Quadro filtrado por um caso que ainda nao tem cartao: o nome e o cliente vem do SR Adv.
@@ -73,6 +81,15 @@ export function NovoCartao({
           // Sem a lista ainda: o servidor poe o primeiro tipo do produto.
           value_area: tipos.data ? tipoMostrado : undefined,
           ...(caso.case_id ? caso : {}),
+          ...(daIa
+            ? {
+                description: daIa.description || null,
+                demand_type: daIa.demand_type,
+                size: daIa.size,
+                tags: daIa.tags,
+                ai_assist: 'write_card',
+              }
+            : {}),
         },
       }),
     onSuccess: (cartao) => {
@@ -96,6 +113,18 @@ export function NovoCartao({
         </>
       }
     >
+      {ia.liga('write_card') && (
+        <EscreverComIa
+          quadroId={quadroId}
+          rotuloUsar="ia.escrever.usar"
+          aoUsar={(p) => {
+            setTitulo(p.title)
+            if (p.value_area) setTipo(p.value_area)
+            setClasse(p.service_class)
+            setDaIa(p)
+          }}
+        />
+      )}
       <form
         id="novo-cartao"
         noValidate
@@ -111,6 +140,14 @@ export function NovoCartao({
           </span>
           <input value={titulo} maxLength={500} autoFocus required onChange={(e) => setTitulo(e.target.value)} />
         </label>
+        {daIa && (
+          <p className="mini">
+            <MarcaIa /> {t('ia.escrever.vai_junto')}{' '}
+            <button className="btn sm ghost" type="button" onClick={() => setDaIa(null)}>
+              {t('ia.escrever.tirar')}
+            </button>
+          </p>
+        )}
         {eu?.flags.multi_project !== false && (
           <CaixaDeLista
             rotulo={t('cartao.campo.projeto')}

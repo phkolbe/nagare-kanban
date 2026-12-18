@@ -75,6 +75,10 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
       const correcao = lerCorrecao(e.new_value)
       return t('historico.datas_corrigidas', { n: String(datasPedidas(correcao).length), motivo: correcao.reason })
     }
+    // IA9 (NGK-190): a pessoa aplicou uma proposta da IA (o valor e a funcao).
+    if (e.event_type === 'updated' && e.field === 'ai_assist') {
+      return t('historico.ia_aplicada', { funcao: t(`ia.funcao.${e.new_value ?? ''}` as Chave) })
+    }
     return EVENTOS.has(e.event_type)
       ? t(`historico.evento.${e.event_type}` as Chave, { campo: e.field ?? '', valor: e.new_value ?? '' })
       : e.event_type

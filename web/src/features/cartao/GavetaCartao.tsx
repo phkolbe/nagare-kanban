@@ -20,6 +20,8 @@ import { copiar } from '../../componentes/copiar'
 import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 import { Gaveta, Janela } from '../../componentes/Sobreposicao'
 import { useT } from '../../i18n'
+import { AbaIa, FUNCOES_DO_CARTAO } from '../ia/AbaIa'
+import { useIa } from '../ia/ia'
 import { destinosDoMenu, providenciaDo, regrasDo, validarDestino } from '../quadro/regras'
 import { BarraDoTempo, SeloDoTempo, useTempoDoCartao } from '../quadro/TempoDoCartao'
 import { AbaBloqueios } from './AbaBloqueios'
@@ -31,7 +33,7 @@ import { AbaHoras } from './AbaHoras'
 import { AbaHistorico } from './AbaHistorico'
 import { AbaTarefas } from './AbaTarefas'
 
-type Aba = 'detalhes' | 'tarefas' | 'horas' | 'historico' | 'entrega' | 'bloqueios' | 'comentarios'
+type Aba = 'detalhes' | 'tarefas' | 'horas' | 'historico' | 'entrega' | 'bloqueios' | 'comentarios' | 'ia'
 
 export function GavetaCartao({
   cartaoId,
@@ -131,6 +133,8 @@ export function ConteudoDoCartao({
   const lacrado = c.envelope_state === 'sealed'
   const providencia = providenciaDo(c)
   const editavel = podeEditar && !c.archived
+  // A aba da IA (NGK-190 a NGK-197) so aparece com alguma funcao do cartao ligada (PS3).
+  const ia = useIa()
   const abas: Aba[] = [
     'detalhes',
     'tarefas',
@@ -140,6 +144,7 @@ export function ConteudoDoCartao({
     ...(eu?.flags.devops_events === true ? (['entrega'] as const) : []),
     'bloqueios',
     'comentarios',
+    ...(FUNCOES_DO_CARTAO.some((f) => ia.liga(f)) ? (['ia'] as const) : []),
   ]
   const bloqueio = c.blockers.find((b) => !b.ended_at)
 
@@ -236,6 +241,7 @@ export function ConteudoDoCartao({
         {aba === 'historico' && <AbaHistorico cartao={c} colunas={colunas} />}
         {aba === 'entrega' && <AbaEntrega cartao={c} quadro={quadro} colunas={colunas} podeMover={editavel && !lacrado} />}
         {aba === 'bloqueios' && <AbaBloqueios cartao={c} editavel={editavel} />}
+        {aba === 'ia' && <AbaIa cartao={c} editavel={editavel && !lacrado} />}
         {aba === 'comentarios' && <AbaComentarios cartao={c} podeComentar={Boolean(eu?.capabilities.manage_cards)} />}
       </div>
 

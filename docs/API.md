@@ -2375,6 +2375,20 @@ every function answers `429 ai_monthly_cap` until the next month.
 Every call is a row of `ai_usage` (person, function, provider, model, tokens, estimated cost,
 `ok` and the error), also when it failed.
 
+**The functions (IA9).** Whatever is read-only or a notice goes out by itself, marked as made
+by the AI (`ai: {function, model, at, ai: true}`); a change to a card is a *proposal* a person
+applies with the ordinary card routes, passing `ai_assist: "<function>"` in `POST /cards` or
+`PATCH /cards/{id}` — the card's history then gets an `updated` event on the field `ai_assist`
+(value: the function), shown as "Applied the AI proposal". A `PATCH` that changes nothing writes
+no such event. Every function answers in the caller's language and goes through the guards
+above (`feature_disabled`, `ai_not_configured`, `ai_function_off`, `ai_daily_limit`,
+`ai_monthly_cap`) and the provider errors (`ai_auth`, `ai_rate_limit`, `ai_unavailable`,
+`ai_refused`, `ai_truncated`, `ai_bad_output`...).
+
+| Route | Who | What |
+|---|---|---|
+| `POST /ai/write-card` (NGK-190) | who writes on the board | `{board_id, text}` (a rough request, an e-mail) or `{card_id, text?}` (improve the card): `{proposal: {title, description (context, what to deliver, acceptance criteria as a checklist), value_area, service_class, demand_type, size, tags[]}, questions[], ai}`; values outside the product's lists come back `null` (or the default class and demand type) |
+
 ## 20. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.

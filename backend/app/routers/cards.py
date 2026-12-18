@@ -1373,6 +1373,17 @@ async def create_card(
         new_value=target["name"],
         at=now,
     )
+    if payload.ai_assist:
+        # IA9: the person created the card from an AI proposal.
+        record_event(
+            s,
+            {"id": card_id, "board_id": board["id"]},
+            "updated",
+            actor_id=user["id"],
+            field="ai_assist",
+            new_value=payload.ai_assist,
+            at=now,
+        )
     await signal_wip(
         s,
         check,
@@ -1511,6 +1522,7 @@ async def update_card(
     board = await require_card_write(s, user, row)
 
     changes = payload.model_dump(exclude_unset=True)
+    ai_assist = changes.pop("ai_assist", None)
     unknown = [f for f in changes if f not in _EDITABLE and f not in CASE_FIELDS]
     if unknown:
         raise BadRequest(
@@ -1602,6 +1614,11 @@ async def update_card(
             )
             values["over_wip"] = check.override
             await signal_wip(s, check, row, board, user, now)
+    if ai_assist and applied:
+        # IA9: the person applied an AI proposal; the history says which function wrote it.
+        record_event(
+            s, row, "updated", actor_id=user["id"], field="ai_assist", new_value=ai_assist, at=now
+        )
     if values:
         await s.execute(update(Card).where(Card.id == row["id"]).values(**values))
     if values.get("archived") is True:

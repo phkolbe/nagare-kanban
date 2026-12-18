@@ -218,6 +218,18 @@ ValueArea = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,20}$")]
 ExternalId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
 EnvelopeState = Literal["sealed", "opened"]
 CardSize = Literal["xs", "s", "m", "l", "xl"]
+#: The AI functions (``ai.catalog.FUNCTION_KEYS``, decisoes-nagare §25).
+AiFunction = Literal[
+    "write_card",
+    "classify",
+    "similar",
+    "card_summary",
+    "ask_board",
+    "weekly_summary",
+    "blocker_causes",
+    "refinement",
+    "anomaly",
+]
 MovementSource = Literal["ui", "api", "mcp", "seed", "simulation"]
 EventType = Literal[
     "created",
@@ -721,6 +733,8 @@ class CardCreate(Schema):
     client_name: str | None = Field(default=None, max_length=200)
     #: NGK-135 (DVO-12): the card's line in the release notes
     release_note: str | None = Field(default=None, max_length=2000)
+    #: NGK-190 (IA9): the AI function whose proposal the person applied; the history says so.
+    ai_assist: AiFunction | None = None
 
 
 class CardUpdate(Schema):
@@ -745,6 +759,8 @@ class CardUpdate(Schema):
     case_label: str | None = Field(default=None, max_length=200)
     client_id: ExternalId | None = None
     client_name: str | None = Field(default=None, max_length=200)
+    #: NGK-190 (IA9): the AI function whose proposal the person applied; the history says so.
+    ai_assist: AiFunction | None = None
 
     @field_validator(
         "title", "service_class", "demand_type", "position", "tags", "custom_fields", "archived"

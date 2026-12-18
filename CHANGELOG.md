@@ -23,6 +23,10 @@ Como manter:
   por pessoa por dia (50) e os tetos do mês em dólar e em tokens, com aviso no sino aos 70% e
   desligamento no teto; painel de uso por dia, função e pessoa com o custo estimado. Flag `ai`, no
   Enterprise e no add-on IA (NGK-189).
+- Escrever o cartão com IA: no novo cartão, "Escrever com IA" recebe o pedido colado (texto solto ou
+  e-mail) e propõe título, descrição com critérios de aceite, tipo, classe, demanda e tamanho, com o
+  que falta saber; na aba IA do cartão, "Reescrever com IA". Nada muda sem o clique da pessoa, e o
+  histórico do cartão conta que a IA ajudou (`ai_assist`) (NGK-190).
 
 ## [2.0.0-rc.16] — 2026-12-18
 
