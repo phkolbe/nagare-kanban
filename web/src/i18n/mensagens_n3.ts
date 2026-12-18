@@ -27,6 +27,7 @@ export const ptN3 = {
   'entrar.demo': 'Demonstração: entre como nagare.master@grupo-sr.com.br com a senha teste12345 (vale para todas as contas da demonstração).',
 
   'menu.principal': 'Menu principal',
+  'menu.abrir': 'Abrir o menu principal',
   'menu.kanban': 'Kanban',
   'menu.quadro': 'Quadro',
   'menu.projetos': 'Projetos',
@@ -492,6 +493,7 @@ export const enN3: Record<ChaveN3, string> = {
   'entrar.demo': 'Demo workspace: sign in as nagare.master@grupo-sr.com.br with the password teste12345 (shared by every seeded account).',
 
   'menu.principal': 'Main menu',
+  'menu.abrir': 'Open the main menu',
   'menu.kanban': 'Kanban',
   'menu.quadro': 'Boards',
   'menu.projetos': 'Projects',

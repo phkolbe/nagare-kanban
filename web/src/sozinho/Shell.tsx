@@ -28,6 +28,7 @@ import { setasNoGrupo, tabDoGrupo } from '../componentes/setasNoGrupo'
 import { anunciar } from '../componentes/anunciar'
 import { usePopoverPeloTeclado } from '../componentes/popoverPeloTeclado'
 import { useTituloPeloH1 } from '../componentes/tituloDaPagina'
+import { useMenuMovel } from './menuMovel'
 
 interface Espaco {
   name: string
@@ -64,6 +65,10 @@ export function ShellSozinho() {
   const [marcaDaClasse, trocarMarcaDaClasse] = useMarcaDaClasse()
   // Menu lateral recolhido so com os icones (19/10/2026), como o da Pampufa; lembrado no navegador.
   const [recolhido, setRecolhido] = useLigadoNoNavegador('nagare.menu.recolhido', false)
+  // Tela estreita (zoom de 200%): o menu abre pelo botao, por cima da tela (NGK-199).
+  const lateral = useRef<HTMLElement>(null)
+  const botaoMenu = useRef<HTMLButtonElement>(null)
+  const menuMovel = useMenuMovel(lateral, botaoMenu)
   const espaco = useQuery({
     queryKey: ['nagare', PRODUTO_SOZINHO, 'espaco'],
     queryFn: () => nagare<Espaco>(PRODUTO_SOZINHO, '/workspace'),
@@ -84,8 +89,8 @@ export function ShellSozinho() {
   }
 
   return (
-    <div className={`shell ng-sozinho${recolhido ? ' recolhido' : ''}`}>
-      <aside className="side" aria-label={t('menu.principal')}>
+    <div className={`shell ng-sozinho${recolhido ? ' recolhido' : ''}${menuMovel.aberto ? ' menu-aberto' : ''}`}>
+      <aside className="side" id="ng-menu-principal" ref={lateral} aria-label={t('menu.principal')}>
         <SeletorProduto nomeEspaco={espaco.data?.name ?? t('menu.kanban')} />
         <nav>
           {TRILHO.map((item) => {
@@ -150,6 +155,17 @@ export function ShellSozinho() {
       </aside>
       <div className="main">
         <header className="topbar">
+          <button
+            ref={botaoMenu}
+            type="button"
+            className="menu-movel"
+            aria-label={t('menu.abrir')}
+            aria-expanded={menuMovel.aberto}
+            aria-controls="ng-menu-principal"
+            onClick={menuMovel.alternar}
+          >
+            <Icone nome="menu" />
+          </button>
           <BuscaDeQuadros />
           <div className="direita ng-topo-acoes">
             <Sino />
