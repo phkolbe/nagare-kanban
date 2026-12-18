@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.13] — 2026-12-18
+
 - Corrigir as datas reais de um cartão pela API (`PATCH /cards/{id}/timeline` e a ferramenta MCP
   `correct_card_timeline`): criação e movimentos, com compromisso, entrega, envelope e tempo em
   cada coluna recalculados; só master e administrador, com motivo no histórico e na trilha (NGK-144).
