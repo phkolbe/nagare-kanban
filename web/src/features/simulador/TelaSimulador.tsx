@@ -375,7 +375,7 @@ function Bancada({ quadroId }: { quadroId: string }) {
       <section className="card">
         <h2 className="ng-subtitulo">{t('simulador.previsao')}</h2>
         {!monteCarlo && <p className="mini">{t('simulador.precisa_monte_carlo')}</p>}
-        <div className="ng-linha-campos">
+        <div className="ng-linha-campos" role="radiogroup" aria-label={t('simulador.previsao')}>
           <label className="ng-alternar" title={monteCarlo ? undefined : t('simulador.precisa_monte_carlo')}>
             <input type="radio" name="pergunta" disabled={!monteCarlo} checked={c.pergunta === 'monte_carlo_when'} onChange={() => setC({ ...c, pergunta: 'monte_carlo_when' })} />
             {t('simulador.quando')}
@@ -441,7 +441,7 @@ function Bancada({ quadroId }: { quadroId: string }) {
                     onChange={(e) => setMarcados(e.target.checked ? [...marcados, r.id] : marcados.filter((x) => x !== r.id))}
                   />
                 </label>
-                <button type="button" className="link" onClick={() => setAberto(r.id)}>
+                <button type="button" className="link" aria-current={aberto === r.id ? 'true' : undefined} onClick={() => setAberto(r.id)}>
                   {r.name ?? t(`simulador.run.${r.kind}`)}
                 </button>
                 <Tag>{t(`simulador.run.${r.kind}`)}</Tag>

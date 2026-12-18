@@ -45,7 +45,7 @@ export function Documento({
     <article className="ng-relatorio" aria-label={doc.title}>
       <header className="ng-relatorio-cabeca">
         <div className="mini">{doc.code}</div>
-        <h2>
+        <h2 {...(publico ? { 'aria-level': 1 } : {})}>
           {doc.title}
           {doc.subtitle && <span className="ng-relatorio-sub"> · {doc.subtitle}</span>}
         </h2>

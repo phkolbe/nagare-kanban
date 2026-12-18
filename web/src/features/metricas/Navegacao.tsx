@@ -152,7 +152,7 @@ export function Assunto({ assunto, children }: { assunto: AssuntoId; children: R
             ▸
           </span>
           {nome}
-          {nav.comAlerta.has(assunto) && <span className="ng-ponto-alerta" title={t('mt.tem_alerta')} aria-label={t('mt.tem_alerta')} />}
+          {nav.comAlerta.has(assunto) && <span className="ng-ponto-alerta" role="img" title={t('mt.tem_alerta')} aria-label={t('mt.tem_alerta')} />}
         </button>
       </h2>
       <div id={idCorpo}>
@@ -194,7 +194,7 @@ function ListaDoIndice({ aoIr }: { aoIr?: () => void }) {
             <li key={a} className={atual ? 'atual' : undefined}>
               <button type="button" className="ng-indice-assunto" aria-current={atual ? 'location' : undefined} onClick={() => ir({ assunto: a })}>
                 <span>{t(nomeDoAssunto(a))}</span>
-                {nav.comAlerta.has(a) && <span className="ng-ponto-alerta" title={t('mt.tem_alerta')} aria-label={t('mt.tem_alerta')} />}
+                {nav.comAlerta.has(a) && <span className="ng-ponto-alerta" role="img" title={t('mt.tem_alerta')} aria-label={t('mt.tem_alerta')} />}
               </button>
               {atual && !nav.recolhidos.has(a) && (
                 <ul className="ng-indice-paineis">
@@ -261,7 +261,12 @@ export function MenuDosAssuntos() {
     <div className="ng-menu-assuntos" ref={caixa}>
       <button ref={botao} type="button" className="ng-pilula" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined} title={t('mt.indice_dica')} onClick={() => setAberto(!aberto)}>
         {nav.atual.assunto ? t(nomeDoAssunto(nav.atual.assunto)) : t('mt.indice')}
-        {nav.comAlerta.size > 0 && <span className="ng-ponto-alerta" aria-hidden="true" />}
+        {nav.comAlerta.size > 0 && (
+          <>
+            <span className="ng-ponto-alerta" aria-hidden="true" />
+            <span className="visualmente-oculto"> ({t('mt.tem_alerta')})</span>
+          </>
+        )}
         <span aria-hidden="true">▾</span>
       </button>
       {aberto && (
