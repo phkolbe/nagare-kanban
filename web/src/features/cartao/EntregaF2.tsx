@@ -228,12 +228,13 @@ export function SecaoDependencias({ cartao, editavel }: { cartao: CartaoDetalhe;
               type="button"
               className="link"
               disabled={ocupado}
+              aria-label={`${t('dependencia.resolver')}: ${d.label}`}
               onClick={() => resolver.mutate({ caminho: `/dependencies/${encodeURIComponent(d.id)}/resolve`, metodo: 'POST' })}
             >
               {t('dependencia.resolver')}
             </button>
           )}
-          <button type="button" className="link" disabled={ocupado} onClick={() => setRemover(d)}>
+          <button type="button" className="link" disabled={ocupado} aria-label={`${t('dependencia.remover')}: ${d.label}`} onClick={() => setRemover(d)}>
             {t('dependencia.remover')}
           </button>
         </span>

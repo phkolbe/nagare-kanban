@@ -150,6 +150,7 @@ export function SecaoMudancaDe({ incidentes, cartaoId, podeDecidir }: { incident
                       type="button"
                       className={`btn sm${acao === 'confirmed' ? '' : ' ghost'}`}
                       disabled={decidir.isPending}
+                      aria-label={`${t(chaveDaAcao(acao))} — ${i.title || i.external_id}`}
                       onClick={() => decidir.mutate({ incidente: i.id, cartao: cartaoId, decisao: acao })}
                     >
                       {t(chaveDaAcao(acao))}

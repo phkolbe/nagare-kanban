@@ -6,10 +6,11 @@
  * sino. As mencoes aparecem destacadas nos comentarios.
  */
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { PRODUTO_SOZINHO, useNagare } from '../../app/contexto'
 import type { CartaoDetalhe } from '../../api/tipos'
+import { anunciar } from '../../componentes/anunciar'
 import { useT } from '../../i18n'
 import { usePessoas } from '../quadro/consultas'
 import { useAcaoNoCartao } from './acoes'
@@ -46,6 +47,13 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
   const mencionaAqui = produto === PRODUTO_SOZINHO && todas.length > 0
   const consulta = mencionaAqui && !fechada ? consultaDeMencao(texto, cursor) : null
   const lista = consulta ? sugestoes(todas, consulta.termo) : []
+  // O rotulo do campo e so o "Novo comentario" (o <label> envolve tambem a lista e a dica) e a
+  // pessoa destacada pelas setas e lida pelo aria-activedescendant (WCAG 4.1.2, NGK-168).
+  const idCampo = useId()
+  const sugeridas = lista.length
+  useEffect(() => {
+    if (sugeridas > 0) anunciar(t('a11y.sugestoes', { n: sugeridas }))
+  }, [sugeridas, t])
 
   const escolher = (pessoa: Mencionavel) => {
     if (!consulta) return
@@ -69,6 +77,7 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
         onSuccess: () => {
           setTexto('')
           setEscolhidas([])
+          anunciar(t('a11y.comentario_enviado'))
         },
       },
     )
@@ -85,15 +94,17 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
           }}
         >
           <label className="campo ng-campo-mencao">
-            <span>{t('comentario.novo')}</span>
+            <span id={`${idCampo}-rotulo`}>{t('comentario.novo')}</span>
             <textarea
               ref={campo}
+              aria-labelledby={`${idCampo}-rotulo`}
+              aria-describedby={`${idCampo}-dica`}
               rows={3}
               value={texto}
               maxLength={8000}
               aria-autocomplete={mencionaAqui ? 'list' : undefined}
-              aria-expanded={mencionaAqui ? lista.length > 0 : undefined}
               aria-controls={lista.length > 0 ? 'ng-mencao-lista' : undefined}
+              aria-activedescendant={lista.length > 0 ? `${idCampo}-pessoa-${Math.min(destaque, lista.length - 1)}` : undefined}
               onChange={(e) => {
                 setTexto(e.target.value)
                 setCursor(e.target.selectionStart ?? e.target.value.length)
@@ -134,6 +145,7 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
                 {lista.map((p, i) => (
                   <li
                     key={p.id}
+                    id={`${idCampo}-pessoa-${i}`}
                     role="option"
                     aria-selected={i === destaque}
                     className={i === destaque ? 'ativo' : undefined}
@@ -147,7 +159,9 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
                 ))}
               </ul>
             )}
-            <small className="mini">{mencionaAqui ? t('comentario.atalho_mencao') : t('comentario.atalho')}</small>
+            <small className="mini" id={`${idCampo}-dica`}>
+              {mencionaAqui ? t('comentario.atalho_mencao') : t('comentario.atalho')}
+            </small>
           </label>
           <button className="btn sm" type="submit" disabled={!texto.trim() || acao.isPending}>
             {t('comentario.enviar')}

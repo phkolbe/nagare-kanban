@@ -7,6 +7,7 @@ import { Aviso, ErroDeApi } from '@pampufa/ui'
 import { nagare } from '../../api/nagare'
 import type { CartaoDetalhe, HoraLancada } from '../../api/tipos'
 import { useNagare } from '../../app/contexto'
+import { useAvisos } from '../../componentes/Avisos'
 import { mensagemDeErro, useT } from '../../i18n'
 import { horasEmTexto, minutosDeTexto } from './horas'
 
@@ -37,9 +38,12 @@ export function AbaHoras({ cartao, editavel }: { cartao: CartaoDetalhe; editavel
       void queryClient.invalidateQueries({ queryKey: chave })
     },
   })
+  const avisar = useAvisos()
   const remover = useMutation({
     mutationFn: (id: string) => nagare(produto, `/time/${id}`, { metodo: 'DELETE' }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: chave }),
+    // A remocao que falhava nao dizia nada (NGK-168): o erro vai para o aviso, como nas outras acoes.
+    onError: (erro) => avisar(mensagemDeErro(erro, t), 'erro'),
   })
   const admin = eu?.role === 'master' || eu?.role === 'administrator'
   return (
@@ -57,7 +61,12 @@ export function AbaHoras({ cartao, editavel }: { cartao: CartaoDetalhe; editavel
               {h.description && <span className="mini"> — {h.description}</span>}
             </span>
             {editavel && (admin || h.user_id === eu?.id) && (
-              <button type="button" className="link" onClick={() => remover.mutate(h.id)}>
+              <button
+                type="button"
+                className="link"
+                aria-label={`${t('comum.remover')}: ${horasEmTexto(h.minutes)} · ${data(h.worked_on)} · ${h.user_name}`}
+                onClick={() => remover.mutate(h.id)}
+              >
                 {t('comum.remover')}
               </button>
             )}
@@ -74,7 +83,7 @@ export function AbaHoras({ cartao, editavel }: { cartao: CartaoDetalhe; editavel
           }}
         >
           <input type="date" aria-label={t('horas.dia')} value={dia} max={hojeISO()} onChange={(e) => setDia(e.target.value)} />
-          <input aria-label={t('horas.quanto')} placeholder={t('horas.quanto_exemplo')} value={quanto} maxLength={8}
+          <input aria-label={t('horas.quanto')} aria-invalid={Boolean(quanto && !minutos)} placeholder={t('horas.quanto_exemplo')} value={quanto} maxLength={8}
             onChange={(e) => setQuanto(e.target.value)} style={{ width: 90 }} />
           <input aria-label={t('horas.descricao')} placeholder={t('horas.descricao')} value={descricao} maxLength={2000}
             onChange={(e) => setDescricao(e.target.value)} style={{ flex: 1, minWidth: 160 }} />

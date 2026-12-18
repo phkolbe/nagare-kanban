@@ -121,8 +121,10 @@ export function AbaEntrega({
                 key={a.key}
                 className={`ng-ambiente ${!a.since ? 'nao' : a.result === 'failure' ? 'falhou' : 'ok'}${atual?.key === a.key ? ' atual' : ''}`}
                 title={atual?.key === a.key ? t('entrega.ambiente_atual') : undefined}
+                aria-current={atual?.key === a.key ? 'true' : undefined}
               >
                 <span>{textoDoAmbiente(a, { t, idioma })}</span>
+                {atual?.key === a.key && <span className="visualmente-oculto"> ({t('entrega.ambiente_atual')})</span>}
                 {a.url && (
                   <a href={a.url} target="_blank" rel="noreferrer" title={t('entrega.abrir_ambiente', { ambiente: a.name })} aria-label={t('entrega.abrir_ambiente', { ambiente: a.name })}>
                     ↗

@@ -174,7 +174,7 @@ export function ConteudoDoCartao({
         {(editavel || links) && (
           <div className="acoes">
             {editavel && !lacrado && !c.delivered_at && (
-              <button type="button" className="btn sm" onClick={() => setMenu(true)}>
+              <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setMenu(true)}>
                 {t('cartao.mover')}
               </button>
             )}

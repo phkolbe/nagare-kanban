@@ -304,7 +304,12 @@ function CamposPersonalizados({
           <span className="mono">{chave}</span>
           <span>{typeof valor === 'string' ? valor : JSON.stringify(valor)}</span>
           {editavel && (
-            <button type="button" className="link" onClick={() => gravar(comTudo(livres.filter(([k]) => k !== chave)))}>
+            <button
+              type="button"
+              className="link"
+              aria-label={`${t('comum.remover')}: ${chave}`}
+              onClick={() => gravar(comTudo(livres.filter(([k]) => k !== chave)))}
+            >
               {t('comum.remover')}
             </button>
           )}

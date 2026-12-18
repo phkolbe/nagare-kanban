@@ -22,6 +22,9 @@ export const ptA11y = {
   // casca do Nagare sozinho
   'a11y.nao_lidos': 'não lidos',
   'a11y.quadros_achados': '{n} quadros encontrados.',
+  // detalhe do cartao
+  'a11y.sugestoes': '{n} pessoas sugeridas. Setas escolhem, Enter menciona.',
+  'a11y.comentario_enviado': 'Comentário enviado.',
 } as const
 
 type ChaveA11y = keyof typeof ptA11y
@@ -42,4 +45,6 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.novo_cartao_em': 'New card in {coluna}',
   'a11y.nao_lidos': 'unread',
   'a11y.quadros_achados': '{n} boards found.',
+  'a11y.sugestoes': '{n} people suggested. Arrows choose, Enter mentions.',
+  'a11y.comentario_enviado': 'Comment sent.',
 }

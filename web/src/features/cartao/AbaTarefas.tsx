@@ -15,7 +15,14 @@ export function AbaTarefas({ cartao, editavel }: { cartao: CartaoDetalhe; editav
   return (
     <div>
       {tarefas.length > 0 && (
-        <div className="ng-progresso" aria-label={t('tarefas.progresso', { feitas, total: tarefas.length })}>
+        <div
+          className="ng-progresso"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={tarefas.length}
+          aria-valuenow={feitas}
+          aria-label={t('tarefas.progresso', { feitas, total: tarefas.length })}
+        >
           <div style={{ width: `${(feitas / tarefas.length) * 100}%` }} />
         </div>
       )}

@@ -131,7 +131,9 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
     <>
       {ef.pct !== null && (
         <div className="ng-eficiencia-cartao">
-          <div className="ng-subtitulo">{t('historico.eficiencia', { pct: numero(ef.pct, 0) })}</div>
+          <div className="ng-subtitulo" role="heading" aria-level={3}>
+            {t('historico.eficiencia', { pct: numero(ef.pct, 0) })}
+          </div>
           <div className="ng-barra-eficiencia" aria-hidden="true">
             <span className="trabalho" style={{ width: `${(ef.trabalhoS / total) * 100}%` }} />
             {ef.esteiraS > 0 && <span className="esteira" style={{ width: `${(ef.esteiraS / total) * 100}%` }} />}
