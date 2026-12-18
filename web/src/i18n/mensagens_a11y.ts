@@ -46,6 +46,7 @@ export const ptA11y = {
   'a11y.opcao': '1 opção na lista.',
   'a11y.salvo': 'Salvo.',
   'a11y.item_posicao': '{nome} agora na posição {n} de {total}.',
+  'a11y.alvo': 'alvo {valor}',
   'a11y.copiar_o': 'Copiar {o}',
 } as const
 
@@ -88,5 +89,6 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.opcao': '1 option in the list.',
   'a11y.salvo': 'Saved.',
   'a11y.item_posicao': '{nome} is now at position {n} of {total}.',
+  'a11y.alvo': 'target {valor}',
   'a11y.copiar_o': 'Copy {o}',
 }

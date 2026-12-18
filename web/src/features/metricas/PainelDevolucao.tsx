@@ -64,7 +64,7 @@ export function PainelDevolucao({
           <>
             <div className="ng-par" style={{ flexWrap: 'wrap', alignItems: 'flex-start', gap: '8px 32px' }}>
               <div>
-                <h3 className="ng-subtitulo">{t('metricas.devolucao_por_coluna')}</h3>
+                <h3 className="ng-subtitulo" aria-level={4}>{t('metricas.devolucao_por_coluna')}</h3>
                 <ul className="mini">
                   {d.by_origin.map((o) => (
                     <li key={o.column_id}>
@@ -74,7 +74,7 @@ export function PainelDevolucao({
                 </ul>
               </div>
               <div>
-                <h3 className="ng-subtitulo">{t('metricas.devolucao_por_motivo')}</h3>
+                <h3 className="ng-subtitulo" aria-level={4}>{t('metricas.devolucao_por_motivo')}</h3>
                 <ul className="mini">
                   {d.by_category
                     .filter((c) => c.count > 0)
@@ -86,7 +86,7 @@ export function PainelDevolucao({
                 </ul>
               </div>
             </div>
-            <h3 className="ng-subtitulo">{t('metricas.devolucao_cartoes')}</h3>
+            <h3 className="ng-subtitulo" aria-level={4}>{t('metricas.devolucao_cartoes')}</h3>
             <div className="tabela-rolagem">
               <table>
                 <thead>
@@ -125,7 +125,7 @@ export function PainelDevolucao({
   return (
     // NGK-142: a caixa e o nome vem da moldura do painel; a taxa fica como subtitulo.
     <div className={leitura.isFetching ? 'ocupado' : undefined}>
-      <h3 className="ng-subtitulo">{t('metricas.devolucao_taxa')}</h3>
+      <h3 className="ng-subtitulo" aria-level={4}>{t('metricas.devolucao_taxa')}</h3>
       {corpo}
     </div>
   )

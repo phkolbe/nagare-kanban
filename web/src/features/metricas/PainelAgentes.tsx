@@ -97,7 +97,7 @@ export function PainelAgentes({
       <p className="mini">{t('f5.ag.sem_nomes')}</p>
       <div className="ng-duas">
         <section aria-label={t('f5.ag.quem_escreveu')}>
-          <h3 className="ng-subtitulo">
+          <h3 className="ng-subtitulo" aria-level={4}>
             {t('f5.ag.quem_escreveu')} {d.low_confidence && <Tag cor="amarelo">{t('metricas.pouca_confianca')}</Tag>}
           </h3>
           <p className="mini">{t('f5.ag.quem_escreveu_nota', { n: d.changes.total, pr, commit })}</p>
@@ -128,7 +128,7 @@ export function PainelAgentes({
         <MudancasPorSemana semanas={d.changes.weekly} />
       </div>
 
-      <h3 className="ng-subtitulo">{t('f5.ag.grupos')}</h3>
+      <h3 className="ng-subtitulo" aria-level={4}>{t('f5.ag.grupos')}</h3>
       <p className="mini">{t('f5.ag.grupos_nota')}</p>
       <div className="tabela-rolagem">
         <table>
@@ -169,7 +169,7 @@ export function PainelAgentes({
       </div>
       {d.delivered > 0 && <p className="mini">{t('f5.ag.sem_codigo', { n: d.delivered_without_code, total: d.delivered })}</p>}
 
-      <h3 className="ng-subtitulo">{t('f5.ag.revisao')}</h3>
+      <h3 className="ng-subtitulo" aria-level={4}>{t('f5.ag.revisao')}</h3>
       <p className="mini">{t('f5.ag.revisao_nota')}</p>
       <p className="ng-f5-destaque">
         {rev.share_of_human_reviews == null

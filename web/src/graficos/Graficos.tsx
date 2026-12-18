@@ -588,6 +588,7 @@ export function Medidor({
   max = 2,
   alvo,
   rotuloValor,
+  rotuloAlvo,
   tom,
   rodape,
   ...comum
@@ -599,6 +600,8 @@ export function Medidor({
   rotuloValor: string
   tom: keyof typeof TOM
   rodape?: ReactNode
+  /** O alvo em texto ("alvo 1×"), para o leitor de tela (WCAG 1.1.1, NGK-168). */
+  rotuloAlvo?: string
 }) {
   const fracao = Math.max(0, Math.min(1, (valor - min) / (max - min || 1)))
   const angulo = (f: number) => Math.PI * (1 - f)
@@ -608,10 +611,10 @@ export function Medidor({
   const ponto = (f: number, raio = r) => [cx + raio * Math.cos(angulo(f)), cy - raio * Math.sin(angulo(f))] as const
   const [x1, y1] = ponto(fracao)
   return (
-    <Figura {...comum} itens={[rotuloValor]}>
+    <Figura {...comum} itens={[rotuloAlvo ? `${rotuloValor} · ${rotuloAlvo}` : rotuloValor]}>
       {() => (
         <div className="ng-centralizado">
-          <svg width={220} height={130} role="img" aria-label={`${comum.titulo}: ${rotuloValor}`}>
+          <svg width={220} height={130} role="img" aria-label={`${comum.titulo}: ${rotuloValor}${rotuloAlvo ? ` · ${rotuloAlvo}` : ''}`}>
             <path d={`M${cx - r},${cy}A${r},${r} 0 0 1 ${cx + r},${cy}`} fill="none" stroke="var(--line)" strokeWidth={16} />
             <path d={`M${cx - r},${cy}A${r},${r} 0 0 1 ${x1},${y1}`} fill="none" stroke={TOM[tom]} strokeWidth={16} />
             {alvo !== undefined && (() => {

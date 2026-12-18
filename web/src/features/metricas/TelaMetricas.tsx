@@ -390,6 +390,7 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
         )}
         <span className="ng-pilula" title={t('metricas.envelope_dica')}>
           {q.count_envelope_in_metrics ? t('metricas.envelope_contado') : t('metricas.envelope_fora')}
+          <span className="visualmente-oculto">: {t('metricas.envelope_dica')}</span>
         </span>
       </div>
 
@@ -586,6 +587,7 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                     min={0}
                     max={2}
                     alvo={1}
+                    rotuloAlvo={t('a11y.alvo', { valor: `${numero(1, 0)}×` })}
                     rotuloValor={`${numero(meta.coherence_ratio, 2)}×`}
                     tom={meta.stable ? 'sucesso' : 'alerta'}
                     rodape={

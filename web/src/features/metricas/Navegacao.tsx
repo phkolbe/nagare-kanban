@@ -9,6 +9,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { useAvisos } from '../../componentes/Avisos'
+import { NivelDoTituloDaFigura } from '../../graficos/Figura'
 import { copiar } from '../../componentes/copiar'
 import { useT } from '../../i18n'
 import {
@@ -125,7 +126,10 @@ export function MolduraPainel({
           ))}
         </dl>
       )}
-      <div className="ng-moldura-corpo">{children}</div>
+      <div className="ng-moldura-corpo">
+        {/* O nome do painel e h3: os graficos e subtitulos de dentro sao h4 (WCAG 1.3.1, NGK-168). */}
+        <NivelDoTituloDaFigura.Provider value={4}>{children}</NivelDoTituloDaFigura.Provider>
+      </div>
     </section>
   )
 }

@@ -70,7 +70,7 @@ export function PainelEntrega({
         {/* F4 (NGK-136, DVO-14): a demanda de falha e a falha de mudanca por classe e tipo. */}
         <DemandaDeFalhaDoPainel d={d} />
 
-        <h3 className="ng-subtitulo">{t('dora.ponta_a_ponta')}</h3>
+        <h3 className="ng-subtitulo" aria-level={4}>{t('dora.ponta_a_ponta')}</h3>
         <p className="mini">{t('dora.ponta_a_ponta_nota')}</p>
         {d.end_to_end.delivered === 0 ? (
           <p className="mini">{t('dora.ponta_vazia')}</p>
@@ -117,7 +117,7 @@ export function PainelEntrega({
             </div>
             {d.by_type.length > 0 && (
               <>
-                <h3 className="ng-subtitulo">{t('dora.por_tipo')}</h3>
+                <h3 className="ng-subtitulo" aria-level={4}>{t('dora.por_tipo')}</h3>
                 <div className="tabela-rolagem">
                   <table>
                     <thead>
@@ -149,7 +149,7 @@ export function PainelEntrega({
 
         <div className="ng-par" style={{ flexWrap: 'wrap', alignItems: 'flex-start', gap: '8px 32px' }}>
           <div>
-            <h3 className="ng-subtitulo">{t('dora.lote')}</h3>
+            <h3 className="ng-subtitulo" aria-level={4}>{t('dora.lote')}</h3>
             {d.batch.deploys === 0 ? (
               <p className="mini">{t('dora.lote_vazio')}</p>
             ) : (
@@ -183,7 +183,7 @@ export function PainelEntrega({
             )}
           </div>
           <div>
-            <h3 className="ng-subtitulo">{t('dora.deploy_nao_e_liberacao')}</h3>
+            <h3 className="ng-subtitulo" aria-level={4}>{t('dora.deploy_nao_e_liberacao')}</h3>
             {d.release.released.length === 0 && d.release.waiting.length === 0 ? (
               <p className="mini">{t('dora.liberacao_vazia')}</p>
             ) : (
@@ -205,7 +205,7 @@ export function PainelEntrega({
           </div>
         </div>
 
-        <h3 className="ng-subtitulo">{t('dora.deploys')}</h3>
+        <h3 className="ng-subtitulo" aria-level={4}>{t('dora.deploys')}</h3>
         {d.deployments.length === 0 ? (
           <p className="mini">{t('dora.deploys_vazio')}</p>
         ) : (
@@ -348,7 +348,7 @@ function DemandaDeFalhaDoPainel({ d }: { d: PainelEntregaDora }) {
   if (!demanda && !grupos.some(([, , linhas]) => (linhas ?? []).some((l) => l.failed > 0))) return null
   return (
     <>
-      <h3 className="ng-subtitulo">{t('f4.demanda_falha')}</h3>
+      <h3 className="ng-subtitulo" aria-level={4}>{t('f4.demanda_falha')}</h3>
       {!demanda || demanda.incidents === 0 ? (
         <p className="mini">{t('f4.demanda_vazia')}</p>
       ) : (
