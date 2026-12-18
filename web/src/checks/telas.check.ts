@@ -2025,6 +2025,11 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   )
   confere('outras teclas nao mexem nas abas', [indiceDaSeta('Enter', 1, 3), indiceDaSeta('a', 1, 3)], [null, null])
   confere('so o escolhido entra no Tab', [tabDoGrupo(true), tabDoGrupo(false)], [0, -1])
+  confere(
+    'todo texto da acessibilidade existe nas duas linguas',
+    Object.keys(CATALOGOS['pt-BR']).filter((chave) => chave.startsWith('a11y.') && !(chave in CATALOGOS.en)),
+    [],
+  )
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)

@@ -27,6 +27,7 @@ import { TRILHO, bloqueioDoItem } from './trilho'
 import { setasNoGrupo, tabDoGrupo } from '../componentes/setasNoGrupo'
 import { anunciar } from '../componentes/anunciar'
 import { usePopoverPeloTeclado } from '../componentes/popoverPeloTeclado'
+import { useTituloPeloH1 } from '../componentes/tituloDaPagina'
 
 interface Espaco {
   name: string
@@ -69,6 +70,8 @@ export function ShellSozinho() {
     staleTime: 60_000,
   })
   useAtalhos({ abrirAjuda: () => setAjuda(true) })
+  const conteudo = useRef<HTMLElement>(null)
+  useTituloPeloH1(conteudo, 'Nagare Kanban')
   const avisos = useAvisosDoSino()
   // NGK-130: a contagem por tipo vem do servidor, entao vale alem da primeira pagina do sino.
   const relatoriosNovos = relatoriosNaoLidos(avisos.data?.pages[0]?.unread_by_kind)
@@ -252,7 +255,7 @@ export function ShellSozinho() {
             </div>
           </div>
         </header>
-        <main className="content" id="conteudo">
+        <main className="content" id="conteudo" ref={conteudo}>
           <Outlet />
         </main>
       </div>
