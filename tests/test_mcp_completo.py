@@ -129,8 +129,8 @@ def test_catalogue_has_the_new_tools_with_closed_schemas() -> None:
     nomes = {t["name"] for t in mcp.TOOLS}
     assert nomes == set(mcp.HANDLERS)
     assert nomes >= NOVAS
-    # + 3 do NGK-133, 3 do NGK-134, 4 do NGK-135, 4 do NGK-136 e 3 do NGK-137
-    assert len(nomes) == len(mcp.TOOLS) == 75
+    # + 3 do NGK-133, 3 do NGK-134, 4 do NGK-135, 4 do NGK-136, 3 do NGK-137 e 1 do NGK-144
+    assert len(nomes) == len(mcp.TOOLS) == 76
     for tool in mcp.TOOLS:
         schema = tool["inputSchema"]
         assert schema["additionalProperties"] is False
@@ -326,3 +326,28 @@ def test_projects(cliente, quadro) -> None:
     mudado = _chamar(cliente, "update_project", project_id=projeto["id"], status="on_hold")
     assert mudado["project"]["status"] == "on_hold"
     assert _chamar(cliente, "update_project", project_id=projeto["id"], archive=True)["archived"]
+
+
+def test_correct_card_timeline_through_the_mcp(cliente, quadro) -> None:
+    """NGK-144: the load's last step, through the MCP: the real dates and the reason."""
+    colunas = {c["name"]: c["id"] for c in quadro["columns"]}
+    cartao = _chamar(
+        cliente, "create_card", board_id=quadro["id"], title="Carga", column_id=colunas["Backlog"]
+    )["card"]
+    _chamar(cliente, "move_card", card_id=cartao["id"], to_column_id=colunas["In Progress"])
+    movimento = cliente.get(f"/cards/{cartao['id']}")["movements"][1]
+    saida = _chamar(
+        cliente,
+        "correct_card_timeline",
+        card_id=cartao["key"],
+        created_at="2026-02-01T09:00:00Z",
+        movements=[{"movement_id": movimento["id"], "moved_at": "2026-02-03T10:00:00Z"}],
+        reason="carga do quadro antigo",
+    )
+    assert saida["corrected"] is True
+    assert saida["card"]["committed_at"] == "2026-02-03T10:00:00Z"
+    assert [m["moved_at"] for m in saida["movements"]] == [
+        "2026-02-01T09:00:00Z",
+        "2026-02-03T10:00:00Z",
+    ]
+    assert {c["what"] for c in saida["changes"]} >= {"created_at", "movement", "committed_at"}

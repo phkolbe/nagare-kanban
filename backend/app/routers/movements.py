@@ -29,6 +29,7 @@ rows. A missing or wrong row is not a cosmetic bug, it is a wrong forecast.
 
 from __future__ import annotations
 
+import json
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -732,6 +733,15 @@ def _event_label(event: dict[str, Any]) -> str:
         return "Envelope opened"
     if kind == "archived":
         return "Archived"
+    if kind == "updated" and field == "timeline":
+        # NGK-144: a correction of the card's real dates, with its reason.
+        try:
+            content = json.loads(new or "{}")
+        except ValueError:
+            content = {}
+        asked = ("created_at", "movement")
+        count = len([c for c in content.get("changes") or [] if c.get("what") in asked])
+        return f"Dates corrected ({count}) — {content.get('reason') or ''}".rstrip(" —")
     label = (field or "field").replace("_", " ")
     if old in (None, "") and new not in (None, ""):
         return f"Set {label} to {_quote(new)}"

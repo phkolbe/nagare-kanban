@@ -287,6 +287,9 @@ Found by searching every `code=` / `Conflict(...)` / `ApiError(...)` in `backend
 | 409 | `backward_move_blocked` | `movements.py` | Move against the flow without an allowed `force`, on a board without `allow_rework` (`details.allow_rework`) |
 | 409 | `wip_limit_exceeded` | `cards.assert_wip_room` (moves, new cards, demands, opened envelopes, unarchiving) | Only under the product's `wip_policy: block` (DV5): column/group/flow maximum would break (`details.policy`). Under the default `signal` the write passes and is signalled (§10) |
 | 400 | `rework_reason_required` | `movements.py` | A move back on a board with `allow_rework` without a valid `rework_category` or with an empty `rework_reason` (`details.categories`) |
+| 400 | `nothing_to_correct` / `movement_not_on_card` / `movement_repeated` / `creation_movement_follows_created_at` | `timeline.py` | `PATCH /cards/{id}/timeline` with nothing new, a movement of another card or twice, or the creation movement (it follows `created_at`) (§10.1) |
+| 400 | `timeline_out_of_order` / `timeline_in_future` / `invalid_instant` | `timeline.py` | The corrected dates are out of order (`details.previous`, `details.this`), after now, or not ISO 8601 (§10.1) |
+| 403 | `timeline_forbidden` | `timeline.py` | Correcting a card's dates is for master and administrator (§10.1) |
 | 400 | `rework_not_backward` | `movements.py` | `rework_category`/`rework_reason` on a forward move |
 | 409 | `rework_after_delivery` | `movements.py` | A delivered card (or one in the delivery column) sent back as rework |
 | 409 | `rework_not_allowed` | `movements.py` | `rework_category`/`rework_reason` on a board without `allow_rework` |
@@ -742,6 +745,7 @@ in `GET /boards/{id}/version` (§7) and in the Hours and Project status reports 
 | `GET /cards/{card_id}/history` | `?order=asc\|desc` — merged movements + events, `timeline[]` with readable labels, per-column `dwell[]`, `totals` | `card_history` |
 | `GET /cards/{card_id}/movements` | raw movement rows | — |
 | `GET /cards/{card_id}/events` | raw audit events | `card_history` |
+| `PATCH /cards/{card_id}/timeline` | `{created_at?, movements?: [{movement_id, moved_at}], reason}` → `{card, movements[], changes[], reason, event_id}` — corrects the card's real dates (§10.1) | — |
 
 **Order inside a column (NGK-129, 29/11/2026).** `POST /cards/{id}/reorder` places the
 card right before or right after a neighbour of its own column; the order (`cards.position`)
@@ -754,6 +758,32 @@ leave its column). `409 card_archived`, `409 reorder_neighbor_elsewhere` (the ne
 in the card's column any more), `400 reorder_self`, `422` without exactly one neighbour.
 `changed: false` means the card already sat there and nothing was written. A move to another
 column still lands at the bottom of it.
+
+### 10.1 Correcting a card's real dates (NGK-144, 18/12/2026, DT1–DT5)
+
+The API stamps every date as "now". Loads of old cards create and move through the API and,
+at the end, correct the real dates with `PATCH /cards/{card_id}/timeline` (id or key) — no
+SQL on the database. There is no route to create a card with a past history (DT2).
+
+```json
+{"created_at": "2026-11-12T09:00:00-03:00",
+ "movements": [{"movement_id": "01a2...", "moved_at": "2026-11-14T10:30:00-03:00"},
+               {"movement_id": "01a3...", "moved_at": "2026-11-20"}],
+ "reason": "Load of the old board with the real dates"}
+```
+
+| Rule | Behaviour |
+|---|---|
+| Who (DT3) | `master` and `administrator` only, with write rights on the board → else `403 timeline_forbidden` |
+| What (DT1) | The creation date and the date of any movement of the card's history (`GET /cards/{id}` → `movements[].id`). Left out = keeps its date. The creation movement (`from_column_id: null`) is not sent: it follows `created_at` (`400 creation_movement_follows_created_at`). `400 movement_not_on_card`, `400 movement_repeated`, `400 nothing_to_correct` (nothing sent, or the card already has those dates) |
+| Recalculated (DT1) | `committed_at` (the first movement at or past the commitment column), `delivered_at` (the first entry into the delivery column), `opened_at` (the movement out of the envelope, else the creation), `seconds_in_from_column` of every movement, and the history lines the creation and the moves wrote (`created`, `moved`, `opened_envelope`, `updated`/`committed_at`, `delivered_at`, `wip_exceeded`, the commitment and delivery ones with their new value). A card never committed or delivered stays so. The metrics (lead times, CFD, aging, throughput, efficiency) read as if the card had moved on those dates |
+| Unchanged | Comments, blockers, tasks and field edits keep when they happened; the audit ledger's sealed `move` facts are never rewritten |
+| Order (DT5) | The creation strictly before the first movement, each movement strictly after the previous one (same instant refused), in the order the movements already have → `400 timeline_out_of_order` (`details.previous`, `details.this`); nothing after now → `400 timeline_in_future`. Checked on the whole timeline after the change: a card created and moved in the same second (a load) needs all its dates |
+| Dates | ISO 8601. With `Z` or an offset, as sent; without one (`2026-11-12T14:00`, `2026-11-12`), in the product's time zone (`timezone` of the product, else of the workspace) → `400 invalid_instant` |
+| Reason (DT4) | `reason` mandatory (1–1000 characters, not blank → `422`) |
+| Audit (DT4) | One `card_events` row `updated`/`timeline` by the person, `new_value` = `{"reason", "changes": [{what, movement_id?, from?, to?, before, after}]}` (the drawer: "Corrigiu as datas (n): reason" with each before → after); on operational boards also an audit-ledger fact `kind: timeline` with the same content |
+
+The MCP tool is `correct_card_timeline` (§13).
 
 `source ∈ {ui, api, mcp, seed, simulation}` labels the row (default `ui`, or `api` for
 the `system` role). `MoveResult`:
@@ -930,6 +960,7 @@ no `X-Produto`, so it works in the standalone product (`nagare`).
 | `create_card` | `POST /cards` | |
 | `move_card` | `POST /cards/{id}/move` | Surfaces `wip_override` / `wip_breaches` / `committed` / `delivered` / `is_rework` / `warnings`; takes `rework_category` / `rework_reason` |
 | `open_envelope` | `POST /cards/{id}/open-envelope` | |
+| `correct_card_timeline` | `PATCH /cards/{id}/timeline` | NGK-144: the real dates of creation and movements with a reason (master/administrator) |
 | `list_projects` | `GET /projects` | |
 | `create_demand` | `POST /projects/{id}/demands` | |
 | `get_metrics_summary` | `GET /boards/{id}/metrics/summary` | |

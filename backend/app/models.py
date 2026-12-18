@@ -1603,7 +1603,8 @@ class AuditEntry(Base):
     product_id: Mapped[str] = _product()
     seq: Mapped[int | None] = mapped_column(Integer)
     #: ``event`` (DevOps), ``move``, ``deployment``, ``incident``, ``incident_change``,
-    #: ``start`` (the history before ng_0018) and ``chain_broken``
+    #: ``start`` (the history before ng_0018), ``chain_broken`` and ``timeline`` (NGK-144: a
+    #: correction of a card's real dates)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     #: the row the fact came from (event, movement, deploy, incident) or ``incident:card``
     ref_id: Mapped[str | None] = mapped_column(String(80))
