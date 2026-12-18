@@ -44,6 +44,20 @@ export const ptIa = {
   'ia.escrever.vai_junto': 'A descrição, o tipo de demanda e o tamanho da proposta vão junto.',
   'ia.escrever.tirar': 'Não usar',
 
+  // NGK-192: classificar
+  'ia.classificar.botao': 'Sugerir tipo e classe',
+  'ia.classificar.igual': 'A IA concorda com a classificação de agora.',
+  'ia.classificar.aceitar': 'Aceitar a sugestão',
+
+  // NGK-191: parecidos e duplicados
+  'ia.parecidos.botao': 'Já fizemos algo assim?',
+  'ia.parecidos.duplicate': 'Possível duplicado',
+  'ia.parecidos.similar': 'Parecido',
+  'ia.parecidos.entregue': 'entregue',
+  'ia.parecidos.nada': 'Nenhum cartão parecido.',
+  'ia.parecidos.conferindo': 'Conferindo duplicados…',
+  'ia.parecidos.criar_assim': 'Criar mesmo assim',
+
   // os provedores
   'ia.provedor.anthropic': 'Anthropic (Claude)',
   'ia.provedor.openai_compatible': 'Compatível com OpenAI (OpenAI, Gemini, Groq, OpenRouter, Ollama, LM Studio)',
@@ -180,6 +194,18 @@ export const enIa: Record<ChaveIa, string> = {
   'ia.escrever.usar': 'Use this proposal',
   'ia.escrever.vai_junto': "The proposal's description, demand type and size go along.",
   'ia.escrever.tirar': "Don't use",
+
+  'ia.classificar.botao': 'Suggest type and class',
+  'ia.classificar.igual': 'The AI agrees with the current classification.',
+  'ia.classificar.aceitar': 'Accept the suggestion',
+
+  'ia.parecidos.botao': 'Have we done something like this?',
+  'ia.parecidos.duplicate': 'Possible duplicate',
+  'ia.parecidos.similar': 'Similar',
+  'ia.parecidos.entregue': 'delivered',
+  'ia.parecidos.nada': 'No similar card.',
+  'ia.parecidos.conferindo': 'Checking for duplicates…',
+  'ia.parecidos.criar_assim': 'Create anyway',
 
   'ia.provedor.anthropic': 'Anthropic (Claude)',
   'ia.provedor.openai_compatible': 'OpenAI-compatible (OpenAI, Gemini, Groq, OpenRouter, Ollama, LM Studio)',

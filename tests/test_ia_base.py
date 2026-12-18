@@ -149,7 +149,7 @@ def test_run_records_usage_and_daily_limit(client, master, db: Database, roteiro
 
 
 def test_daily_limit_and_monthly_cap_through_a_function(
-    client, master, db: Database, roteiro
+    client, master, db: Database, roteiro, board_id: str
 ) -> None:
     """The guards of :func:`service.run`, exercised through the classification route."""
     with ligar_ia(client, master, db, daily_limit=1):
@@ -161,10 +161,12 @@ def test_daily_limit_and_monthly_cap_through_a_function(
                 "reason": "x",
             }
         ]
-        body = {"title": "Corrigir a exportação", "description": "Quebra ao exportar"}
+        body = {
+            "board_id": board_id,
+            "title": "Corrigir a exportação",
+            "description": "Quebra ao exportar",
+        }
         first = client.post(f"{API}/ai/classify", json=body, headers=master)
-        if first.status_code == 404:
-            pytest.skip("the classification route arrives with NGK-192")
         assert first.status_code == 200, first.text
         second = client.post(f"{API}/ai/classify", json=body, headers=master)
         assert second.status_code == 429

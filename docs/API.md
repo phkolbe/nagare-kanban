@@ -2388,6 +2388,8 @@ above (`feature_disabled`, `ai_not_configured`, `ai_function_off`, `ai_daily_lim
 | Route | Who | What |
 |---|---|---|
 | `POST /ai/write-card` (NGK-190) | who writes on the board | `{board_id, text}` (a rough request, an e-mail) or `{card_id, text?}` (improve the card): `{proposal: {title, description (context, what to deliver, acceptance criteria as a checklist), value_area, service_class, demand_type, size, tags[]}, questions[], ai}`; values outside the product's lists come back `null` (or the default class and demand type) |
+| `POST /ai/classify` (NGK-192) | who writes on the board | `{board_id, title, description?}` or `{card_id}`: `{suggestion: {value_area, service_class, demand_type}, reason, ai}` with the fast model; apply with `PATCH /cards/{id}` and `ai_assist: "classify"` |
+| `POST /ai/similar` (NGK-191) | anyone signed in | `{board_id, title, description?}` or `{card_id}`: `{matches: [{id, key, title, board_name, column_name, delivered, kind: duplicate\|similar, reason}], answer, searched, ai}` — open and delivered cards of the product's operational boards (archived ones and the card itself left out), duplicates first. A local word search picks up to 25 close cards; with none, the answer is empty and **no call is made** (`ai: null`) |
 
 ## 20. Appendix: implementation notes
 

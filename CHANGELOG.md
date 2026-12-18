@@ -27,6 +27,13 @@ Como manter:
   e-mail) e propõe título, descrição com critérios de aceite, tipo, classe, demanda e tamanho, com o
   que falta saber; na aba IA do cartão, "Reescrever com IA". Nada muda sem o clique da pessoa, e o
   histórico do cartão conta que a IA ajudou (`ai_assist`) (NGK-190).
+- Classificação com IA: "Sugerir tipo e classe" no novo cartão e na aba IA mostra só o que muda no
+  tipo, na classe de serviço e na demanda (falha, valor ou manutenção), com o porquê; a pessoa aceita
+  com um clique (NGK-192).
+- Cartões parecidos com IA: "Já fizemos algo assim?" lista cartões abertos e entregues sobre o mesmo
+  trabalho, os possíveis duplicados primeiro; ao criar, o Nagare confere sozinho e, achando um
+  duplicado, mostra e pede "Criar mesmo assim". Uma busca local escolhe os candidatos e, sem nenhum
+  perto, nada vai para a IA (NGK-191).
 
 ## [2.0.0-rc.16] — 2026-12-18
 

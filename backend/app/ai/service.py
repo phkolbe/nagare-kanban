@@ -52,6 +52,7 @@ __all__ = [
     "model_for",
     "month_totals",
     "provider_factory",
+    "ready",
     "run",
     "save",
     "status",
@@ -454,7 +455,8 @@ async def _record(
     await s.commit()
 
 
-async def _ready(s: AsyncSession, function: str, user_id: str | None) -> dict[str, Any]:
+async def ready(s: AsyncSession, function: str, user_id: str | None) -> dict[str, Any]:
+    """The guards of :func:`run` without the call (for a function that may skip the call)."""
     await check_flag(s, FLAG)
     cfg = await config(s)
     if not configured(cfg):
@@ -490,7 +492,7 @@ async def run(
     """Call the provider for ``function`` on behalf of ``user`` (``None``: the automatic
     rounds, which have no daily limit). Commits the usage row."""
     user_id = user.get("id") if user else None
-    cfg = await _ready(s, function, user_id)
+    cfg = await ready(s, function, user_id)
     model = model_for(cfg, function)
     fast = FUNCTION_BY_KEY[function]["tier"] == "fast"
     call = AiCall(

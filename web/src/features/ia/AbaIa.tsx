@@ -7,11 +7,13 @@
 import type { CartaoDetalhe } from '../../api/tipos'
 import { useT } from '../../i18n'
 import { useAcaoNoCartao } from '../cartao/acoes'
+import { ClassificarComIa } from './ClassificarComIa'
 import { EscreverComIa } from './EscreverComIa'
+import { ParecidosComIa } from './ParecidosComIa'
 import { useIa, type FuncaoIa } from './ia'
 
 /** As funcoes que moram na aba do cartao. */
-export const FUNCOES_DO_CARTAO: FuncaoIa[] = ['write_card']
+export const FUNCOES_DO_CARTAO: FuncaoIa[] = ['write_card', 'classify', 'similar']
 
 export function AbaIa({ cartao, editavel }: { cartao: CartaoDetalhe; editavel: boolean }) {
   const { t } = useT()
@@ -38,6 +40,31 @@ export function AbaIa({ cartao, editavel }: { cartao: CartaoDetalhe; editavel: b
               })
             }
           />
+        </section>
+      )}
+      {ia.liga('classify') && editavel && (
+        <section className="ng-ia-secao" aria-labelledby="ia-sec-classificar">
+          <h3 id="ia-sec-classificar" className="ng-subtitulo">
+            {t('ia.funcao.classify')}
+          </h3>
+          <div className="ng-ia-acoes">
+            <ClassificarComIa
+              quadroId={cartao.board_id}
+              cartaoId={cartao.id}
+              atual={{ value_area: cartao.value_area, service_class: cartao.service_class, demand_type: cartao.demand_type }}
+              aoAplicar={(m) => acao.mutate({ caminho: `/cards/${cartao.id}`, metodo: 'PATCH', corpo: { ...m, ai_assist: 'classify' } })}
+            />
+          </div>
+        </section>
+      )}
+      {ia.liga('similar') && (
+        <section className="ng-ia-secao" aria-labelledby="ia-sec-parecidos">
+          <h3 id="ia-sec-parecidos" className="ng-subtitulo">
+            {t('ia.funcao.similar')}
+          </h3>
+          <div className="ng-ia-acoes">
+            <ParecidosComIa quadroId={cartao.board_id} cartaoId={cartao.id} />
+          </div>
         </section>
       )}
     </div>

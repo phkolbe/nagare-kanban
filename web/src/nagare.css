@@ -2716,3 +2716,14 @@ a.ng-pilula.ng-sem-cartao:hover {
 .ng-ia-secao:last-child {
   border-bottom: 0;
 }
+.ng-ia-acoes > .ng-ia-painel,
+.ng-ia-acoes > .ng-ia-bloco,
+.ng-ia-acoes > [role='alert'] {
+  flex-basis: 100%;
+}
+.ng-ia-parecidos {
+  list-style: none;
+  padding: 0 !important;
+  display: grid;
+  gap: 6px;
+}
