@@ -6,10 +6,35 @@
 
 export const ptA11y = {
   'a11y.pular_conteudo': 'Pular para o conteúdo',
+  // cartao do quadro e arrasto
+  'a11y.responsavel': 'Responsável: {nome}',
+  'a11y.projeto': 'Projeto {projeto}',
+  'a11y.cartao_instrucoes':
+    'Enter abre o cartão. As setas andam entre os cartões. Quando você pode mover: M leva para outra coluna; Alt com seta para cima ou para baixo muda a ordem na coluna.',
+  'a11y.arrasto_pegou': 'Cartão {chave} pego para arrastar.',
+  'a11y.arrasto_sobre': 'Cartão {chave} sobre a coluna {coluna}.',
+  'a11y.arrasto_soltou': 'Cartão {chave} solto na coluna {coluna}.',
+  'a11y.arrasto_cancelou': 'Arrasto do cartão {chave} cancelado.',
+  'a11y.posicao': 'Cartão {chave} agora na posição {n} de {total}.',
+  'a11y.cartao_movido': 'Movendo o cartão {chave} para {coluna}.',
+  'a11y.cartoes_visiveis': '{n} cartões na tela.',
+  'a11y.novo_cartao_em': 'Novo cartão em {coluna}',
 } as const
 
 type ChaveA11y = keyof typeof ptA11y
 
 export const enA11y: Record<ChaveA11y, string> = {
   'a11y.pular_conteudo': 'Skip to content',
+  'a11y.responsavel': 'Assignee: {nome}',
+  'a11y.projeto': 'Project {projeto}',
+  'a11y.cartao_instrucoes':
+    'Enter opens the card. The arrow keys move between cards. When you can move it: M sends it to another column; Alt with the up or down arrow changes its order in the column.',
+  'a11y.arrasto_pegou': 'Card {chave} picked up.',
+  'a11y.arrasto_sobre': 'Card {chave} over the {coluna} column.',
+  'a11y.arrasto_soltou': 'Card {chave} dropped in the {coluna} column.',
+  'a11y.arrasto_cancelou': 'Dragging card {chave} was cancelled.',
+  'a11y.posicao': 'Card {chave} is now at position {n} of {total}.',
+  'a11y.cartao_movido': 'Moving card {chave} to {coluna}.',
+  'a11y.cartoes_visiveis': '{n} cards on screen.',
+  'a11y.novo_cartao_em': 'New card in {coluna}',
 }

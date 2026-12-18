@@ -50,6 +50,7 @@ import {
   useTelaCheia,
 } from './visualizacao'
 import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
+import { anunciar, manterFocoNoCartao } from '../../componentes/anunciar'
 
 export function TelaQuadro() {
   const { quadroId } = useParams()
@@ -171,6 +172,17 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   )
 
   const cartoes = useMemo(() => filtrarNaTela(visao.data?.cards ?? [], filtros), [visao.data?.cards, filtros])
+  // Filtrar ou buscar muda quantos cartoes aparecem: o leitor de tela ouve a contagem (NGK-168).
+  const chaveDosFiltros = JSON.stringify(filtros)
+  const filtrosAntes = useRef(chaveDosFiltros)
+  const totalVisivel = useRef(cartoes.length)
+  totalVisivel.current = cartoes.length
+  useEffect(() => {
+    if (filtrosAntes.current === chaveDosFiltros) return
+    filtrosAntes.current = chaveDosFiltros
+    const espera = window.setTimeout(() => anunciar(t('a11y.cartoes_visiveis', { n: totalVisivel.current })), 600)
+    return () => window.clearTimeout(espera)
+  }, [chaveDosFiltros, t])
   const cartaoAberto = busca.get('cartao')
 
   const trocarBusca = (alterar: (b: URLSearchParams) => void) => {
@@ -462,6 +474,9 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
                       const cartao = menu
                       setMenu(null)
                       pedirMovimento(cartao, coluna.id)
+                      // O cartao vai para outra celula: o foco o acompanha e o leitor ouve (NGK-168).
+                      anunciar(t('a11y.cartao_movido', { chave: cartao.key, coluna: coluna.name }))
+                      manterFocoNoCartao(cartao.id)
                     }}
                   >
                     <b>{coluna.name}</b>
@@ -484,6 +499,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
             setConfirmar(null)
             if (naoPerguntar) alterarQuadro.mutate({ confirm_moves: false })
             mover.mutate({ cartao, destino: destino.id })
+            manterFocoNoCartao(cartao.id)
           }}
         />
       )}
@@ -497,6 +513,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
             const { cartao, destino } = devolver
             setDevolver(null)
             mover.mutate({ cartao, destino: destino.id, devolucao })
+            manterFocoNoCartao(cartao.id)
           }}
         />
       )}

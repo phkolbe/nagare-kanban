@@ -7,7 +7,7 @@
  */
 
 import { useDraggable, useDroppable } from '@dnd-kit/core'
-import type { KeyboardEvent, MouseEvent, SyntheticEvent } from 'react'
+import { useId, type KeyboardEvent, type MouseEvent, type SyntheticEvent } from 'react'
 import { useHref } from 'react-router-dom'
 
 import { useNagare } from '../../app/contexto'
@@ -103,6 +103,22 @@ export function CartaoMini({
   const prazo = cartao.service_class === 'fixed_date' ? situacaoDoPrazo(cartao.due_date, hoje) : null
   const tempo = useTempoDoCartao(cartao.age_days, sleDias)
   const providencia = providenciaDo(cartao)
+  // O nome do link e so "Cartao chave: titulo"; os estados que a tela mostra por simbolo, cor e
+  // dica (bloqueado, WIP, prazo, tempo, tarefas, responsavel) vao para o leitor de tela como
+  // descricao (WCAG 1.3.1 e 1.4.1, NGK-168).
+  const idEstados = useId()
+  const estados = [
+    cartao.is_blocked ? t('cartao.bloqueado_desde', { quando: data(cartao.blocked_since) }) : null,
+    cartao.over_wip ? t('cartao.acima_do_wip') : null,
+    prazo ? `${t(`prazo.${prazo}`)}: ${data(cartao.due_date)}` : null,
+    !lacrado && tempo ? tempo.dica : null,
+    !lacrado && cartao.task_total ? `${t('cartao.tarefas')}: ${cartao.task_done ?? 0}/${cartao.task_total}` : null,
+    !lacrado && cartao.assignee_name ? t('a11y.responsavel', { nome: cartao.assignee_name }) : null,
+    cartao.project_key ? t('a11y.projeto', { projeto: cartao.project_key }) : null,
+  ]
+    .filter(Boolean)
+    .join('. ')
+  const descricao = [estados ? idEstados : null, attributes['aria-describedby']].filter(Boolean).join(' ')
 
   const tecla = (e: KeyboardEvent<HTMLElement>) => {
     // Alt+setas sobe e desce uma casa; Alt+Shift+setas leva ao topo ou ao fim. Sem Alt+Home: no
@@ -150,11 +166,22 @@ export function CartaoMini({
       {...listeners}
       // Sem o `role="button"` do dnd-kit: e um link (o leitor de tela anuncia e o menu copia).
       role={undefined}
+      // Do dnd-kit tambem saem o aria-disabled (quem so le ouvia "indisponivel" num cartao que
+      // abre), o aria-roledescription "draggable" e o aria-pressed do arrasto (NGK-168).
+      aria-disabled={undefined}
+      aria-roledescription={undefined}
+      aria-pressed={undefined}
+      aria-describedby={descricao || undefined}
       tabIndex={0}
       aria-label={t('cartao.rotulo', { chave: cartao.key, titulo: lacrado ? t('cartao.lacrado') : cartao.title })}
       onClick={clicar}
       onKeyDown={tecla}
     >
+      {estados && (
+        <span id={idEstados} className="visualmente-oculto">
+          {estados}
+        </span>
+      )}
       {lacrado ? (
         // Envelope lacrado (18/10/2026): uma linha so, sem o conteudo; o projeto e o prazo ajudam a achar.
         <div className="ng-cartao-topo" title={t('cartao.lacrado')}>
