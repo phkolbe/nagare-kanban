@@ -3,11 +3,11 @@
   "id": "8cdcedf6-1030-4496-be45-e90a6136e52f",
   "name": "NagareKanban",
   "friendlyName": "Nagare Kanban",
-  "description": "Manda deploys, esteiras e commits ao Nagare Kanban e consulta a prontidão dos cartões (CLI devops/nagare.py).",
+  "description": "Manda deploys, esteiras, commits, flags, incidentes e achados ao Nagare Kanban, consulta a prontidão, mostra o fluxo no PR e gera as notas de versão (CLI devops/nagare.py).",
   "helpMarkDown": "[Uso](https://github.com/phkolbe/nagare-kanban/tree/main/devops/azure)",
   "category": "Deploy",
   "author": "Paulo Kolbe",
-  "version": { "Major": 0, "Minor": 1, "Patch": 0 },
+  "version": { "Major": 0, "Minor": 2, "Patch": 0 },
   "minimumAgentVersion": "3.232.0",
   "instanceNameFormat": "Nagare $(command)",
   "groups": [
@@ -25,14 +25,20 @@
         "deploy": "deploy: deploy (ou volta) num ambiente",
         "pipeline": "pipeline: a esteira começou ou terminou",
         "send": "send: um CloudEvent pronto",
-        "readiness": "readiness: os cartões estão prontos?"
+        "readiness": "readiness: os cartões estão prontos?",
+        "pr-status": "pr-status: o fluxo dos cartões no PR (sempre neutro)",
+        "notes": "notes: as notas de versão de um deploy",
+        "feature": "feature: liberação ao cliente por feature flag",
+        "incident": "incident: incidente aberto ou resolvido",
+        "vulnerability": "vulnerability: achado de segurança",
+        "native": "native: o JSON nativo de uma ferramenta"
       }
     },
     { "name": "apiUrl", "type": "string", "label": "URL da API (padrão a variável NAGARE_URL)", "required": false, "defaultValue": "" },
     { "name": "token", "type": "string", "label": "Token da integração (use $(NAGARE_TOKEN), variável secreta)", "required": false, "defaultValue": "" },
-    { "name": "env", "type": "string", "label": "Ambiente (deploy)", "required": false, "defaultValue": "", "visibleRule": "command = deploy" },
+    { "name": "env", "type": "string", "label": "Ambiente (deploy, notes, feature, incident)", "required": false, "defaultValue": "", "visibleRule": "command = deploy || command = notes || command = feature || command = incident" },
     { "name": "version", "type": "string", "label": "Versão (deploy)", "required": false, "defaultValue": "", "visibleRule": "command = deploy" },
-    { "name": "service", "type": "string", "label": "Serviço (deploy)", "required": false, "defaultValue": "", "visibleRule": "command = deploy" },
+    { "name": "service", "type": "string", "label": "Serviço (deploy, incident)", "required": false, "defaultValue": "", "visibleRule": "command = deploy || command = incident" },
     {
       "name": "result",
       "type": "pickList",
@@ -42,7 +48,7 @@
       "options": { "success": "success", "failure": "failure", "rolledback": "rolledback" },
       "visibleRule": "command = deploy"
     },
-    { "name": "cards", "type": "string", "label": "Cartões: auto ou NGK-1,NGK-2 (deploy, readiness)", "required": false, "defaultValue": "" },
+    { "name": "cards", "type": "string", "label": "Cartões: auto ou NGK-1,NGK-2 (deploy, readiness, pr-status, feature, incident, vulnerability)", "required": false, "defaultValue": "" },
     { "name": "since", "type": "string", "label": "Desde o sha (git, deploy --cards auto)", "required": false, "defaultValue": "" },
     { "name": "pipeline", "type": "string", "label": "Nome da esteira (pipeline)", "required": false, "defaultValue": "", "visibleRule": "command = pipeline" },
     {
@@ -64,10 +70,10 @@
       "visibleRule": "command = pipeline"
     },
     { "name": "runId", "type": "string", "label": "Id da execução (pipeline)", "required": false, "defaultValue": "", "groupName": "advanced" },
-    { "name": "branch", "type": "string", "label": "Branch (git, pipeline)", "required": false, "defaultValue": "" },
+    { "name": "branch", "type": "string", "label": "Branch (git, pipeline, pr-status)", "required": false, "defaultValue": "" },
     { "name": "link", "type": "string", "label": "Link (padrão a execução do Azure)", "required": false, "defaultValue": "" },
-    { "name": "file", "type": "filePath", "label": "Arquivo do CloudEvent (send)", "required": false, "defaultValue": "", "visibleRule": "command = send" },
-    { "name": "deployment", "type": "string", "label": "Id do deploy (readiness)", "required": false, "defaultValue": "", "visibleRule": "command = readiness" },
+    { "name": "file", "type": "filePath", "label": "Arquivo: o CloudEvent (send), o JSON da ferramenta (native) ou do achado (vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = send || command = native || command = vulnerability" },
+    { "name": "deployment", "type": "string", "label": "Id do deploy (readiness, notes)", "required": false, "defaultValue": "", "visibleRule": "command = readiness || command = notes" },
     { "name": "repo", "type": "string", "label": "Pasta do repositório", "required": false, "defaultValue": "", "groupName": "advanced" },
     {
       "name": "actorKind",
@@ -84,13 +90,38 @@
     { "name": "dryRun", "type": "boolean", "label": "Só imprimir o evento", "required": false, "defaultValue": "false", "groupName": "advanced" },
     { "name": "json", "type": "boolean", "label": "Imprimir a resposta crua", "required": false, "defaultValue": "false", "groupName": "advanced" },
     { "name": "args", "type": "string", "label": "Argumentos a mais para a CLI", "required": false, "defaultValue": "", "groupName": "advanced" },
-    { "name": "cliRef", "type": "string", "label": "Tag da CLI", "required": false, "defaultValue": "devops-v0.1.0", "groupName": "advanced" },
+    { "name": "state", "type": "string", "label": "Situação: feature (released, partial, rolledback), incident (detected, resolved), vulnerability (found, fixed, dismissed)", "required": false, "defaultValue": "", "visibleRule": "command = feature || command = incident || command = vulnerability" },
+    { "name": "flag", "type": "string", "label": "Chave da flag (feature)", "required": false, "defaultValue": "", "visibleRule": "command = feature" },
+    { "name": "percentage", "type": "string", "label": "Parte com a flag ligada, 0-100 (feature)", "required": false, "defaultValue": "", "visibleRule": "command = feature" },
+    { "name": "audience", "type": "boolean", "label": "Ligada para um público (feature)", "required": false, "defaultValue": "false", "visibleRule": "command = feature" },
+    { "name": "provider", "type": "string", "label": "Ferramenta da flag: openfeature, flagd, launchdarkly, unleash (feature)", "required": false, "defaultValue": "", "visibleRule": "command = feature" },
+    { "name": "id", "type": "string", "label": "Id do incidente, ou CVE/GHSA do achado (incident, vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = incident || command = vulnerability" },
+    { "name": "title", "type": "string", "label": "Título (feature, incident, vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = feature || command = incident || command = vulnerability" },
+    { "name": "description", "type": "string", "label": "Descrição (incident)", "required": false, "defaultValue": "", "visibleRule": "command = incident" },
+    { "name": "severity", "type": "string", "label": "Severidade: critical, high, medium, low, info (incident, vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = incident || command = vulnerability" },
+    { "name": "package", "type": "string", "label": "Pacote (vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = vulnerability" },
+    { "name": "packageVersion", "type": "string", "label": "Versão instalada (vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = vulnerability" },
+    { "name": "fixedVersion", "type": "string", "label": "Versão que corrige (vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = vulnerability" },
+    { "name": "rule", "type": "string", "label": "Regra, achado de código sem CVE (vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = vulnerability" },
+    { "name": "scanner", "type": "string", "label": "Ferramenta do achado: trivy, snyk, codeql… (vulnerability)", "required": false, "defaultValue": "", "visibleRule": "command = vulnerability" },
+    { "name": "repoName", "type": "string", "label": "dono/repo (vulnerability, native, pr-status)", "required": false, "defaultValue": "", "visibleRule": "command = vulnerability || command = native || command = pr-status" },
+    { "name": "tool", "type": "string", "label": "Ferramenta do JSON: trivy, sentry, dependabot… (native)", "required": false, "defaultValue": "", "visibleRule": "command = native" },
+    { "name": "header", "type": "multiLine", "label": "Cabeçalhos do webhook, Nome:valor, um por linha (native)", "required": false, "defaultValue": "", "visibleRule": "command = native" },
+    { "name": "prMode", "type": "string", "label": "Modo: comment (padrão), check ou stdout (pr-status)", "required": false, "defaultValue": "", "visibleRule": "command = pr-status" },
+    { "name": "prProvider", "type": "string", "label": "Ferramenta do PR: github, gitlab, azure, bitbucket (padrão a do CI)", "required": false, "defaultValue": "", "visibleRule": "command = pr-status" },
+    { "name": "prNumber", "type": "string", "label": "Número do PR (padrão o do CI)", "required": false, "defaultValue": "", "visibleRule": "command = pr-status" },
+    { "name": "prTitle", "type": "string", "label": "Título do PR (padrão o do CI)", "required": false, "defaultValue": "", "visibleRule": "command = pr-status" },
+    { "name": "prSha", "type": "string", "label": "Commit do PR, para o modo check (pr-status)", "required": false, "defaultValue": "", "visibleRule": "command = pr-status" },
+    { "name": "format", "type": "string", "label": "Formato: markdown (padrão) ou json (notes)", "required": false, "defaultValue": "", "visibleRule": "command = notes" },
+    { "name": "out", "type": "string", "label": "Arquivo onde gravar as notas (notes)", "required": false, "defaultValue": "", "visibleRule": "command = notes" },
+    { "name": "cliRef", "type": "string", "label": "Tag da CLI", "required": false, "defaultValue": "devops-v0.2.0", "groupName": "advanced" },
     { "name": "cliUrl", "type": "string", "label": "Outra base para baixar a CLI (espelho interno)", "required": false, "defaultValue": "", "groupName": "advanced" },
     { "name": "python", "type": "string", "label": "Executável do Python (padrão python3 ou python)", "required": false, "defaultValue": "", "groupName": "advanced" }
   ],
   "outputVariables": [
     { "name": "NAGARE_READY", "description": "readiness: true ou false" },
-    { "name": "NAGARE_EXIT_CODE", "description": "Código de saída da CLI (0 ok, 1 não pronto, 2 erro)" }
+    { "name": "NAGARE_EXIT_CODE", "description": "Código de saída da CLI (0 ok, 1 não pronto, 2 erro)" },
+    { "name": "NAGARE_NOTES_FILE", "description": "notes: o arquivo gravado (quando out foi informado)" }
   ],
   "execution": {
     "Node20_1": { "target": "index.js" }

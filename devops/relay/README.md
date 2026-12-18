@@ -125,7 +125,7 @@ docker run -d --name nagare-relay --restart unless-stopped --user 10001 \
   -e NAGARE_URL=https://nagare.acme.com/nagare/api/v1 \
   -e NAGARE_TOKEN -e RELAY_INBOUND_TOKEN -e GITHUB_TOKEN \
   -e RELAY_GITHUB_REPOS=acme/loja,acme/api \
-  ghcr.io/phkolbe/nagare-devops:0.1.0 relay run
+  ghcr.io/phkolbe/nagare-devops:0.2.0 relay run
 ```
 
 Sem Docker: `python nagare_relay.py run --config relay.json`. Outros comandos:

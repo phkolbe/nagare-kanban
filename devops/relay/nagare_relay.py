@@ -57,7 +57,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, ClassVar
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 SPECVERSION = "1.0"
 CDEVENTS_VERSION = "0.4.1"
 BATCH_MAX = 100

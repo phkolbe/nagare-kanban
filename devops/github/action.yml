@@ -2,7 +2,7 @@
 # devops/nagare.py. Só põe as entradas em NAGARE_* e roda devops/nagare_ci.py com o
 # Python do runner (3.10 ou mais novo; os runners do GitHub já têm). Uso no README.md.
 name: Nagare Kanban
-description: Manda deploys, esteiras e commits ao Nagare Kanban e consulta a prontidão dos cartões.
+description: Manda deploys, esteiras, commits, flags, incidentes e achados ao Nagare Kanban, consulta a prontidão, mostra o fluxo no PR e gera as notas de versão.
 author: Paulo Kolbe
 branding:
   icon: activity
@@ -10,7 +10,7 @@ branding:
 
 inputs:
   command:
-    description: git, deploy, pipeline, send ou readiness
+    description: git, deploy, pipeline, send, readiness, pr-status, notes, feature, incident, vulnerability ou native
     required: true
   api-url:
     description: Base da API com o prefixo (padrão a variável NAGARE_URL)
@@ -21,7 +21,7 @@ inputs:
     required: false
     default: ""
   env:
-    description: "deploy: chave do ambiente (hml, prod)"
+    description: "deploy, notes, feature e incident: chave do ambiente (hml, prod)"
     required: false
     default: ""
   version:
@@ -29,7 +29,7 @@ inputs:
     required: false
     default: ""
   service:
-    description: "deploy: serviço (padrão o nome do repositório)"
+    description: "deploy e incident: serviço (padrão o nome do repositório no deploy)"
     required: false
     default: ""
   result:
@@ -37,7 +37,7 @@ inputs:
     required: false
     default: ""
   cards:
-    description: "deploy: auto ou NGK-1,NGK-2 · readiness: as chaves"
+    description: "deploy: auto ou NGK-1,NGK-2 · readiness, pr-status, feature, incident e vulnerability: as chaves"
     required: false
     default: ""
   since:
@@ -61,7 +61,7 @@ inputs:
     required: false
     default: ""
   branch:
-    description: "git e pipeline: branch (padrão a da execução)"
+    description: "git, pipeline e pr-status: branch (padrão a da execução)"
     required: false
     default: ""
   link:
@@ -69,11 +69,11 @@ inputs:
     required: false
     default: ""
   file:
-    description: "send: arquivo com o CloudEvent (ou lote)"
+    description: "send: arquivo com o CloudEvent (ou lote) · native: o JSON da ferramenta · vulnerability: arquivo do achado"
     required: false
     default: ""
   deployment:
-    description: "readiness: id de um deploy em vez das chaves"
+    description: "readiness e notes: id de um deploy (notes: ou env)"
     required: false
     default: ""
   repo:
@@ -108,6 +108,102 @@ inputs:
     description: Argumentos a mais para a CLI
     required: false
     default: ""
+  state:
+    description: "feature: released, partial ou rolledback · incident: detected ou resolved · vulnerability: found, fixed ou dismissed"
+    required: false
+    default: ""
+  flag:
+    description: "feature: chave da flag (ex.: ngk-12-checkout)"
+    required: false
+    default: ""
+  percentage:
+    description: "feature: parte (0-100) com a flag ligada"
+    required: false
+    default: ""
+  audience:
+    description: "feature: true quando ligada para um público"
+    required: false
+    default: ""
+  provider:
+    description: "feature: a ferramenta (openfeature, flagd, launchdarkly, unleash)"
+    required: false
+    default: ""
+  id:
+    description: "incident: id do incidente · vulnerability: CVE, GHSA ou id da ferramenta"
+    required: false
+    default: ""
+  title:
+    description: "feature, incident e vulnerability: título"
+    required: false
+    default: ""
+  description:
+    description: "incident: descrição"
+    required: false
+    default: ""
+  severity:
+    description: "incident e vulnerability: critical, high, medium, low ou info"
+    required: false
+    default: ""
+  package:
+    description: "vulnerability: pacote"
+    required: false
+    default: ""
+  package-version:
+    description: "vulnerability: versão instalada"
+    required: false
+    default: ""
+  fixed-version:
+    description: "vulnerability: versão que corrige"
+    required: false
+    default: ""
+  rule:
+    description: "vulnerability: regra (achado de código, sem CVE)"
+    required: false
+    default: ""
+  scanner:
+    description: "vulnerability: a ferramenta (trivy, snyk, codeql…)"
+    required: false
+    default: ""
+  repo-name:
+    description: "vulnerability, native e pr-status: dono/repo"
+    required: false
+    default: ""
+  tool:
+    description: "native: a ferramenta do JSON (trivy, sentry, dependabot…)"
+    required: false
+    default: ""
+  header:
+    description: "native: cabeçalhos do webhook, Nome:valor, um por linha"
+    required: false
+    default: ""
+  pr-mode:
+    description: "pr-status: comment (padrão), check ou stdout"
+    required: false
+    default: ""
+  pr-provider:
+    description: "pr-status: github, gitlab, azure ou bitbucket (padrão o do CI)"
+    required: false
+    default: ""
+  pr-number:
+    description: "pr-status: número do PR (padrão o do CI)"
+    required: false
+    default: ""
+  pr-title:
+    description: "pr-status: título do PR (padrão o do CI)"
+    required: false
+    default: ""
+  pr-sha:
+    description: "pr-status: commit do PR, para o modo check"
+    required: false
+    default: ""
+  format:
+    description: "notes: markdown (padrão) ou json"
+    required: false
+    default: ""
+  out:
+    description: "notes: arquivo onde gravar as notas de versão"
+    required: false
+    default: ""
 
 outputs:
   ready:
@@ -116,6 +212,9 @@ outputs:
   exit-code:
     description: Código de saída da CLI (0 ok, 1 não pronto, 2 erro)
     value: ${{ steps.nagare.outputs.exit-code }}
+  notes-file:
+    description: "notes: o arquivo gravado (quando out foi informado)"
+    value: ${{ steps.nagare.outputs.notes-file }}
 
 runs:
   using: composite
@@ -148,6 +247,30 @@ runs:
         NAGARE_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
         NAGARE_FAIL_ON_NOT_READY: ${{ inputs.fail-on-not-ready }}
         NAGARE_ARGS: ${{ inputs.args }}
+        NAGARE_STATE: ${{ inputs.state }}
+        NAGARE_FLAG: ${{ inputs.flag }}
+        NAGARE_PERCENTAGE: ${{ inputs.percentage }}
+        NAGARE_AUDIENCE: ${{ inputs.audience }}
+        NAGARE_PROVIDER: ${{ inputs.provider }}
+        NAGARE_ID: ${{ inputs.id }}
+        NAGARE_TITLE: ${{ inputs.title }}
+        NAGARE_DESCRIPTION: ${{ inputs.description }}
+        NAGARE_SEVERITY: ${{ inputs.severity }}
+        NAGARE_PACKAGE: ${{ inputs.package }}
+        NAGARE_PACKAGE_VERSION: ${{ inputs.package-version }}
+        NAGARE_FIXED_VERSION: ${{ inputs.fixed-version }}
+        NAGARE_RULE: ${{ inputs.rule }}
+        NAGARE_SCANNER: ${{ inputs.scanner }}
+        NAGARE_REPO_NAME: ${{ inputs.repo-name }}
+        NAGARE_TOOL: ${{ inputs.tool }}
+        NAGARE_HEADER: ${{ inputs.header }}
+        NAGARE_PR_MODE: ${{ inputs.pr-mode }}
+        NAGARE_PR_PROVIDER: ${{ inputs.pr-provider }}
+        NAGARE_PR_NUMBER: ${{ inputs.pr-number }}
+        NAGARE_PR_TITLE: ${{ inputs.pr-title }}
+        NAGARE_PR_SHA: ${{ inputs.pr-sha }}
+        NAGARE_FORMAT: ${{ inputs.format }}
+        NAGARE_OUT: ${{ inputs.out }}
       run: |
         py=python3
         command -v python3 >/dev/null 2>&1 || py=python

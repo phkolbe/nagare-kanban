@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """nagare-devops: o ponto de entrada comum das ações de CI e da imagem ``nagare-devops``.
 
-F1b da integração DevOps (NGK-141, plano ``plano-integracao-devops.md`` §4.8). As ações
+F1b da integração DevOps (NGK-141, plano ``plano-integracao-devops.md`` §4.8); desde o
+NGK-203 (DO1) cobrem todos os comandos da CLI. As ações
 (GitHub Action, componente do GitLab, tarefa e modelo do Azure Pipelines, pipe do
 Bitbucket e passo do Jenkins) são invólucros finos: cada uma só põe as entradas em
 variáveis ``NAGARE_*`` e roda este arquivo, que monta a linha de comando da CLI
@@ -13,7 +14,9 @@ Três jeitos de rodar
     ``python nagare_ci.py <args da CLI>`` passa direto para a CLI (``readiness NGK-1``…)
 
 Entradas (variáveis de ambiente; vazio = não informado)
-    ``NAGARE_COMMAND``            ``git``, ``deploy``, ``pipeline``, ``send`` ou ``readiness``
+    ``NAGARE_COMMAND``            ``git``, ``deploy``, ``pipeline``, ``send``, ``readiness``,
+                                  ``pr-status``, ``notes``, ``feature``, ``incident``,
+                                  ``vulnerability`` ou ``native``
     ``NAGARE_URL``, ``NAGARE_TOKEN``, ``NAGARE_SOURCE``, ``NAGARE_ACTOR``, ``NAGARE_LANG``,
     ``NAGARE_CA_BUNDLE``, ``NAGARE_TIMEOUT``  lidos pela própria CLI
     ``NAGARE_ENV``, ``NAGARE_VERSION``, ``NAGARE_SERVICE``, ``NAGARE_RESULT``,
@@ -22,8 +25,21 @@ Entradas (variáveis de ambiente; vazio = não informado)
     ``NAGARE_PIPELINE``, ``NAGARE_STATUS``, ``NAGARE_OUTCOME``, ``NAGARE_RUN_ID``  pipeline
     ``NAGARE_BRANCH``             git e pipeline (padrão: a branch do CI)
     ``NAGARE_LINK``               link do deploy ou da execução (padrão: a execução do CI)
-    ``NAGARE_FILE``               send
-    ``NAGARE_DEPLOYMENT``         readiness por deploy
+    ``NAGARE_FILE``               send, native e vulnerability (o arquivo do achado)
+    ``NAGARE_DEPLOYMENT``         readiness e notes por deploy (notes: ou ``NAGARE_ENV``)
+    ``NAGARE_STATE``              feature (``released``, ``partial``, ``rolledback``), incident
+                                  (``detected``, ``resolved``), vulnerability (``found``,
+                                  ``fixed``, ``dismissed``)
+    ``NAGARE_FLAG``, ``NAGARE_PERCENTAGE``, ``NAGARE_AUDIENCE``, ``NAGARE_PROVIDER``  feature
+    ``NAGARE_ID``, ``NAGARE_TITLE``, ``NAGARE_SEVERITY``  incident e vulnerability (o título
+                                  também na feature; ``NAGARE_DESCRIPTION`` só no incidente)
+    ``NAGARE_PACKAGE``, ``NAGARE_PACKAGE_VERSION``, ``NAGARE_FIXED_VERSION``, ``NAGARE_RULE``,
+    ``NAGARE_SCANNER``            vulnerability
+    ``NAGARE_REPO_NAME``          ``dono/repo`` (vulnerability, native e pr-status)
+    ``NAGARE_TOOL``, ``NAGARE_HEADER``  native (cabeçalhos ``Nome:valor``, um por linha)
+    ``NAGARE_PR_MODE``, ``NAGARE_PR_PROVIDER``, ``NAGARE_PR_NUMBER``, ``NAGARE_PR_TITLE``,
+    ``NAGARE_PR_SHA``             pr-status (padrões: os do CI; ``NAGARE_DRY_RUN`` = ``stdout``)
+    ``NAGARE_FORMAT``, ``NAGARE_OUT``  notes (``markdown`` ou ``json``; arquivo de saída)
     ``NAGARE_REPO``               pasta do repositório (padrão: a do CI, ou a atual)
     ``NAGARE_ACTOR_KIND``         ``human``, ``agent`` ou ``bot``
     ``NAGARE_INSECURE``, ``NAGARE_DRY_RUN``, ``NAGARE_JSON``  ``true`` liga
@@ -31,8 +47,8 @@ Entradas (variáveis de ambiente; vazio = não informado)
                                   (padrão: ``false`` nos eventos, ``true`` na prontidão)
     ``NAGARE_FAIL_ON_NOT_READY``  ``false`` deixa a prontidão "não" passar (padrão ``true``)
     ``NAGARE_ARGS``               argumentos a mais para a CLI, separados como no shell
-    ``NAGARE_OUTPUT``             arquivo onde gravar as saídas (``ready``, ``exit-code``),
-                                  como o ``GITHUB_OUTPUT``
+    ``NAGARE_OUTPUT``             arquivo onde gravar as saídas (``ready``, ``exit-code``,
+                                  ``notes-file``), como o ``GITHUB_OUTPUT``
 
 O Nagare nunca reprova a esteira (§1): um evento que não chegou vira aviso, e só a
 prontidão, que o pipeline pediu, decide o código de saída.
@@ -48,8 +64,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-VERSION = "0.1.0"
-COMMANDS = ("git", "deploy", "pipeline", "send", "readiness")
+VERSION = "0.2.0"
+EVENTS = ("git", "deploy", "pipeline", "send", "feature", "incident", "vulnerability", "native")
+COMMANDS = (*EVENTS, "readiness", "pr-status", "notes")
 
 # Entradas que as ações repassam (o teste confere que cada invólucro conhece todas).
 INPUTS = (
@@ -76,6 +93,31 @@ INPUTS = (
     "FAIL_ON_ERROR",
     "FAIL_ON_NOT_READY",
     "ARGS",
+    # NGK-203 (DO1): pr-status, notes, feature, incident, vulnerability e native.
+    "STATE",
+    "FLAG",
+    "PERCENTAGE",
+    "AUDIENCE",
+    "PROVIDER",
+    "ID",
+    "TITLE",
+    "DESCRIPTION",
+    "SEVERITY",
+    "PACKAGE",
+    "PACKAGE_VERSION",
+    "FIXED_VERSION",
+    "RULE",
+    "SCANNER",
+    "REPO_NAME",
+    "TOOL",
+    "HEADER",
+    "PR_MODE",
+    "PR_PROVIDER",
+    "PR_NUMBER",
+    "PR_TITLE",
+    "PR_SHA",
+    "FORMAT",
+    "OUT",
 )
 
 _TRUE = ("1", "true", "yes", "on", "sim")
@@ -192,6 +234,11 @@ def build_argv(env: dict[str, str]) -> list[str]:
         if value:
             argv.extend([option, value])
 
+    def need(*names: str) -> None:
+        faltam = [f"NAGARE_{n}" for n in names if not _get(env, n)]
+        if faltam:
+            raise UsageError(f"{command} precisa de {' e '.join(faltam)}")
+
     repo = _get(env, "REPO") or ci_repo(env)
     link = _get(env, "LINK") or ci_link(env)
     if command == "readiness":
@@ -203,6 +250,27 @@ def build_argv(env: dict[str, str]) -> list[str]:
             if not cards:
                 raise UsageError("a prontidão precisa de NAGARE_CARDS ou NAGARE_DEPLOYMENT")
             argv.append(cards)
+    elif command == "pr-status":
+        # Sempre neutro (§1): escreve no PR com o token do próprio CI, nunca reprova.
+        argv.append("pr-status")
+        add("--cards", "CARDS")
+        add("--modo", "PR_MODE", "stdout" if _flag(env, "DRY_RUN", False) else None)
+        add("--provedor", "PR_PROVIDER")
+        add("--pr", "PR_NUMBER")
+        add("--titulo", "PR_TITLE")
+        add("--branch", "BRANCH")
+        add("--sha", "PR_SHA")
+        add("--repo-name", "REPO_NAME")
+        add("--repo", "REPO", repo)
+    elif command == "notes":
+        if not (_get(env, "DEPLOYMENT") or _get(env, "ENV")):
+            raise UsageError("as notas precisam de NAGARE_DEPLOYMENT ou NAGARE_ENV")
+        argv.append("notes")
+        add("--deployment", "DEPLOYMENT")
+        if not _get(env, "DEPLOYMENT"):
+            add("--env", "ENV")
+        add("--format", "FORMAT")
+        add("--out", "OUT")
     else:
         argv.extend(["event", command])
         if command == "git":
@@ -235,7 +303,53 @@ def build_argv(env: dict[str, str]) -> list[str]:
             if not _get(env, "FILE"):
                 raise UsageError("o envio precisa de NAGARE_FILE (o arquivo JSON)")
             add("--file", "FILE")
-        if command in ("deploy", "pipeline"):
+        elif command == "feature":
+            need("FLAG", "ENV", "STATE")
+            add("--flag", "FLAG")
+            add("--env", "ENV")
+            add("--state", "STATE")
+            add("--percentage", "PERCENTAGE")
+            if _flag(env, "AUDIENCE", False):
+                argv.append("--audience")
+            add("--cards", "CARDS")
+            add("--title", "TITLE")
+            add("--url", "LINK")
+            add("--provider", "PROVIDER")
+        elif command == "incident":
+            need("ID", "STATE")
+            add("--id", "ID")
+            add("--state", "STATE")
+            add("--title", "TITLE")
+            add("--description", "DESCRIPTION")
+            add("--env", "ENV")
+            add("--service", "SERVICE")
+            add("--severity", "SEVERITY")
+            add("--cards", "CARDS")
+            add("--url", "LINK")
+        elif command == "vulnerability":
+            need("STATE")
+            add("--state", "STATE")
+            add("--id", "ID")
+            add("--package", "PACKAGE")
+            add("--package-version", "PACKAGE_VERSION")
+            add("--fixed-version", "FIXED_VERSION")
+            add("--repo-name", "REPO_NAME", _get(env, "REPO_NAME") or env.get("GITHUB_REPOSITORY"))
+            add("--rule", "RULE")
+            add("--file", "FILE")
+            add("--severity", "SEVERITY")
+            add("--title", "TITLE")
+            add("--scanner", "SCANNER")
+            add("--cards", "CARDS")
+            add("--url", "LINK")
+        elif command == "native":
+            need("TOOL", "FILE")
+            add("--tool", "TOOL")
+            add("--file", "FILE")
+            for header in _get(env, "HEADER").splitlines():
+                if header.strip():
+                    argv.extend(["--header", header.strip()])
+            add("--repo-name", "REPO_NAME")
+        if command in ("deploy", "pipeline", "feature", "incident"):
             add("--actor-kind", "ACTOR_KIND")
         if _flag(env, "DRY_RUN", False):
             argv.append("--dry-run")
@@ -325,7 +439,10 @@ def run_from_env(env: dict[str, str]) -> int:
     if command == "readiness" and code in (0, 1):
         _write_outputs(env, {"ready": "true" if code == 0 else "false", "exit-code": str(code)})
         return 1 if code == 1 and fail_on_not_ready else 0
-    _write_outputs(env, {"exit-code": str(code)})
+    outputs = {"exit-code": str(code)}
+    if command == "notes" and _get(env, "OUT") and code == 0:
+        outputs["notes-file"] = _get(env, "OUT")
+    _write_outputs(env, outputs)
     if code != 0 and not fail_on_error:
         _warn(env, "o evento não chegou ao Nagare (a esteira segue; veja o erro acima)")
         return 0

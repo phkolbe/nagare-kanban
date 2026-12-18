@@ -8,7 +8,7 @@ Dois invólucros finos da CLI [`devops/nagare.py`](../README.md), à escolha:
 - **Modelo de passo** [`nagare-step.yml`](nagare-step.yml): o mesmo com um passo
   `PythonScript@0`, sem subir nada na organização.
 
-Os dois baixam `nagare.py` e `nagare_ci.py` da tag `devops-v0.1.0` do GitHub (ou de
+Os dois baixam `nagare.py` e `nagare_ci.py` da tag `devops-v0.2.0` do GitHub (ou de
 `cliUrl`, um espelho interno). Na tarefa, se os dois arquivos estiverem na pasta `task/`
 antes do upload, ela não baixa nada.
 
@@ -73,7 +73,7 @@ resources:
       type: github
       endpoint: github # uma service connection do GitHub
       name: phkolbe/nagare-kanban
-      ref: refs/tags/devops-v0.1.0
+      ref: refs/tags/devops-v0.2.0
 
 steps:
   - checkout: self
@@ -91,7 +91,7 @@ steps:
 As mesmas da [GitHub Action](../github/README.md#entradas), em `camelCase`: `command`,
 `apiUrl`, `token`, `env`, `version`, `service`, `result`, `cards`, `since`, `pipeline`,
 `status`, `outcome`, `runId`, `branch`, `link`, `file`, `deployment`, `repo`, `actorKind`,
-`insecure`, `dryRun`, `json`, `failOnError`, `failOnNotReady`, `args`; e da tarefa,
+`insecure`, `dryRun`, `json`, `failOnError`, `failOnNotReady`, `args` e, desde a 0.2.0 (NGK-203), `state`, `flag`, `percentage`, `audience`, `provider`, `id`, `title`, `description`, `severity`, `package`, `packageVersion`, `fixedVersion`, `rule`, `scanner`, `repoName`, `tool`, `header`, `prMode`, `prProvider`, `prNumber`, `prTitle`, `prSha`, `format`, `out`; e da tarefa,
 `cliRef`, `cliUrl` e `python`.
 
 Sem `branch` e `link`, a CLI usa os do Azure (a branch de origem do PR ou a do build e a
