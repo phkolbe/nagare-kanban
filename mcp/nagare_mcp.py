@@ -2418,6 +2418,114 @@ def tool_correct_card_timeline(client: NagareClient, args: dict[str, Any]) -> di
     }
 
 
+# NGK-201 and 202: the impact report and the public case studies.
+
+_CASE_TEXTS = (
+    "title",
+    "customer_name",
+    "summary",
+    "body",
+    "quote",
+    "quote_author",
+    "slug",
+    "locale",
+)
+_CASE_NUMBERS = ("from", "to", "change_date", "bulk_threshold")
+
+
+def _board_list(value: Any) -> str:
+    items = value if isinstance(value, list) else str(value or "").split(",")
+    ids = [str(item).strip() for item in items if str(item).strip()]
+    if not ids:
+        raise ToolError("board_ids: at least one board.")
+    return ",".join(ids)
+
+
+def tool_get_impact_report(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    """NGK-201: the numbers of a case study for boards and a period."""
+    params: dict[str, Any] = {"board_id": _board_list(args.get("board_ids"))}
+    for key in _CASE_NUMBERS:
+        if args.get(key) is not None:
+            params[key] = args[key]
+    return client.get("/impact-report", params=params)
+
+
+def _case_body(args: dict[str, Any]) -> dict[str, Any]:
+    body: dict[str, Any] = {k: args[k] for k in _CASE_TEXTS + _CASE_NUMBERS if k in args}
+    if "boards" in args:
+        body["boards"] = [{"board_id": b["board_id"], "label": b["label"]} for b in args["boards"]]
+    return body
+
+
+def _compact_case(case: dict[str, Any]) -> dict[str, Any]:
+    keep = (
+        "id",
+        "slug",
+        "status",
+        "title",
+        "customer_name",
+        "boards",
+        "params",
+        "published_at",
+        "withdrawn_at",
+        "updated_at",
+    )
+    out = {k: case.get(k) for k in keep}
+    out["has_frozen_numbers"] = case.get("report") is not None
+    return out
+
+
+def tool_list_impact_cases(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    """NGK-202: the product's case studies (drafts, published, withdrawn)."""
+    params = {"status": args["status"]} if args.get("status") else None
+    result = client.get("/impact-cases", params=params)
+    return {
+        "cases": [_compact_case(c) for c in result.get("items") or []],
+        "total": result.get("total", 0),
+    }
+
+
+def tool_create_impact_case(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    """NGK-202: a case study draft (nothing is public until publish_impact_case)."""
+    _require(args, "title")
+    return {"case": _compact_case(client.post("/impact-cases", _case_body(args)))}
+
+
+def tool_update_impact_case(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    case_id = _require(args, "case_id")
+    body = _require_some(_case_body(args), "a field to change")
+    return {
+        "case": _compact_case(client.patch(f"/impact-cases/{urllib.parse.quote(case_id)}", body))
+    }
+
+
+def tool_preview_impact_case(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    case_id = _require(args, "case_id")
+    return client.get(f"/impact-cases/{urllib.parse.quote(case_id)}/preview")
+
+
+def tool_publish_impact_case(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    case_id = _require(args, "case_id")
+    case = client.post(f"/impact-cases/{urllib.parse.quote(case_id)}/publish")
+    return {
+        "published": True,
+        "case": _compact_case(case),
+        "public_url": f"{client.base_url.rstrip('/')}{API_PREFIX}/public/cases/{case.get('slug')}",
+    }
+
+
+def tool_withdraw_impact_case(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    case_id = _require(args, "case_id")
+    case = client.post(f"/impact-cases/{urllib.parse.quote(case_id)}/withdraw")
+    return {"withdrawn": True, "case": _compact_case(case)}
+
+
+def tool_delete_impact_case(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    case_id = _require(args, "case_id")
+    client.delete(f"/impact-cases/{urllib.parse.quote(case_id)}")
+    return {"deleted": True, "case_id": case_id}
+
+
 _ID = {"type": "string"}
 _PAGE_PROPS = {
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Page size."},
@@ -3217,6 +3325,143 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         },
         ["card_id", "reason"],
         tool_correct_card_timeline,
+    ),
+    (
+        "get_impact_report",
+        "The impact report (NGK-201): the numbers of a case study for one or more boards and a "
+        "period: SLE met (from the commitment), customer and system lead time (p50, p85), "
+        "where the work waits (mean days per column), throughput before and after a change "
+        "date, the age of the WIP and the failure demand. Only deliveries with trustworthy "
+        "dates count: a commitment or delivery in a minute with bulk_threshold (10) or more "
+        "movements is a load and is left out, unless every movement of that minute has its "
+        "seconds at zero (dates written by hand) or the card's timeline was corrected. It "
+        "names no card or person. Needs the impact_report flag (Business).",
+        {
+            "board_ids": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Board ids or slugs (up to 20).",
+            },
+            "from": {"type": "string", "description": "Start, ISO date or instant."},
+            "to": {"type": "string", "description": "End, ISO date or instant (default now)."},
+            "change_date": {
+                "type": "string",
+                "description": "A change to measure: throughput before against after it.",
+            },
+            "bulk_threshold": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Movements per minute that mark a load (0: no filter).",
+            },
+        },
+        ["board_ids"],
+        tool_get_impact_report,
+    ),
+    (
+        "list_impact_cases",
+        "The product's case studies (NGK-202): drafts, published and withdrawn. Master and "
+        "administrator; needs the impact_cases flag (Business, off until switched on).",
+        {"status": {"type": "string", "enum": ["draft", "published", "withdrawn"]}},
+        [],
+        tool_list_impact_cases,
+    ),
+    (
+        "create_impact_case",
+        "Write a case study draft (NGK-202) from an impact report: the boards, each with the "
+        "label it shows in public in place of its name, the period, an optional change date, "
+        "the title, the customer's name, a summary, the text and a quote. Nothing is public "
+        "until publish_impact_case. The address (slug) comes from the title when not given.",
+        {
+            "title": {"type": "string"},
+            "boards": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "board_id": {"type": "string"},
+                        "label": {"type": "string", "description": "Shown instead of the name."},
+                    },
+                    "required": ["board_id", "label"],
+                    "additionalProperties": False,
+                },
+            },
+            "from": {"type": "string", "description": "Start, ISO date or instant."},
+            "to": {"type": "string", "description": "End, ISO date or instant."},
+            "change_date": {"type": "string"},
+            "bulk_threshold": {"type": "integer", "minimum": 0},
+            "customer_name": {"type": "string"},
+            "summary": {"type": "string"},
+            "body": {"type": "string", "description": "The case's text (markdown)."},
+            "quote": {"type": "string"},
+            "quote_author": {"type": "string", "description": "Who speaks, as it should show."},
+            "slug": {"type": "string", "description": "Public address (a-z, 0-9, hyphens)."},
+            "locale": {"type": "string"},
+        },
+        ["title", "boards", "from", "to"],
+        tool_create_impact_case,
+    ),
+    (
+        "update_impact_case",
+        "Change a case study (NGK-202). Texts (title, customer, summary, text, quote, address) "
+        "always; boards, period, change date and the bulk threshold only in a draft: the "
+        "numbers of a published case never change (write a new case for new numbers).",
+        {
+            "case_id": _ID,
+            "title": {"type": "string"},
+            "customer_name": {"type": "string"},
+            "summary": {"type": "string"},
+            "body": {"type": "string"},
+            "quote": {"type": "string"},
+            "quote_author": {"type": "string"},
+            "slug": {"type": "string"},
+            "locale": {"type": "string"},
+            "boards": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"board_id": {"type": "string"}, "label": {"type": "string"}},
+                    "required": ["board_id", "label"],
+                    "additionalProperties": False,
+                },
+            },
+            "from": {"type": "string"},
+            "to": {"type": "string"},
+            "change_date": {"type": "string"},
+            "bulk_threshold": {"type": "integer", "minimum": 0},
+        },
+        ["case_id"],
+        tool_update_impact_case,
+    ),
+    (
+        "preview_impact_case",
+        "What the public page would show for a case study (NGK-202): for a draft, the numbers "
+        "computed now, already anonymised; for a published case, its frozen numbers.",
+        {"case_id": _ID},
+        ["case_id"],
+        tool_preview_impact_case,
+    ),
+    (
+        "publish_impact_case",
+        "Publish a case study on the public page, without sign-in (NGK-202). Publishing a "
+        "draft freezes its numbers; a withdrawn case comes back with the numbers it had. "
+        "Outward-facing: confirm with the person first.",
+        {"case_id": _ID},
+        ["case_id"],
+        tool_publish_impact_case,
+    ),
+    (
+        "withdraw_impact_case",
+        "Take a published case study off the public page (NGK-202); it can be published again.",
+        {"case_id": _ID},
+        ["case_id"],
+        tool_withdraw_impact_case,
+    ),
+    (
+        "delete_impact_case",
+        "Delete a draft or a withdrawn case study (NGK-202); a published one is withdrawn first.",
+        {"case_id": _ID},
+        ["case_id"],
+        tool_delete_impact_case,
     ),
 ]
 

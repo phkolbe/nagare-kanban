@@ -16,6 +16,18 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.16] — 2026-12-18
+
+- Relatório de impacto (`GET /impact-report` e a ferramenta MCP `get_impact_report`): os números de um
+  estudo de caso para quaisquer quadros e período — SLE cumprido desde o compromisso, lead time do
+  cliente e do sistema (p50, p85), onde o trabalho espera, vazão antes e depois de uma data de mudança,
+  idade do WIP e demanda de falha —, só com as entregas de datas confiáveis (fora dos minutos de carga,
+  salvo hora redonda e cartão corrigido). Flag `impact_report`, no Business (NGK-201).
+- Página pública de casos (`/impact-cases`, `GET /public/cases` e sete ferramentas MCP): o administrador
+  publica um relatório de impacto como caso, com o rótulo de cada quadro, texto e citação; os números
+  congelam na publicação e nenhum nome de cartão, pessoa ou quadro sai. Flag `impact_cases`, no
+  Business, desligada por padrão; tabela nova `impact_cases` (migração `ng_0020`) (NGK-202).
+
 ## [2.0.0-rc.15] — 2026-12-18
 
 - Em tela estreita (até 900 px, como no zoom de 200%), o botão ☰ à esquerda da busca abre o menu

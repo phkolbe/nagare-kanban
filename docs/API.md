@@ -290,6 +290,9 @@ Found by searching every `code=` / `Conflict(...)` / `ApiError(...)` in `backend
 | 400 | `nothing_to_correct` / `movement_not_on_card` / `movement_repeated` / `creation_movement_follows_created_at` | `timeline.py` | `PATCH /cards/{id}/timeline` with nothing new, a movement of another card or twice, or the creation movement (it follows `created_at`) (§10.1) |
 | 400 | `timeline_out_of_order` / `timeline_in_future` / `invalid_instant` | `timeline.py` | The corrected dates are out of order (`details.previous`, `details.this`), after now, or not ISO 8601 (§10.1) |
 | 403 | `timeline_forbidden` | `timeline.py` | Correcting a card's dates is for master and administrator (§10.1) |
+| 400 | `board_required` / `too_many_boards` / `invalid_period` / `invalid_change_date` | `impact.py` | The impact report or a case without boards, with more than 20, a period that does not run forward or a change date outside it (§11.3, §11.4) |
+| 404 | `case_not_found` | `impact.py`, `public.py` | A case of another product or unknown; on the public page also a draft, a withdrawn case or a product with `impact_cases` off (§11.4) |
+| 409 | `case_numbers_frozen` / `case_slug_taken` / `case_already_published` / `case_not_published` / `case_published` | `impact.py` | The numbers of a published case never change; the address is taken; publish twice; withdraw what is not published; delete a published case (§11.4) |
 | 400 | `rework_not_backward` | `movements.py` | `rework_category`/`rework_reason` on a forward move |
 | 409 | `rework_after_delivery` | `movements.py` | A delivered card (or one in the delivery column) sent back as rework |
 | 409 | `rework_not_allowed` | `movements.py` | `rework_category`/`rework_reason` on a board without `allow_rework` |
@@ -895,6 +898,102 @@ client lands in a "Sem responsável" / "Sem projeto" / "Sem cliente" row (`user_
 `project_id` `null`). Each list is sorted by `minutes`, most first. The gestor's
 cross-product version is `GET /integration/overview/metrics` (§14.2).
 
+
+### 11.3 The impact report (NGK-201, 18/12/2026, EC6, EC10, EC11)
+
+`GET /impact-report?board_id=&from=&to=&change_date=&bulk_threshold=` (router `impact.py`,
+formulas in `backend/app/flow/impact.py`; `read_boards_metrics`, flag `impact_report`,
+Business and Enterprise, part of the Reports add-on for the Team when add-ons exist) — the
+numbers of a case study for one or more boards (`board_id` comma-separated ids or slugs, up
+to 20, repeats dropped) and a period. `from`/`to`/`change_date` take an ISO date or instant;
+a bare date is its day in the product's time zone (`to` is the last instant of that day);
+`to` defaults to now and `from` to 90 days before it.
+
+```json
+{"format_version": 1,
+ "period": {"from": "2026-12-01T03:00:00Z", "to": "2026-12-18T14:00:00Z", "days": 17.5},
+ "change_date": null,
+ "rules": {"bulk_threshold": 10, "sle_from": "commitment", "trusted": "..."},
+ "boards": [{
+   "board_id", "board_name",
+   "deliveries": {"total", "counted", "left_out", "corrected_cards", "round_minutes_kept",
+                  "bulk_minutes": [{"minute": "2026-12-06T03:07", "movements": 247, "deliveries": 246}]},
+   "sle": {"days": 7, "percentile": 85, "within", "of", "pct", "met"},
+   "lead_time": {"system":   {"n", "p50_days", "p85_days", "mean_days", "low_confidence"},
+                 "customer": {"...": "same"}},
+   "time_in_column": [{"column", "kind", "is_commitment_point", "cards", "mean_days", "share_pct"}],
+   "throughput": {"per_week", "delivered", "change_date", "change_pct",
+                  "before": {"from", "to", "days", "delivered", "per_week"}, "after": {"...": "same"}},
+   "wip": {"as_of", "count", "aged", "oldest_days", "p50_age_days", "p85_age_days", "over_sle"},
+   "failure_demand": {"failure", "of", "pct"}}],
+ "all": {"deliveries", "sle", "lead_time", "throughput", "wip", "failure_demand"},
+ "generated_at": "..."}
+```
+
+**Only deliveries with trustworthy dates count (EC11).** A delivery (a card committed and
+delivered in the period, archived cards left out as in every metric) is left out when its
+commitment or its delivery falls in a **bulk minute**: a minute with `bulk_threshold` (default
+10; `0` turns the filter off) or more movements on the board, the mark of a load. Two
+exceptions count: a minute where every movement has its seconds at zero (dates someone wrote
+by hand from a record, as the loads of October and November did) and a card whose timeline
+was corrected through §10.1. The minutes that left deliveries out are listed with how many,
+never which cards (EC10: a bulk close stays on its date and is counted apart).
+
+The **SLE counts from the commitment** (the system lead time), as the SLE warning does since
+R31-a: `pct` is the share of counted deliveries within the board's `sle_days`, and `met`
+says whether it reaches the board's percentile. `time_in_column` is the mean days each
+counted delivery spent in each column before the delivery (every visit, the delivery column
+left out), and `share_pct` its share of the total — where the work waits. `throughput`
+counts deliveries per week in the period and, with `change_date` (inside the period), before
+against after it. `wip` is read at the end of the period (or now): committed and not
+delivered, aged from the commitment; a card committed in a bulk minute counts in `count`
+but not in the ages. `failure_demand` is the counted deliveries of `demand_type = failure`.
+`all` pools the boards (each delivery against its own board's SLE; WIP summed).
+
+Nothing names a card or a person. Errors: no board → `400 board_required`; more than 20 →
+`400 too_many_boards`; a board of another product → `404 board_not_found`; bad date →
+`400 invalid_instant`; `from` not before `to` or in the future → `400 invalid_period`;
+`change_date` outside → `400 invalid_change_date`; flag off or plan below Business → `403`.
+
+### 11.4 Case studies and the public case page (NGK-202, 18/12/2026, EC7, EC13–EC15)
+
+Table `impact_cases` (`ng_0020`); routes in `impact.py` (admin) and `public.py` (public).
+Flag `impact_cases` (Business), **born off** in every workspace and product (PS1: the
+catalogue marks it `default_enabled: False` and `nagare migrar` writes its row switched off);
+the administrator switches it on in the flags. Master and administrator only (`403
+insufficient_role` otherwise).
+
+| Method & path | Body / query | Answer |
+|---|---|---|
+| `GET /impact-cases` | `status?` (`draft`, `published`, `withdrawn`) | `{items, total}`, newest first |
+| `POST /impact-cases` | `{title, boards: [{board_id, label}], from, to, change_date?, bulk_threshold?, customer_name?, summary?, body?, quote?, quote_author?, slug?, locale?}` | `201` the draft |
+| `GET /impact-cases/{id}` | — | The case |
+| `PATCH /impact-cases/{id}` | any of the fields above | Texts always; `boards`, `from`, `to`, `change_date` and `bulk_threshold` only in a draft (`409 case_numbers_frozen` otherwise: new numbers are a new case) |
+| `GET /impact-cases/{id}/preview` | — | What the public page would show: for a draft the numbers computed now (needs `impact_report` too), for a published case its frozen ones |
+| `POST /impact-cases/{id}/publish` | — | Freezes the numbers (a draft) or brings a withdrawn case back with the numbers it had; `409 case_already_published` |
+| `POST /impact-cases/{id}/withdraw` | — | Off the public page; `409 case_not_published` |
+| `DELETE /impact-cases/{id}` | — | `204`; a draft or a withdrawn case (`409 case_published`) |
+
+A case: `{id, product_id, slug, status, title, customer_name, summary, body, quote,
+quote_author, boards: [{board_id, label}], params: {from, to, change_date, bulk_threshold},
+report, format_version, locale, created_by, created_at, updated_at, published_by,
+published_at, withdrawn_at}`. `label` is what the case shows in place of the board's name
+(EC1: the customer may be named, its products are not). The frozen `report` is §11.3's,
+with each board's `board_id` and `board_name` replaced by its `label`. `slug` is the public
+address, unique across products: given (`a-z`, `0-9`, single hyphens; `409
+case_slug_taken`) or made from the title (`Mesmo título` → `mesmo-titulo`, then
+`mesmo-titulo-2`).
+
+**The public page, no sign-in:** `GET /public/cases?product=` lists the published cases of
+every product whose `impact_cases` flag is on (or of one product) — `{items: [{slug, title,
+customer_name, summary, published_at, locale, period, headline: {boards, deliveries, sle_pct,
+system_p85_days}}], total}` — and `GET /public/cases/{slug}` serves one, with `body`,
+`quote`, `quote_author` and the frozen `report`. Never an id, a board name or who
+published. A draft, a withdrawn case, a product with the flag off (or without the flag row)
+→ `404 case_not_found`. Meant to be found: no `X-Robots-Tag`, `Cache-Control: public,
+max-age=300`, under the same per-IP limit as §15.1 (`429`). The screen comes with the site
+(NGK-174, EC8).
+
 ---
 
 ## 12. Simulator (SIM)
@@ -961,6 +1060,8 @@ no `X-Produto`, so it works in the standalone product (`nagare`).
 | `move_card` | `POST /cards/{id}/move` | Surfaces `wip_override` / `wip_breaches` / `committed` / `delivered` / `is_rework` / `warnings`; takes `rework_category` / `rework_reason` |
 | `open_envelope` | `POST /cards/{id}/open-envelope` | |
 | `correct_card_timeline` | `PATCH /cards/{id}/timeline` | NGK-144: the real dates of creation and movements with a reason (master/administrator) |
+| `get_impact_report` | `GET /impact-report` | NGK-201: the numbers of a case study for boards and a period (§11.3); `board_ids` a list |
+| `list_impact_cases`, `create_impact_case`, `update_impact_case`, `preview_impact_case`, `publish_impact_case`, `withdraw_impact_case`, `delete_impact_case` | `/impact-cases` (§11.4) | NGK-202: case studies, from the draft to the public page; `publish_impact_case` answers the public address |
 | `list_projects` | `GET /projects` | |
 | `create_demand` | `POST /projects/{id}/demands` | |
 | `get_metrics_summary` | `GET /boards/{id}/metrics/summary` | |

@@ -734,7 +734,9 @@ async def _sync_plans_and_flags(s: AsyncSession) -> tuple[dict[str, str], int, i
                 key=flag["key"],
                 name=flag["name"],
                 description=flag["description"],
-                is_enabled=True,
+                # PS1: a flag marked ``default_enabled: False`` is born off; the
+                # administrator switches it on (NGK-202, ``impact_cases``).
+                is_enabled=flag.get("default_enabled", True) is not False,
                 min_plan=flag["min_plan"],
                 category=flag["category"],
             )
