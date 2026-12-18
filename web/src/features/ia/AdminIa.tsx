@@ -15,6 +15,7 @@ import { nagare } from '../../api/nagare'
 import { useAvisos } from '../../componentes/Avisos'
 import { mensagemDeErro, useT, type Chave } from '../../i18n'
 import { chavesIa, dolares, type ConfigIa, type FuncaoIa, type UsoIa } from './ia'
+import { McpRemoto } from './McpRemoto'
 
 interface Rascunho {
   provider: string
@@ -67,6 +68,7 @@ export function AdminIa() {
       <p className="mini">{t('ia.admin.intro')}</p>
       <Formulario config={config} />
       <PainelDeUso />
+      <McpRemoto />
     </div>
   )
 }

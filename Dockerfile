@@ -55,6 +55,8 @@ RUN useradd --uid 10001 --user-group --no-create-home --home-dir /app servico
 WORKDIR /app
 COPY --from=deps /app /app
 COPY --from=telas /src/web/dist web/dist
+# NGK-188: o MCP remoto (/nagare/mcp) roda o mesmo servidor MCP do stdio.
+COPY mcp/nagare_mcp.py mcp/nagare_mcp.py
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 NAGARE_HOST=0.0.0.0 NAGARE_PORT=8770 \
     NAGARE_DEV=false NAGARE_AUTO_MIGRATE=false NAGARE_IGNORE_DOTENV=1
 # A versao, o commit e a data do build (NGK-146), do imagem.yml (docker/metadata-action, a

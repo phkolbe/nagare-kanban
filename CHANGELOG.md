@@ -51,6 +51,12 @@ Como manter:
   sino os sinais do XmR (vazão, idade do WIP, chegada maior que a saída) e um tipo de cartão
   envelhecendo acima do SLE, cada episódio uma vez; sem a IA, sai o aviso simples. Com ela ligada, o
   aviso de piora do fluxo deixa o sino para ela (NGK-198).
+- MCP remoto com login: com a flag `mcp_server` e a chave Admin › IA › MCP remoto ligadas (ela nasce
+  desligada), o Nagare sozinho serve as mesmas ferramentas do MCP em `/nagare/mcp`. A pessoa cola o
+  endereço no Claude (Conectores › Adicionar conector personalizado) ou no Claude Code e entra com o
+  e-mail e a senha na página do próprio Nagare (registro dinâmico, PKCE, consentimento). Cada
+  ferramenta roda com o papel de quem entrou; o administrador vê e revoga os acessos. Nada é
+  publicado em diretório (NGK-188).
 
 ## [2.0.0-rc.16] — 2026-12-18
 

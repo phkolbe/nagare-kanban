@@ -69,6 +69,8 @@ __all__ = [
     "ImpactCase",
     "Integration",
     "Notification",
+    "OAuthClient",
+    "OAuthGrant",
     "OutboundSubscription",
     "Plan",
     "ProductLink",
@@ -853,6 +855,8 @@ class ProductSettings(Base):
     #: patterns that mark an author as an AI agent or a bot (``{"agents": {...}}``, DVO-17).
     #: Empty means the Nagare's defaults. The standalone Nagare keeps its own in row ``nagare``.
     devops_settings: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    #: NGK-188 (ng_0022): the Admin's "MCP remoto" switch, born off (IA16).
+    mcp_remote: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 
@@ -1827,3 +1831,44 @@ class AiNote(Base):
     model: Mapped[str | None] = mapped_column(String(120))
     created_by: Mapped[str | None] = _fk("users.id", "SET NULL")
     created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+
+
+class OAuthClient(Base):
+    """An application registered for the remote MCP (NGK-188, RFC 7591): public, no secret."""
+
+    __tablename__ = "oauth_clients"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    product_id: Mapped[str] = _product()
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    redirect_uris: Mapped[list[str]] = mapped_column(Json, nullable=False, default=list)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    last_used_at: Mapped[str | None] = mapped_column(Instant)
+
+
+class OAuthGrant(Base):
+    """One person's authorization of one application (NGK-188): the code's and the refresh
+    token's hashes only, never the values."""
+
+    __tablename__ = "oauth_grants"
+    __table_args__ = (
+        Index("idx_oauth_grants_code", "code_hash"),
+        Index("idx_oauth_grants_refresh", "refresh_hash"),
+        Index("idx_oauth_grants_user", "user_id"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = _product()
+    client_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("oauth_clients.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[str] = _fk("users.id", "CASCADE", nullable=False)
+    redirect_uri: Mapped[str] = mapped_column(String(500), nullable=False)
+    scope: Mapped[str] = mapped_column(String(200), nullable=False, default="mcp")
+    code_hash: Mapped[str | None] = mapped_column(String(64))
+    code_challenge: Mapped[str | None] = mapped_column(String(128))
+    code_expires_at: Mapped[str | None] = mapped_column(Instant)
+    refresh_hash: Mapped[str | None] = mapped_column(String(64))
+    refresh_expires_at: Mapped[str | None] = mapped_column(Instant)
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    last_used_at: Mapped[str | None] = mapped_column(Instant)

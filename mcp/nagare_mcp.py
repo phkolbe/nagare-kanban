@@ -20,7 +20,12 @@ of cards and the DevOps integrations. Sending events belongs to the CLI
 
 Dependency-free by design: only ``json``, ``sys``, ``os`` and ``urllib.request``
 from the standard library. No MCP SDK, no HTTP client library. It speaks
-JSON-RPC 2.0 over newline-delimited stdio, protocol version ``2024-11-05``.
+JSON-RPC 2.0 over newline-delimited stdio, protocol versions ``2025-06-18``,
+``2025-03-26`` and ``2024-11-05`` (the one the client asks for).
+
+Since NGK-188 (18/12/2026) the standalone Nagare also serves this same server over the
+network at ``/nagare/mcp``, with its own OAuth login (``backend/app/mcp_remote.py``): the
+``MCPServer`` below runs inside the app, and its REST calls come back in-process.
 
 -------------------------------------------------------------------------------
 Setup
@@ -99,6 +104,8 @@ from typing import Any
 SERVER_NAME = "nagare-kanban"
 SERVER_VERSION = "1.0.0"
 PROTOCOL_VERSION = "2024-11-05"
+#: The versions this server answers (NGK-188): the remote MCP's clients speak the newer ones.
+SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 DEFAULT_URL = "http://127.0.0.1:8770"
 API_PREFIX = "/api/v1"
@@ -3579,9 +3586,12 @@ class MCPServer:
     def on_initialize(self, params: dict[str, Any]) -> dict[str, Any]:
         """Answer the handshake, echoing a protocol version we can speak."""
         requested = params.get("protocolVersion")
-        version = requested if isinstance(requested, str) and requested else PROTOCOL_VERSION
-        if version > PROTOCOL_VERSION:
-            # Never claim a version newer than the one this server implements.
+        if requested in SUPPORTED_PROTOCOL_VERSIONS:
+            version = requested
+        elif isinstance(requested, str) and requested > SUPPORTED_PROTOCOL_VERSIONS[0]:
+            # Never claim a version newer than the ones this server implements.
+            version = SUPPORTED_PROTOCOL_VERSIONS[0]
+        else:
             version = PROTOCOL_VERSION
         return {
             "protocolVersion": version,

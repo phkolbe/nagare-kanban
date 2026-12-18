@@ -2005,4 +2005,27 @@ PT: dict[str, str] = {
     "Median age {value} days, above the SLE of {sle} days. Cards: {cards}.": (
         "Idade mediana de {value} dias, acima do SLE de {sle} dias. Cartões: {cards}."
     ),
+    # NGK-188: a pagina de login e consentimento do MCP remoto
+    "Connect to the Nagare": "Conectar ao Nagare",
+    "{client} wants to use the Nagare as you.": "{client} quer usar o Nagare como você.",
+    "It will read and change the boards with your role's permissions.": (
+        "Ele vai ler e mudar os quadros com as permissões do seu papel."
+    ),
+    "Return address: {host}": "Endereço de volta: {host}",
+    "You can revoke this access in Admin › IA › MCP remoto.": (
+        "Você pode revogar este acesso em Admin › IA › MCP remoto."
+    ),
+    "E-mail": "E-mail",
+    "Password": "Senha",
+    "Allow": "Autorizar",
+    "Cancel": "Cancelar",
+    "The remote MCP of this Nagare is switched off.": "O MCP remoto deste Nagare está desligado.",
+    "Email or password is incorrect.": "E-mail ou senha incorretos.",
+    "This account cannot authorize applications.": "Esta conta não pode autorizar aplicativos.",
+    "This application is not registered with the Nagare.": (
+        "Este aplicativo não está registrado no Nagare."
+    ),
+    "The return address is not the one this application registered.": (
+        "O endereço de volta não é o que este aplicativo registrou."
+    ),
 }

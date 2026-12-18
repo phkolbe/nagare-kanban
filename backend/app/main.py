@@ -275,6 +275,10 @@ def create_app(
     app.include_router(observability.metrics_router)
     # ---- /versao: the platform's common version contract (NGK-146), open like /health
     app.include_router(status.version_router)
+    # ---- NGK-188: the remote MCP and its OAuth (/mcp, /oauth/*, /.well-known/*)
+    from .mcp_remote import router as mcp_remote_router
+
+    app.include_router(mcp_remote_router)
 
     # ---- meta ------------------------------------------------------------
 
@@ -373,6 +377,9 @@ _NOT_SCREENS = (
     "/metrics",
     "/health",
     "/versao",
+    "/mcp",
+    "/oauth",
+    "/.well-known",
 )
 #: The Portuguese route names used before 19/10/2026, and their English names in the URL.
 _OLD_NAMES = {

@@ -437,6 +437,14 @@ python mcp/nagare_mcp.py --selftest      # live round trip; needs the app runnin
 Configuration, tool table and `.mcp.json`:
 [docs/API.md § Integrating with Nagare (MCP)](docs/API.md#13-integrating-with-nagare-mcp).
 
+**Remote MCP (NGK-188).** With the `mcp_server` flag and Admin › IA › **MCP remoto** switched
+on, the standalone Nagare serves the same tools at `https://<host>/nagare/mcp` with its own
+OAuth login (dynamic registration, PKCE, the Nagare's sign-in and consent page): paste the
+address into Claude (Settings › Connectors › Add custom connector) or run
+`claude mcp add --transport http nagare https://<host>/nagare/mcp`, and sign in. Each tool runs
+with the role of whoever signed in; the administrator sees and revokes the accesses.
+[docs/API.md §13.1](docs/API.md#131-the-remote-mcp-with-an-oauth-login-ngk-188-18122026).
+
 ---
 
 ## Concepts primer

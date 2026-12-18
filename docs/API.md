@@ -1146,6 +1146,44 @@ process itself only needs a token whose role allows each call.
 
 ---
 
+### 13.1 The remote MCP with an OAuth login (NGK-188, 18/12/2026)
+
+The standalone Nagare also serves the same MCP over the network at **`/nagare/mcp`**
+(Streamable HTTP, answered in plain JSON; protocols `2025-06-18`, `2025-03-26` and
+`2024-11-05`), and is its own OAuth 2.1 authorization server, so a person adds the Nagare to
+Claude (Settings › Connectors › Add custom connector) or to Claude Code (`claude mcp add
+--transport http nagare https://<host>/nagare/mcp`) by pasting the address and signing in.
+Nothing is published to any directory of connectors (IA12).
+
+| Route | What |
+|---|---|
+| `POST /mcp` | One JSON-RPC message (or a batch). Without a valid token: `401` with `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource", scope="mcp"`. A notification answers `202`. `GET` and `DELETE` answer `405` (no stream, no session) |
+| `GET /.well-known/oauth-protected-resource` | RFC 9728: `resource` (the `/mcp` address), `authorization_servers` (the issuer, `https://<host>/nagare`) |
+| `GET /.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` | RFC 8414 / OpenID discovery: the endpoints below, `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported: ["none"]` |
+| `POST /oauth/register` | RFC 7591 dynamic registration of a public client: `{client_name, redirect_uris (1–5, https or http on localhost)}` → `201 {client_id, ...}`. Clients nobody authorized are forgotten after 30 days; at most 500 |
+| `GET /oauth/authorize` | The Nagare's own page (pt or en by `Accept-Language`): what the application wants, its return address, e-mail and password, Allow or Cancel. `response_type=code`, PKCE `S256` required; a client or return address that does not match shows the error on the page and never redirects |
+| `POST /oauth/authorize` | The form: wrong password stays on the page (same throttle as `/auth/login`); allowed → `302` to the return address with `code` (ten minutes, single use), `state` and `iss`; cancelled → `error=access_denied` |
+| `POST /oauth/token` | Form or JSON. `authorization_code` (with `code_verifier`) or `refresh_token` → `{access_token (1 hour), token_type: "Bearer", expires_in, refresh_token (30 days, rotated on each use), scope: "mcp"}`. A failed code exchange burns the code |
+
+**As whom.** The access token is a Nagare token of the person who signed in, naming the
+authorization (`grant`) and the audience (the `/mcp` address); `/mcp` accepts only such tokens
+(a screen token gets `401`). The tools run as that person: `/mcp` hands the message to the same
+`MCPServer` of `mcp/nagare_mcp.py`, whose REST calls come back into the app in-process, so the
+role, the flags and every board rule apply.
+
+**Gates.** The standalone Nagare only (IA16), the `mcp_server` flag (Business) and the Admin's
+**MCP remoto** switch (Admin › IA), born off. `GET /mcp-remote` (master and administrators)
+answers `{enabled, flag, url, grants[{id, client_name, user_name, user_email, created_at,
+last_used_at}]}`; `PUT /mcp-remote {enabled}` switches it; `DELETE /mcp-remote/grants/{id}`
+revokes one access. Off or revoked, `/mcp` and the refresh stop at once; an access token
+already issued still reaches the REST API until its hour ends.
+
+**The edge.** Behind the gateway the Nagare lives under `/nagare`, so the issuer has a path;
+clients find the metadata through the `resource_metadata` address and the OpenID path
+`/nagare/.well-known/openid-configuration`. The RFC 8414 root paths
+(`/.well-known/oauth-authorization-server/nagare`, `/.well-known/oauth-protected-resource/nagare/mcp`)
+are served too, when the edge forwards them to the Nagare.
+
 ## 14. Integration with the Pampufa platform
 
 Phases N1–N3 (decisions NG1–NG17 in the vault). The Nagare is a separate system that the

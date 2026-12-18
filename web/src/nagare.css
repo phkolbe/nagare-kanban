@@ -2721,6 +2721,13 @@ a.ng-pilula.ng-sem-cartao:hover {
 .ng-ia-acoes > [role='alert'] {
   flex-basis: 100%;
 }
+/* NGK-188: o endereco do MCP remoto, para copiar */
+.ng-mcp-url {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ng-standard) 8%, var(--card));
+  overflow-wrap: anywhere;
+}
 .ng-ia-parecidos {
   list-style: none;
   padding: 0 !important;

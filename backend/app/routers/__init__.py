@@ -27,6 +27,7 @@ ROUTER_MODULES: tuple[str, ...] = (
     "impact",
     "ai",
     "ai_assist",
+    "mcp_admin",
     "forecasts",
     "devops",
     "devops_f2",
