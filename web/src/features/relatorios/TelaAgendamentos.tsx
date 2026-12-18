@@ -121,6 +121,7 @@ export function TelaAgendamentos() {
                     {a.last_error && (
                       <div className="ng-ruim mini" title={a.last_error}>
                         {t('agenda.falhou')}
+                        <span className="visualmente-oculto">: {a.last_error}</span>
                       </div>
                     )}
                   </td>

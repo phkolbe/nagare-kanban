@@ -52,7 +52,7 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
   const idCampo = useId()
   const sugeridas = lista.length
   useEffect(() => {
-    if (sugeridas > 0) anunciar(t('a11y.sugestoes', { n: sugeridas }))
+    if (sugeridas > 0) anunciar(sugeridas === 1 ? t('a11y.sugestao') : t('a11y.sugestoes', { n: sugeridas }))
   }, [sugeridas, t])
 
   const escolher = (pessoa: Mencionavel) => {

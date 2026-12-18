@@ -140,7 +140,7 @@ export function BotaoDeFiltros({ filtros, cartoes }: { filtros: Filtros; cartoes
             <span className="contador" aria-hidden="true">
               {ativos}
             </span>
-            <span className="visualmente-oculto"> ({t('a11y.filtros_ativos', { n: ativos })})</span>
+            <span className="visualmente-oculto"> ({ativos === 1 ? t('a11y.filtro_ativo') : t('a11y.filtros_ativos', { n: ativos })})</span>
           </>
         )}
       </button>

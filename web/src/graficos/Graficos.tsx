@@ -554,7 +554,13 @@ export function Rosca({
         const tamanho = 200
         let inicio = 0
         return (
-          <svg width={tamanho} height={tamanho} role="img" aria-label={comum.titulo} className="ng-centralizado">
+          <svg
+            width={tamanho}
+            height={tamanho}
+            role="img"
+            aria-label={`${comum.titulo}: ${fatias.map((f) => `${f.rotulo} ${formatarValor(f.valor)} (${Math.round((f.valor / (total || 1)) * 100)}%)`).join('; ')}`}
+            className="ng-centralizado"
+          >
             {fatias.map((f, i) => {
               const fim = inicio + f.valor / (total || 1)
               const d = arco(tamanho / 2, tamanho / 2, foco === i ? 94 : 88, 30, inicio, fim)

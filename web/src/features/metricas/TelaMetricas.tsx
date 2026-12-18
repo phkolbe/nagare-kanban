@@ -18,7 +18,7 @@
  * do fluxo nos alertas do topo.
  */
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, Navigate, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Aviso, Cabecalho, Carregando, ErroDeApi, Tag, hojeISO } from '@pampufa/ui'
 
@@ -993,6 +993,7 @@ function Indicador({
   para?: string
 }) {
   const { t, numero } = useT()
+  const idDica = useId()
   if (fechado) {
     return (
       <div className="ng-indicador fechado" title={t('metricas.plano_avancado')}>
@@ -1037,13 +1038,20 @@ function Indicador({
       )}
     </>
   )
+  // A descricao (WCAG 1.3.1, NGK-168): no link, como descricao dele; no bloco, como texto oculto.
   return para ? (
-    <Link className={classe} to={para} title={dica}>
+    <Link className={classe} to={para} title={dica} aria-describedby={dica ? idDica : undefined}>
       {corpo}
+      {dica && (
+        <span id={idDica} hidden>
+          {dica}
+        </span>
+      )}
     </Link>
   ) : (
     <div className={classe} title={dica}>
       {corpo}
+      {dica && <span className="visualmente-oculto"> {dica}</span>}
     </div>
   )
 }

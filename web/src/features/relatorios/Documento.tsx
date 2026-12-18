@@ -128,6 +128,7 @@ function Cifra({ item }: { item: Indicador }) {
         )}
       </div>
       <div className="ng-indicador-valor">{formatarValor(item.value, item.unit, f)}</div>
+      {item.hint && <span className="visualmente-oculto">{item.hint}</span>}
       {(variacao || item.previous !== null) && (
         <div className="ng-indicador-pe mini">
           {variacao && (

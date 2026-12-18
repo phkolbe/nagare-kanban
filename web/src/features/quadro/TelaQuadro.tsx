@@ -197,7 +197,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   useEffect(() => {
     if (filtrosAntes.current === chaveDosFiltros) return
     filtrosAntes.current = chaveDosFiltros
-    const espera = window.setTimeout(() => anunciar(t('a11y.cartoes_visiveis', { n: totalVisivel.current })), 600)
+    const espera = window.setTimeout(() => anunciar(totalVisivel.current === 1 ? t('a11y.cartao_visivel') : t('a11y.cartoes_visiveis', { n: totalVisivel.current })), 600)
     return () => window.clearTimeout(espera)
   }, [chaveDosFiltros, t])
   const cartaoAberto = busca.get('cartao')

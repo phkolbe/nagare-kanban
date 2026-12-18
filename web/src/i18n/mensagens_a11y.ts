@@ -18,15 +18,19 @@ export const ptA11y = {
   'a11y.posicao': 'Cartão {chave} agora na posição {n} de {total}.',
   'a11y.cartao_movido': 'Movendo o cartão {chave} para {coluna}.',
   'a11y.cartoes_visiveis': '{n} cartões na tela.',
+  'a11y.cartao_visivel': '1 cartão na tela.',
   'a11y.novo_cartao_em': 'Novo cartão em {coluna}',
   // casca do Nagare sozinho
   'a11y.nao_lidos': 'não lidos',
   'a11y.quadros_achados': '{n} quadros encontrados.',
+  'a11y.quadro_achado': '1 quadro encontrado.',
   // detalhe do cartao
   'a11y.sugestoes': '{n} pessoas sugeridas. Setas escolhem, Enter menciona.',
+  'a11y.sugestao': '1 pessoa sugerida. Enter menciona.',
   'a11y.comentario_enviado': 'Comentário enviado.',
   // consolidado
   'a11y.contagem': '{n} cartões',
+  'a11y.contagem_um': '1 cartão',
   'a11y.contagem_wip': '{n} de {max} cartões no WIP',
   'a11y.wip_cheio': 'WIP cheio',
   // metricas, relatorios e simulador (o bom e o ruim que so a cor dizia)
@@ -37,6 +41,10 @@ export const ptA11y = {
   'a11y.sim': 'sim',
   'a11y.nao': 'não',
   'a11y.filtros_ativos': '{n} ativos',
+  'a11y.filtro_ativo': '1 ativo',
+  'a11y.opcoes': '{n} opções na lista.',
+  'a11y.opcao': '1 opção na lista.',
+  'a11y.copiar_o': 'Copiar {o}',
 } as const
 
 type ChaveA11y = keyof typeof ptA11y
@@ -54,12 +62,16 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.posicao': 'Card {chave} is now at position {n} of {total}.',
   'a11y.cartao_movido': 'Moving card {chave} to {coluna}.',
   'a11y.cartoes_visiveis': '{n} cards on screen.',
+  'a11y.cartao_visivel': '1 card on screen.',
   'a11y.novo_cartao_em': 'New card in {coluna}',
   'a11y.nao_lidos': 'unread',
   'a11y.quadros_achados': '{n} boards found.',
+  'a11y.quadro_achado': '1 board found.',
   'a11y.sugestoes': '{n} people suggested. Arrows choose, Enter mentions.',
+  'a11y.sugestao': '1 person suggested. Enter mentions.',
   'a11y.comentario_enviado': 'Comment sent.',
   'a11y.contagem': '{n} cards',
+  'a11y.contagem_um': '1 card',
   'a11y.contagem_wip': '{n} of {max} cards in WIP',
   'a11y.wip_cheio': 'WIP full',
   'a11y.melhorou': 'improved',
@@ -69,4 +81,8 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.sim': 'yes',
   'a11y.nao': 'no',
   'a11y.filtros_ativos': '{n} active',
+  'a11y.filtro_ativo': '1 active',
+  'a11y.opcoes': '{n} options in the list.',
+  'a11y.opcao': '1 option in the list.',
+  'a11y.copiar_o': 'Copy {o}',
 }

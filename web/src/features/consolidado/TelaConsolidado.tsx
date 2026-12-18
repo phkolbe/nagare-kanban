@@ -80,7 +80,9 @@ export function TelaConsolidado() {
                       <span className="visualmente-oculto">
                         {limite != null
                           ? t('a11y.contagem_wip', { n: cartoes.length, max: limite }) + (cheio ? ` (${t('a11y.wip_cheio')})` : '')
-                          : t('a11y.contagem', { n: cartoes.length })}
+                          : cartoes.length === 1
+                            ? t('a11y.contagem_um')
+                            : t('a11y.contagem', { n: cartoes.length })}
                       </span>
                     </div>
                     {cartoes.slice(0, 12).map((c) => (

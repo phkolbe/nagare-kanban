@@ -281,7 +281,7 @@ function BuscaDeQuadros() {
   const quantos = achados.length
   useEffect(() => {
     if (!texto.trim()) return
-    const espera = window.setTimeout(() => anunciar(t('a11y.quadros_achados', { n: quantos })), 500)
+    const espera = window.setTimeout(() => anunciar(quantos === 1 ? t('a11y.quadro_achado') : t('a11y.quadros_achados', { n: quantos })), 500)
     return () => window.clearTimeout(espera)
   }, [texto, quantos, t])
   // Seta para baixo no campo vai aos resultados; nas setas entre eles; Esc volta ao campo.
