@@ -6,11 +6,12 @@
  * `@pampufa/ui` e seguem em portugues; o que e do Nagare segue a lingua escolhida.
  */
 
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErroApi } from '@pampufa/ui'
 
 import { useNagare } from '../app/contexto'
+import { marcarLinguaDaPagina } from '../componentes/linguaDaPagina'
 import { chaves, nagare } from '../api/nagare'
 import type { Eu, Idioma } from '../api/tipos'
 import { chaveDoErro, traducao, type Traducao } from './texto'
@@ -57,6 +58,7 @@ export function ProvedorIdioma({ children }: { children: ReactNode }) {
     },
   })
   const escolher = useCallback((novo: Idioma | null) => escolha.mutate(novo), [escolha])
+  useEffect(() => marcarLinguaDaPagina(idioma), [idioma])
   const valor = useMemo(
     () => ({ ...traducao(idioma), eu: eu.data ?? null, escolher }),
     [idioma, eu.data, escolher],
@@ -70,6 +72,7 @@ export function ProvedorIdioma({ children }: { children: ReactNode }) {
  */
 export function ProvedorIdiomaFixo({ idioma, children }: { idioma: Idioma; children: ReactNode }) {
   const valor = useMemo(() => ({ ...traducao(idioma), eu: null, escolher: () => undefined }), [idioma])
+  useEffect(() => marcarLinguaDaPagina(idioma), [idioma])
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }
 

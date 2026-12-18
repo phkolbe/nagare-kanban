@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { ErroApi } from '@pampufa/ui'
 
 import { servidorResponde } from '../api/sessaoLocal'
+import { marcarLinguaDaPagina } from '../componentes/linguaDaPagina'
 import type { Idioma } from '../api/tipos'
 import { traducao } from '../i18n/texto'
 import { apagarMarca, marcaGuardada, passoDaFalha, recarregarComMarca, type MotivoDaRecarga } from './conexao'
@@ -149,8 +150,10 @@ export function TelaSemConexao() {
 }
 
 function CartaoDeEntrada({ subtitulo, children }: { subtitulo: string; children: ReactNode }) {
+  useEffect(() => marcarLinguaDaPagina(idiomaGuardado()), [])
+  // `role="main"` e o `id` sao o alvo do "Pular para o conteudo" do index.html (NGK-168).
   return (
-    <div className="tela-login ng-entrar">
+    <div className="tela-login ng-entrar" role="main" id="conteudo">
       <div className="card">
         <div className="ng-marca">
           <span className="ng-marca-glifo" aria-hidden="true">

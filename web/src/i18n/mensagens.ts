@@ -17,6 +17,7 @@ import { enF4, ptF4 } from './mensagens_f4'
 import { enMt, ptMt } from './mensagens_mt'
 import { enF5, ptF5 } from './mensagens_f5'
 import { enStatus, ptStatus } from './mensagens_status'
+import { enA11y, ptA11y } from './mensagens_a11y'
 
 const ptBase = {
   // ------------------------------------------------------------------ comum
@@ -482,7 +483,7 @@ const ptBase = {
   'erro.auth.sem_permissao': 'Você não tem permissão para esta ação.',
 } as const
 
-export const pt = { ...ptBase, ...ptN3, ...ptR5, ...ptRel, ...ptRm5, ...ptF0, ...ptDevops, ...ptF2, ...ptF3, ...ptF4, ...ptMt, ...ptF5, ...ptStatus } as const
+export const pt = { ...ptBase, ...ptN3, ...ptR5, ...ptRel, ...ptRm5, ...ptF0, ...ptDevops, ...ptF2, ...ptF3, ...ptF4, ...ptMt, ...ptF5, ...ptStatus, ...ptA11y } as const
 
 export type Chave = keyof typeof pt
 
@@ -940,6 +941,6 @@ const enBase: Record<keyof typeof ptBase, string> = {
   'erro.auth.sem_permissao': 'You are not allowed to perform this action.',
 }
 
-const en: Record<Chave, string> = { ...enBase, ...enN3, ...enR5, ...enRel, ...enRm5, ...enF0, ...enDevops, ...enF2, ...enF3, ...enF4, ...enMt, ...enF5, ...enStatus }
+const en: Record<Chave, string> = { ...enBase, ...enN3, ...enR5, ...enRel, ...enRm5, ...enF0, ...enDevops, ...enF2, ...enF3, ...enF4, ...enMt, ...enF5, ...enStatus, ...enA11y }
 
 export const CATALOGOS: Record<Idioma, Record<Chave, string>> = { 'pt-BR': pt, en }
