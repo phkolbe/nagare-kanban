@@ -16,6 +16,14 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.14] — 2026-12-18
+
+- Acessibilidade (WCAG 2.2 AA) sem mudar o visual: foco preso nas janelas e devolvido ao fechar, Esc em
+  menus e popovers, setas nas abas e grupos de opções, idioma e título da aba por tela, cartão do
+  quadro com os estados para o leitor de tela, arrasto, reordenação, filtros, "Salvo" e relatório
+  atualizado anunciados, erros de campo ligados ao campo, botões de linha e "Copiar" com o nome do
+  item, gráficos com os valores em texto e títulos em ordem (NGK-168).
+
 ## [2.0.0-rc.13] — 2026-12-18
 
 - Corrigir as datas reais de um cartão pela API (`PATCH /cards/{id}/timeline` e a ferramenta MCP

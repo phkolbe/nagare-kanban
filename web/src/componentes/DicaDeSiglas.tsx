@@ -54,21 +54,40 @@ export function DicaDeSiglas() {
   useEffect(() => {
     let quadro = 0
     let ultimo: MouseEvent | null = null
+    // A dica fecha com uma folga curta, para o ponteiro atravessar o espaco ate ela sem que suma
+    // (WCAG 1.4.13, NGK-168).
+    let saida = 0
+    const manter = () => {
+      window.clearTimeout(saida)
+      saida = 0
+    }
+    const mostrar = (nova: Dica | null) => {
+      if (nova) {
+        manter()
+        return setDica(nova)
+      }
+      if (!saida) saida = window.setTimeout(() => {
+        saida = 0
+        setDica(null)
+      }, 300)
+    }
     const achar = () => {
       quadro = 0
       const e = ultimo
       if (!e) return
       const alvo = e.target as Element | null
-      if (!alvo || alvo.closest('input, textarea, select, [contenteditable="true"]')) return setDica(null)
+      // Ponteiro sobre a propria dica: ela fica aberta (WCAG 1.4.13, NGK-168).
+      if (alvo?.closest?.('.ng-dica-sigla')) return manter()
+      if (!alvo || alvo.closest('input, textarea, select, [contenteditable="true"]')) return mostrar(null)
       // Rotulos de grafico (SVG): o texto inteiro do elemento e a sigla.
       if (alvo instanceof SVGTextElement) {
         const sigla = (alvo.textContent ?? '').trim()
         const texto = significado.current(sigla)
         if (texto) {
           const caixa = alvo.getBoundingClientRect()
-          return setDica({ texto: `${sigla}: ${texto}`, x: caixa.left, topo: caixa.top, base: caixa.bottom })
+          return mostrar({ texto: `${sigla}: ${texto}`, x: caixa.left, topo: caixa.top, base: caixa.bottom })
         }
-        return setDica(null)
+        return mostrar(null)
       }
       // Chrome, Edge e Safari: caretRangeFromPoint; Firefox: caretPositionFromPoint.
       const doc = document as Document & {
@@ -79,25 +98,31 @@ export function DicaDeSiglas() {
       const posicao = faixaPonto ? null : doc.caretPositionFromPoint?.(e.clientX, e.clientY)
       const no = faixaPonto?.startContainer ?? posicao?.offsetNode
       const deslocamento = faixaPonto?.startOffset ?? posicao?.offset ?? 0
-      if (!no || no.nodeType !== Node.TEXT_NODE) return setDica(null)
+      if (!no || no.nodeType !== Node.TEXT_NODE) return mostrar(null)
       const texto = no.textContent ?? ''
       const achada = palavraEm(texto, deslocamento)
-      if (!achada) return setDica(null)
+      if (!achada) return mostrar(null)
       const explicacao = significado.current(achada.palavra)
-      if (!explicacao) return setDica(null)
+      if (!explicacao) return mostrar(null)
       // So quando o ponteiro esta mesmo sobre a palavra (nao no fim da linha ou ao lado).
       const faixa = document.createRange()
       faixa.setStart(no, achada.inicio)
       faixa.setEnd(no, achada.inicio + achada.palavra.length)
       const caixa = faixa.getBoundingClientRect()
       const dentro = e.clientX >= caixa.left - 1 && e.clientX <= caixa.right + 1 && e.clientY >= caixa.top - 1 && e.clientY <= caixa.bottom + 1
-      setDica(dentro ? { texto: `${achada.palavra}: ${explicacao}`, x: caixa.left, topo: caixa.top, base: caixa.bottom } : null)
+      mostrar(dentro ? { texto: `${achada.palavra}: ${explicacao}`, x: caixa.left, topo: caixa.top, base: caixa.bottom } : null)
     }
     const mover = (e: MouseEvent) => {
       ultimo = e
       if (!quadro) quadro = window.requestAnimationFrame(achar)
     }
-    const esconder = () => setDica(null)
+    const esconder = () => {
+      manter()
+      setDica(null)
+    }
+    // Esc dispensa a dica sem mexer o ponteiro (WCAG 1.4.13, NGK-168).
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && esconder()
+    document.addEventListener('keydown', tecla)
     document.addEventListener('mousemove', mover, { passive: true })
     document.addEventListener('scroll', esconder, { capture: true, passive: true })
     document.addEventListener('mousedown', esconder)
@@ -106,8 +131,10 @@ export function DicaDeSiglas() {
       document.removeEventListener('mousemove', mover)
       document.removeEventListener('scroll', esconder, { capture: true })
       document.removeEventListener('mousedown', esconder)
+      document.removeEventListener('keydown', tecla)
       window.removeEventListener('blur', esconder)
       if (quadro) window.cancelAnimationFrame(quadro)
+      manter()
     }
   }, [])
 

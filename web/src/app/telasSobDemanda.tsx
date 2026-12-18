@@ -4,9 +4,10 @@
  */
 
 import { lazy, Suspense, type ComponentProps, type ComponentType, type ReactNode } from 'react'
-import { Carregando } from '@pampufa/ui'
 
-function sobDemanda<C extends ComponentType<any>>(carregar: () => Promise<C>, espera: ReactNode = <Carregando texto="…" />) {
+import { Esperando } from '../componentes/Esperando'
+
+function sobDemanda<C extends ComponentType<any>>(carregar: () => Promise<C>, espera: ReactNode = <Esperando />) {
   const Tela = lazy(() => carregar().then((c) => ({ default: c })))
   return function TelaSobDemanda(props: ComponentProps<C>) {
     return (

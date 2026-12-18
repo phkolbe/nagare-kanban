@@ -14,6 +14,7 @@ import { Carregando, ErroDeApi, Tag } from '@pampufa/ui'
 
 import { useNagare } from '../../app/contexto'
 import { TIPOS_DE_DEPENDENCIA, type CartaoDetalhe, type Dependencia, type TipoDeDependencia } from '../../api/tipos'
+import { useDicaDoCampo } from '../../componentes/dicaDoCampo'
 import { Obrigatorio } from '../../componentes/Obrigatorio'
 import { Janela } from '../../componentes/Sobreposicao'
 import { useT, type Chave } from '../../i18n'
@@ -228,12 +229,13 @@ export function SecaoDependencias({ cartao, editavel }: { cartao: CartaoDetalhe;
               type="button"
               className="link"
               disabled={ocupado}
+              aria-label={`${t('dependencia.resolver')}: ${d.label}`}
               onClick={() => resolver.mutate({ caminho: `/dependencies/${encodeURIComponent(d.id)}/resolve`, metodo: 'POST' })}
             >
               {t('dependencia.resolver')}
             </button>
           )}
-          <button type="button" className="link" disabled={ocupado} onClick={() => setRemover(d)}>
+          <button type="button" className="link" disabled={ocupado} aria-label={`${t('dependencia.remover')}: ${d.label}`} onClick={() => setRemover(d)}>
             {t('dependencia.remover')}
           </button>
         </span>
@@ -270,6 +272,7 @@ export function SecaoDependencias({ cartao, editavel }: { cartao: CartaoDetalhe;
               <h4 className="mini ng-esteira-ultimas" title={t('dependencias.bloqueando_dica')}>
                 {t('dependencias.bloqueando')}
               </h4>
+              <p className="visualmente-oculto">{t('dependencias.bloqueando_dica')}</p>
               <ul className="ng-vinculos ng-dependencias">{ordenarDependencias(dependencias.data.blocking).map((d) => linha(d, 'blocking'))}</ul>
             </>
           )}
@@ -307,6 +310,7 @@ export function SecaoDependencias({ cartao, editavel }: { cartao: CartaoDetalhe;
 
 function FormDependencia({ cartao, fechar }: { cartao: CartaoDetalhe; fechar: () => void }) {
   const { t } = useT()
+  const dicaRotulo = useDicaDoCampo(t('dependencia.rotulo'))
   const acao = useAcaoNoCartao<Dependencia>(cartao, 'dependencia.incluida')
   const [form, setForm] = useState<FormDeDependencia>(FORM_DE_DEPENDENCIA_VAZIO)
   const [tentou, setTentou] = useState(false)
@@ -361,8 +365,10 @@ function FormDependencia({ cartao, fechar }: { cartao: CartaoDetalhe; fechar: ()
       </div>
       <label className="campo">
         <span>{t('dependencia.rotulo')}</span>
-        <input value={form.rotulo} maxLength={500} onChange={(e) => mudar('rotulo', e.target.value)} />
-        <small className="mini">{t('dependencia.rotulo_dica')}</small>
+        <input {...dicaRotulo.campo} value={form.rotulo} maxLength={500} onChange={(e) => mudar('rotulo', e.target.value)} />
+        <small className="mini" {...dicaRotulo.dica}>
+          {t('dependencia.rotulo_dica')}
+        </small>
       </label>
       <div className="acoes">
         <button className="btn sm" type="submit" disabled={acao.isPending}>

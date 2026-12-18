@@ -19,6 +19,7 @@ import {
 import { CaixaDeLista } from '../../componentes/CaixaDeLista'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
+import { useDicaDoCampo } from '../../componentes/dicaDoCampo'
 import { mensagemDeErro, useT } from '../../i18n'
 import { opcoesDeTipo, tipoInicial } from '../cartao/tiposDeCartao'
 import { useQuadros, useTiposDeCartao } from '../quadro/consultas'
@@ -26,6 +27,7 @@ import { itensDeQuadros } from './listas'
 
 export function NovaDemanda({ projeto, fechar }: { projeto: ProjetoDetalhe; fechar: () => void }) {
   const { t } = useT()
+  const dicaEtiquetas = useDicaDoCampo(t('cartao.campo.etiquetas'))
   const produto = useNagare().produto
   const queryClient = useQueryClient()
   const quadros = useQuadros()
@@ -169,8 +171,10 @@ export function NovaDemanda({ projeto, fechar }: { projeto: ProjetoDetalhe; fech
         </div>
         <label className="campo">
           <span>{t('cartao.campo.etiquetas')}</span>
-          <input value={f.etiquetas} onChange={(e) => muda('etiquetas', e.target.value)} />
-          <small className="mini">{t('cartao.etiquetas_dica')}</small>
+          <input {...dicaEtiquetas.campo} value={f.etiquetas} onChange={(e) => muda('etiquetas', e.target.value)} />
+          <small className="mini" {...dicaEtiquetas.dica}>
+            {t('cartao.etiquetas_dica')}
+          </small>
         </label>
         <label className="ng-alternar">
           <input type="checkbox" checked={f.lacrado} onChange={(e) => muda('lacrado', e.target.checked)} />

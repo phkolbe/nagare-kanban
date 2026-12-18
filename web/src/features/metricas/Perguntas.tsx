@@ -188,6 +188,9 @@ export function Perguntas({
             <span className="ng-pergunta-rodape mini">
               <span className={melhora === null ? '' : melhora ? 'ng-bom' : 'ng-ruim'} title={tendencia}>
                 {seta && v?.trend_pct != null ? `${seta} ${numero(Math.abs(v.trend_pct), 0)}%` : '—'}
+                {seta && v?.trend_pct != null && melhora !== null && (
+                  <span className="visualmente-oculto"> ({t(melhora ? 'a11y.melhorou' : 'a11y.piorou')})</span>
+                )}
               </span>
               {carregando ? (
                 <span>{'\u00a0'}</span>

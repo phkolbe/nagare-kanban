@@ -14,6 +14,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { useT } from '../i18n'
 import { opcoesDaCaixa, proximoIndice, type ItemDaCaixa, type OpcaoDaCaixa } from './listaComFiltro'
 import { Obrigatorio } from './Obrigatorio'
+import { anunciar } from './anunciar'
 
 export type { ItemDaCaixa } from './listaComFiltro'
 
@@ -69,6 +70,15 @@ export function CaixaDeLista({
   // Escolhido que nao veio na lista (ainda carregando): reticencias, nunca o id.
   const textoEscolhido = escolhido?.nome ?? (valor ? '…' : (vazio ?? ''))
   const incluir = rotuloIncluir ?? t('lista.incluir')
+
+  // Filtrar pela digitacao anuncia quantas opcoes sobraram (WCAG 4.1.3, NGK-168).
+  const quantas = opcoes.filter((o) => o.tipo === 'item').length
+  const filtro = aberto ? busca.trim() : ''
+  useEffect(() => {
+    if (!filtro) return
+    const espera = window.setTimeout(() => anunciar(quantas === 1 ? t('a11y.opcao') : quantas ? t('a11y.opcoes', { n: quantas }) : t('lista.nada', { busca: filtro })), 500)
+    return () => window.clearTimeout(espera)
+  }, [filtro, quantas, t])
 
   useEffect(() => {
     entrada.current?.setCustomValidity(obrigatorio && !valor ? t('lista.escolha') : '')
@@ -140,7 +150,7 @@ export function CaixaDeLista({
             id={id}
             role="combobox"
             aria-expanded={aberto}
-            aria-controls={idLista}
+            aria-controls={aberto ? idLista : undefined}
             aria-autocomplete="list"
             aria-activedescendant={aberto && opcoes[ativo] ? `${id}-op-${ativo}` : undefined}
             autoComplete="off"

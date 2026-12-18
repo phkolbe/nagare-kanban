@@ -10,6 +10,8 @@ import { useNagare } from '../../app/contexto'
 import { chaves } from '../../api/nagare'
 import { CaixaDeLista } from '../../componentes/CaixaDeLista'
 import { Obrigatorio } from '../../componentes/Obrigatorio'
+import { anunciar } from '../../componentes/anunciar'
+import { useDicaDoCampo } from '../../componentes/dicaDoCampo'
 import {
   CLASSES,
   TAMANHOS,
@@ -65,14 +67,18 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
     acao.mutate(
       { caminho: `/cards/${cartao.id}`, metodo: 'PATCH', corpo: campos },
       {
-        onSuccess: (atualizado) =>
+        onSuccess: (atualizado) => {
           queryClient.setQueryData<CartaoDetalhe>(chaves.cartao(produto, cartao.id), (antes) =>
             antes ? { ...antes, ...atualizado } : antes,
-          ),
+          )
+          // Grava ao sair do campo: o leitor de tela ouve que gravou (WCAG 4.1.3, NGK-168).
+          anunciar(t('a11y.salvo'))
+        },
       },
     )
   const flags = eu?.flags ?? {}
   const prazoFaltando = cartao.service_class === 'fixed_date' && !cartao.due_date
+  const dicaPrazo = useDicaDoCampo(t('cartao.campo.prazo'), prazoFaltando)
 
   return (
     <div className="ng-detalhes">
@@ -122,6 +128,8 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
           <span>{t('cartao.campo.prazo')}</span>
           <input
             type="date"
+            {...dicaPrazo.campo}
+            aria-invalid={prazoFaltando || undefined}
             disabled={!editavel}
             defaultValue={cartao.due_date?.slice(0, 10) ?? ''}
             key={cartao.due_date ?? 'sem-prazo'}
@@ -130,7 +138,11 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
               if (novo !== (cartao.due_date?.slice(0, 10) ?? null)) gravar({ due_date: novo })
             }}
           />
-          {prazoFaltando && <small className="erro-campo">{t('cartao.prazo_faltando')}</small>}
+          {prazoFaltando && (
+            <small className="erro-campo" {...dicaPrazo.dica}>
+              {t('cartao.prazo_faltando')}
+            </small>
+          )}
         </label>
       </div>
       <div className="ng-linha-campos">
@@ -224,6 +236,7 @@ function CampoTexto({
   dica?: string
 }) {
   const { t } = useT()
+  const dicaDoCampo = useDicaDoCampo(t(rotulo), Boolean(dica))
   const [texto, setTexto] = useState(valor)
   useEffect(() => setTexto(valor), [valor])
   const sair = () => {
@@ -238,11 +251,15 @@ function CampoTexto({
         {obrigatorio && editavel && <Obrigatorio />}
       </span>
       {multilinha ? (
-        <textarea value={texto} rows={4} disabled={!editavel} required={obrigatorio} onChange={(e) => setTexto(e.target.value)} onBlur={sair} />
+        <textarea {...dicaDoCampo.campo} value={texto} rows={4} disabled={!editavel} required={obrigatorio} onChange={(e) => setTexto(e.target.value)} onBlur={sair} />
       ) : (
-        <input value={texto} disabled={!editavel} required={obrigatorio} onChange={(e) => setTexto(e.target.value)} onBlur={sair} />
+        <input {...dicaDoCampo.campo} value={texto} disabled={!editavel} required={obrigatorio} onChange={(e) => setTexto(e.target.value)} onBlur={sair} />
       )}
-      {dica && <small className="mini">{dica}</small>}
+      {dica && (
+        <small className="mini" {...dicaDoCampo.dica}>
+          {dica}
+        </small>
+      )}
     </label>
   )
 }
@@ -263,17 +280,22 @@ function CampoLista({
   dica?: string
 }) {
   const { t } = useT()
+  const dicaDoCampo = useDicaDoCampo(t(rotulo), Boolean(dica))
   return (
     <label className="campo">
       <span>{t(rotulo)}</span>
-      <select value={valor} disabled={!editavel} onChange={(e) => e.target.value !== valor && gravar(e.target.value)}>
+      <select {...dicaDoCampo.campo} value={valor} disabled={!editavel} onChange={(e) => e.target.value !== valor && gravar(e.target.value)}>
         {opcoes.map((o) => (
           <option key={o.valor || 'vazio'} value={o.valor}>
             {o.texto}
           </option>
         ))}
       </select>
-      {dica && <small className="mini">{dica}</small>}
+      {dica && (
+        <small className="mini" {...dicaDoCampo.dica}>
+          {dica}
+        </small>
+      )}
     </label>
   )
 }
@@ -304,7 +326,12 @@ function CamposPersonalizados({
           <span className="mono">{chave}</span>
           <span>{typeof valor === 'string' ? valor : JSON.stringify(valor)}</span>
           {editavel && (
-            <button type="button" className="link" onClick={() => gravar(comTudo(livres.filter(([k]) => k !== chave)))}>
+            <button
+              type="button"
+              className="link"
+              aria-label={`${t('comum.remover')}: ${chave}`}
+              onClick={() => gravar(comTudo(livres.filter(([k]) => k !== chave)))}
+            >
               {t('comum.remover')}
             </button>
           )}

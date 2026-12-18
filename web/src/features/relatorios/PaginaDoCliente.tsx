@@ -75,7 +75,7 @@ export function PaginaDoCliente() {
     <ProvedorIdiomaFixo idioma={idioma}>
       <main className="ng-cliente">
         {relatorio.isPending ? (
-          <Carregando texto="…" />
+          <CarregandoNaLingua />
         ) : relatorio.isError ? (
           <ErroDaPagina erro={relatorio.error} />
         ) : (
@@ -86,6 +86,11 @@ export function PaginaDoCliente() {
       </main>
     </ProvedorIdiomaFixo>
   )
+}
+
+function CarregandoNaLingua() {
+  const { t } = useT()
+  return <Carregando texto={t('comum.carregando')} />
 }
 
 function ErroDaPagina({ erro }: { erro: unknown }) {

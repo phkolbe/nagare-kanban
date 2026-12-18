@@ -30,7 +30,15 @@ export function TelaSemCartao() {
   const quadros = useQuadros()
   const vinculo = useVinculo()
   const { t, eu } = useT()
-  if (eu?.flags.devops_unlinked_work !== true) return <Aviso tipo="alerta">{t('semcartao.flag_desligada')}</Aviso>
+  // Sem o cabecalho, a tela ainda tem o h1 (WCAG 2.4.6, NGK-168).
+  if (eu?.flags.devops_unlinked_work !== true) {
+    return (
+      <>
+        <h1 className="visualmente-oculto">{t('semcartao.kicker')}</h1>
+        <Aviso tipo="alerta">{t('semcartao.flag_desligada')}</Aviso>
+      </>
+    )
+  }
   if (quadroId) return <SemCartaoDoQuadro key={quadroId} quadroId={quadroId} />
   if (quadros.isPending || vinculo.isPending) return <Carregando texto={t('comum.carregando')} />
   if (quadros.isError) return <ErroDeApi erro={quadros.error} />
@@ -128,11 +136,11 @@ function SemCartaoDoQuadro({ quadroId }: { quadroId: string }) {
 
             <section className="card">
               <div className="ng-barra">
-                <div className="abas ng-abas-mini" role="tablist" aria-label={t('semcartao.filtro')}>
-                  <button type="button" role="tab" aria-selected={!ignorados} onClick={() => setIgnorados(false)}>
+                <div className="abas ng-abas-mini" role="group" aria-label={t('semcartao.filtro')}>
+                  <button type="button" aria-pressed={!ignorados} onClick={() => setIgnorados(false)}>
                     {t('semcartao.pendentes', { n: numero(d.pending) })}
                   </button>
-                  <button type="button" role="tab" aria-selected={ignorados} onClick={() => setIgnorados(true)}>
+                  <button type="button" aria-pressed={ignorados} onClick={() => setIgnorados(true)}>
                     {t('semcartao.ignorados')}
                   </button>
                 </div>
@@ -194,22 +202,22 @@ function SemCartaoDoQuadro({ quadroId }: { quadroId: string }) {
                               {podeAgir && acoes.length > 0 && (
                                 <div className="acoes">
                                   {acoes.includes('criar') && (
-                                    <button type="button" className="link" disabled={acao.isPending || q.read_only} onClick={() => setCriar(item)}>
+                                    <button type="button" className="link" disabled={acao.isPending || q.read_only} aria-label={t('a11y.acao_de', { acao: t('semcartao.criar_cartao'), nome: nomeDoItem(item) })} onClick={() => setCriar(item)}>
                                       {t('semcartao.criar_cartao')}
                                     </button>
                                   )}
                                   {acoes.includes('ligar') && (
-                                    <button type="button" className="link" disabled={acao.isPending} onClick={() => setLigar(item)}>
+                                    <button type="button" className="link" disabled={acao.isPending} aria-label={t('a11y.acao_de', { acao: t('semcartao.ligar'), nome: nomeDoItem(item) })} onClick={() => setLigar(item)}>
                                       {t('semcartao.ligar')}
                                     </button>
                                   )}
                                   {acoes.includes('ignorar') && (
-                                    <button type="button" className="link" disabled={acao.isPending} title={t('semcartao.ignorar_dica')} onClick={() => ignorar(item)}>
+                                    <button type="button" className="link" disabled={acao.isPending} title={t('semcartao.ignorar_dica')} aria-label={t('a11y.acao_de', { acao: t('semcartao.ignorar'), nome: nomeDoItem(item) })} onClick={() => ignorar(item)}>
                                       {t('semcartao.ignorar')}
                                     </button>
                                   )}
                                   {acoes.includes('restaurar') && (
-                                    <button type="button" className="link" disabled={acao.isPending} onClick={() => restaurar(item)}>
+                                    <button type="button" className="link" disabled={acao.isPending} aria-label={t('a11y.acao_de', { acao: t('semcartao.restaurar'), nome: nomeDoItem(item) })} onClick={() => restaurar(item)}>
                                       {t('semcartao.restaurar')}
                                     </button>
                                   )}

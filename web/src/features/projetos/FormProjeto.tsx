@@ -9,6 +9,7 @@ import { chaves, nagare } from '../../api/nagare'
 import { SITUACOES_PROJETO, type Projeto, type SituacaoProjeto } from '../../api/tipos'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
+import { useDicaDoCampo } from '../../componentes/dicaDoCampo'
 import { mensagemDeErro, useT } from '../../i18n'
 
 export function FormProjeto({
@@ -24,6 +25,8 @@ export function FormProjeto({
   nomeSugerido?: string
 }) {
   const { t } = useT()
+  const dicaChave = useDicaDoCampo(t('projeto.chave'), !projeto)
+  const dicaCor = useDicaDoCampo(t('estrutura.cor'))
   const produto = useNagare().produto
   const queryClient = useQueryClient()
   const [nome, setNome] = useState(projeto?.name ?? nomeSugerido.trim().slice(0, 200))
@@ -93,6 +96,7 @@ export function FormProjeto({
               {!projeto && <Obrigatorio />}
             </span>
             <input
+              {...dicaChave.campo}
               value={chave}
               maxLength={8}
               disabled={Boolean(projeto)}
@@ -100,7 +104,11 @@ export function FormProjeto({
               pattern="[A-Za-z0-9]{2,8}"
               onChange={(e) => setChave(e.target.value.toUpperCase())}
             />
-            {!projeto && <small className="mini">{t('projeto.chave_dica', { exemplo: exemploDeChave(produto) })}</small>}
+            {!projeto && (
+              <small className="mini" {...dicaChave.dica}>
+                {t('projeto.chave_dica', { exemplo: exemploDeChave(produto) })}
+              </small>
+            )}
           </label>
           <label className="campo">
             <span>{t('projeto.situacao')}</span>
@@ -114,8 +122,10 @@ export function FormProjeto({
           </label>
           <label className="campo">
             <span>{t('estrutura.cor')}</span>
-            <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} />
-            <small className="mini">{t('projeto.cor_dica')}</small>
+            <input type="color" {...dicaCor.campo} value={cor} onChange={(e) => setCor(e.target.value)} />
+            <small className="mini" {...dicaCor.dica}>
+              {t('projeto.cor_dica')}
+            </small>
           </label>
         </div>
         <label className="campo">

@@ -40,7 +40,13 @@ export function TelaSimulador() {
     )
   }
   if (eu && !eu.capabilities.simulator_boards) {
-    return <Aviso tipo="alerta">{t('simulador.sem_papel')}</Aviso>
+    return (
+      <>
+        {/* Sem o cabecalho, a tela ainda tem o h1 (WCAG 2.4.6, NGK-168). */}
+        <h1 className="visualmente-oculto">{t('simulador.titulo')}</h1>
+        <Aviso tipo="alerta">{t('simulador.sem_papel')}</Aviso>
+      </>
+    )
   }
   return quadroId ? <Bancada key={quadroId} quadroId={quadroId} /> : <IndiceDoSimulador />
 }
@@ -375,7 +381,7 @@ function Bancada({ quadroId }: { quadroId: string }) {
       <section className="card">
         <h2 className="ng-subtitulo">{t('simulador.previsao')}</h2>
         {!monteCarlo && <p className="mini">{t('simulador.precisa_monte_carlo')}</p>}
-        <div className="ng-linha-campos">
+        <div className="ng-linha-campos" role="radiogroup" aria-label={t('simulador.previsao')}>
           <label className="ng-alternar" title={monteCarlo ? undefined : t('simulador.precisa_monte_carlo')}>
             <input type="radio" name="pergunta" disabled={!monteCarlo} checked={c.pergunta === 'monte_carlo_when'} onChange={() => setC({ ...c, pergunta: 'monte_carlo_when' })} />
             {t('simulador.quando')}
@@ -441,7 +447,7 @@ function Bancada({ quadroId }: { quadroId: string }) {
                     onChange={(e) => setMarcados(e.target.checked ? [...marcados, r.id] : marcados.filter((x) => x !== r.id))}
                   />
                 </label>
-                <button type="button" className="link" onClick={() => setAberto(r.id)}>
+                <button type="button" className="link" aria-current={aberto === r.id ? 'true' : undefined} onClick={() => setAberto(r.id)}>
                   {r.name ?? t(`simulador.run.${r.kind}`)}
                 </button>
                 <Tag>{t(`simulador.run.${r.kind}`)}</Tag>

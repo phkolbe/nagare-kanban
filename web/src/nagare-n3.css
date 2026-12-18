@@ -96,9 +96,18 @@ html[data-theme='dark'] .ng-menu-pop > button:hover {
 html[data-theme='dark'] tbody tr:hover {
   background: var(--ng-suave);
 }
+/* Grupos de opcoes (NGK-168, D6): o escolhido e marcado por `aria-pressed` (botoes) ou
+   `aria-checked` (radio), com a mesma cor do `aria-selected` das abas do @pampufa/ui. */
+.abas button[aria-pressed='true'],
+.abas button[aria-checked='true'] {
+  background: var(--navy);
+  color: #fff;
+}
 html[data-theme='dark'] .btn,
 html[data-theme='dark'] .abas a.active,
 html[data-theme='dark'] .abas button[aria-selected='true'],
+html[data-theme='dark'] .abas button[aria-pressed='true'],
+html[data-theme='dark'] .abas button[aria-checked='true'],
 html[data-theme='dark'] .ng-avatar {
   color: var(--ng-sobre-navy);
 }
@@ -117,7 +126,9 @@ html[data-theme='dark'] .abas button:hover {
   background: var(--ng-suave-forte);
 }
 html[data-theme='dark'] .abas a.active,
-html[data-theme='dark'] .abas button[aria-selected='true'] {
+html[data-theme='dark'] .abas button[aria-selected='true'],
+html[data-theme='dark'] .abas button[aria-pressed='true'],
+html[data-theme='dark'] .abas button[aria-checked='true'] {
   background: var(--navy);
 }
 html[data-theme='dark'] .btn.ghost {
@@ -1327,7 +1338,6 @@ kbd {
   color: var(--text);
   font-size: 12.5px;
   line-height: 1.35;
-  pointer-events: none;
 }
 
 /* A linha do ponto de compromisso dentro do CFD (18/10/2026). */

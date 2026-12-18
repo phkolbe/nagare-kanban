@@ -11,6 +11,7 @@ import { useNagare } from '../../app/contexto'
 import { nagare } from '../../api/nagare'
 import { CLASSES, type Cartao, type ClasseServico, type Coluna } from '../../api/tipos'
 import { CaixaDeLista } from '../../componentes/CaixaDeLista'
+import { useDicaDoCampo } from '../../componentes/dicaDoCampo'
 import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
 import { mensagemDeErro, useT } from '../../i18n'
@@ -37,6 +38,7 @@ export function NovoCartao({
   criado: (cartao: Cartao) => void
 }) {
   const { t, eu } = useT()
+  const dicaClasse = useDicaDoCampo(t('cartao.campo.classe'))
   const produto = useNagare().produto
   const projetos = useProjetos()
   const vinculo = useVinculo()
@@ -134,14 +136,16 @@ export function NovoCartao({
         {eu?.flags.service_classes !== false && (
           <label className="campo">
             <span>{t('cartao.campo.classe')}</span>
-            <select value={classeEscolhida} onChange={(e) => setClasse(e.target.value as ClasseServico)}>
+            <select {...dicaClasse.campo} value={classeEscolhida} onChange={(e) => setClasse(e.target.value as ClasseServico)}>
               {CLASSES.map((c) => (
                 <option key={c} value={c}>
                   {t(`classe.${c}`)}
                 </option>
               ))}
             </select>
-            <small className="mini">{t(`classe.${classeEscolhida}.politica`)}</small>
+            <small className="mini" {...dicaClasse.dica}>
+              {t(`classe.${classeEscolhida}.politica`)}
+            </small>
           </label>
         )}
       </form>

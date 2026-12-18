@@ -97,9 +97,11 @@ export function TelaProjetos() {
         </section>
       )}
 
-      <div className="abas" role="tablist" aria-label={t('projetos.situacao')}>
+      {/* Os cartoes dos projetos usam h3: o h2 oculto evita o salto de h1 para h3 (WCAG 1.3.1, NGK-168). */}
+      <h2 className="visualmente-oculto">{t('projetos.titulo')}</h2>
+      <div className="abas" role="group" aria-label={t('projetos.situacao')}>
         {(['', ...SITUACOES_PROJETO] as const).map((s) => (
-          <button key={s || 'todos'} type="button" role="tab" aria-selected={situacao === s} onClick={() => setSituacao(s)}>
+          <button key={s || 'todos'} type="button" aria-pressed={situacao === s} onClick={() => setSituacao(s)}>
             {s ? t(`projeto.situacao.${s}`) : t('filtros.todos')}
           </button>
         ))}
@@ -148,7 +150,7 @@ export function TelaProjetos() {
                 <a className="link" href={p.external_url}>{t('projeto.abrir_externo')}</a>
               ) : (
                 podeGerir && (
-                  <button type="button" className="link" onClick={() => setEditando(p)}>
+                  <button type="button" className="link" aria-label={`${t('comum.editar')}: ${p.name}`} onClick={() => setEditando(p)}>
                     {t('comum.editar')}
                   </button>
                 )

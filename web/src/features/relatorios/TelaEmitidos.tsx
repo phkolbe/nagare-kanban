@@ -324,7 +324,7 @@ function PainelDeLinks({ emitido }: { emitido: Emitido }) {
                 <th>{t('emitido.col_situacao')}</th>
                 <th className="num">{t('emitido.col_acessos')}</th>
                 <th>{t('emitido.col_ultimo')}</th>
-                <th />
+                <th aria-label={t('estrutura.acoes')} />
               </tr>
             </thead>
             <tbody>
@@ -345,6 +345,7 @@ function PainelDeLinks({ emitido }: { emitido: Emitido }) {
                         type="button"
                         className="btn sm ghost"
                         disabled={revogar.isPending}
+                        aria-label={t('a11y.acao_de', { acao: t('emitido.revogar'), nome: `${l.projects.map((p) => p.name).join(', ')} · ${dataHora(l.created_at)}` })}
                         onClick={() => {
                           if (window.confirm(t('emitido.revogar_confirma'))) revogar.mutate(l.id)
                         }}

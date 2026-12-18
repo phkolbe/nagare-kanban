@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
-import { Carregando, EmConstrucao, PRODUTO_PAMPUFA, RotaDeProduto, useAuth, useProduto } from '@pampufa/ui'
+import { EmConstrucao, PRODUTO_PAMPUFA, RotaDeProduto, useAuth, useProduto } from '@pampufa/ui'
 
 import { ProvedorNagare } from './app/contexto'
 import { TelaConsolidado, TelaMetricas, TelaProjeto, TelaProjetos, TelaRegras, TelaSemCartao } from './app/telasSobDemanda'
 import { AjudaDeAtalhos, useAtalhos } from './componentes/Atalhos'
+import { Esperando } from './componentes/Esperando'
 import { ProvedorAvisos } from './componentes/Avisos'
 import { DicaDeSiglas } from './componentes/DicaDeSiglas'
 import { NaoEncontrada } from './componentes/NaoEncontrada'
@@ -20,7 +21,7 @@ import { ProvedorIdioma } from './i18n'
 export function AppPlataforma() {
   const { estado } = useAuth()
   // Sem sessao o ProvedorAuth ja mandou para /grupo-sr/entrar.
-  if (estado.situacao !== 'autenticado') return <Carregando texto="…" />
+  if (estado.situacao !== 'autenticado') return <Esperando idioma="pt-BR" />
   return (
     <Routes>
       <Route path="/:produto" element={<RotaDeProduto sistema="nagare" />}>

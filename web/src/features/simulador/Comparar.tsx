@@ -74,6 +74,7 @@ export function Comparar({ ids, runs, fechar }: { ids: string[]; runs: Run[]; fe
                           <span className={`ng-delta ${c.improved === null ? '' : c.improved ? 'ng-bom' : 'ng-ruim'}`}>
                             {c.delta_pct > 0 ? '+' : ''}
                             {numero(c.delta_pct, 1)}%
+                            {c.improved !== null && <span className="visualmente-oculto"> ({t(c.improved ? 'a11y.melhor' : 'a11y.pior')})</span>}
                           </span>
                         )}
                       </td>

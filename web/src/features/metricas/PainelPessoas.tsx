@@ -76,11 +76,11 @@ export function PainelPessoas() {
       ) : (
         <>
           <p className="mini">{t('pessoas.total', { total: horasEmTexto(leitura.data.total_minutes) })}</p>
-          <h3>{t('pessoas.por_pessoa')}</h3>
+          <h3 aria-level={4}>{t('pessoas.por_pessoa')}</h3>
           {tabela(t('pessoas.pessoa'), leitura.data.people.map((p) => ({ ...p, nome: p.name })))}
-          <h3>{t('pessoas.por_projeto')}</h3>
+          <h3 aria-level={4}>{t('pessoas.por_projeto')}</h3>
           {tabela(t('pessoas.projeto'), leitura.data.projects.map((p) => ({ ...p, nome: p.key ? `${p.key} · ${p.name}` : p.name, extra: p.client_name ?? undefined })))}
-          <h3>{t('pessoas.por_cliente')}</h3>
+          <h3 aria-level={4}>{t('pessoas.por_cliente')}</h3>
           {tabela(t('pessoas.cliente'), leitura.data.clients.map((c) => ({ ...c, nome: c.client_name, extra: t('pessoas.n_projetos', { n: c.projects }) })))}
         </>
       )}

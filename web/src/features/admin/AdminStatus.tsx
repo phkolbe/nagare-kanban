@@ -62,7 +62,10 @@ export function AdminStatus() {
   const nomes = dados.services.map((s) => s.key)
   return (
     <div className="ng-status">
-      <section className={`card ng-status-faixa ng-status-${dados.overall}`} role="status" aria-live="polite">
+      <section className={`card ng-status-faixa ng-status-${dados.overall}`}>
+        <span className="visualmente-oculto" role="status">
+          {t(`status.geral.${dados.overall}` as Chave)}
+        </span>
         <span className="ng-status-ponto" aria-hidden="true" />
         <div>
           <h2>{t(`status.geral.${dados.overall}` as Chave)}</h2>
@@ -338,13 +341,13 @@ function CartaoIncidente({ incidente, nomes }: { incidente: Incidente; nomes: st
         <Tag cor="azul">{t(`status.situacao.${incidente.state}` as Chave)}</Tag>
         {incidente.kind === 'incident' && <Tag cor={corDoImpacto(incidente.impact)}>{t(`status.impacto.${incidente.impact}` as Chave)}</Tag>}
         <span className="ng-espaco" />
-        <button type="button" className="btn sm" onClick={() => setJanela('atualizar')}>
+        <button type="button" className="btn sm" aria-label={t('a11y.acao_de', { acao: t('status.inc.atualizar'), nome: incidente.title })} onClick={() => setJanela('atualizar')}>
           {t('status.inc.atualizar')}
         </button>
-        <button type="button" className="btn sm ghost" onClick={() => setJanela('editar')}>
+        <button type="button" className="btn sm ghost" aria-label={t('a11y.acao_de', { acao: t('status.inc.editar'), nome: incidente.title })} onClick={() => setJanela('editar')}>
           {t('status.inc.editar')}
         </button>
-        <button type="button" className="btn sm ghost" onClick={() => setJanela('remover')}>
+        <button type="button" className="btn sm ghost" aria-label={t('a11y.acao_de', { acao: t('status.inc.remover'), nome: incidente.title })} onClick={() => setJanela('remover')}>
           {t('status.inc.remover')}
         </button>
       </div>

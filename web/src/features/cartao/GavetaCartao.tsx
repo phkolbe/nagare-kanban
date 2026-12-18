@@ -7,7 +7,7 @@
  * ganha "Abrir em pagina" e "Copiar link", pelo endereco da chave.
  */
 
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useHref, useLocation } from 'react-router-dom'
 import { Aviso, Carregando, ErroDeApi, Tag } from '@pampufa/ui'
@@ -17,6 +17,7 @@ import { chaves } from '../../api/nagare'
 import type { Cartao, CartaoDetalhe, Coluna, Quadro, SituacaoWip } from '../../api/tipos'
 import { useAvisos } from '../../componentes/Avisos'
 import { copiar } from '../../componentes/copiar'
+import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 import { Gaveta, Janela } from '../../componentes/Sobreposicao'
 import { useT } from '../../i18n'
 import { destinosDoMenu, providenciaDo, regrasDo, validarDestino } from '../quadro/regras'
@@ -122,6 +123,8 @@ export function ConteudoDoCartao({
 }) {
   const { t, eu, dataHora } = useT()
   const [aba, setAba] = useState<Aba>('detalhes')
+  // As abas e o painel ligados por id (aria-controls/aria-labelledby, NGK-168).
+  const idAbas = useId()
   const [menu, setMenu] = useState(false)
   const [arquivar, setArquivar] = useState(false)
   const tempo = useTempoDoCartao(idadeDias !== undefined ? idadeDias : c.age_days, quadro.sle_days)
@@ -171,7 +174,7 @@ export function ConteudoDoCartao({
         {(editavel || links) && (
           <div className="acoes">
             {editavel && !lacrado && !c.delivered_at && (
-              <button type="button" className="btn sm" onClick={() => setMenu(true)}>
+              <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setMenu(true)}>
                 {t('cartao.mover')}
               </button>
             )}
@@ -200,17 +203,33 @@ export function ConteudoDoCartao({
         </Aviso>
       )}
 
-      <div className="abas" role="tablist" aria-label={t('cartao.abas')}>
+      <div className="abas" role="tablist" aria-label={t('cartao.abas')} onKeyDown={setasNoGrupo}>
         {abas.map((nome) => (
-          <button key={nome} type="button" role="tab" aria-selected={aba === nome} onClick={() => setAba(nome)}>
+          <button
+            key={nome}
+            type="button"
+            role="tab"
+            id={`${idAbas}-${nome}`}
+            aria-selected={aba === nome}
+            aria-controls={`${idAbas}-painel`}
+            tabIndex={tabDoGrupo(aba === nome)}
+            onClick={() => setAba(nome)}
+          >
             {t(`cartao.aba.${nome}`)}
             {nome === 'tarefas' && c.tasks.length > 0 && ` (${c.tasks.filter((x) => x.is_done).length}/${c.tasks.length})`}
             {nome === 'comentarios' && c.comments.length > 0 && ` (${c.comments.length})`}
-            {nome === 'entrega' && c.delivery?.proposal && <span className="ng-aba-marca" title={t('entrega.tem_proposta')}> •</span>}
+            {nome === 'entrega' && c.delivery?.proposal && (
+              <span className="ng-aba-marca" title={t('entrega.tem_proposta')}>
+                <span aria-hidden="true"> •</span>
+                <span className="visualmente-oculto"> ({t('entrega.tem_proposta')})</span>
+              </span>
+            )}
           </button>
         ))}
       </div>
-      <div className="ng-gaveta-aba" role="tabpanel">
+      <div className="ng-gaveta-aba" role="tabpanel" id={`${idAbas}-painel`} aria-labelledby={`${idAbas}-${aba}`}>
+        {/* Na pagina o titulo e h1 e as abas usam h3: o h2 oculto evita o salto (WCAG 1.3.1, NGK-168). */}
+        {naPagina && <h2 className="visualmente-oculto">{t(`cartao.aba.${aba}`)}</h2>}
         {aba === 'detalhes' && <AbaDetalhes cartao={c} quadro={quadro} editavel={editavel && !lacrado} />}
         {aba === 'tarefas' && <AbaTarefas cartao={c} editavel={editavel} />}
         {aba === 'horas' && <AbaHoras cartao={c} editavel={editavel} />}

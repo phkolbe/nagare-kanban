@@ -18,7 +18,7 @@
  * do fluxo nos alertas do topo.
  */
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, Navigate, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Aviso, Cabecalho, Carregando, ErroDeApi, Tag, hojeISO } from '@pampufa/ui'
 
@@ -40,6 +40,8 @@ import {
   type Percentil,
 } from '../../graficos/Graficos'
 import { ms } from '../../graficos/escalas'
+import { anunciar } from '../../componentes/anunciar'
+import { textoDoTitulo } from '../../componentes/tituloDaPagina'
 import { useT, type Chave } from '../../i18n'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
 import { useProjetos, useQuadro, useQuadros, useVinculo } from '../quadro/consultas'
@@ -237,6 +239,11 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
         return
       }
       if (!mexeu) el.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' })
+      // O foco fica no botao que levou ate la: o leitor de tela ouve o nome do destino (WCAG 4.1.3, NGK-168).
+      if (suave) {
+        const titulo = el.querySelector('h2, h3')
+        if (titulo) anunciar(textoDoTitulo(titulo))
+      }
     }
     rolar(true)
     // os paineis acima mudam de altura ao carregar: acerta de novo, se a pessoa nao rolou
@@ -335,9 +342,9 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
       />
       <div className="ng-barra ng-barra-metricas ng-barra-fixa" ref={setBarra}>
         <MenuDosAssuntos />
-        <div className="abas" role="tablist" aria-label={t('metricas.periodo')}>
+        <div className="abas" role="group" aria-label={t('metricas.periodo')}>
           {PERIODOS.map((p) => (
-            <button key={p.chave} type="button" role="tab" aria-selected={filtros.periodo === p.chave} onClick={() => mudarFiltros({ ...filtros, periodo: p.chave as Periodo })}>
+            <button key={p.chave} type="button" aria-pressed={filtros.periodo === p.chave} onClick={() => mudarFiltros({ ...filtros, periodo: p.chave as Periodo })}>
               {t(`metricas.periodo.${p.chave}`)}
             </button>
           ))}
@@ -373,9 +380,9 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
           </select>
         )}
         {segmentos.length > 1 && (
-          <div className="abas" role="tablist" aria-label={t('quadro.segmento')}>
+          <div className="abas" role="group" aria-label={t('quadro.segmento')}>
             {segmentos.map((s) => (
-              <button key={s} type="button" role="tab" aria-selected={filtros.segmento === s} onClick={() => mudarFiltros({ ...filtros, segmento: s })}>
+              <button key={s} type="button" aria-pressed={filtros.segmento === s} onClick={() => mudarFiltros({ ...filtros, segmento: s })}>
                 {t(`segmento.${s}`)}
               </button>
             ))}
@@ -383,6 +390,7 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
         )}
         <span className="ng-pilula" title={t('metricas.envelope_dica')}>
           {q.count_envelope_in_metrics ? t('metricas.envelope_contado') : t('metricas.envelope_fora')}
+          <span className="visualmente-oculto">: {t('metricas.envelope_dica')}</span>
         </span>
       </div>
 
@@ -579,6 +587,7 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                     min={0}
                     max={2}
                     alvo={1}
+                    rotuloAlvo={t('a11y.alvo', { valor: `${numero(1, 0)}×` })}
                     rotuloValor={`${numero(meta.coherence_ratio, 2)}×`}
                     tom={meta.stable ? 'sucesso' : 'alerta'}
                     rodape={
@@ -742,9 +751,9 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
                     titulo={t('metricas.vazao_titulo')}
                     nota={t('metricas.vazao_nota')}
                     acoes={
-                      <div className="abas" role="tablist" aria-label={t('metricas.vazao_por')}>
+                      <div className="abas" role="group" aria-label={t('metricas.vazao_por')}>
                         {AGRUPAMENTOS.map((a) => (
-                          <button key={a} type="button" role="tab" aria-selected={agrupamento === a} onClick={() => setAgrupamento(a)}>
+                          <button key={a} type="button" aria-pressed={agrupamento === a} onClick={() => setAgrupamento(a)}>
                             {t(`metricas.vazao.${a}`)}
                           </button>
                         ))}
@@ -986,11 +995,14 @@ function Indicador({
   para?: string
 }) {
   const { t, numero } = useT()
+  const idDica = useId()
   if (fechado) {
     return (
       <div className="ng-indicador fechado" title={t('metricas.plano_avancado')}>
         <div className="ng-indicador-rotulo">{rotulo}</div>
-        <div className="ng-indicador-valor">🔒</div>
+        <div className="ng-indicador-valor" aria-hidden="true">
+          🔒
+        </div>
         <div className="mini">{t('metricas.plano_avancado')}</div>
       </div>
     )
@@ -1019,6 +1031,7 @@ function Indicador({
           {valor.trend_pct != null && (
             <span className={melhora === null ? '' : melhora ? 'ng-bom' : 'ng-ruim'}>
               {valor.trend_pct > 0 ? '▲' : valor.trend_pct < 0 ? '▼' : '•'} {numero(Math.abs(valor.trend_pct), 0)}%
+              {melhora !== null && <span className="visualmente-oculto"> ({t(melhora ? 'a11y.melhorou' : 'a11y.piorou')})</span>}
             </span>
           )}
           <span>n={valor.sample_size}</span>
@@ -1027,13 +1040,20 @@ function Indicador({
       )}
     </>
   )
+  // A descricao (WCAG 1.3.1, NGK-168): no link, como descricao dele; no bloco, como texto oculto.
   return para ? (
-    <Link className={classe} to={para} title={dica}>
+    <Link className={classe} to={para} title={dica} aria-describedby={dica ? idDica : undefined}>
       {corpo}
+      {dica && (
+        <span id={idDica} hidden>
+          {dica}
+        </span>
+      )}
     </Link>
   ) : (
     <div className={classe} title={dica}>
       {corpo}
+      {dica && <span className="visualmente-oculto"> {dica}</span>}
     </div>
   )
 }

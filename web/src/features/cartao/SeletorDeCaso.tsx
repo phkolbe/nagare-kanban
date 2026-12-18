@@ -102,7 +102,7 @@ export function LinkDoCaso({ vinculo, url }: { vinculo: VinculoDoCaso; url: stri
       <span className="mini">{t('caso.campo')}:</span> <strong>{nome ?? t('caso.filtro_sem_nome')}</strong>
       {cliente && <span className="mini"> · {t('caso.cliente', { nome: cliente })}</span>}{' '}
       <a className="link" href={destino}>
-        {t('caso.abrir')} ↗
+        {t('caso.abrir')} <span aria-hidden="true">↗</span>
       </a>
     </p>
   )

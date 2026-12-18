@@ -39,6 +39,7 @@ import {
   type VisaoQuadro,
 } from '../../api/tipos'
 import { useT } from '../../i18n'
+import { anunciar } from '../../componentes/anunciar'
 import { marcarArrasto } from './atualizacao'
 import { CartaoMini } from './CartaoMini'
 import { EditorWip, SeloWip } from './EditorWip'
@@ -179,6 +180,12 @@ export function Grade({
     if (!id) return
     focarDepois.current = null
     document.querySelector<HTMLElement>(`.ng-cartao[data-cartao="${id}"]`)?.focus()
+    // e o leitor de tela ouve a posicao nova (NGK-168)
+    const cartao = cartoes.find((c) => c.id === id)
+    if (cartao) {
+      const lista = visiveisJunto(cartao)
+      anunciar(t('a11y.posicao', { chave: cartao.key, n: lista.findIndex((c) => c.id === id) + 1, total: lista.length }))
+    }
   }, [cartoes])
 
   /** Os cartoes que a pessoa ve na celula do cartao: a coluna dele, e a raia dele se houver raias. */
@@ -255,8 +262,33 @@ export function Grade({
     if (!acabouDeArrastar.current) acoes.abrirCartao(cartao)
   }
 
+  // O que o leitor de tela ouve no arrasto e a instrucao de cada cartao, na lingua da tela (NGK-168).
+  // Sem isso o dnd-kit falava em ingles, com o id interno, e mandava usar a barra de espaco, que
+  // aqui nao arrasta: o teclado move pelo `m` e reordena pelo Alt+setas.
+  const acessibilidade = useMemo(() => {
+    const chave = (a: { data: { current?: Record<string, unknown> } }) => (a.data.current?.cartao as Cartao | undefined)?.key ?? ''
+    const coluna = (o: { data: { current?: Record<string, unknown> } } | null) =>
+      todasColunas.find((c) => c.id === (o?.data.current?.colunaId as string | undefined))?.name ?? null
+    return {
+      screenReaderInstructions: { draggable: t('a11y.cartao_instrucoes') },
+      announcements: {
+        onDragStart: ({ active }: { active: { data: { current?: Record<string, unknown> } } }) => t('a11y.arrasto_pegou', { chave: chave(active) }),
+        onDragOver: ({ active, over }: { active: { data: { current?: Record<string, unknown> } }; over: { data: { current?: Record<string, unknown> } } | null }) => {
+          const nome = coluna(over)
+          return nome ? t('a11y.arrasto_sobre', { chave: chave(active), coluna: nome }) : undefined
+        },
+        onDragEnd: ({ active, over }: { active: { data: { current?: Record<string, unknown> } }; over: { data: { current?: Record<string, unknown> } } | null }) => {
+          const nome = coluna(over)
+          return nome ? t('a11y.arrasto_soltou', { chave: chave(active), coluna: nome }) : t('a11y.arrasto_cancelou', { chave: chave(active) })
+        },
+        onDragCancel: ({ active }: { active: { data: { current?: Record<string, unknown> } } }) => t('a11y.arrasto_cancelou', { chave: chave(active) }),
+      },
+    }
+  }, [t, todasColunas])
+
   return (
     <DndContext
+      accessibility={acessibilidade}
       sensors={sensores}
       collisionDetection={colisao}
       onDragStart={inicio}
@@ -440,20 +472,25 @@ function CabecalhoColuna({
           <div className="ng-cabecalho-nome">
             {coluna.is_commitment_point && (
               <span className="ng-ponto" title={t('quadro.ponto_compromisso')}>
-                ◆
+                <span aria-hidden="true">◆</span>
+                <span className="visualmente-oculto">{t('quadro.ponto_compromisso')}</span>
               </span>
             )}
             {coluna.is_delivery_point && (
               <span className="ng-ponto entrega" title={t('quadro.ponto_entrega')}>
-                ✓
+                <span aria-hidden="true">✓</span>
+                <span className="visualmente-oculto">{t('quadro.ponto_entrega')}</span>
               </span>
             )}
             <b>{coluna.name}</b>
+            {coluna.description && <span className="visualmente-oculto">: {coluna.description}</span>}
           </div>
           <div className="ng-cabecalho-info">
             <span className="ng-tipo" title={t(`tipo_coluna.${coluna.kind}.dica`)}>
               {t(`tipo_coluna.${coluna.kind}`)}
+              <span className="visualmente-oculto"> ({t(`tipo_coluna.${coluna.kind}.dica`)})</span>
             </span>
+            {wip?.state === 'over' && <span className="visualmente-oculto">{t('quadro.coluna_acima_do_wip')}</span>}
             {wip && <EditorWip alvo={{ tipo: 'coluna', id: coluna.id, quadroId }} celula={wip} podeEditar={podePoliticas} />}
           </div>
         </>
@@ -493,11 +530,14 @@ function Celula({
       data-linha={linha}
       className={`ng-celula${recolhida ? ' recolhida' : ''}${destino ? ` alvo-${destino.estado}` : ''}`}
       style={{ gridColumn: indice + 1, gridRow: linha }}
+      // A celula diz ao leitor de tela em que coluna (e raia) estao os cartoes (WCAG 1.3.1, NGK-168).
+      role="group"
+      aria-label={classe ? `${coluna.name} · ${t(`classe.${classe}`)}` : coluna.name}
       title={destino?.motivo ? t(destino.motivo) : undefined}
     >
       {!recolhida && children}
       {!recolhida && podeCriar && (
-        <button type="button" className="ng-novo" onClick={novo}>
+        <button type="button" className="ng-novo" aria-label={t('a11y.novo_cartao_em', { coluna: coluna.name })} onClick={novo}>
           + {t('quadro.novo_cartao')}
         </button>
       )}

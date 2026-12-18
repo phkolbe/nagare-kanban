@@ -49,6 +49,9 @@ import {
   useTeclasDaVisualizacao,
   useTelaCheia,
 } from './visualizacao'
+import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
+import { anunciar, manterFocoNoCartao } from '../../componentes/anunciar'
+import { usePopoverPeloTeclado } from '../../componentes/popoverPeloTeclado'
 
 export function TelaQuadro() {
   const { quadroId } = useParams()
@@ -151,6 +154,22 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   )
   const alternarTelaCheia = useCallback(() => setTelaCheia(!telaCheia), [telaCheia, setTelaCheia])
   const sairDaTelaCheia = useCallback(() => setTelaCheia(false), [setTelaCheia])
+  // Tela cheia (WCAG 2.4.3, NGK-168): o botao que a ligou some; o foco vai para "Sair" e, ao
+  // sair, volta ao botao de tela cheia, so quando ele se perdeu (ficou no body ou num item oculto).
+  const botaoTelaCheia = useRef<HTMLButtonElement>(null)
+  const telaCheiaAntes = useRef(telaCheia)
+  useEffect(() => {
+    if (telaCheiaAntes.current === telaCheia) return
+    telaCheiaAntes.current = telaCheia
+    const quadro = window.requestAnimationFrame(() => {
+      const ativo = document.activeElement as HTMLElement | null
+      const perdido = !ativo || ativo === document.body || !ativo.isConnected || ativo.getClientRects().length === 0
+      if (!perdido) return
+      if (telaCheia) document.querySelector<HTMLElement>('.ng-sair-tela-cheia')?.focus()
+      else botaoTelaCheia.current?.focus()
+    })
+    return () => window.cancelAnimationFrame(quadro)
+  }, [telaCheia])
   useTeclasDaVisualizacao({ alternarTelaCheia, sairDaTelaCheia, alternarFerramentas })
 
   const alternarRecolhida = useCallback(
@@ -170,6 +189,17 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   )
 
   const cartoes = useMemo(() => filtrarNaTela(visao.data?.cards ?? [], filtros), [visao.data?.cards, filtros])
+  // Filtrar ou buscar muda quantos cartoes aparecem: o leitor de tela ouve a contagem (NGK-168).
+  const chaveDosFiltros = JSON.stringify(filtros)
+  const filtrosAntes = useRef(chaveDosFiltros)
+  const totalVisivel = useRef(cartoes.length)
+  totalVisivel.current = cartoes.length
+  useEffect(() => {
+    if (filtrosAntes.current === chaveDosFiltros) return
+    filtrosAntes.current = chaveDosFiltros
+    const espera = window.setTimeout(() => anunciar(totalVisivel.current === 1 ? t('a11y.cartao_visivel') : t('a11y.cartoes_visiveis', { n: totalVisivel.current })), 600)
+    return () => window.clearTimeout(espera)
+  }, [chaveDosFiltros, t])
   const cartaoAberto = busca.get('cartao')
 
   const trocarBusca = (alterar: (b: URLSearchParams) => void) => {
@@ -233,13 +263,12 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       ver={
         <>
           {segmentosLigados.length > 1 && (
-            <div className="abas" role="tablist" aria-label={t('quadro.segmento')}>
+            <div className="abas" role="group" aria-label={t('quadro.segmento')}>
               {segmentosLigados.map((s) => (
                 <button
                   key={s}
                   type="button"
-                  role="tab"
-                  aria-selected={segmento === s}
+                  aria-pressed={segmento === s}
                   onClick={() => trocarBusca((b) => (s === segmentosLigados[0] ? b.delete('segmento') : b.set('segmento', s)))}
                 >
                   {t(`segmento.${s}`)}
@@ -283,14 +312,14 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
         </>
       }
       formato={
-        <div className="abas ng-abas-mini" role="radiogroup" aria-label={t('quadro.formato_ferramentas')}>
+        <div className="abas ng-abas-mini" role="radiogroup" aria-label={t('quadro.formato_ferramentas')} onKeyDown={setasNoGrupo}>
           {(['bar', 'panel'] as const).map((f) => (
             <button
               key={f}
               type="button"
               role="radio"
               aria-checked={formato === f}
-              aria-selected={formato === f}
+              tabIndex={tabDoGrupo(formato === f)}
               onClick={() => {
                 if (f === formato) return
                 setPainelAberto(f === 'panel')
@@ -339,6 +368,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
                 type="button"
                 className={`btn sm ${ferramentasAbertas ? '' : 'sec'}`}
                 aria-expanded={ferramentasAbertas}
+                aria-haspopup={formato === 'panel' ? 'dialog' : undefined}
                 aria-label={t('quadro.visualizacao')}
                 title={t('quadro.visualizacao_dica')}
                 onClick={alternarFerramentas}
@@ -351,6 +381,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
               </button>
             </PainelFlutuante>
             <button
+              ref={botaoTelaCheia}
               type="button"
               className="btn sm ghost"
               aria-label={t('quadro.tela_cheia')}
@@ -385,7 +416,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       {formato === 'bar' && barraAberta && <div className="ng-barra ng-barra-ferramentas">{ferramentas}</div>}
       {telaCheia && (
         <button type="button" className="btn sm ng-sair-tela-cheia" onClick={sairDaTelaCheia} title={t('quadro.sair_tela_cheia_dica')}>
-          ✕ {t('quadro.sair_tela_cheia')}
+          <span aria-hidden="true">✕</span> {t('quadro.sair_tela_cheia')}
         </button>
       )}
       {q.read_only && <Aviso tipo="alerta">{t('quadro.aviso_so_leitura')}</Aviso>}
@@ -459,6 +490,9 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
                       const cartao = menu
                       setMenu(null)
                       pedirMovimento(cartao, coluna.id)
+                      // O cartao vai para outra celula: o foco o acompanha e o leitor ouve (NGK-168).
+                      anunciar(t('a11y.cartao_movido', { chave: cartao.key, coluna: coluna.name }))
+                      manterFocoNoCartao(cartao.id)
                     }}
                   >
                     <b>{coluna.name}</b>
@@ -481,6 +515,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
             setConfirmar(null)
             if (naoPerguntar) alterarQuadro.mutate({ confirm_moves: false })
             mover.mutate({ cartao, destino: destino.id })
+            manterFocoNoCartao(cartao.id)
           }}
         />
       )}
@@ -494,6 +529,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
             const { cartao, destino } = devolver
             setDevolver(null)
             mover.mutate({ cartao, destino: destino.id, devolucao })
+            manterFocoNoCartao(cartao.id)
           }}
         />
       )}
@@ -653,6 +689,8 @@ function PainelFlutuante({
 }) {
   const { t } = useT()
   const ref = useRef<HTMLDivElement>(null)
+  // Ao abrir, o foco entra no painel; Esc fecha e devolve o foco ao botao (WCAG 2.4.3, NGK-168).
+  usePopoverPeloTeclado(aberto, fechar, ref)
   useEffect(() => {
     if (!aberto) return
     const clique = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && fechar()

@@ -1,7 +1,7 @@
 /** Filtros do quadro (projeto, classe, responsavel, etiqueta, bloqueado, tipo, texto) na URL.
  * A busca fica na linha do titulo; o resto, nas ferramentas do quadro (18/10/2026). */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { CLASSES, TIPOS_DEMANDA, type Cartao, type ClasseServico, type TipoDemanda } from '../../api/tipos'
@@ -11,6 +11,7 @@ import { rotuloDoCaso } from '../cartao/casos'
 import { useCaso } from '../cartao/SeletorDeCaso'
 import { usePessoas, useProjetos } from './consultas'
 import { contarFiltros, FILTROS_VAZIOS, gravarFiltros, type Filtros } from './regras'
+import { usePopoverPeloTeclado } from '../../componentes/popoverPeloTeclado'
 
 /** A busca de cartoes (sempre a vista na linha do titulo, 18/10/2026); filtra no servidor. */
 export function BuscaDeCartoes({ filtros }: { filtros: Filtros }) {
@@ -114,6 +115,9 @@ export function BotaoDeFiltros({ filtros, cartoes }: { filtros: Filtros; cartoes
   const { t, eu } = useT()
   const [busca, setBusca] = useSearchParams()
   const [aberto, setAberto] = useState(false)
+  // Ao abrir, o foco entra no painel; Esc fecha e devolve o foco ao botao (WCAG 2.1.1 e 2.4.3, NGK-168).
+  const envoltorio = useRef<HTMLDivElement>(null)
+  usePopoverPeloTeclado(aberto, () => setAberto(false), envoltorio)
   const projetos = useProjetos()
   const pessoas = usePessoas()
   // O caso tem o selo dele (SeloDoCaso): nao conta aqui nem sai no "limpar" destes filtros.
@@ -128,10 +132,17 @@ export function BotaoDeFiltros({ filtros, cartoes }: { filtros: Filtros; cartoes
     })
 
   return (
-    <div className="ng-filtros">
-      <button type="button" className="btn sm ghost" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+    <div className="ng-filtros" ref={envoltorio}>
+      <button type="button" className="btn sm ghost" aria-expanded={aberto} aria-haspopup="dialog" onClick={() => setAberto(!aberto)}>
         {t('filtros.titulo')}
-        {ativos > 0 && <span className="contador">{ativos}</span>}
+        {ativos > 0 && (
+          <>
+            <span className="contador" aria-hidden="true">
+              {ativos}
+            </span>
+            <span className="visualmente-oculto"> ({ativos === 1 ? t('a11y.filtro_ativo') : t('a11y.filtros_ativos', { n: ativos })})</span>
+          </>
+        )}
       </button>
       {ativos > 0 && (
         <button type="button" className="link" onClick={() => setBusca(gravarFiltros(busca, { ...FILTROS_VAZIOS, texto: filtros.texto, caso: filtros.caso }), { replace: true })}>

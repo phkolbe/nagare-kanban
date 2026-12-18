@@ -4,7 +4,7 @@
  * para a dica e e anunciado), e a tabela de dados ao lado (para quem nao enxerga o grafico).
  */
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { useT } from '../i18n'
 
@@ -51,6 +51,9 @@ export function Marca({ forma = 'circulo', cor, x, y, r = 4 }: { forma?: Forma; 
   return <circle cx={x} cy={y} r={r} fill={cor} />
 }
 
+/** Nivel do titulo dos graficos: 3 por padrao; 4 dentro da moldura do painel das metricas. */
+export const NivelDoTituloDaFigura = createContext(3)
+
 export function Figura({
   titulo,
   nota,
@@ -78,6 +81,7 @@ export function Figura({
   const [ref, largura] = useLargura<HTMLDivElement>()
   const [foco, setFoco] = useState<number | null>(null)
   const [verTabela, setVerTabela] = useState(false)
+  const nivel = useContext(NivelDoTituloDaFigura)
   const idTitulo = useId()
   const idNota = useId()
 
@@ -99,10 +103,21 @@ export function Figura({
     }
   }
 
+  // A dica aberta pelo mouse fecha com Esc em qualquer lugar da pagina (WCAG 1.4.13, NGK-168).
+  const dicaAberta = foco !== null
+  useEffect(() => {
+    if (!dicaAberta) return
+    const esc = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setFoco(null)
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [dicaAberta])
+
   return (
     <figure className="ng-figura" role="group" aria-labelledby={idTitulo} aria-describedby={nota ? idNota : undefined}>
       <figcaption className="ng-figura-topo">
-        <h3 id={idTitulo}>{titulo}</h3>
+        <h3 id={idTitulo} aria-level={nivel === 3 ? undefined : nivel}>
+          {titulo}
+        </h3>
         {acoes}
       </figcaption>
       {nota && (
@@ -119,14 +134,17 @@ export function Figura({
             tabIndex={0}
             onKeyDown={tecla}
             onBlur={() => setFoco(null)}
+            // O nome numa div so vale com papel (WCAG 4.1.2, NGK-168).
+            role="group"
             aria-label={t('grafico.navegar', { titulo })}
           >
             {children({ largura, foco, focar: setFoco })}
-            {foco !== null && itens[foco] && (
-              <div className="ng-dica" role="status">
-                {itens[foco]}
-              </div>
-            )}
+            {foco !== null && itens[foco] && <div className="ng-dica">{itens[foco]}</div>}
+            {/* A regiao viva fica montada (vazia) desde o comeco: montada ja com o texto, o primeiro
+                valor muitas vezes nao era lido (WCAG 4.1.3, NGK-168). */}
+            <div className="visualmente-oculto" role="status" aria-live="polite">
+              {foco !== null ? (itens[foco] ?? '') : ''}
+            </div>
           </div>
         )}
       </div>
@@ -150,10 +168,13 @@ export function Figura({
           {verTabela && (
             <div className="tabela-rolagem">
               <table className="ng-tabela">
+                <caption className="visualmente-oculto">{titulo}</caption>
                 <thead>
                   <tr>
                     {tabela.colunas.map((c) => (
-                      <th key={c}>{c}</th>
+                      <th key={c} scope="col">
+                        {c}
+                      </th>
                     ))}
                   </tr>
                 </thead>

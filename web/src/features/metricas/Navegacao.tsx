@@ -9,6 +9,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { useAvisos } from '../../componentes/Avisos'
+import { NivelDoTituloDaFigura } from '../../graficos/Figura'
 import { copiar } from '../../componentes/copiar'
 import { useT } from '../../i18n'
 import {
@@ -125,7 +126,10 @@ export function MolduraPainel({
           ))}
         </dl>
       )}
-      <div className="ng-moldura-corpo">{children}</div>
+      <div className="ng-moldura-corpo">
+        {/* O nome do painel e h3: os graficos e subtitulos de dentro sao h4 (WCAG 1.3.1, NGK-168). */}
+        <NivelDoTituloDaFigura.Provider value={4}>{children}</NivelDoTituloDaFigura.Provider>
+      </div>
     </section>
   )
 }
@@ -152,7 +156,7 @@ export function Assunto({ assunto, children }: { assunto: AssuntoId; children: R
             ▸
           </span>
           {nome}
-          {nav.comAlerta.has(assunto) && <span className="ng-ponto-alerta" title={t('mt.tem_alerta')} aria-label={t('mt.tem_alerta')} />}
+          {nav.comAlerta.has(assunto) && <span className="ng-ponto-alerta" role="img" title={t('mt.tem_alerta')} aria-label={t('mt.tem_alerta')} />}
         </button>
       </h2>
       <div id={idCorpo}>
@@ -194,7 +198,7 @@ function ListaDoIndice({ aoIr }: { aoIr?: () => void }) {
             <li key={a} className={atual ? 'atual' : undefined}>
               <button type="button" className="ng-indice-assunto" aria-current={atual ? 'location' : undefined} onClick={() => ir({ assunto: a })}>
                 <span>{t(nomeDoAssunto(a))}</span>
-                {nav.comAlerta.has(a) && <span className="ng-ponto-alerta" title={t('mt.tem_alerta')} aria-label={t('mt.tem_alerta')} />}
+                {nav.comAlerta.has(a) && <span className="ng-ponto-alerta" role="img" title={t('mt.tem_alerta')} aria-label={t('mt.tem_alerta')} />}
               </button>
               {atual && !nav.recolhidos.has(a) && (
                 <ul className="ng-indice-paineis">
@@ -231,13 +235,24 @@ export function MenuDosAssuntos() {
   const nav = useNavegacao()
   const [aberto, setAberto] = useState(false)
   const caixa = useRef<HTMLDivElement>(null)
+  const botao = useRef<HTMLButtonElement>(null)
+  const idLista = useId()
+  // Pelo teclado (WCAG 2.4.3, NGK-168): ao abrir, o foco entra na lista; Esc ou a escolha
+  // fecham e devolvem o foco ao botao.
+  const fechar = () => {
+    setAberto(false)
+    botao.current?.focus()
+  }
   useEffect(() => {
     if (!aberto) return
+    caixa.current?.querySelector<HTMLElement>('.ng-menu-assuntos-lista a[href], .ng-menu-assuntos-lista button')?.focus()
     const fora = (e: MouseEvent) => {
       if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false)
     }
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAberto(false)
+      if (e.key !== 'Escape') return
+      setAberto(false)
+      if (caixa.current?.contains(document.activeElement)) botao.current?.focus()
     }
     document.addEventListener('mousedown', fora)
     document.addEventListener('keydown', tecla)
@@ -248,14 +263,19 @@ export function MenuDosAssuntos() {
   }, [aberto])
   return (
     <div className="ng-menu-assuntos" ref={caixa}>
-      <button type="button" className="ng-pilula" aria-expanded={aberto} aria-haspopup="true" title={t('mt.indice_dica')} onClick={() => setAberto(!aberto)}>
+      <button ref={botao} type="button" className="ng-pilula" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined} title={t('mt.indice_dica')} onClick={() => setAberto(!aberto)}>
         {nav.atual.assunto ? t(nomeDoAssunto(nav.atual.assunto)) : t('mt.indice')}
-        {nav.comAlerta.size > 0 && <span className="ng-ponto-alerta" aria-hidden="true" />}
+        {nav.comAlerta.size > 0 && (
+          <>
+            <span className="ng-ponto-alerta" aria-hidden="true" />
+            <span className="visualmente-oculto"> ({t('mt.tem_alerta')})</span>
+          </>
+        )}
         <span aria-hidden="true">▾</span>
       </button>
       {aberto && (
-        <nav className="ng-menu-assuntos-lista" aria-label={t('mt.indice')}>
-          <ListaDoIndice aoIr={() => setAberto(false)} />
+        <nav id={idLista} className="ng-menu-assuntos-lista" aria-label={t('mt.indice')}>
+          <ListaDoIndice aoIr={fechar} />
         </nav>
       )}
     </div>

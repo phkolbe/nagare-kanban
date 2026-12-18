@@ -106,12 +106,13 @@ export function TelaAdmin() {
       <nav className="abas" aria-label={t('admin.kicker')}>
         {abas.map((a) =>
           a.pode ? (
-            <NavLink key={a.chave} to={rota(`admin/${a.chave}`)} role="tab" aria-selected={a.chave === aba}>
+            <NavLink key={a.chave} to={rota(`admin/${a.chave}`)}>
               {t(`admin.${a.chave}` as Chave)}
             </NavLink>
           ) : (
             <span key={a.chave} className="ng-aba-bloqueada" title={t(a.motivo ?? 'menu.bloqueado_papel')} aria-disabled="true">
-              🔒 {t(`admin.${a.chave}` as Chave)}
+              <span aria-hidden="true">🔒</span> {t(`admin.${a.chave}` as Chave)}
+              <span className="visualmente-oculto"> ({t(a.motivo ?? 'menu.bloqueado_papel')})</span>
             </span>
           ),
         )}
@@ -237,7 +238,10 @@ function Usuarios() {
                 return (
                   <tr key={u.id}>
                     <td>
-                      <span className="ng-avatar">{iniciaisDe(u.name)}</span> {u.name}
+                      <span className="ng-avatar" aria-hidden="true">
+                        {iniciaisDe(u.name)}
+                      </span>{' '}
+                      {u.name}
                       {u.id === eu?.id && <Tag cor="azul">{t('admin.voce')}</Tag>}
                       <div className="mini">{u.email}</div>
                     </td>
@@ -369,8 +373,19 @@ function FormUsuario({ usuario, papeis, fechar }: { usuario: Usuario | null; pap
             {t('entrar.email')}
             <Obrigatorio />
           </span>
-          <input type="email" value={email} required onChange={(e) => setEmail(e.target.value)} />
-          {emailTomado && <small className="erro-campo">{t('admin.email_tomado')}</small>}
+          <input
+            type="email"
+            value={email}
+            required
+            aria-invalid={emailTomado || undefined}
+            aria-describedby={emailTomado ? 'ng-erro-email-tomado' : undefined}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          {emailTomado && (
+            <small id="ng-erro-email-tomado" className="erro-campo" role="alert">
+              {t('admin.email_tomado')}
+            </small>
+          )}
         </label>
         {!proprio && (
           <div className="ng-linha-campos">
@@ -437,9 +452,9 @@ function Papeis() {
         <table className="ng-tabela ng-matriz">
           <thead>
             <tr>
-              <th>{t('admin.capacidade')}</th>
+              <th scope="col">{t('admin.capacidade')}</th>
               {c.roles.map((r) => (
-                <th key={r.key} className={r.key === eu?.role ? 'ng-meu' : undefined}>
+                <th scope="col" key={r.key} className={r.key === eu?.role ? 'ng-meu' : undefined}>
                   {t(`papel.${r.key}`)}
                   <div className="mini">{t('admin.pessoas', { n: c.user_counts[r.key] ?? 0 })}</div>
                 </th>
@@ -449,10 +464,11 @@ function Papeis() {
           <tbody>
             {c.capabilities.map((cap) => (
               <tr key={cap}>
-                <td>{t(`capacidade.${cap}` as Chave)}</td>
+                <td role="rowheader">{t(`capacidade.${cap}` as Chave)}</td>
                 {c.roles.map((r) => (
                   <td key={r.key} className={r.key === eu?.role ? 'ng-meu' : undefined}>
-                    {r.capabilities[cap] ? '✓' : '—'}
+                    <span aria-hidden="true">{r.capabilities[cap] ? '✓' : '—'}</span>
+                    <span className="visualmente-oculto">{t(r.capabilities[cap] ? 'a11y.sim' : 'a11y.nao')}</span>
                   </td>
                 ))}
               </tr>
