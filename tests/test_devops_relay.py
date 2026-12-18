@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import threading
 import time
@@ -292,9 +293,16 @@ def test_config_le_o_arquivo_e_os_segredos_so_do_ambiente(tmp_path: Path) -> Non
     # Escutar fora do loopback sem token de entrada: recusa.
     with pytest.raises(relay.RelayError, match="RELAY_INBOUND_TOKEN"):
         relay.load_config(str(arquivo), {**env, "RELAY_INBOUND_TOKEN": ""})
-    # Ler sem o token da ferramenta: recusa.
-    with pytest.raises(relay.RelayError, match="GITLAB_TOKEN"):
-        relay.load_config(str(arquivo), {**env, "GITLAB_TOKEN": ""})
+    # Ler sem o token da ferramenta: lê como anônimo (só o público, NGK-204)...
+    anonimo = relay.load_config(str(arquivo), {**env, "GITLAB_TOKEN": ""})
+    assert [t.token for t in anonimo.tools] == ["ghp_x", ""]
+    # ... a não ser que o arquivo nomeie o token: aí a falta é engano e recusa.
+    dados = json.loads(arquivo.read_text(encoding="utf-8"))
+    dados["read"]["gitlab"]["token_env"] = "GITLAB_LEITURA"
+    nomeado = tmp_path / "nomeado.json"
+    nomeado.write_text(json.dumps(dados), encoding="utf-8")
+    with pytest.raises(relay.RelayError, match="GITLAB_LEITURA"):
+        relay.load_config(str(nomeado), env)
     # Sem o token do Nagare: recusa.
     with pytest.raises(relay.RelayError, match="NAGARE_TOKEN"):
         relay.load_config(str(arquivo), {**env, "NAGARE_TOKEN": ""})
@@ -327,6 +335,35 @@ def test_config_so_do_ambiente(tmp_path: Path) -> None:
         relay.load_config(
             None, {"NAGARE_URL": "https://n/a", "NAGARE_TOKEN": "x", "RELAY_MAX_QUEUE": "muitos"}
         )
+
+
+def test_ler_github_publico_sem_token(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """NGK-204 (DO2): repositório público sem token, no limite da API anônima."""
+    env = {
+        "NAGARE_URL": "https://nagare.acme/api/v1",
+        "NAGARE_TOKEN": "ngi_x",
+        "RELAY_DATA": str(tmp_path),
+        "RELAY_GITHUB_REPOS": "acme/a",
+        "RELAY_POLL_INTERVAL": "300",
+    }
+    config = relay.load_config(None, env)
+    tool = config.tools[0]
+    assert tool.token == ""
+    assert "Authorization" not in relay.ToolApi(tool, 5).headers
+    # 3 leituras a cada 5 min = 36 por hora, dentro das 60.
+    assert "~36 chamadas por hora" in relay.anonymous_reading(tool, 300)
+    assert "passa do limite" not in relay.anonymous_reading(tool, 300)
+    assert "RELAY_POLL_INTERVAL >= 180" in relay.anonymous_reading(tool, 60)
+
+    for name in list(os.environ):
+        if name.startswith(("NAGARE_", "RELAY_", "GITHUB_", "GITLAB_")):
+            monkeypatch.delenv(name)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    assert relay.main(["check"]) == 0
+    assert "sem token: só repositórios públicos" in capsys.readouterr().out
 
 
 # ---------------------------------------------------------------------------

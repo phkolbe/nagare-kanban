@@ -57,7 +57,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, ClassVar
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 SPECVERSION = "1.0"
 CDEVENTS_VERSION = "0.4.1"
 BATCH_MAX = 100
@@ -312,7 +312,10 @@ def load_config(path: str | None, env: dict[str, str] | None = None) -> Config:
             continue
         secret_name = block.get("token_env") or f"{upper}_TOKEN"
         secret = env.get(secret_name) or ""
-        if not secret:
+        # Sem token, só repositório público, no limite da API anônima (NGK-204, DO2):
+        # no GitHub, 60 chamadas por hora por IP. O ``check`` mostra a conta. Quem nomeou
+        # o token no arquivo (``token_env``) quer ler com ele: a falta é engano e recusa.
+        if not secret and block.get("token_env"):
             raise RelayError(f"o modo ler do {kind} precisa do token em {secret_name}")
         tools.append(
             ToolConfig(
@@ -1021,6 +1024,26 @@ class _Handler(BaseHTTPRequestHandler):
 # modo ler: GitHub e GitLab
 # ---------------------------------------------------------------------------
 
+#: Chamadas de uma leitura por repositório (PRs, execuções e deploys) e o limite da API
+#: anônima do GitHub por hora.
+READS_PER_REPO = 3
+GITHUB_ANONYMOUS_PER_HOUR = 60
+
+
+def anonymous_reading(tool: ToolConfig, poll_interval: float) -> str:
+    """A conta da leitura sem token: só repositório público e, no GitHub, 60 por hora."""
+    if tool.kind != "github":
+        return "sem token: só projetos públicos"
+    per_hour = READS_PER_REPO * len(tool.repos) * 3600 / max(poll_interval, 1.0)
+    text = (
+        f"sem token: só repositórios públicos; ~{per_hour:.0f} chamadas por hora "
+        f"(limite anônimo do GitHub: {GITHUB_ANONYMOUS_PER_HOUR})"
+    )
+    if per_hour > GITHUB_ANONYMOUS_PER_HOUR:
+        minimum = READS_PER_REPO * len(tool.repos) * 3600 / GITHUB_ANONYMOUS_PER_HOUR
+        text += f" — passa do limite: use RELAY_POLL_INTERVAL >= {minimum:.0f} ou um token"
+    return text
+
 
 class ToolApi:
     def __init__(self, tool: ToolConfig, timeout: float) -> None:
@@ -1029,12 +1052,13 @@ class ToolApi:
         self.timeout = timeout
         if tool.kind == "github":
             self.headers = {
-                "Authorization": f"Bearer {tool.token}",
                 "Accept": "application/vnd.github+json",
                 "X-GitHub-Api-Version": "2022-11-28",
             }
+            if tool.token:
+                self.headers["Authorization"] = f"Bearer {tool.token}"
         else:
-            self.headers = {"PRIVATE-TOKEN": tool.token}
+            self.headers = {"PRIVATE-TOKEN": tool.token} if tool.token else {}
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> tuple[Any, Any]:
         url = f"{self.tool.api_url}{path}"
@@ -1907,6 +1931,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"receber: {config.listen or 'desligado'}")
         for tool in config.tools:
             print(f"ler {tool.kind} ({tool.api_url}): {', '.join(tool.repos)}")
+            if not tool.token:
+                print(f"  {anonymous_reading(tool, config.poll_interval)}")
         for source in config.flagd:
             print(f"ler flagd {source.name} ({source.environment}): {source.location}")
         if not config.tools and not config.flagd:

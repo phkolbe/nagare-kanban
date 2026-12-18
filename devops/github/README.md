@@ -27,7 +27,7 @@ jobs:
 
       - name: O Nagare deixa publicar?
         id: pronto
-        uses: phkolbe/nagare-kanban/devops/github@devops-v0.1.0
+        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
         with:
           command: readiness
           cards: NGK-12,NGK-13
@@ -38,7 +38,7 @@ jobs:
 
       - name: Avisa o Nagare do deploy
         if: always()
-        uses: phkolbe/nagare-kanban/devops/github@devops-v0.1.0
+        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
         with:
           command: deploy
           env: hml
@@ -50,10 +50,10 @@ jobs:
 Esteira:
 
 ```yaml
-      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.1.0
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
         with: { command: pipeline, pipeline: ci, status: started }
       # … build e testes …
-      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.1.0
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
         if: always()
         with:
           command: pipeline
@@ -61,25 +61,69 @@ Esteira:
           outcome: ${{ job.status == 'success' && 'success' || 'failure' }}
 ```
 
+O fluxo dos cartões no PR (DVO-05; sempre neutro, nunca reprova) e as notas de versão
+(F3). O `pr-status` escreve com o `GITHUB_TOKEN` da própria execução, que precisa de
+`pull-requests: write`; o Nagare nunca recebe esse token:
+
+```yaml
+on: pull_request
+permissions:
+  pull-requests: write
+jobs:
+  fluxo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with: { command: pr-status }
+```
+
+```yaml
+      - id: notas
+        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+        with: { command: notes, env: prod, out: notas.md }
+      - run: gh release edit "$GITHUB_REF_NAME" --notes-file "${{ steps.notas.outputs.notes-file }}"
+```
+
+Incidentes, achados de segurança e flags também vão pela action (F3 e F4):
+
+```yaml
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+        with:
+          command: native
+          tool: trivy
+          file: trivy-results.json
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+        with: { command: feature, flag: ngk-12-checkout, env: prod, state: released }
+```
+
 ## Entradas
 
 | Entrada | Comando | O que é |
 |---|---|---|
-| `command` | todos | `git`, `deploy`, `pipeline`, `send` ou `readiness` (obrigatória) |
+| `command` | todos | `git`, `deploy`, `pipeline`, `send`, `readiness`, `pr-status`, `notes`, `feature`, `incident`, `vulnerability` ou `native` (obrigatória) |
 | `api-url`, `token` | todos | padrão: as variáveis `NAGARE_URL` e `NAGARE_TOKEN` do job |
 | `env`, `version`, `service`, `result` | deploy | ambiente (obrigatório), versão, serviço, `success`/`failure`/`rolledback` |
-| `cards` | deploy, readiness | `auto` (do git log desde o último deploy do ambiente) ou `NGK-1,NGK-2` |
+| `cards` | deploy, readiness, pr-status, feature, incident, vulnerability | `auto` (só no deploy: do git log desde o último deploy do ambiente) ou `NGK-1,NGK-2` |
 | `since` | git, deploy | sha a partir do qual (exclusivo) |
 | `pipeline`, `status`, `outcome`, `run-id` | pipeline | nome (obrigatório), `started`/`finished`, `success`/`failure`/`error`/`cancel`, id |
-| `branch` | git, pipeline | padrão: a branch da execução (num PR, a de origem) |
+| `branch` | git, pipeline, pr-status | padrão: a branch da execução (num PR, a de origem) |
 | `link` | deploy, pipeline | padrão: a página desta execução do Actions |
-| `file` | send | arquivo com um CloudEvent ou um lote |
-| `deployment` | readiness | id de um deploy em vez das chaves |
+| `file` | send, native, vulnerability | arquivo com um CloudEvent ou um lote; o JSON nativo da ferramenta; o arquivo do achado |
+| `deployment` | readiness, notes | id de um deploy (nas notas, ou `env`: o último deploy bom do ambiente) |
+| `pr-mode`, `pr-provider`, `pr-number`, `pr-title`, `pr-sha` | pr-status | `comment` (padrão: um comentário único, atualizado), `check` (status informativo) ou `stdout`; o resto vem do PR da execução |
+| `format`, `out` | notes | `markdown` (padrão) ou `json`; o arquivo onde gravar (vira a saída `notes-file`) |
+| `flag`, `state`, `percentage`, `audience`, `provider`, `title` | feature | chave da flag, `released`/`partial`/`rolledback` (com `env`, obrigatórios), parte ligada, `true` para um público, a ferramenta, o nome |
+| `id`, `state`, `title`, `description`, `service`, `severity` | incident | id e `detected`/`resolved` (obrigatórios), título, descrição, serviço, severidade (`critical`…`info` ou P1–P5) |
+| `state`, `id`, `package`, `package-version`, `fixed-version`, `rule`, `scanner`, `severity`, `title`, `repo-name` | vulnerability | `found`/`fixed`/`dismissed` (obrigatório), CVE ou GHSA, pacote, versões, regra de código, a ferramenta, severidade, título, `dono/repo` (padrão o desta execução) |
+| `tool`, `file`, `header`, `repo-name` | native | a ferramenta (`trivy`, `sentry`, `dependabot`…) e o JSON dela (obrigatórios), cabeçalhos `Nome:valor` (um por linha), `dono/repo` |
 | `repo`, `actor-kind`, `insecure`, `dry-run`, `json`, `args` | todos | pasta, `human`/`agent`/`bot`, sem conferir o certificado, só imprimir, resposta crua, argumentos a mais |
 | `fail-on-error` | todos | `true` falha a etapa se o Nagare não responder. Padrão: só na prontidão; num evento, o erro vira aviso e a esteira segue |
 | `fail-on-not-ready` | readiness | `false` deixa o "não" passar (leia a saída `ready`) |
 
-**Saídas:** `ready` (`true`/`false`, na prontidão) e `exit-code` (0 ok, 1 não pronto,
-2 erro).
+**Saídas:** `ready` (`true`/`false`, na prontidão), `exit-code` (0 ok, 1 não pronto,
+2 erro) e `notes-file` (nas notas, quando `out` foi informado).
 
 O Nagare nunca reprova a esteira: só a prontidão, que o pipeline pediu, decide.

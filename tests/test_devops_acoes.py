@@ -251,6 +251,123 @@ def test_git_send_e_prontidao() -> None:
     ]
 
 
+def test_pr_status_e_notas() -> None:
+    """NGK-203 (DO1): o fluxo no PR e as notas de versão também pelas ações."""
+    assert ci.build_argv(
+        {
+            "NAGARE_COMMAND": "pr-status",
+            "NAGARE_CARDS": "NGK-3",
+            "NAGARE_PR_MODE": "check",
+            "NAGARE_PR_PROVIDER": "gitlab",
+            "NAGARE_PR_NUMBER": "12",
+            "NAGARE_PR_SHA": "abc",
+            "NAGARE_REPO_NAME": "acme/app",
+            "NAGARE_BRANCH": "ngk-3-tela",
+        }
+    ) == [
+        "pr-status", "--cards", "NGK-3", "--modo", "check", "--provedor", "gitlab",
+        "--pr", "12", "--branch", "ngk-3-tela", "--sha", "abc", "--repo-name", "acme/app",
+        "--repo", ".",
+    ]  # fmt: skip
+    # Ensaio: escreve na saída em vez de no PR.
+    assert ci.build_argv({"NAGARE_COMMAND": "pr-status", "NAGARE_DRY_RUN": "true"}) == [
+        "pr-status", "--modo", "stdout", "--repo", ".",
+    ]  # fmt: skip
+    notas = {"NAGARE_ENV": "prod", "NAGARE_FORMAT": "json", "NAGARE_OUT": "n.json"}
+    assert ci.build_argv({"NAGARE_COMMAND": "notes", **notas}) == [
+        "notes", "--env", "prod", "--format", "json", "--out", "n.json",
+    ]  # fmt: skip
+    # O deploy explícito vence o ambiente.
+    assert ci.build_argv(
+        {"NAGARE_COMMAND": "notes", "NAGARE_DEPLOYMENT": "d-1", "NAGARE_ENV": "prod"}
+    ) == ["notes", "--deployment", "d-1"]
+
+
+def test_feature_incidente_achado_e_nativo() -> None:
+    """NGK-203 (DO1): os eventos da F3 e da F4 pelas ações, só com as opções de cada um."""
+    assert ci.build_argv(
+        {
+            "NAGARE_COMMAND": "feature",
+            "NAGARE_FLAG": "ngk-12-checkout",
+            "NAGARE_ENV": "prod",
+            "NAGARE_STATE": "partial",
+            "NAGARE_PERCENTAGE": "10",
+            "NAGARE_AUDIENCE": "true",
+            "NAGARE_PROVIDER": "flagd",
+            "NAGARE_ACTOR_KIND": "bot",
+            "NAGARE_DRY_RUN": "true",
+        }
+    ) == [
+        "event", "feature", "--flag", "ngk-12-checkout", "--env", "prod", "--state", "partial",
+        "--percentage", "10", "--audience", "--provider", "flagd", "--actor-kind", "bot",
+        "--dry-run",
+    ]  # fmt: skip
+    assert ci.build_argv(
+        {
+            "NAGARE_COMMAND": "incident",
+            "NAGARE_ID": "INC-7",
+            "NAGARE_STATE": "resolved",
+            "NAGARE_ENV": "prod",
+            "NAGARE_SERVICE": "api",
+            "NAGARE_SEVERITY": "P1",
+            "NAGARE_LINK": "https://pd/INC-7",
+        }
+    ) == [
+        "event", "incident", "--id", "INC-7", "--state", "resolved", "--env", "prod",
+        "--service", "api", "--severity", "P1", "--url", "https://pd/INC-7",
+    ]  # fmt: skip
+    # No GitHub, o achado sem dono/repo leva o repositório da execução.
+    assert ci.build_argv(
+        {
+            "NAGARE_COMMAND": "vulnerability",
+            "NAGARE_STATE": "found",
+            "NAGARE_ID": "CVE-2026-1",
+            "NAGARE_PACKAGE": "lib",
+            "NAGARE_FIXED_VERSION": "1.1",
+            "NAGARE_SCANNER": "trivy",
+            "GITHUB_REPOSITORY": "acme/app",
+        }
+    ) == [
+        "event", "vulnerability", "--state", "found", "--id", "CVE-2026-1", "--package", "lib",
+        "--fixed-version", "1.1", "--repo-name", "acme/app", "--scanner", "trivy",
+    ]  # fmt: skip
+    assert ci.build_argv(
+        {
+            "NAGARE_COMMAND": "native",
+            "NAGARE_TOOL": "dependabot",
+            "NAGARE_FILE": "alerta.json",
+            "NAGARE_HEADER": "X-GitHub-Event: dependabot_alert\n\nX-Outro: 1",
+            "NAGARE_REPO_NAME": "acme/app",
+        }
+    ) == [
+        "event", "native", "--tool", "dependabot", "--file", "alerta.json",
+        "--header", "X-GitHub-Event: dependabot_alert", "--header", "X-Outro: 1",
+        "--repo-name", "acme/app",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"NAGARE_COMMAND": "feature", "NAGARE_FLAG": "ngk-1-x", "NAGARE_ENV": "prod",
+         "NAGARE_STATE": "released", "NAGARE_TITLE": "X", "NAGARE_CARDS": "NGK-1"},
+        {"NAGARE_COMMAND": "incident", "NAGARE_ID": "INC-1", "NAGARE_STATE": "detected",
+         "NAGARE_TITLE": "Caiu", "NAGARE_DESCRIPTION": "d", "NAGARE_SEVERITY": "high"},
+        {"NAGARE_COMMAND": "vulnerability", "NAGARE_STATE": "found", "NAGARE_ID": "CVE-2026-1",
+         "NAGARE_PACKAGE_VERSION": "1.0", "NAGARE_RULE": "r", "NAGARE_TITLE": "t",
+         "NAGARE_REPO_NAME": "acme/app"},
+    ],
+)  # fmt: skip
+def test_eventos_novos_em_ensaio_passam_pela_cli(
+    capsys: pytest.CaptureFixture[str], env: dict[str, str]
+) -> None:
+    """A linha montada é aceita pela CLI de verdade (nenhuma opção que ela não conheça)."""
+    assert ci.run_from_env({**env, "NAGARE_DRY_RUN": "true"}) == 0
+    primeira, resto = capsys.readouterr().out.split("\n", 1)
+    assert primeira.startswith(f"nagare event {env['NAGARE_COMMAND']}")
+    assert json.loads(resto)["type"].startswith("dev.")
+
+
 @pytest.mark.parametrize(
     ("env", "texto"),
     [
@@ -261,6 +378,11 @@ def test_git_send_e_prontidao() -> None:
         ({"NAGARE_COMMAND": "send"}, "NAGARE_FILE"),
         ({"NAGARE_COMMAND": "readiness"}, "NAGARE_CARDS"),
         ({"NAGARE_COMMAND": "git", "NAGARE_DRY_RUN": "talvez"}, "NAGARE_DRY_RUN"),
+        ({"NAGARE_COMMAND": "notes"}, "NAGARE_DEPLOYMENT"),
+        ({"NAGARE_COMMAND": "feature", "NAGARE_FLAG": "f"}, "NAGARE_ENV e NAGARE_STATE"),
+        ({"NAGARE_COMMAND": "incident", "NAGARE_STATE": "detected"}, "NAGARE_ID"),
+        ({"NAGARE_COMMAND": "vulnerability"}, "NAGARE_STATE"),
+        ({"NAGARE_COMMAND": "native", "NAGARE_TOOL": "trivy"}, "NAGARE_FILE"),
     ],
 )
 def test_entrada_errada_sai_com_2_mesmo_sem_fail(

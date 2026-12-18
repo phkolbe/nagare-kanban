@@ -12,10 +12,10 @@ spec:
       default: deploy
     image:
       description: Imagem com a CLI
-      default: ghcr.io/phkolbe/nagare-devops:0.1.0
+      default: ghcr.io/phkolbe/nagare-devops:0.2.0
     command:
-      description: git, deploy, pipeline, send ou readiness
-      options: [git, deploy, pipeline, send, readiness]
+      description: git, deploy, pipeline, send, readiness, pr-status, notes, feature, incident, vulnerability ou native
+      options: [git, deploy, pipeline, send, readiness, pr-status, notes, feature, incident, vulnerability, native]
     env:
       description: "deploy: chave do ambiente (hml, prod)"
       default: ""
@@ -82,6 +82,78 @@ spec:
     args:
       description: Argumentos a mais para a CLI
       default: ""
+    state:
+      description: "feature: released, partial ou rolledback · incident: detected ou resolved · vulnerability: found, fixed ou dismissed"
+      default: ""
+    flag:
+      description: "feature: chave da flag (ex.: ngk-12-checkout)"
+      default: ""
+    percentage:
+      description: "feature: parte (0-100) com a flag ligada"
+      default: ""
+    audience:
+      description: "feature: true quando ligada para um público"
+      default: ""
+    provider:
+      description: "feature: a ferramenta (openfeature, flagd, launchdarkly, unleash)"
+      default: ""
+    id:
+      description: "incident: id do incidente · vulnerability: CVE, GHSA ou id da ferramenta"
+      default: ""
+    title:
+      description: "feature, incident e vulnerability: título"
+      default: ""
+    description:
+      description: "incident: descrição"
+      default: ""
+    severity:
+      description: "incident e vulnerability: critical, high, medium, low ou info"
+      default: ""
+    package:
+      description: "vulnerability: pacote"
+      default: ""
+    package_version:
+      description: "vulnerability: versão instalada"
+      default: ""
+    fixed_version:
+      description: "vulnerability: versão que corrige"
+      default: ""
+    rule:
+      description: "vulnerability: regra (achado de código, sem CVE)"
+      default: ""
+    scanner:
+      description: "vulnerability: a ferramenta (trivy, snyk, codeql…)"
+      default: ""
+    repo_name:
+      description: "vulnerability, native e pr-status: dono/repo"
+      default: ""
+    tool:
+      description: "native: a ferramenta do JSON (trivy, sentry, dependabot…)"
+      default: ""
+    header:
+      description: "native: cabeçalhos do webhook, Nome:valor, um por linha"
+      default: ""
+    pr_mode:
+      description: "pr-status: comment (padrão), check ou stdout"
+      default: ""
+    pr_provider:
+      description: "pr-status: github, gitlab, azure ou bitbucket (padrão o do CI)"
+      default: ""
+    pr_number:
+      description: "pr-status: número do PR (padrão o do CI)"
+      default: ""
+    pr_title:
+      description: "pr-status: título do PR (padrão o do CI)"
+      default: ""
+    pr_sha:
+      description: "pr-status: commit do PR, para o modo check"
+      default: ""
+    format:
+      description: "notes: markdown (padrão) ou json"
+      default: ""
+    out:
+      description: "notes: arquivo onde gravar as notas de versão"
+      default: ""
 ---
 "$[[ inputs.job ]]":
   stage: $[[ inputs.stage ]]
@@ -114,5 +186,29 @@ spec:
     NAGARE_FAIL_ON_ERROR: $[[ inputs.fail_on_error ]]
     NAGARE_FAIL_ON_NOT_READY: $[[ inputs.fail_on_not_ready ]]
     NAGARE_ARGS: $[[ inputs.args ]]
+    NAGARE_STATE: $[[ inputs.state ]]
+    NAGARE_FLAG: $[[ inputs.flag ]]
+    NAGARE_PERCENTAGE: $[[ inputs.percentage ]]
+    NAGARE_AUDIENCE: $[[ inputs.audience ]]
+    NAGARE_PROVIDER: $[[ inputs.provider ]]
+    NAGARE_ID: $[[ inputs.id ]]
+    NAGARE_TITLE: $[[ inputs.title ]]
+    NAGARE_DESCRIPTION: $[[ inputs.description ]]
+    NAGARE_SEVERITY: $[[ inputs.severity ]]
+    NAGARE_PACKAGE: $[[ inputs.package ]]
+    NAGARE_PACKAGE_VERSION: $[[ inputs.package_version ]]
+    NAGARE_FIXED_VERSION: $[[ inputs.fixed_version ]]
+    NAGARE_RULE: $[[ inputs.rule ]]
+    NAGARE_SCANNER: $[[ inputs.scanner ]]
+    NAGARE_REPO_NAME: $[[ inputs.repo_name ]]
+    NAGARE_TOOL: $[[ inputs.tool ]]
+    NAGARE_HEADER: $[[ inputs.header ]]
+    NAGARE_PR_MODE: $[[ inputs.pr_mode ]]
+    NAGARE_PR_PROVIDER: $[[ inputs.pr_provider ]]
+    NAGARE_PR_NUMBER: $[[ inputs.pr_number ]]
+    NAGARE_PR_TITLE: $[[ inputs.pr_title ]]
+    NAGARE_PR_SHA: $[[ inputs.pr_sha ]]
+    NAGARE_FORMAT: $[[ inputs.format ]]
+    NAGARE_OUT: $[[ inputs.out ]]
   script:
     - nagare-devops

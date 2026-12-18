@@ -5,7 +5,7 @@
 parameters:
   - name: command
     type: string
-    values: [git, deploy, pipeline, send, readiness]
+    values: [git, deploy, pipeline, send, readiness, pr-status, notes, feature, incident, vulnerability, native]
   - { name: displayName, type: string, default: "Nagare" }
   - { name: env, type: string, default: "" }
   - { name: version, type: string, default: "" }
@@ -29,7 +29,31 @@ parameters:
   - { name: failOnError, type: string, default: "" }
   - { name: failOnNotReady, type: string, default: "true" }
   - { name: args, type: string, default: "" }
-  - { name: cliRef, type: string, default: "devops-v0.1.0" }
+  - { name: state, type: string, default: "" }
+  - { name: flag, type: string, default: "" }
+  - { name: percentage, type: string, default: "" }
+  - { name: audience, type: string, default: "" }
+  - { name: provider, type: string, default: "" }
+  - { name: id, type: string, default: "" }
+  - { name: title, type: string, default: "" }
+  - { name: description, type: string, default: "" }
+  - { name: severity, type: string, default: "" }
+  - { name: package, type: string, default: "" }
+  - { name: packageVersion, type: string, default: "" }
+  - { name: fixedVersion, type: string, default: "" }
+  - { name: rule, type: string, default: "" }
+  - { name: scanner, type: string, default: "" }
+  - { name: repoName, type: string, default: "" }
+  - { name: tool, type: string, default: "" }
+  - { name: header, type: string, default: "" }
+  - { name: prMode, type: string, default: "" }
+  - { name: prProvider, type: string, default: "" }
+  - { name: prNumber, type: string, default: "" }
+  - { name: prTitle, type: string, default: "" }
+  - { name: prSha, type: string, default: "" }
+  - { name: format, type: string, default: "" }
+  - { name: out, type: string, default: "" }
+  - { name: cliRef, type: string, default: "devops-v0.2.0" }
   - { name: cliUrl, type: string, default: "" }
 
 steps:
@@ -80,3 +104,27 @@ steps:
       NAGARE_FAIL_ON_ERROR: ${{ parameters.failOnError }}
       NAGARE_FAIL_ON_NOT_READY: ${{ parameters.failOnNotReady }}
       NAGARE_ARGS: ${{ parameters.args }}
+      NAGARE_STATE: ${{ parameters.state }}
+      NAGARE_FLAG: ${{ parameters.flag }}
+      NAGARE_PERCENTAGE: ${{ parameters.percentage }}
+      NAGARE_AUDIENCE: ${{ parameters.audience }}
+      NAGARE_PROVIDER: ${{ parameters.provider }}
+      NAGARE_ID: ${{ parameters.id }}
+      NAGARE_TITLE: ${{ parameters.title }}
+      NAGARE_DESCRIPTION: ${{ parameters.description }}
+      NAGARE_SEVERITY: ${{ parameters.severity }}
+      NAGARE_PACKAGE: ${{ parameters.package }}
+      NAGARE_PACKAGE_VERSION: ${{ parameters.packageVersion }}
+      NAGARE_FIXED_VERSION: ${{ parameters.fixedVersion }}
+      NAGARE_RULE: ${{ parameters.rule }}
+      NAGARE_SCANNER: ${{ parameters.scanner }}
+      NAGARE_REPO_NAME: ${{ parameters.repoName }}
+      NAGARE_TOOL: ${{ parameters.tool }}
+      NAGARE_HEADER: ${{ parameters.header }}
+      NAGARE_PR_MODE: ${{ parameters.prMode }}
+      NAGARE_PR_PROVIDER: ${{ parameters.prProvider }}
+      NAGARE_PR_NUMBER: ${{ parameters.prNumber }}
+      NAGARE_PR_TITLE: ${{ parameters.prTitle }}
+      NAGARE_PR_SHA: ${{ parameters.prSha }}
+      NAGARE_FORMAT: ${{ parameters.format }}
+      NAGARE_OUT: ${{ parameters.out }}

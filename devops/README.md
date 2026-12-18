@@ -8,15 +8,18 @@ CloudEvents 1.0 com tipo e corpo CDEvents; o Nagare liga cada evento ao cartão 
 | Peça | Onde | Para quê |
 |---|---|---|
 | CLI `nagare.py` | esta pasta (abaixo) | o runner ou a máquina manda o evento |
-| GitHub Action | [`github/`](github/README.md) | `uses: phkolbe/nagare-kanban/devops/github@devops-v0.1.0` |
+| GitHub Action | [`github/`](github/README.md) | `uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0` |
 | Componente de GitLab CI | [`gitlab/`](gitlab/README.md) | `include: component` ou `remote` |
 | Tarefa e modelo do Azure Pipelines | [`azure/`](azure/README.md) | `NagareKanban@0` ou `template:` |
-| Pipe do Bitbucket | [`bitbucket/`](bitbucket/README.md) | `pipe: docker://ghcr.io/phkolbe/nagare-devops:0.1.0` |
+| Pipe do Bitbucket | [`bitbucket/`](bitbucket/README.md) | `pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.0` |
 | Passo de Jenkins | [`jenkins/`](jenkins/README.md) | shared library, `nagare command: 'deploy', …` |
 | `nagare-relay` | [`relay/`](relay/README.md) | rede fechada: recebe webhooks (Jenkins, Alertmanager) e lê GitHub/GitLab e o flagd |
 
 As ações são invólucros finos (NGK-141): cada uma só põe as entradas em variáveis
-`NAGARE_*` e roda [`nagare_ci.py`](nagare_ci.py), que monta a linha de comando da CLI. Um
+`NAGARE_*` e roda [`nagare_ci.py`](nagare_ci.py), que monta a linha de comando da CLI.
+Desde a 0.2.0 (NGK-203) elas cobrem todos os comandos da CLI: `git`, `deploy`, `pipeline`,
+`send`, `readiness`, `pr-status`, `notes`, `feature`, `incident`, `vulnerability` e
+`native`. Um
 evento que não chegou vira aviso e a esteira segue (o Nagare nunca reprova a esteira); só a
 prontidão, que o pipeline pediu, decide o código de saída. A imagem
 `ghcr.io/phkolbe/nagare-devops` ([`Dockerfile`](Dockerfile)) traz a CLI, o `nagare_ci.py`
