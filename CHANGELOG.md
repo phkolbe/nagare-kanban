@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.17] — 2026-12-18
+
 - IA com a chave do cliente (Admin › IA): o administrador escolhe o provedor — Anthropic (Claude, pelo
   SDK oficial) ou compatível com OpenAI (OpenAI, Gemini, Groq, OpenRouter, Ollama, LM Studio) —, cola
   a chave (guardada cifrada, nunca mostrada de volta), ajusta o modelo de cada função, vê o que vai
