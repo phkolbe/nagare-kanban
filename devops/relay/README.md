@@ -47,6 +47,14 @@ Um deploy ainda rodando segura o cursor até terminar. O token precisa só de le
 GitHub, `contents`, `pull_requests`, `actions` e `deployments` (fine-grained, read-only); no
 GitLab, `read_api`.
 
+**Sem token** (NGK-204): o relay lê repositório e projeto **públicos** como anônimo. No
+GitHub, a API anônima dá 60 chamadas por hora por IP, e cada leitura gasta pelo menos 3 por
+repositório (PRs, execuções e deploys; mais as páginas e os commits de cada deploy novo).
+Com `RELAY_POLL_INTERVAL=300` são ~36 por hora para um repositório; o `check` mostra a
+conta e avisa quando passa do limite. Repositório privado, ou muitos, pedem um token. Se o
+arquivo nomeia o token (`token_env`) e a variável falta, o relay recusa em vez de ler como
+anônimo.
+
 **Ler o flagd** (`read.flagd`, F3/NGK-135): a liberação ao cliente por feature flag com o
 [flagd](https://flagd.dev), o provedor de referência do OpenFeature. A cada `interval`, o
 relay lê o arquivo de flags (`{"flags": {"<chave>": {"state", "variants",
@@ -106,7 +114,7 @@ com token).
 | `RELAY_DATA` | `relay-data` (`/data` na imagem) | pasta da fila, dos recusados e do `state.json` |
 | `RELAY_LISTEN` | desligado (`0.0.0.0:8787` na imagem) | modo receber |
 | `RELAY_INBOUND_TOKEN` | — | quem pode mandar webhook ao relay |
-| `RELAY_GITHUB_REPOS`, `GITHUB_TOKEN`, `GITHUB_API_URL` | — | modo ler no GitHub (`dono/repo,…`) |
+| `RELAY_GITHUB_REPOS`, `GITHUB_TOKEN`, `GITHUB_API_URL` | — | modo ler no GitHub (`dono/repo,…`); sem `GITHUB_TOKEN`, só o público |
 | `RELAY_GITLAB_PROJECTS`, `GITLAB_TOKEN`, `GITLAB_API_URL` | — | modo ler no GitLab (`grupo/projeto,…`) |
 | `RELAY_FLAGD` | — | modo ler no flagd (`ambiente=caminho_ou_url,…`) |
 | `RELAY_POLL_INTERVAL`, `RELAY_BACKFILL_HOURS` | 60 / 0 | leitura |
@@ -125,7 +133,7 @@ docker run -d --name nagare-relay --restart unless-stopped --user 10001 \
   -e NAGARE_URL=https://nagare.acme.com/nagare/api/v1 \
   -e NAGARE_TOKEN -e RELAY_INBOUND_TOKEN -e GITHUB_TOKEN \
   -e RELAY_GITHUB_REPOS=acme/loja,acme/api \
-  ghcr.io/phkolbe/nagare-devops:0.1.0 relay run
+  ghcr.io/phkolbe/nagare-devops:0.2.0 relay run
 ```
 
 Sem Docker: `python nagare_relay.py run --config relay.json`. Outros comandos:

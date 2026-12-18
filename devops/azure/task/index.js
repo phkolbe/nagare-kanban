@@ -40,6 +40,30 @@ const INPUTS = {
   failOnError: 'NAGARE_FAIL_ON_ERROR',
   failOnNotReady: 'NAGARE_FAIL_ON_NOT_READY',
   args: 'NAGARE_ARGS',
+  state: 'NAGARE_STATE',
+  flag: 'NAGARE_FLAG',
+  percentage: 'NAGARE_PERCENTAGE',
+  audience: 'NAGARE_AUDIENCE',
+  provider: 'NAGARE_PROVIDER',
+  id: 'NAGARE_ID',
+  title: 'NAGARE_TITLE',
+  description: 'NAGARE_DESCRIPTION',
+  severity: 'NAGARE_SEVERITY',
+  package: 'NAGARE_PACKAGE',
+  packageVersion: 'NAGARE_PACKAGE_VERSION',
+  fixedVersion: 'NAGARE_FIXED_VERSION',
+  rule: 'NAGARE_RULE',
+  scanner: 'NAGARE_SCANNER',
+  repoName: 'NAGARE_REPO_NAME',
+  tool: 'NAGARE_TOOL',
+  header: 'NAGARE_HEADER',
+  prMode: 'NAGARE_PR_MODE',
+  prProvider: 'NAGARE_PR_PROVIDER',
+  prNumber: 'NAGARE_PR_NUMBER',
+  prTitle: 'NAGARE_PR_TITLE',
+  prSha: 'NAGARE_PR_SHA',
+  format: 'NAGARE_FORMAT',
+  out: 'NAGARE_OUT',
 };
 
 // Só valem para o comando que as mostra (o agente manda o padrão das escondidas também).
@@ -92,7 +116,7 @@ async function cliFolder() {
   if (FILES.every((name) => fs.existsSync(path.join(__dirname, name)))) {
     return __dirname;
   }
-  const ref = input('cliRef') || 'devops-v0.1.0';
+  const ref = input('cliRef') || 'devops-v0.2.0';
   const base = (input('cliUrl') || CLI_BASE + '/' + ref + '/devops').replace(/\/+$/, '');
   const temp = process.env.AGENT_TEMPDIRECTORY || os.tmpdir();
   const folder = path.join(temp, 'nagare-cli-' + ref.replace(/[^\w.-]/g, '_'));

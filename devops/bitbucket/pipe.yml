@@ -2,9 +2,9 @@
 # nagare-devops, cujo ponto de entrada lê as variáveis NAGARE_* (devops/nagare_ci.py) e
 # chama a CLI devops/nagare.py. Uso e variáveis no README.md desta pasta.
 name: Nagare Kanban
-image: ghcr.io/phkolbe/nagare-devops:0.1.0
+image: ghcr.io/phkolbe/nagare-devops:0.2.0
 category: Monitoring
-description: Manda deploys, esteiras e commits ao Nagare Kanban e consulta a prontidão dos cartões.
+description: Manda deploys, esteiras, commits, flags, incidentes e achados ao Nagare Kanban, consulta a prontidão, mostra o fluxo no PR e gera as notas de versão.
 repository: https://github.com/phkolbe/nagare-kanban/tree/main/devops/bitbucket
 maintainer:
   name: Paulo Kolbe
@@ -43,3 +43,28 @@ variables:
   - NAGARE_FAIL_ON_ERROR
   - NAGARE_FAIL_ON_NOT_READY
   - NAGARE_ARGS
+  # pr-status, notes, feature, incident, vulnerability e native (NGK-203)
+  - NAGARE_STATE
+  - NAGARE_FLAG
+  - NAGARE_PERCENTAGE
+  - NAGARE_AUDIENCE
+  - NAGARE_PROVIDER
+  - NAGARE_ID
+  - NAGARE_TITLE
+  - NAGARE_DESCRIPTION
+  - NAGARE_SEVERITY
+  - NAGARE_PACKAGE
+  - NAGARE_PACKAGE_VERSION
+  - NAGARE_FIXED_VERSION
+  - NAGARE_RULE
+  - NAGARE_SCANNER
+  - NAGARE_REPO_NAME
+  - NAGARE_TOOL
+  - NAGARE_HEADER
+  - NAGARE_PR_MODE
+  - NAGARE_PR_PROVIDER
+  - NAGARE_PR_NUMBER
+  - NAGARE_PR_TITLE
+  - NAGARE_PR_SHA
+  - NAGARE_FORMAT
+  - NAGARE_OUT

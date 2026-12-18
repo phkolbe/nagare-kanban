@@ -2,7 +2,7 @@
 
 O passo `nagare` ([`vars/nagare.groovy`](vars/nagare.groovy)) é um invólucro fino da CLI
 [`devops/nagare.py`](../README.md): baixa a CLI e o [`devops/nagare_ci.py`](../nagare_ci.py)
-da tag `devops-v0.1.0` (uma vez por workspace), põe os parâmetros em `NAGARE_*` e roda com o
+da tag `devops-v0.2.0` (uma vez por workspace), põe os parâmetros em `NAGARE_*` e roda com o
 Python do agente (3.10 ou mais novo; Linux com `sh`, Windows com `bat`).
 
 Jenkins sem saída para o Nagare? Use o [`nagare-relay`](../relay/README.md) com o
@@ -17,7 +17,7 @@ Notification plugin, sem mexer no Jenkinsfile.
    - variável global `NAGARE_URL` (Manage Jenkins › System › Global properties) ou o
      parâmetro `url` no passo;
    - a biblioteca em Manage Jenkins › System › Global Trusted Pipeline Libraries: nome
-     `nagare`, versão padrão `devops-v0.1.0`, Modern SCM › Git
+     `nagare`, versão padrão `devops-v0.2.0`, Modern SCM › Git
      `https://github.com/phkolbe/nagare-kanban.git`, **Library Path** `devops/jenkins/`.
 
 O passo usa `withCredentials` (plugin Credentials Binding) e `writeFile`/`readFile`.
@@ -60,7 +60,7 @@ pipeline {
 Os mesmos da [GitHub Action](../github/README.md#entradas), em `camelCase`: `command`
 (obrigatório), `env`, `version`, `service`, `result`, `cards`, `since`, `pipeline`, `status`,
 `outcome`, `runId`, `branch`, `link`, `file`, `deployment`, `repo`, `actorKind`, `insecure`,
-`dryRun`, `json`, `failOnError`, `failOnNotReady`, `args` e `url`. Do passo:
+`dryRun`, `json`, `failOnError`, `failOnNotReady`, `args`, `url` e, desde a 0.2.0 (NGK-203), `state`, `flag`, `percentage`, `audience`, `provider`, `id`, `title`, `description`, `severity`, `package`, `packageVersion`, `fixedVersion`, `rule`, `scanner`, `repoName`, `tool`, `header`, `prMode`, `prProvider`, `prNumber`, `prTitle`, `prSha`, `format`, `out`. Do passo:
 `credentialsId` (padrão `nagare-token`), `ref` (a tag da CLI), `cliUrl` (um espelho interno
 da pasta `devops/`) e `python` (padrão `python3` ou `python`).
 
