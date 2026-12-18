@@ -282,6 +282,7 @@ function IndicadorDoDora({ k }: { k: IndicadorDora }) {
       {k.previous != null && (
         <div className={`mini ${bom === null ? '' : bom ? 'ng-bom' : 'ng-ruim'}`}>
           {t('dora.antes', { valor: `${anterior.valor}${anterior.unidade ? ` ${anterior.unidade}` : ''}` })}
+          {bom !== null && <span className="visualmente-oculto"> ({t(bom ? 'a11y.melhorou' : 'a11y.piorou')})</span>}
         </div>
       )}
     </div>

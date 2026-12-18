@@ -40,6 +40,8 @@ import {
   type Percentil,
 } from '../../graficos/Graficos'
 import { ms } from '../../graficos/escalas'
+import { anunciar } from '../../componentes/anunciar'
+import { textoDoTitulo } from '../../componentes/tituloDaPagina'
 import { useT, type Chave } from '../../i18n'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
 import { useProjetos, useQuadro, useQuadros, useVinculo } from '../quadro/consultas'
@@ -238,6 +240,11 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
         return
       }
       if (!mexeu) el.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' })
+      // O foco fica no botao que levou ate la: o leitor de tela ouve o nome do destino (WCAG 4.1.3, NGK-168).
+      if (suave) {
+        const titulo = el.querySelector('h2, h3')
+        if (titulo) anunciar(textoDoTitulo(titulo))
+      }
     }
     rolar(true)
     // os paineis acima mudam de altura ao carregar: acerta de novo, se a pessoa nao rolou
@@ -1020,6 +1027,7 @@ function Indicador({
           {valor.trend_pct != null && (
             <span className={melhora === null ? '' : melhora ? 'ng-bom' : 'ng-ruim'}>
               {valor.trend_pct > 0 ? '▲' : valor.trend_pct < 0 ? '▼' : '•'} {numero(Math.abs(valor.trend_pct), 0)}%
+              {melhora !== null && <span className="visualmente-oculto"> ({t(melhora ? 'a11y.melhorou' : 'a11y.piorou')})</span>}
             </span>
           )}
           <span>n={valor.sample_size}</span>

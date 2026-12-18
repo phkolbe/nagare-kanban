@@ -120,12 +120,22 @@ function Cifra({ item }: { item: Indicador }) {
     <div className="ng-indicador" title={item.hint ?? undefined}>
       <div className="ng-indicador-rotulo">
         <span>{item.label}</span>
-        {item.low_confidence && <span className="mini" title={t('relatorios.amostra_pequena')}>≈</span>}
+        {item.low_confidence && (
+          <span className="mini" title={t('relatorios.amostra_pequena')}>
+            <span aria-hidden="true">≈</span>
+            <span className="visualmente-oculto">{t('relatorios.amostra_pequena')}</span>
+          </span>
+        )}
       </div>
       <div className="ng-indicador-valor">{formatarValor(item.value, item.unit, f)}</div>
       {(variacao || item.previous !== null) && (
         <div className="ng-indicador-pe mini">
-          {variacao && <span className={tom === 'bom' ? 'ng-bom' : tom === 'ruim' ? 'ng-ruim' : ''}>{variacao}</span>}
+          {variacao && (
+            <span className={tom === 'bom' ? 'ng-bom' : tom === 'ruim' ? 'ng-ruim' : ''}>
+              {variacao}
+              {(tom === 'bom' || tom === 'ruim') && <span className="visualmente-oculto"> ({t(tom === 'bom' ? 'a11y.melhorou' : 'a11y.piorou')})</span>}
+            </span>
+          )}
           {item.previous !== null && <span>{t('relatorios.antes', { valor: formatarValor(item.previous, item.unit, f) })}</span>}
         </div>
       )}

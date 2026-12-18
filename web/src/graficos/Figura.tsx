@@ -119,14 +119,17 @@ export function Figura({
             tabIndex={0}
             onKeyDown={tecla}
             onBlur={() => setFoco(null)}
+            // O nome numa div so vale com papel (WCAG 4.1.2, NGK-168).
+            role="group"
             aria-label={t('grafico.navegar', { titulo })}
           >
             {children({ largura, foco, focar: setFoco })}
-            {foco !== null && itens[foco] && (
-              <div className="ng-dica" role="status">
-                {itens[foco]}
-              </div>
-            )}
+            {foco !== null && itens[foco] && <div className="ng-dica">{itens[foco]}</div>}
+            {/* A regiao viva fica montada (vazia) desde o comeco: montada ja com o texto, o primeiro
+                valor muitas vezes nao era lido (WCAG 4.1.3, NGK-168). */}
+            <div className="visualmente-oculto" role="status" aria-live="polite">
+              {foco !== null ? (itens[foco] ?? '') : ''}
+            </div>
           </div>
         )}
       </div>
@@ -150,10 +153,13 @@ export function Figura({
           {verTabela && (
             <div className="tabela-rolagem">
               <table className="ng-tabela">
+                <caption className="visualmente-oculto">{titulo}</caption>
                 <thead>
                   <tr>
                     {tabela.colunas.map((c) => (
-                      <th key={c}>{c}</th>
+                      <th key={c} scope="col">
+                        {c}
+                      </th>
                     ))}
                   </tr>
                 </thead>

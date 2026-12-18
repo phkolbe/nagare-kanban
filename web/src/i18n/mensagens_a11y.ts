@@ -29,6 +29,11 @@ export const ptA11y = {
   'a11y.contagem': '{n} cartões',
   'a11y.contagem_wip': '{n} de {max} cartões no WIP',
   'a11y.wip_cheio': 'WIP cheio',
+  // metricas, relatorios e simulador (o bom e o ruim que so a cor dizia)
+  'a11y.melhorou': 'melhorou',
+  'a11y.piorou': 'piorou',
+  'a11y.melhor': 'melhor',
+  'a11y.pior': 'pior',
 } as const
 
 type ChaveA11y = keyof typeof ptA11y
@@ -54,4 +59,8 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.contagem': '{n} cards',
   'a11y.contagem_wip': '{n} of {max} cards in WIP',
   'a11y.wip_cheio': 'WIP full',
+  'a11y.melhorou': 'improved',
+  'a11y.piorou': 'got worse',
+  'a11y.melhor': 'better',
+  'a11y.pior': 'worse',
 }
