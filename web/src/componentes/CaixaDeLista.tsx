@@ -140,7 +140,7 @@ export function CaixaDeLista({
             id={id}
             role="combobox"
             aria-expanded={aberto}
-            aria-controls={idLista}
+            aria-controls={aberto ? idLista : undefined}
             aria-autocomplete="list"
             aria-activedescendant={aberto && opcoes[ativo] ? `${id}-op-${ativo}` : undefined}
             autoComplete="off"

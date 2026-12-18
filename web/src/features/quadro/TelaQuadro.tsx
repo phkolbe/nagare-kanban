@@ -419,7 +419,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       {formato === 'bar' && barraAberta && <div className="ng-barra ng-barra-ferramentas">{ferramentas}</div>}
       {telaCheia && (
         <button type="button" className="btn sm ng-sair-tela-cheia" onClick={sairDaTelaCheia} title={t('quadro.sair_tela_cheia_dica')}>
-          ✕ {t('quadro.sair_tela_cheia')}
+          <span aria-hidden="true">✕</span> {t('quadro.sair_tela_cheia')}
         </button>
       )}
       {q.read_only && <Aviso tipo="alerta">{t('quadro.aviso_so_leitura')}</Aviso>}

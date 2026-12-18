@@ -36,6 +36,7 @@ export const ptA11y = {
   'a11y.pior': 'pior',
   'a11y.sim': 'sim',
   'a11y.nao': 'não',
+  'a11y.filtros_ativos': '{n} ativos',
 } as const
 
 type ChaveA11y = keyof typeof ptA11y
@@ -67,4 +68,5 @@ export const enA11y: Record<ChaveA11y, string> = {
   'a11y.pior': 'worse',
   'a11y.sim': 'yes',
   'a11y.nao': 'no',
+  'a11y.filtros_ativos': '{n} active',
 }
