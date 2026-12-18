@@ -57,6 +57,8 @@ TRANSLATED_MODULES: tuple[str, ...] = (
     # NGK-137 (F5 DevOps): o aviso de piora do fluxo
     "devops/degraded.py",
     # A onda de IA (NGK-189 a NGK-198): o teto do mês e os avisos da IA no sino
+    "ai/boards.py",
+    "ai/rounds.py",
     "ai/service.py",
 )
 MARKERS = {"_": 1, "N_": 1, "_n": 2}  # function -> how many leading args are catalog keys

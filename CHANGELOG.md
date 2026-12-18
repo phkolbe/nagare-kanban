@@ -34,6 +34,23 @@ Como manter:
   trabalho, os possíveis duplicados primeiro; ao criar, o Nagare confere sozinho e, achando um
   duplicado, mostra e pede "Criar mesmo assim". Uma busca local escolhe os candidatos e, sem nenhum
   perto, nada vai para a IA (NGK-191).
+- Resumo do cartão com IA: na aba IA, "Resumir o cartão" conta em que pé está, o que foi decidido e o
+  que falta, lendo os movimentos, os bloqueios e (se o administrador deixou) os comentários; o resumo
+  fica no cartão com a marca da IA (NGK-195).
+- Pergunte ao quadro: o botão "✦ IA" do quadro abre o painel da IA; em "Perguntar", a resposta aponta
+  os cartões e os painéis das Métricas e sugere limites de WIP, que só mudam com o clique em
+  "Aplicar" (NGK-193).
+- Resumo da semana: entregue, parado, métricas e o que precisa de decisão, guardado no quadro com o
+  histórico; "Gerar agora" no painel e, se o administrador ligar, sozinho no dia e hora marcados
+  (segunda, 8h, por padrão), avisando no sino (NGK-194).
+- Causa provável dos bloqueios: a IA agrupa os bloqueios do período pela causa, diz o que travou o
+  fluxo e sugere uma ação por grupo (NGK-196).
+- Refinamento com IA: para os cartões do upstream (ou um cartão, na aba IA), as perguntas abertas, o
+  que falta e um tamanho, que só vai para o cartão com o clique (NGK-197).
+- Alerta de anomalia no fluxo: a rodada automática da IA (nova linha na página de status) explica no
+  sino os sinais do XmR (vazão, idade do WIP, chegada maior que a saída) e um tipo de cartão
+  envelhecendo acima do SLE, cada episódio uma vez; sem a IA, sai o aviso simples. Com ela ligada, o
+  aviso de piora do fluxo deixa o sino para ela (NGK-198).
 
 ## [2.0.0-rc.16] — 2026-12-18
 

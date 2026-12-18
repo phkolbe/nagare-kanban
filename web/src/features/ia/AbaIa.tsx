@@ -9,11 +9,12 @@ import { useT } from '../../i18n'
 import { useAcaoNoCartao } from '../cartao/acoes'
 import { ClassificarComIa } from './ClassificarComIa'
 import { EscreverComIa } from './EscreverComIa'
+import { RefinoDoCartao, ResumoDoCartao } from './NotasIa'
 import { ParecidosComIa } from './ParecidosComIa'
 import { useIa, type FuncaoIa } from './ia'
 
 /** As funcoes que moram na aba do cartao. */
-export const FUNCOES_DO_CARTAO: FuncaoIa[] = ['write_card', 'classify', 'similar']
+export const FUNCOES_DO_CARTAO: FuncaoIa[] = ['card_summary', 'write_card', 'classify', 'refinement', 'similar']
 
 export function AbaIa({ cartao, editavel }: { cartao: CartaoDetalhe; editavel: boolean }) {
   const { t } = useT()
@@ -23,6 +24,14 @@ export function AbaIa({ cartao, editavel }: { cartao: CartaoDetalhe; editavel: b
   return (
     <div className="ng-ia-painel">
       <p className="mini">{t('ia.aba.intro', { restam: String(ia.estado?.remaining_today ?? 0) })}</p>
+      {ia.liga('card_summary') && (
+        <section className="ng-ia-secao" aria-labelledby="ia-sec-resumo">
+          <h3 id="ia-sec-resumo" className="ng-subtitulo">
+            {t('ia.funcao.card_summary')}
+          </h3>
+          <ResumoDoCartao cartaoId={cartao.id} />
+        </section>
+      )}
       {ia.liga('write_card') && editavel && (
         <section className="ng-ia-secao" aria-labelledby="ia-sec-escrever">
           <h3 id="ia-sec-escrever" className="ng-subtitulo">
@@ -55,6 +64,22 @@ export function AbaIa({ cartao, editavel }: { cartao: CartaoDetalhe; editavel: b
               aoAplicar={(m) => acao.mutate({ caminho: `/cards/${cartao.id}`, metodo: 'PATCH', corpo: { ...m, ai_assist: 'classify' } })}
             />
           </div>
+        </section>
+      )}
+      {ia.liga('refinement') && (
+        <section className="ng-ia-secao" aria-labelledby="ia-sec-refino">
+          <h3 id="ia-sec-refino" className="ng-subtitulo">
+            {t('ia.funcao.refinement')}
+          </h3>
+          <RefinoDoCartao
+            cartaoId={cartao.id}
+            quadroId={cartao.board_id}
+            tamanhoAtual={cartao.size}
+            editavel={editavel}
+            aoUsarTamanho={(tamanho) =>
+              acao.mutate({ caminho: `/cards/${cartao.id}`, metodo: 'PATCH', corpo: { size: tamanho, ai_assist: 'refinement' } })
+            }
+          />
         </section>
       )}
       {ia.liga('similar') && (

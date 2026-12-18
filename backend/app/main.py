@@ -140,6 +140,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             schedule_loop(database.sessions, settings.schedule_interval_s)
         )
         heartbeat.register("report_schedules", scheduler, settings.schedule_interval_s)
+    # NGK-194 and NGK-198: the AI's automatic round (the week's summary, the flow anomaly).
+    ai_rounds: asyncio.Task[None] | None = None
+    if app.state.ai_rounds_enabled:
+        from .ai.rounds import ai_loop
+
+        ai_rounds = asyncio.create_task(ai_loop(database.sessions, settings.ai_interval_s))
+        heartbeat.register("ai_rounds", ai_rounds, settings.ai_interval_s)
     try:
         yield
     finally:
@@ -152,6 +159,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             sle_checker,
             purger,
             scheduler,
+            ai_rounds,
         ):
             if task is not None:
                 task.cancel()
@@ -211,6 +219,7 @@ def create_app(
     notice_purge_enabled: bool = True,
     devops_outbound_enabled: bool = True,
     devops_waits_enabled: bool = True,
+    ai_rounds_enabled: bool = True,
 ) -> FastAPI:
     """Build the application. ``database_url`` lets tests point at their own database."""
     app = FastAPI(
@@ -245,6 +254,8 @@ def create_app(
     app.state.devops_outbound_enabled = devops_outbound_enabled
     #: ... and the DevOps waits' round (``devops.waits.check_waits``, NGK-134).
     app.state.devops_waits_enabled = devops_waits_enabled
+    #: ... and the AI's automatic round (``ai.rounds.ai_round``, NGK-194 and NGK-198).
+    app.state.ai_rounds_enabled = ai_rounds_enabled
 
     app.add_middleware(
         CORSMiddleware,

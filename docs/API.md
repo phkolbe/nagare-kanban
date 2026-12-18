@@ -2390,6 +2390,24 @@ above (`feature_disabled`, `ai_not_configured`, `ai_function_off`, `ai_daily_lim
 | `POST /ai/write-card` (NGK-190) | who writes on the board | `{board_id, text}` (a rough request, an e-mail) or `{card_id, text?}` (improve the card): `{proposal: {title, description (context, what to deliver, acceptance criteria as a checklist), value_area, service_class, demand_type, size, tags[]}, questions[], ai}`; values outside the product's lists come back `null` (or the default class and demand type) |
 | `POST /ai/classify` (NGK-192) | who writes on the board | `{board_id, title, description?}` or `{card_id}`: `{suggestion: {value_area, service_class, demand_type}, reason, ai}` with the fast model; apply with `PATCH /cards/{id}` and `ai_assist: "classify"` |
 | `POST /ai/similar` (NGK-191) | anyone signed in | `{board_id, title, description?}` or `{card_id}`: `{matches: [{id, key, title, board_name, column_name, delivered, kind: duplicate\|similar, reason}], answer, searched, ai}` — open and delivered cards of the product's operational boards (archived ones and the card itself left out), duplicates first. A local word search picks up to 25 close cards; with none, the answer is empty and **no call is made** (`ai: null`) |
+| `POST /ai/cards/{card_id}/summary` (NGK-195) | who can read the card | Where the card stands, what was decided and what is missing, from its moves, blockers and (with comments on, IA4) comments: an AI note `{where_it_stands, decided[], missing[]}` kept on the card |
+| `POST /ai/ask` (NGK-193) | who can read the board | `{board_id, question}`: `{question, answer, cards[{id,key,title}], charts[] (Metrics panels: principais, cfd, idade, little, eficiencia, dispersao, distribuicao, previsao, vazao, mix, bloqueios, devolucao), wip_suggestions[{column_id, column, current, suggested, reason}], ai}`. The answer reads the board's metrics of 90 days, the weekly throughput, the open cards and the blockers; nothing is kept. A suggested WIP limit is a proposal: apply it with `PATCH /columns/{id}` |
+| `POST /ai/boards/{board_id}/weekly-summary` (NGK-194) | who can read the board | The last 7 days: an AI note `{headline, delivered[], stuck[], metrics[], decisions[], from, to}` kept on the board; the bell (Nagare alone) tells the master, the administrators and who asked, with the link `/board/{id}?ia=semana`. With the function on, the automatic round writes it on the day and hour of the settings (`weekly: {weekday, hour}`, Monday 8h by default, in the product's time zone), once a week per board |
+| `POST /ai/boards/{board_id}/blocker-causes` (NGK-196) | who can read the board | `{days}` (7–180, 30 by default): an AI note `{groups[{cause, cards[], action}], flow ("what held the flow back"), days, blockers}` |
+| `POST /ai/boards/{board_id}/refinement` (NGK-197) | who writes on the board | `{card_id?}`: the upstream cards (up to 30) or one card get each an AI note `{questions[], missing[], size, current_size, ready, card}`; returns `{cards: [notes], ai}`. The size is a proposal: apply with `PATCH /cards/{id}` `{size, ai_assist: "refinement"}` |
+| `GET /ai/notes` | who can read the board or card | `?function=&board_id=\|card_id=&limit=`: the kept notes, newest first, each `{id, function, board_id, card_id, title, body, data, model, created_by, created_by_name, automatic, created_at}` |
+
+**The automatic round (NGK-194, NGK-198).** Every `NAGARE_IA_INTERVALO` seconds (900 by default; status
+page loop `ai_rounds`) the round visits each operational board whose product has the `ai` flag, a
+provider and the function on — both automatic functions are born off. The **flow anomaly** reads the
+same signals as the flow degradation alert (XmR of throughput, WIP age and net flow) plus a card type
+whose cards in flight have a median age above the SLE (at least 3 cards); each episode is told once:
+the AI writes what changed, what held the flow back and what to look at first, kept as an
+`anomaly` note and sent to the bell (`ai_flow_anomaly`, the master, the administrators and the
+owners of the cards named) with a link to the Metrics panel. If the AI cannot answer (cap,
+provider down) the plain notice goes out instead. With the AI anomaly on, the plain bell notice of
+`devops_flow_insights` steps back for it; the channel event stays. Automatic calls have no person,
+so no daily limit; the month's caps still apply.
 
 ## 20. Appendix: implementation notes
 

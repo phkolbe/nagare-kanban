@@ -124,6 +124,9 @@ class Settings:
     notice_purge_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_AVISOS_LIMPEZA_INTERVALO", 3600)
     )
+    #: Seconds between the AI's automatic rounds (NGK-194, NGK-198): the week's summary on
+    #: its day and hour, and the flow anomalies.
+    ai_interval_s: int = field(default_factory=lambda: _env_int("NAGARE_IA_INTERVALO", 900))
     #: Seconds between rounds of the Reports' schedules (NGK-121).
     schedule_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_AGENDA_INTERVALO", 60)

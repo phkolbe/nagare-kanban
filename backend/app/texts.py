@@ -1986,4 +1986,23 @@ PT: dict[str, str] = {
     "Spent this month: US$ {usd} and {tokens} tokens.": (
         "Gasto no mês: US$ {usd} e {tokens} tokens."
     ),
+    # NGK-193 a NGK-197: as notas da IA (o texto da IA vem no idioma de quem pediu)
+    "Missing": "Falta",
+    "Summary of {key}": "Resumo do {key}",
+    "Stuck": "Travou",
+    "Metrics": "Métricas",
+    "Needs a decision": "Pede decisão",
+    "Week of {board}: {start} to {end}": "Semana de {board}: {start} a {end}",
+    "The week's summary of {board} is ready": "O resumo da semana de {board} está pronto",
+    "Blockers of {board}: last {days} days": "Bloqueios de {board}: últimos {days} dias",
+    "Open questions": "Perguntas abertas",
+    "Suggested size": "Tamanho sugerido",
+    "Refinement of {key}": "Refinamento do {key}",
+    # NGK-198: o aviso sem a IA de um tipo de cartao envelhecendo
+    "{board}: cards of type {type} are getting old": (
+        "{board}: os cartões do tipo {type} estão envelhecendo"
+    ),
+    "Median age {value} days, above the SLE of {sle} days. Cards: {cards}.": (
+        "Idade mediana de {value} dias, acima do SLE de {sle} dias. Cartões: {cards}."
+    ),
 }

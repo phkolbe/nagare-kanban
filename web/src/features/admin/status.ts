@@ -174,6 +174,7 @@ export const CHAVES_MONTADAS: string[] = [
     'sle_notices',
     'notice_purge',
     'report_schedules',
+    'ai_rounds',
     'pampufa_jwks',
     'pampufa_outbox',
     'devops_integrations',

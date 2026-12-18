@@ -20,6 +20,7 @@ import { Janela } from '../../componentes/Sobreposicao'
 import { mensagemDeErro, useT } from '../../i18n'
 import { SEM_CASO, vinculoDoCartao, type VinculoDoCaso } from '../cartao/casos'
 import { GavetaCartao } from '../cartao/GavetaCartao'
+import { ABAS_IA_DO_QUADRO, PainelIaDoQuadro, useAbasIaDoQuadro, type AbaIaDoQuadro } from '../ia/PainelIaDoQuadro'
 import { usePedirProposta } from '../devops/AceitarProposta'
 import { ContadorSemCartao } from '../devops/ContadorSemCartao'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
@@ -146,6 +147,20 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const [barraAberta, setBarraAberta] = useLigadoNoNavegador('nagare.ferramentas.aberta', false)
   const [compactos, setCompactos] = useLigadoNoNavegador('nagare.cartoes.compactos', false)
   const [painelAberto, setPainelAberto] = useState(false)
+  // A IA do quadro (NGK-193 a 198): aberta pelo botao ou pelo link do sino (`?ia=semana`).
+  const abasIa = useAbasIaDoQuadro()
+  const abaIa = busca.get('ia') as AbaIaDoQuadro | null
+  const painelIa = abaIa && (ABAS_IA_DO_QUADRO as readonly string[]).includes(abaIa) && abasIa.length > 0 ? abaIa : null
+  const abrirIa = (aba: AbaIaDoQuadro | null) =>
+    setBusca(
+      (b) => {
+        const nova = new URLSearchParams(b)
+        if (aba) nova.set('ia', aba)
+        else nova.delete('ia')
+        return nova
+      },
+      { replace: true },
+    )
   const [telaCheia, setTelaCheia] = useTelaCheia()
   const ferramentasAbertas = formato === 'bar' ? barraAberta : painelAberto
   const alternarFerramentas = useCallback(
@@ -380,6 +395,21 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
                 </span>
               </button>
             </PainelFlutuante>
+            {abasIa.length > 0 && (
+              <button
+                type="button"
+                className={`btn sm ${painelIa ? '' : 'ghost'}`}
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(painelIa)}
+                aria-label={t('ia.quadro.botao')}
+                title={t('ia.quadro.dica')}
+                onClick={() => abrirIa(painelIa ? null : (abasIa[0] ?? null))}
+              >
+                <span>
+                  ✦ <span className="ng-so-largo">{t('ia.quadro.botao')}</span>
+                </span>
+              </button>
+            )}
             <button
               ref={botaoTelaCheia}
               type="button"
@@ -537,6 +567,17 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       {proposta.janela}
 
       {estrutura && <EditorEstrutura quadro={q} fechar={() => setEstrutura(false)} />}
+
+      {painelIa && (
+        <PainelIaDoQuadro
+          quadroId={quadroId}
+          aba={painelIa}
+          trocarAba={abrirIa}
+          fechar={() => abrirIa(null)}
+          podePoliticas={podePoliticas}
+          podeEditar={podeMover}
+        />
+      )}
 
       {cartaoAberto && (
         <GavetaCartao
