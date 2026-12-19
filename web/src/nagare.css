@@ -950,11 +950,100 @@ html.ng-pagina-parada {
 .ng-gaveta-topo .acoes {
   flex-wrap: wrap;
 }
-.ng-acoes-links {
+/* NGK-210 (decisoes-nagare §31): acao, link e aba com cara diferente. CB1: cada acao com icone e
+   texto; Descartar e Abortar em vermelho. */
+.ng-gaveta-topo .acoes .btn,
+.ng-rodape-edicao .btn {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: inherit;
-  margin-left: auto;
+  align-items: center;
+  gap: 6px;
+}
+.ng-icone-cartao {
+  flex: none;
+}
+html .btn.ghost.ng-perigo.sm {
+  color: var(--red);
+}
+/* CB2: os links em icones no canto de cima, ao lado do X da gaveta (na pagina, no canto). */
+.ng-gaveta-topo {
+  position: relative;
+}
+.ng-topo-links {
+  position: absolute;
+  top: -6px;
+  right: 26px;
+  display: flex;
+  gap: 2px;
+}
+.ng-pagina-cartao-topo .ng-topo-links {
+  top: -5px;
+  right: -6px;
+}
+.ng-chips-com-links {
+  padding-right: 64px;
+}
+.ng-pagina-cartao-topo .ng-chips-com-links {
+  padding-right: 40px;
+}
+.ng-icone-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ng-icone-btn:hover {
+  background: var(--line-soft);
+  color: var(--navy);
+}
+/* CB3: as abas do cartao sublinhadas (so aqui; as outras abas do Nagare seguem como estao). */
+.abas.ng-abas-cartao {
+  gap: 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.abas.ng-abas-cartao button[role='tab'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 8px 1px 9px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+html .abas.ng-abas-cartao button[role='tab']:hover {
+  background: transparent;
+  color: var(--text);
+}
+html .abas.ng-abas-cartao button[role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--navy);
+  background: transparent;
+  color: var(--text);
+}
+.ng-aba-selo {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--line-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+}
+html[data-theme='dark'] .ng-aba-selo {
+  background: var(--ng-suave-forte);
+}
+.ng-aba-ponto {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
 }
 @media (max-width: 640px) {
   .ng-pagina-cartao-corpo {

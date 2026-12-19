@@ -24,6 +24,7 @@ import { anunciar } from '../../componentes/anunciar'
 import { Janela } from '../../componentes/Sobreposicao'
 import { useT } from '../../i18n'
 import { useAcaoNoCartao } from './acoes'
+import { IconeDoCartao } from './IconeDoCartao'
 
 /** O que a aba Detalhes muda no cartao. */
 export type CamposDoCartao = Partial<
@@ -317,6 +318,7 @@ export function RodapeDaEdicao({ edicao }: { edicao: EdicaoDoCartao }) {
         </>
       ) : (
         <button type="button" className="btn sec" ref={edicao.refEditar} onClick={edicao.editar}>
+          <IconeDoCartao nome="editar" />
           {t('comum.editar')}
         </button>
       )}

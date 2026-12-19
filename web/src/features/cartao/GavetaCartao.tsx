@@ -9,6 +9,9 @@
  * NGK-209 (decisoes-nagare §30, ED1–ED6, 19/12/2026): a aba Detalhes so grava no Salvar do modo
  * edicao (`edicao.tsx`). Com alteracao nao salva, o X, o Esc, o clique fora da gaveta, as outras
  * abas, as acoes do topo e os links perguntam antes; o clique fora, sem alteracao, fecha a gaveta.
+ *
+ * NGK-210 (decisoes-nagare §31, CB1–CB4, 19/12/2026): as acoes com icone e texto, os links so
+ * com icone ao lado do X e as abas sublinhadas, com a contagem em selo.
  */
 
 import { useId, useState, type ReactNode } from 'react'
@@ -38,6 +41,7 @@ import { AbaEntrega } from './AbaEntrega'
 import { AbaHoras } from './AbaHoras'
 import { AbaHistorico } from './AbaHistorico'
 import { AbaTarefas } from './AbaTarefas'
+import { IconeDoCartao } from './IconeDoCartao'
 
 type Aba = 'detalhes' | 'tarefas' | 'horas' | 'historico' | 'entrega' | 'bloqueios' | 'comentarios' | 'ia'
 
@@ -199,7 +203,13 @@ export function ConteudoDoCartao({
   return (
     <>
       <header className={naPagina ? 'ng-gaveta-topo ng-pagina-cartao-topo' : 'ng-gaveta-topo'}>
-        <div className="ng-gaveta-chips">
+        {links && (
+          // CB2: os links em icones no canto, ao lado do X; com alteracao nao salva, perguntam (ED2).
+          <div className="ng-topo-links" onClickCapture={edicao.guardarClique}>
+            {links}
+          </div>
+        )}
+        <div className={links ? 'ng-gaveta-chips ng-chips-com-links' : 'ng-gaveta-chips'}>
           <span className="ng-chave">{c.key}</span>
           {eu?.flags.service_classes !== false && <span className={`ng-classe classe-${c.service_class}`}>{t(`classe.${c.service_class}`)}</span>}
           {c.project_key && <Tag>{c.project_key}</Tag>}
@@ -224,11 +234,12 @@ export function ConteudoDoCartao({
           {c.committed_at && ` · ${t('cartao.compromissado_em', { quando: dataHora(c.committed_at) })}`}
           {c.delivered_at && ` · ${t('cartao.entregue_em', { quando: dataHora(c.delivered_at) })}`}
         </p>
-        {(editavel || links) && (
+        {editavel && (
           // Com alteracao nao salva, cada acao e link daqui pergunta antes (ED2).
           <div className="acoes" onClickCapture={edicao.guardarClique}>
             {editavel && !lacrado && !c.delivered_at && (
               <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+                <IconeDoCartao nome="mover" />
                 {t('cartao.mover')}
               </button>
             )}
@@ -242,19 +253,19 @@ export function ConteudoDoCartao({
                   edicao.editar()
                 }}
               >
+                <IconeDoCartao nome="editar" />
                 {t('comum.editar')}
               </button>
             )}
             {editavel && lacrado && eu?.flags.envelope !== false && <AbrirEnvelope cartao={c} />}
             {editavel && (
               <button type="button" className="btn sm ghost" onClick={() => setArquivar(true)}>
+                <IconeDoCartao nome="arquivar" />
                 {t('cartao.arquivar')}
               </button>
             )}
             {/* NGK-150 (UP5): sair do quadro com motivo, descartado ou abortado. */}
             {editavel && !lacrado && <BotaoDescartar cartao={c} feito={arquivado} />}
-            {/* Os links andam juntos, a direita: quebrando a linha, descem os dois (NGK-209). */}
-            {links && <span className="ng-acoes-links">{links}</span>}
           </div>
         )}
       </header>
@@ -272,7 +283,7 @@ export function ConteudoDoCartao({
         </Aviso>
       )}
 
-      <div className="abas" role="tablist" aria-label={t('cartao.abas')} onKeyDown={setasNoGrupo}>
+      <div className="abas ng-abas-cartao" role="tablist" aria-label={t('cartao.abas')} onKeyDown={setasNoGrupo}>
         {abas.map((nome) => (
           <button
             key={nome}
@@ -286,8 +297,21 @@ export function ConteudoDoCartao({
             onClick={() => nome !== aba && edicao.sair(() => setAba(nome))}
           >
             {t(`cartao.aba.${nome}`)}
-            {nome === 'tarefas' && c.tasks.length > 0 && ` (${c.tasks.filter((x) => x.is_done).length}/${c.tasks.length})`}
-            {nome === 'comentarios' && c.comments.length > 0 && ` (${c.comments.length})`}
+            {/* O espaco antes do selo e para o leitor de tela ("Tarefas 1/5"); no flex ele nao aparece. */}
+            {nome === 'tarefas' && c.tasks.length > 0 && ' '}
+            {nome === 'tarefas' && c.tasks.length > 0 && (
+              <span className="ng-aba-selo">
+                {c.tasks.filter((x) => x.is_done).length}/{c.tasks.length}
+              </span>
+            )}
+            {nome === 'comentarios' && c.comments.length > 0 && ' '}
+            {nome === 'comentarios' && c.comments.length > 0 && <span className="ng-aba-selo">{c.comments.length}</span>}
+            {/* CB3: a bolinha vermelha diz que ha bloqueio aberto; o leitor de tela ouve "Bloqueado". */}
+            {nome === 'bloqueios' && bloqueio && (
+              <span className="ng-aba-ponto" title={t('cartao.bloqueado')}>
+                <span className="visualmente-oculto"> ({t('cartao.bloqueado')})</span>
+              </span>
+            )}
             {nome === 'entrega' && c.delivery?.proposal && (
               <span className="ng-aba-marca" title={t('entrega.tem_proposta')}>
                 <span aria-hidden="true"> •</span>
@@ -358,7 +382,8 @@ export function CopiarLink({ chave }: { chave: string }) {
   return (
     <button
       type="button"
-      className="btn sm sec"
+      className="ng-icone-btn"
+      aria-label={t('cartao.copiar_link')}
       title={t('cartao.copiar_link_dica')}
       onClick={() =>
         void copiar(completo).then((ok) =>
@@ -366,7 +391,7 @@ export function CopiarLink({ chave }: { chave: string }) {
         )
       }
     >
-      <span aria-hidden="true">🔗</span> {t('cartao.copiar_link')}
+      <IconeDoCartao nome="link" tamanho={17} />
     </button>
   )
 }
@@ -383,8 +408,14 @@ function LinksDoCartao({ cartao }: { cartao: CartaoDetalhe }) {
   const de = `${local.pathname}${sufixo ? `?${sufixo}` : ''}`
   return (
     <>
-      <Link className="btn sm sec" to={caminho} state={{ de }} title={t('cartao.abrir_pagina_dica')}>
-        <span aria-hidden="true">↗</span> {t('cartao.abrir_pagina')}
+      <Link
+        className="ng-icone-btn"
+        to={caminho}
+        state={{ de }}
+        aria-label={t('cartao.abrir_pagina')}
+        title={t('cartao.abrir_pagina_dica')}
+      >
+        <IconeDoCartao nome="abrir" tamanho={17} />
       </Link>
       <CopiarLink chave={cartao.key} />
     </>
@@ -408,6 +439,7 @@ function AbrirEnvelope({ cartao }: { cartao: CartaoDetalhe }) {
         )
       }
     >
+      <IconeDoCartao nome="envelope" />
       {t('cartao.abrir_envelope')}
     </button>
   )

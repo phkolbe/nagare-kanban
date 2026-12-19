@@ -10,6 +10,7 @@ import type { Cartao, CartaoDetalhe } from '../../api/tipos'
 import { Janela } from '../../componentes/Sobreposicao'
 import { useT, type Traducao } from '../../i18n'
 import { useAcaoNoCartao } from '../cartao/acoes'
+import { IconeDoCartao } from '../cartao/IconeDoCartao'
 import {
   URGENCIAS,
   VALORES,
@@ -174,7 +175,9 @@ export function BotaoDescartar({ cartao, feito }: { cartao: CartaoDetalhe; feito
   const saida = saidaDo(cartao)
   return (
     <>
-      <button type="button" className="btn sm ghost" aria-haspopup="dialog" onClick={() => setAberto(true)}>
+      {/* NGK-210 (CB1): em vermelho, com a lixeira (descartar) ou o sinal de parar (abortar). */}
+      <button type="button" className="btn sm ghost ng-perigo" aria-haspopup="dialog" onClick={() => setAberto(true)}>
+        <IconeDoCartao nome={saida === 'aborted' ? 'abortar' : 'descartar'} />
         {t(`descarte.${saida}.botao`)}
       </button>
       {aberto && <JanelaDescartar cartao={cartao} fechar={() => setAberto(false)} feito={feito} />}
