@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.22] — 2026-12-19
+
 - Correções (NGK-208): a versão do quadro, que as telas conferem a cada 10 segundos, não muda
   mais sem nada ter mudado (no PostgreSQL ela dependia da ordem em que o banco lia as colunas, e a
   tela recarregava à toa); e a trilha de mudança para auditoria (REP-17) e o aviso de cadeia
