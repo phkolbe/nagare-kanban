@@ -16,6 +16,10 @@ Como manter:
 
 ## [Não publicado]
 
+- Correções (NGK-208): a versão do quadro, que as telas conferem a cada 10 segundos, não muda
+  mais sem nada ter mudado (no PostgreSQL ela dependia da ordem em que o banco lia as colunas, e a
+  tela recarregava à toa); e a trilha de mudança para auditoria (REP-17) e o aviso de cadeia
+  quebrada no sino saem em português.
 - Salvar e Cancelar no cartão (NGK-209): a aba Detalhes abre só para leitura, com as caixas cinza
   travadas, e um botão **Editar** em cima (junto de Mover) e no rodapé, que fica grudado na borda de
   baixo da gaveta e da página do cartão. Editando, o rodapé mostra **Salvar** e **Cancelar**: nada é
