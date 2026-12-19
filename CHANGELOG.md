@@ -16,6 +16,19 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.21] — 2026-12-19
+
+- Tela do relatório de impacto (NGK-206): o relatório de impacto do NGK-201 vira o **REP-19** em
+  Relatórios. Quem lê métricas escolhe os quadros (até 20), o período (abre nos últimos 90 dias) e,
+  se quiser, a data de uma mudança, e vê os números do estudo de caso: entregas contadas, SLE
+  cumprido desde o compromisso, lead time do sistema e do cliente, onde o trabalho espera, vazão
+  antes e depois da mudança, WIP e demanda de falha. Mostra também o que ficou de fora (minutos de
+  carga em lote, só quantas entregas, nunca quais) e deixa ajustar o limite em *Avançado* (0
+  desliga o filtro). Imprime, exporta para Excel e CSV e emite cópia congelada, mas não se agenda.
+  Com `impact_cases` ligada, o master e o administrador criam dali um rascunho de caso, com título
+  e rótulos dos quadros escritos por eles. Nenhum cartão nem pessoa é nomeado. O MCP passa os novos
+  parâmetros em `get_report` e `issue_report`. Flag `impact_report`, no Business.
+
 ## [2.0.0-rc.20] — 2026-12-19
 
 - Saúde da previsão do projeto (NGK-151): toda noite o Nagare roda, sozinho, o Monte Carlo de cada

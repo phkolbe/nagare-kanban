@@ -73,7 +73,8 @@ export const VALIDADE_PADRAO = 7
 /** O corpo do `POST /reports/issued`: o modelo e os mesmos parâmetros do relatório na tela. */
 export function corpoDaEmissao(modelo: string, p: Parametros): Record<string, string> {
   const corpo: Record<string, string> = { template: modelo, period: p.period }
-  for (const chave of ['date', 'from', 'to', 'board_id', 'project_id', 'project_ids', 'column_id'] as const) {
+  // REP-19 (NGK-206): os quadros, a data da mudanca e o limite de lote tambem.
+  for (const chave of ['date', 'from', 'to', 'board_id', 'project_id', 'project_ids', 'column_id', 'board_ids', 'change_date', 'bulk_threshold'] as const) {
     const valor = p[chave]
     if (valor) corpo[chave] = valor
   }

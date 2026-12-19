@@ -40,7 +40,7 @@ export function Documento({
   abrirProduto?: (produto: string, quadroId: string) => void
   publico?: boolean
 }) {
-  const { t, dataHora } = useT()
+  const { t, data, dataHora } = useT()
   return (
     <article className="ng-relatorio" aria-label={doc.title}>
       <header className="ng-relatorio-cabeca">
@@ -50,7 +50,10 @@ export function Documento({
           {doc.subtitle && <span className="ng-relatorio-sub"> · {doc.subtitle}</span>}
         </h2>
         <p className="ng-relatorio-periodo">
-          <b>{doc.period.label}</b> <span className="mini">({t('relatorios.comparado_com', { periodo: doc.previous.label })})</span>
+          <b>{doc.period.label}</b>
+          {/* O REP-19 compara antes e depois da data da mudanca, nunca o periodo anterior (NGK-206). */}
+          {doc.previous && <span className="mini"> ({t('relatorios.comparado_com', { periodo: doc.previous.label })})</span>}
+          {typeof doc.scope.change_date === 'string' && <span className="mini"> · {t('relatorios.mudanca_em', { data: data(doc.scope.change_date) })}</span>}
         </p>
         <p className="mini">{t('relatorios.gerado_em', { quando: dataHora(doc.generated_at) })}</p>
       </header>

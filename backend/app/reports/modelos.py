@@ -91,6 +91,8 @@ class ReportRequest:
     board_id: str | None = None
     project_id: str | None = None
     project_ids: list[str] = field(default_factory=list)
+    #: several boards (REP-19, the impact report, NGK-206)
+    board_ids: list[str] = field(default_factory=list)
     #: a column of the board (wave 4: the column filter of REP-07)
     column_id: str | None = None
     #: the other filters of the free card list (REP-07): ``client``, ``service_class``,
@@ -105,6 +107,7 @@ class ReportRequest:
             "board_id": self.board_id,
             "project_id": self.project_id,
             "project_ids": self.project_ids or None,
+            "board_ids": self.board_ids or None,
             "column_id": self.column_id,
             **{key: value for key, value in self.options.items() if value},
         }
@@ -129,6 +132,8 @@ class Template:
     issuable: bool = True
     #: only master, administrators and the people marked as auditors (REP-17, DVO-16)
     auditor_only: bool = False
+    #: can be scheduled (the impact report, REP-19, is issued but never scheduled: RI5)
+    schedulable: bool = True
 
     def card(self) -> dict[str, Any]:
         """The catalogue entry, in the caller's language."""
@@ -142,6 +147,7 @@ class Template:
             "admin_only": self.admin_only,
             "issuable": self.issuable,
             "auditor_only": self.auditor_only,
+            "schedulable": self.issuable and self.schedulable,
         }
 
 

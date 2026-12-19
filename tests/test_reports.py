@@ -37,6 +37,7 @@ TEMPLATES = (
     "delivery_dora",
     "change_audit",
     "upstream_triage",
+    "impact",
 )
 
 
@@ -50,6 +51,8 @@ def _params(template: str, board_id: str, project_id: str) -> dict[str, Any]:
         return {"period": "month", "project_id": project_id}
     if template in ("hours", "portfolio"):
         return {"period": "month"}
+    if template == "impact":
+        return {"period": "month", "board_ids": board_id}
     return {"period": "month", "board_id": board_id}
 
 
@@ -121,6 +124,7 @@ def test_every_reader_of_metrics_sees_the_catalogue(client, auth) -> None:
             "REP-16",
             "REP-17",
             "REP-18",
+            "REP-19",
         }
 
 
@@ -133,7 +137,11 @@ def test_every_template_builds_a_document(client, master, board, projects, templ
     assert doc["template"] == template
     assert doc["format_version"] == 1
     assert doc["period"]["kind"] == "month"
-    assert doc["previous"]["to"] < doc["period"]["from"]
+    if template == "impact":
+        # REP-19 compares before and after the change date, never the previous period.
+        assert doc["previous"] is None
+    else:
+        assert doc["previous"]["to"] < doc["period"]["from"]
     assert doc["sections"], "a report has at least one section"
     for sec in doc["sections"]:
         assert sec["title"]

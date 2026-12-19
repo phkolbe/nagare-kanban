@@ -64,7 +64,8 @@ export interface Documento {
   product_id: string | null
   params: Record<string, unknown>
   period: { kind: TipoDePeriodo; from: string; to: string; label: string; timezone: string }
-  previous: { from: string; to: string; label: string }
+  /** o periodo anterior; `null` no REP-19, que compara antes e depois da data da mudanca (NGK-206) */
+  previous: { from: string; to: string; label: string } | null
   generated_at: string
   scope: Record<string, unknown>
   sections: Secao[]
@@ -76,8 +77,8 @@ export interface ModeloDeRelatorio {
   title: string
   description: string
   /** o que o relatorio pede: um quadro, um projeto, projetos (opcional), nada ou (REP-07) os
-   * filtros da lista livre, com o quadro opcional */
-  scope: 'board' | 'project' | 'projects' | 'none' | 'cards'
+   * filtros da lista livre, com o quadro opcional; ou (REP-19, NGK-206) um ou mais quadros */
+  scope: 'board' | 'project' | 'projects' | 'none' | 'cards' | 'boards'
   flag: string
   available: boolean
   /** so master e administradores abrem (REP-15, decisao R16) */
@@ -86,6 +87,8 @@ export interface ModeloDeRelatorio {
   issuable?: boolean
   /** so master, administradores e quem tem a marca de auditor (REP-17, DVO-16) */
   auditor_only?: boolean
+  /** pode ser agendado (o REP-19 e emitido, mas nunca agendado: RI5) */
+  schedulable?: boolean
 }
 
 /** Por que o relatorio aparece fechado no catalogo: o papel da pessoa ou o plano do produto. */
@@ -123,6 +126,10 @@ export interface Parametros {
   fields?: string
   /** a trilha de um deploy so (REP-17, DVO-16) */
   deployment_id?: string
+  /** REP-19 (NGK-206): os quadros (separados por virgula), a data da mudanca e o limite de lote */
+  board_ids?: string
+  change_date?: string
+  bulk_threshold?: string
 }
 
 const CHAVES: (keyof Parametros)[] = [
@@ -140,6 +147,9 @@ const CHAVES: (keyof Parametros)[] = [
   'date_field',
   'fields',
   'deployment_id',
+  'board_ids',
+  'change_date',
+  'bulk_threshold',
 ]
 
 /** Os parametros a partir da busca da URL (`?period=month&board_id=...`). */
@@ -164,6 +174,7 @@ export function buscaDosParametros(p: Parametros): string {
 export function prontoParaPedir(modelo: Pick<ModeloDeRelatorio, 'scope'>, p: Parametros): boolean {
   if (modelo.scope === 'board') return Boolean(p.board_id)
   if (modelo.scope === 'project') return Boolean(p.project_id)
+  if (modelo.scope === 'boards' && !p.board_ids) return false
   if (p.period === 'custom') return Boolean(p.from && p.to)
   return true
 }

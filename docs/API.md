@@ -963,6 +963,11 @@ Nothing names a card or a person. Errors: no board → `400 board_required`; mor
 `400 invalid_instant`; `from` not before `to` or in the future → `400 invalid_period`;
 `change_date` outside → `400 invalid_change_date`; flag off or plan below Business → `403`.
 
+The screen is the report **REP-19** in Reports (§15, NGK-206): the reader picks the boards,
+the period (the last 90 days by default) and the change date, adjusts the threshold under
+*Advanced*, prints, exports, issues it (never schedules it) and, with `impact_cases` on, a
+master or an administrator turns what is on screen into a case draft (§11.4).
+
 ### 11.4 Case studies and the public case page (NGK-202, 18/12/2026, EC7, EC13–EC15)
 
 Table `impact_cases` (`ng_0020`); routes in `impact.py` (admin) and `public.py` (public).
@@ -1076,7 +1081,7 @@ no `X-Produto`, so it works in the standalone product (`nagare`).
 | `get_kmm_status` | `GET /boards/{id}/metrics/kmm` | |
 | `run_forecast` | `POST /simulator/runs` | Works: `kind = monte_carlo_when` with `items` (sent as `backlog_size`), or `monte_carlo_how_many` with `days`, `weeks` (× 7) or `target_date` (days from `start_date`, default today), all sent as `days`. Needs a role with `simulator_boards` (master, administrator, simulator) and the `simulator` + `monte_carlo` flags. See §17 for the `weeks` / `target_date` horizons |
 | `list_report_templates`, `get_report` | `GET /reports/templates`, `GET /reports/{template}` | The catalogue and one report live, trimmed for a conversation (figures, the first 15 rows of each table, notes). NGK-121, decision R34 |
-| `issue_report`, `list_issued_reports`, `get_issued_report` | `POST /reports/issued`, `GET /reports/issued[/{id}]` | Freeze a report (`issue_reports`) and read the issued ones; `issue_report` answers with the screen link |
+| `issue_report`, `list_issued_reports`, `get_issued_report` | `POST /reports/issued`, `GET /reports/issued[/{id}]` | Freeze a report (`issue_reports`) and read the issued ones; `issue_report` answers with the screen link. `get_report` and `issue_report` take REP-19's `board_ids`, `change_date` and `bulk_threshold` (NGK-206) |
 | `list_report_schedules`, `schedule_report`, `set_report_schedule_active` | `/reports/schedules` (§15.3) | Schedules: list, create and pause or resume |
 
 Added by NGK-125 (RM-07, 30/11/2026), 36 tools — the MCP now covers the whole API except
@@ -1347,7 +1352,7 @@ answers `403 standalone_only`. Every route needs the `reports` flag (Business) a
 
 | Method & path | Query | Answer |
 |---|---|---|
-| `GET /reports/templates` | — | `{items: [{id, code, title, description, scope, flag, admin_only, issuable, available}]}` — the catalogue in the caller's language; `available` is whether the template's flag is effective and the caller's role opens it (`admin_only`: master and administrators only) |
+| `GET /reports/templates` | — | `{items: [{id, code, title, description, scope, flag, admin_only, issuable, schedulable, available}]}` — the catalogue in the caller's language; `available` is whether the template's flag is effective and the caller's role opens it (`admin_only`: master and administrators only); `schedulable` is false for what can be issued but never scheduled (REP-19) |
 | `GET /reports/{template}` | the common query below | The report, live, as a **Document** |
 | `GET /reports/{template}/export` | `format=xlsx\|csv\|json` (default `xlsx`; `json` is the Document itself, NGK-137) + the common query | The same Document as a file, `Content-Disposition: attachment; filename="rep-01-<scope>-<first day>.xlsx"` |
 
@@ -1357,6 +1362,8 @@ the week or month (default: the last **complete** week or month); `from` / `to` 
 `board_id`, `project_id`, or `project_ids` (comma-separated). Wave 4 adds `column_id` (a
 column of the board) and, for the free card list (REP-07) only, `client`, `service_class`,
 `tag`, `date_field` and `fields`; the Document's `params` echoes `column_id` and the ones given.
+The impact report (REP-19, NGK-206) takes `board_ids` (comma-separated, up to 20),
+`change_date` (`YYYY-MM-DD`) and `bulk_threshold` (0 to 10000, default 10).
 Weeks run Monday to Sunday and months are calendar months, in the product's time zone (R22). Every report compares
 with the **previous period**: the week or month before, or an interval of the same
 length.
@@ -1380,6 +1387,7 @@ length.
 | `card_list` | REP-07 | scope `cards`: `board_id` optional (none = every operational board) | `reports` | Wave 4, **read live only** (never issued nor scheduled: `400 report_not_issuable`): the cards created (`date_field=created`, default) or delivered (`date_field=delivered`) in the period, filtered by `board_id`, `project_id`, `client` (the card's SR Adv client, else its project's), `service_class`, `tag` and `column_id`; `fields` chooses the table columns (`card`, `board`, `column`, `project`, `client`, `service_class`, `demand_type`, `card_type`, `assignee`, `tags`, `created`, `committed`, `delivered`, `due_date`, `lead_time`, `age`, `blocked`; unknown keys are ignored, none = the default set). At most 2000 rows (a note says how many were left out). Saved filters: `preferences.saved_card_lists` (§4) |
 | `kmm_evolution` | REP-12 | `board_id` (required) | `reports` | Wave 4 (decision R38): the board's KMM level **recalculated** month by month for the 12 months ending with the month the period ends in — at the end of each month, `compute_kmm` over the 90 days before it, as the Metrics would have shown it then (the workspace counts are today's) — with the overall readiness, the practices met, and the practices met or lost from one month to the next; months before the board (or its first card) existed are marked so. About 1 s for 12 months on the 245-card seeded board |
 | `homologation_acceptance` | REP-14 | `board_id` (required) + `column_id` (optional: the homologation column; default the column right before the delivery column) | `reports` | Wave 4 (decision R37): the cards that were in the homologation column during the period, as they stood at its end — time there, **accepted** (left it into the delivery column), **returned** (sent back from the homologation column as a rework, DV6, or — for older data — some card of the product carries the tag `reteste:<card key>`, case ignored, the way the acceptance kit records a rejection; the *Returns (reason)* column gives the rework categories; a card returned and later accepted, or returned and still there, counts in both), **still waiting** (still in the column), or moved to another column; KPIs against the previous period and the median days to acceptance |
+| `impact` | REP-19 | scope `boards`: `board_ids` (required, up to 20) + `change_date` and `bulk_threshold` (optional) | `impact_report` | NGK-206 (decisões RI1–RI8): §11.3's impact report as a Document, for the case studies — summary (deliveries counted, SLE met from the commitment, system lead time p85, throughput after the change or in the period, WIP, failure demand), before and after the change date (cards per week; per board when there are several), how long it takes (system and customer lead time p50, p85, mean), where the work waits (mean days per column and share of the time), the WIP at the end and **what was left out** (the bulk minutes, the rule and the threshold in use). No previous period (`previous: null`), no card or person named. Issued yes, **scheduled never** (`400 report_not_schedulable`) |
 | `delivery_dora` | REP-16 | `board_id` (required) | `devops_delivery_metrics` | F3 DevOps (NGK-135): the DORA metrics with their level against the previous period, the customer lead time from idea to production split by phase, the flow by card type, batch size and the wait for publication, deploy against release (flags) and the production deploys of the period (§17.15); with `devops_failure_demand` (F4), the change failure by class of service and card type and the incidents (§17.17) |
 
 **The Document** (`FORMAT_VERSION` 1) is the one JSON the screen draws and the
@@ -1418,7 +1426,9 @@ known); a board of another product → `404 board_not_found`; `reports_portfolio
 `403 feature_disabled` / `plan_upgrade_required`; an `admin_only` template (REP-15) read by
 anyone but a master or an administrator → `403 report_admin_only` (also when issuing or
 scheduling it, and a schedule whose owner lost the role skips its run with that code);
-issuing or scheduling the free card list → `400 report_not_issuable`; a bad REP-07 filter
+issuing or scheduling the free card list → `400 report_not_issuable`; scheduling REP-19 →
+`400 report_not_schedulable`; a REP-19 `bulk_threshold` outside 0..10000 →
+`400 report_bad_bulk_threshold` and a `change_date` outside the period → `400 invalid_change_date`; a bad REP-07 filter
 (`service_class`, `date_field`) → `400 report_bad_filter`; a `column_id` not on the board →
 `404 column_not_found`; REP-14 on a board with no column before the delivery column and no
 `column_id` → `400 report_column_required`.

@@ -67,6 +67,16 @@ import {
   situacaoDoErroPublico,
   VALIDADE_PADRAO,
 } from '../features/relatorios/emitidos'
+import {
+  abrirImpacto,
+  alternarQuadro,
+  corpoDoRascunho,
+  limiteDeLote,
+  MAXIMO_DE_QUADROS,
+  mudancaNoPeriodo,
+  quadrosEscolhidos,
+  rascunhoPronto,
+} from '../features/relatorios/impacto'
 import { TRILHO, bloqueioDoItem } from '../sozinho/trilho'
 import { indiceDaSeta, tabDoGrupo } from '../componentes/setasNoGrupo'
 import {
@@ -2073,6 +2083,86 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   confere(
     'todo texto da acessibilidade existe nas duas linguas',
     Object.keys(CATALOGOS['pt-BR']).filter((chave) => chave.startsWith('a11y.') && !(chave in CATALOGOS.en)),
+    [],
+  )
+}
+
+// ----------------------------------------------------------------- REP-19, relatorio de impacto (NGK-206)
+{
+  confere(
+    'REP-19 abre nos ultimos 90 dias, em Intervalo, com o quadro padrao',
+    abrirImpacto(new URLSearchParams(''), '2026-12-19', 'q1'),
+    { period: 'custom', from: '2026-09-20', to: '2026-12-19', date: undefined, board_ids: 'q1' },
+  )
+  confere(
+    'REP-19 nao mexe no que veio na URL',
+    abrirImpacto(new URLSearchParams('period=month&board_ids=q2'), '2026-12-19', 'q1'),
+    {},
+  )
+  confere('REP-19 sem quadro padrao: so o periodo', Object.keys(abrirImpacto(new URLSearchParams(''), '2026-12-19', undefined)), ['period', 'from', 'to', 'date'])
+  confere('quadros escolhidos sem repetir', quadrosEscolhidos(' q1,q2,,q1 '), ['q1', 'q2'])
+  confere('marcar e desmarcar quadro', [alternarQuadro(undefined, 'q1'), alternarQuadro('q1', 'q2'), alternarQuadro('q1,q2', 'q1'), alternarQuadro('q1', 'q1')], [
+    'q1',
+    'q1,q2',
+    'q2',
+    undefined,
+  ])
+  const vinte = Array.from({ length: MAXIMO_DE_QUADROS }, (_, i) => `q${i}`).join(',')
+  confere('o 21o quadro nao entra', alternarQuadro(vinte, 'outro'), vinte)
+  confere('limite de lote', [limiteDeLote(''), limiteDeLote(' 0 '), limiteDeLote('25'), limiteDeLote('-1'), limiteDeLote('2.5'), limiteDeLote('10001'), limiteDeLote('abc')], [
+    undefined,
+    '0',
+    '25',
+    null,
+    null,
+    null,
+    null,
+  ])
+  confere(
+    'data da mudanca dentro do Intervalo, como a API',
+    [
+      mudancaNoPeriodo({ period: 'custom', from: '2026-11-01', to: '2026-12-18', change_date: '2026-12-01' }),
+      mudancaNoPeriodo({ period: 'custom', from: '2026-11-01', to: '2026-12-18', change_date: '2026-11-01' }),
+      mudancaNoPeriodo({ period: 'custom', from: '2026-11-01', to: '2026-12-18', change_date: '2026-12-18' }),
+      mudancaNoPeriodo({ period: 'custom', from: '2026-11-01', to: '2026-12-18', change_date: '2026-12-19' }),
+      mudancaNoPeriodo({ period: 'month', change_date: '2020-01-01' }),
+      mudancaNoPeriodo({ period: 'custom', from: '2026-11-01', to: '2026-12-18' }),
+    ],
+    [true, false, true, false, true, true],
+  )
+  confere(
+    'parametros do REP-19 vao e voltam pela URL',
+    parametrosDaBusca(new URLSearchParams('period=custom&from=2026-11-01&to=2026-12-18&board_ids=q1,q2&change_date=2026-12-01&bulk_threshold=0')),
+    { period: 'custom', from: '2026-11-01', to: '2026-12-18', board_ids: 'q1,q2', change_date: '2026-12-01', bulk_threshold: '0' },
+  )
+  confere(
+    'o REP-19 so pede com quadros',
+    [prontoParaPedir({ scope: 'boards' }, { period: 'month' }), prontoParaPedir({ scope: 'boards' }, { period: 'month', board_ids: 'q1' })],
+    [false, true],
+  )
+  confere(
+    'emitir o REP-19 leva os quadros, a mudanca e o limite',
+    corpoDaEmissao('impact', { period: 'custom', from: '2026-11-01', to: '2026-12-18', board_ids: 'q1,q2', change_date: '2026-12-01', bulk_threshold: '0' }),
+    { template: 'impact', period: 'custom', from: '2026-11-01', to: '2026-12-18', board_ids: 'q1,q2', change_date: '2026-12-01', bulk_threshold: '0' },
+  )
+  confere(
+    'rascunho de caso: titulo e rotulo de cada quadro obrigatorios',
+    [rascunhoPronto('Caso', ['q1', 'q2'], { q1: 'Vendas', q2: ' ' }), rascunhoPronto(' ', ['q1'], { q1: 'Vendas' }), rascunhoPronto('Caso', ['q1'], { q1: 'Vendas' })],
+    [false, false, true],
+  )
+  confere(
+    'rascunho de caso leva o periodo resolvido do relatorio',
+    corpoDoRascunho(' Grupo SR ', ['q1'], { q1: ' Plataforma ' }, { change_date: '2026-12-01', bulk_threshold: '0' }, { period: { kind: 'month', from: '2026-11-01', to: '2026-11-30', label: 'nov', timezone: 'UTC' } }),
+    { title: 'Grupo SR', boards: [{ board_id: 'q1', label: 'Plataforma' }], from: '2026-11-01', to: '2026-11-30', change_date: '2026-12-01', bulk_threshold: 0 },
+  )
+  confere(
+    'rascunho sem mudanca nem limite nao manda os campos',
+    Object.keys(corpoDoRascunho('Caso', ['q1'], { q1: 'A' }, {}, { period: { kind: 'custom', from: '2026-11-01', to: '2026-11-30', label: '', timezone: 'UTC' } })),
+    ['title', 'boards', 'from', 'to'],
+  )
+  confere(
+    'todo texto do relatorio de impacto existe nas duas linguas',
+    Object.keys(CATALOGOS['pt-BR']).filter((chave) => chave.startsWith('impacto.') && !(chave in CATALOGOS.en)),
     [],
   )
 }

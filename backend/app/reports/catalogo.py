@@ -14,6 +14,7 @@ from .auditoria import AUDIT_TEMPLATES
 from .descarte import UPSTREAM_TEMPLATES
 from .entrega import DELIVERY_TEMPLATES
 from .extras import EXTRAS
+from .impacto import IMPACT_TEMPLATES
 from .modelos import BASE_TEMPLATES, Template
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     "can_read",
     "check_issuable",
     "check_reader",
+    "check_schedulable",
     "template_or_400",
 ]
 
@@ -37,6 +39,8 @@ TEMPLATES: dict[str, Template] = {
     **{t.id: t for t in AUDIT_TEMPLATES},
     # NGK-150 (UP8): REP-18 Upstream: triage and discard.
     **{t.id: t for t in UPSTREAM_TEMPLATES},
+    # NGK-206 (RI1): REP-19 Impact report.
+    **{t.id: t for t in IMPACT_TEMPLATES},
 }
 
 
@@ -78,5 +82,16 @@ def check_issuable(template: Template) -> None:
         raise BadRequest(
             "This report is read live only; it cannot be issued or scheduled.",
             code="report_not_issuable",
+            details={"template": template.id},
+        )
+
+
+def check_schedulable(template: Template) -> None:
+    """The impact report (REP-19) is issued, never scheduled (RI5)."""
+    check_issuable(template)
+    if not template.schedulable:
+        raise BadRequest(
+            "This report is issued by hand only; it cannot be scheduled.",
+            code="report_not_schedulable",
             details={"template": template.id},
         )
