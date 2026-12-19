@@ -1,6 +1,7 @@
 /**
  * Estrutura do quadro: colunas, grupos e politicas. Enquanto o fluxo nao recebeu cartao, tudo se
  * muda; depois (NG13) so nome, cor, descricao, WIP e SLE. Fluxo novo e projeto novo (NG14).
+ * Os criterios de saida das colunas (NGK-159) mudam a qualquer hora.
  */
 
 import { useState } from 'react'
@@ -16,6 +17,7 @@ import { anunciar } from '../../componentes/anunciar'
 import { mensagemDeErro, useT } from '../../i18n'
 import { useRecarregarQuadro } from '../quadro/consultas'
 import { ordenarColunas } from '../quadro/regras'
+import { PoliticasDasColunas } from './PoliticasDasColunas'
 
 type Metodo = 'POST' | 'PATCH' | 'DELETE'
 
@@ -163,6 +165,17 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
         </p>
         {!podePolitica && <p className="mini">{t('estrutura.politica_wip_so_admin')}</p>}
       </section>
+
+      {flags.explicit_policies === true && (
+        <PoliticasDasColunas
+          quadro={q}
+          colunas={colunas}
+          gravarQuadro={(corpo) => gravar.mutate({ caminho: `/boards/${q.id}`, metodo: 'PATCH', corpo })}
+          gravarColuna={(coluna, criterios) =>
+            gravar.mutate({ caminho: `/columns/${coluna.id}`, metodo: 'PATCH', corpo: { exit_criteria: criterios } })
+          }
+        />
+      )}
 
       <section className="ng-secao">
         <h3 className="ng-subtitulo">{t('estrutura.colunas')}</h3>

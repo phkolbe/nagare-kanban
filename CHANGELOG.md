@@ -16,6 +16,21 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.19] — 2026-12-19
+
+- Políticas explícitas por coluna (NGK-159): cada coluna pode ter até cinco critérios de saída, frases
+  curtas que dizem quando um cartão pode sair dela, escritos em Estrutura › Políticas das colunas. As
+  sete colunas padrão oferecem uma sugestão pronta, com um clique por coluna, que o administrador
+  edita ou apaga. No quadro, só um ⓘ discreto no cabeçalho da coluna mostra a lista (ao passar o mouse
+  ou clicar); os cartões não mudam. Mover para fora de uma coluna com política lista os critérios para
+  marcar, sem travar: sair sem marcar tudo vira exceção de política, registrada no histórico do cartão
+  e no REP-13. Coluna sem critério não ganha passo a mais. Na API, o movimento aceita `policy_checked`
+  e o que não é declarado conta como exceção; movimentos automáticos nunca contam. O MCP ganha
+  `get_exit_criteria_suggestions` (89). Flag `explicit_policies`, no Team, e cada quadro liga as suas.
+  Migração ng_0024.
+- Mover ou reordenar cartões num quadro com o custo do atraso ligado não falha mais: a triagem do
+  upstream, guardada junto com a visão do quadro, quebrava a atualização otimista da tela.
+
 ## [2.0.0-rc.18] — 2026-12-18
 
 - Custo do atraso e descarte com motivo no upstream (NGK-150): cada opção do upstream recebe o custo

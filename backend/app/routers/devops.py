@@ -665,6 +665,8 @@ async def card_proposals(
 class AcceptIn(_In):
     rework_category: str | None = Field(None, max_length=40)
     rework_reason: str | None = Field(None, max_length=2000)
+    #: NGK-159 (PE3): the exit criteria of the column being left that the person ticked
+    policy_checked: list[str] | None = Field(None, max_length=20)
 
 
 @router.post("/proposals/{proposal_id}/accept", summary="Accept a proposal: the move")
@@ -682,6 +684,7 @@ async def accept_proposal(
         proposal_id,
         rework_category=body.rework_category,
         rework_reason=body.rework_reason,
+        policy_checked=body.policy_checked,
     )
 
 

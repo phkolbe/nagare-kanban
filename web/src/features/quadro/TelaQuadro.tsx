@@ -44,6 +44,7 @@ import { Grade } from './Grade'
 import { NovoCartao } from './NovoCartao'
 import { SeloAtualizado } from './SeloAtualizado'
 import { DevolverCartao } from './DevolverCartao'
+import { criteriosDaSaida } from './politicas'
 import { destinosDoMenu, FILTROS_VAZIOS, filtrarNaTela, gravarFiltros, lerFiltros, ordenarColunas, regrasDo, validarDestino } from './regras'
 import {
   useFormatoFerramentas,
@@ -140,7 +141,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const [recolhidas, setRecolhidas] = useState(() => lerRecolhidas(quadroId))
   const [novo, setNovo] = useState<{ coluna: Coluna; classe?: ClasseServico } | null>(null)
   const [menu, setMenu] = useState<Cartao | null>(null)
-  const [confirmar, setConfirmar] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
+  const [confirmar, setConfirmar] = useState<{ cartao: Cartao; destino: Coluna; criterios: string[] } | null>(null)
   const [devolver, setDevolver] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
   const [estrutura, setEstrutura] = useState(false)
   const [avisoMotivo, setAvisoMotivo] = useState<string | null>(null)
@@ -266,8 +267,10 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       return
     }
     setAvisoMotivo(null)
+    // NGK-159 (PE3): saindo de uma coluna com criterios, a confirmacao aparece para marca-los.
+    const criterios = criteriosDaSaida(q, todasColunas, cartao, destinoId)
     if (veredito.devolucao) setDevolver({ cartao, destino })
-    else if (q.confirm_moves) setConfirmar({ cartao, destino })
+    else if (q.confirm_moves || criterios.length > 0) setConfirmar({ cartao, destino, criterios })
     else mover.mutate({ cartao, destino: destinoId })
   }
 
@@ -579,12 +582,14 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
         <ConfirmarMovimento
           cartao={confirmar.cartao}
           destino={confirmar.destino}
+          origem={todasColunas.find((c) => c.id === confirmar.cartao.column_id)}
+          criterios={confirmar.criterios}
           fechar={() => setConfirmar(null)}
-          confirmar={(naoPerguntar) => {
-            const { cartao, destino } = confirmar
+          confirmar={(naoPerguntar, marcados) => {
+            const { cartao, destino, criterios } = confirmar
             setConfirmar(null)
             if (naoPerguntar) alterarQuadro.mutate({ confirm_moves: false })
-            mover.mutate({ cartao, destino: destino.id })
+            mover.mutate({ cartao, destino: destino.id, criterios: criterios.length > 0 ? (marcados ?? []) : undefined })
             manterFocoNoCartao(cartao.id)
           }}
         />
@@ -643,20 +648,36 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   )
 }
 
-/** Confirma o movimento quando o quadro pede (`confirm_moves`); tambem na pagina do cartao. */
+/**
+ * Confirma o movimento quando o quadro pede (`confirm_moves`); tambem na pagina do cartao.
+ *
+ * NGK-159 (PE3): saindo para a frente de uma coluna com criterios de saida, eles aparecem para
+ * marcar, mesmo que o quadro nao pergunte nos outros movimentos. Nao trava: sem marcar tudo, o
+ * botao vira "Mover assim mesmo" e o movimento fica registrado como excecao de politica.
+ */
 export function ConfirmarMovimento({
   cartao,
   destino,
   fechar,
   confirmar,
+  origem,
+  criterios = [],
 }: {
   cartao: Cartao
   destino: Coluna
   fechar: () => void
-  confirmar: (naoPerguntar: boolean) => void
+  confirmar: (naoPerguntar: boolean, marcados?: string[]) => void
+  /** A coluna de onde o cartao sai (para o titulo dos criterios). */
+  origem?: Coluna
+  criterios?: string[]
 }) {
   const { t } = useT()
   const [naoPerguntar, setNaoPerguntar] = useState(false)
+  const [marcados, setMarcados] = useState<string[]>([])
+  const comPolitica = criterios.length > 0
+  const faltam = criterios.filter((c) => !marcados.includes(c)).length
+  const alternar = (criterio: string, ligado: boolean) =>
+    setMarcados((atual) => (ligado ? [...atual, criterio] : atual.filter((c) => c !== criterio)))
   return (
     <Janela
       titulo={t('mover.confirmar_titulo')}
@@ -664,8 +685,13 @@ export function ConfirmarMovimento({
       largura={440}
       rodape={
         <>
-          <button className="btn" type="button" autoFocus onClick={() => confirmar(naoPerguntar)}>
-            {t('mover.confirmar')}
+          <button
+            className="btn"
+            type="button"
+            autoFocus={!comPolitica}
+            onClick={() => (comPolitica ? confirmar(false, marcados) : confirmar(naoPerguntar))}
+          >
+            {comPolitica && faltam > 0 ? t('politica.mover_mesmo') : t('mover.confirmar')}
           </button>
           <button className="btn ghost" type="button" onClick={fechar}>
             {t('comum.cancelar')}
@@ -674,10 +700,30 @@ export function ConfirmarMovimento({
       }
     >
       <p>{t('mover.confirmar_texto', { chave: cartao.key, coluna: destino.name })}</p>
-      <label className="ng-alternar">
-        <input type="checkbox" checked={naoPerguntar} onChange={(e) => setNaoPerguntar(e.target.checked)} />
-        {t('mover.nao_perguntar')}
-      </label>
+      {comPolitica ? (
+        <fieldset className="ng-politica-marcar">
+          <legend>{t('politica.marque', { coluna: origem?.name ?? '' })}</legend>
+          {criterios.map((criterio, i) => (
+            <label key={criterio} className="ng-alternar">
+              <input
+                type="checkbox"
+                autoFocus={i === 0}
+                checked={marcados.includes(criterio)}
+                onChange={(e) => alternar(criterio, e.target.checked)}
+              />
+              {criterio}
+            </label>
+          ))}
+          <p className="mini" aria-live="polite">
+            {faltam > 0 ? t('politica.excecao_aviso') : '\u00a0'}
+          </p>
+        </fieldset>
+      ) : (
+        <label className="ng-alternar">
+          <input type="checkbox" checked={naoPerguntar} onChange={(e) => setNaoPerguntar(e.target.checked)} />
+          {t('mover.nao_perguntar')}
+        </label>
+      )}
     </Janela>
   )
 }

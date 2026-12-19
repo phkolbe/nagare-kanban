@@ -37,6 +37,7 @@ from sqlalchemy import String, case, cast, delete, func, insert, or_, select, ty
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import policies
 from ..db import advisory_lock, new_id, seconds_between, utcnow
 from ..deps import (
     CurrentUser,
@@ -518,7 +519,9 @@ def require_structure_write(user: dict[str, Any], board: dict[str, Any]) -> None
 
 #: Column and group fields that are *policy*, not structure: they stay editable after
 #: a product board received its first card (NG13, decision of 15/10/2026).
-_COLUMN_POLICY_FIELDS = frozenset({"name", "color", "description", "wip_min", "wip_max"})
+_COLUMN_POLICY_FIELDS = frozenset(
+    {"name", "color", "description", "wip_min", "wip_max", "exit_criteria"}
+)
 _GROUP_POLICY_FIELDS = frozenset({"name", "color", "wip_min", "wip_max"})
 
 
@@ -1277,6 +1280,8 @@ async def _board_out(
     out = dict(board)
     out["card_count"] = await _card_count(s, board["id"])
     out["wip_policy"] = await wip_policy(s, board.get("product_id"))
+    out["explicit_policies"] = bool(board.get("explicit_policies"))
+    out["policies_active"] = await policies.policies_active(s, board)
     # What the screens need to offer only the edits the lock allows (NG13, N2).
     out["product_board"] = is_product_board(board)
     out["flow_locked"] = await flow_locked(s, board)
@@ -1584,6 +1589,30 @@ async def get_board(
     return await _board_out(s, await get_board_or_404(s, id))
 
 
+@router.get(
+    "/boards/{id}/exit-criteria/suggestions",
+    summary="Ready-made exit criteria for the board's standard columns (NGK-159)",
+    dependencies=[Depends(require_flag(policies.FLAG))],
+)
+async def exit_criteria_suggestions(
+    id: str,
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(require_capability("read_boards_metrics")),
+) -> dict[str, Any]:
+    """PE2: the suggestion of each column recognised as one of the 7 standard columns (by its
+    name, pt or en), in the caller's language. Nothing is written: the administrator applies
+    one with ``PATCH /columns/{id}`` and edits or deletes it."""
+    board = await get_board_or_404(s, id)
+    items = []
+    for column in await canonical_columns(s, board["id"]):
+        criteria = policies.suggestion_for(column)
+        if criteria:
+            items.append(
+                {"column_id": column["id"], "column": column["name"], "criteria": criteria}
+            )
+    return {"board_id": board["id"], "items": items}
+
+
 async def assert_not_product_board(s: AsyncSession, board: dict[str, Any], *, hard: bool) -> None:
     """The board that receives a product's providências cannot be archived or deleted.
 
@@ -1631,6 +1660,9 @@ async def update_board(
         return await _board_out(s, board)
     if fields.get("archived"):
         await assert_not_product_board(s, board, hard=False)
+    if fields.get("explicit_policies"):
+        # PE5: switching it on needs a plan that offers it; switching it off never does.
+        await check_flag(s, policies.FLAG)
     if (
         fields.get("wip_min") is not None
         and fields.get("wip_max") is not None
@@ -1716,6 +1748,7 @@ async def clone_board(
             count_envelope_in_metrics=bool(source["count_envelope_in_metrics"]),
             confirm_moves=bool(source["confirm_moves"]),
             allow_rework=bool(source.get("allow_rework")),
+            explicit_policies=bool(source.get("explicit_policies")),
             wip_min=source["wip_min"],
             wip_max=source["wip_max"],
             sle_days=source["sle_days"],
@@ -1764,6 +1797,7 @@ async def clone_board(
                 is_delivery_point=bool(column["is_delivery_point"]),
                 color=column["color"],
                 description=column["description"],
+                exit_criteria=column.get("exit_criteria"),
             )
         )
     await s.flush()
@@ -2097,6 +2131,7 @@ async def create_column(
             is_delivery_point=False,
             color=payload.color,
             description=payload.description,
+            exit_criteria=policies.clean_criteria(payload.exit_criteria),
         )
     )
     await s.flush()
@@ -2135,6 +2170,8 @@ async def update_column(
     require_structure_write(user, board)
 
     fields = payload.model_dump(exclude_unset=True)
+    if "exit_criteria" in fields:
+        fields["exit_criteria"] = policies.clean_criteria(fields["exit_criteria"])
     wants_commitment = fields.pop("is_commitment_point", None)
     wants_delivery = fields.pop("is_delivery_point", None)
     target_position = fields.pop("position", None)

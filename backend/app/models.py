@@ -233,6 +233,12 @@ class Board(Base):
     wait_approval_hours: Mapped[int | None] = mapped_column(
         Integer, default=24, server_default="24"
     )
+    #: NGK-159 (ng_0024, PE5): the board shows and checks its columns' exit criteria. Born
+    #: off; the administrator switches it on per board (the flag ``explicit_policies``,
+    #: Team, says whether the plan offers it at all).
+    explicit_policies: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 class ColumnGroup(Base):
@@ -277,6 +283,9 @@ class BoardColumn(Base):
     is_delivery_point: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     color: Mapped[str | None] = mapped_column(String(40))
     description: Mapped[str | None] = mapped_column(Text)
+    #: NGK-159 (ng_0024, PE1): up to 5 short sentences of what must be done for a card to
+    #: leave the column. Empty: no policy, and moving out of it asks nothing more.
+    exit_criteria: Mapped[list[Any] | None] = mapped_column(Json)
 
 
 # ---------------------------------------------------------------------------
@@ -500,6 +509,10 @@ class CardMovement(Base):
     #: proposal a person accepted; the history says "moved by event ...". No foreign key
     #: (SQLite adds the column in place); the event row may be gone, the text stays.
     event_id: Mapped[str | None] = mapped_column(Id)
+    #: NGK-159 (ng_0024, PE3): the exit criteria of the column it left that were not marked
+    #: when it moved (a policy exception, read by REP-13). Null when the column had no
+    #: policy, everything was marked or the move was automatic.
+    policy_unmet: Mapped[list[Any] | None] = mapped_column(Json)
 
 
 class WipLimitChange(Base):

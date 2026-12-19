@@ -60,7 +60,8 @@ document follows the code. The decisions behind that work are in the Obsidian va
 18. [Status page and version (NGK-146)](#18-status-page-and-version-ngk-146-13122026)
 19. [AI with the customer's own key (NGK-189)](#19-ai-with-the-customers-own-key-ngk-189-18122026-decisoes-nagare-25)
 20. [Cost of delay (CD3) and discard with a reason (NGK-150)](#20-cost-of-delay-cd3-and-discard-with-a-reason-ngk-150-18122026-decisoes-nagare-26)
-21. [Appendix: implementation notes](#21-appendix-implementation-notes)
+21. [Explicit column policies (NGK-159)](#21-explicit-column-policies-ngk-159-18122026-decisoes-nagare-27)
+22. [Appendix: implementation notes](#22-appendix-implementation-notes)
 
 ---
 
@@ -740,6 +741,7 @@ in `GET /boards/{id}/version` (§7) and in the Hours and Project status reports 
 | Entering the commitment column | Stamps `committed_at` once |
 | Entering the delivery column | Stamps `delivered_at` once; a providência card queues the delivery webhook in the same transaction (§14.3) |
 | Sealed envelope | `409 envelope_sealed` |
+| Leaving a column with exit criteria, board with `policies_active` (NGK-159) | The move **passes**; the criteria missing from `policy_checked` go to `policy_unmet` on the movement and the result, with a `moved`/`policy_exception` event and a line in REP-13 (§21) |
 | Column / group / flow WIP maximum, `wip_policy: signal` (default, DV4) | The move **passes**. The card is marked `over_wip` (shown while that column, group or flow is still over), the movement keeps `wip_override: true` and `wip_breaches: [{scope, id, name, count, max}]`, the history gets an `updated`/`wip_exceeded` event per limit (`old_value` = scope, `new_value` = `Name (count/max)`), REP-13 counts it, `warnings[]` says which limit, and the bell notifies the board's masters/administrators and the assignee (`wip_exceeded`) once per episode — when the limit goes from within to over, not again while it stays over. The same applies to new cards, demands, opened envelopes and unarchiving |
 | Column / group / flow WIP maximum, `wip_policy: block` | Checked inside the write transaction → `409 wip_limit_exceeded` (`details.policy`) |
 | `expedite` under `block` | Bypasses the **column** maximum only; reported as `wip_override: true` |
@@ -1367,7 +1369,7 @@ length.
 | `risks` | REP-05 | `board_id` (required) | `reports` | Blocker causes by weight, blocked time, cards blocked now, recurring causes |
 | `waiting` | REP-11 | `board_id` (required) | `reports` | Time in each column, flow efficiency, the column that holds the flow most |
 | `forecast_review` | REP-09 | `board_id` (required) | `reports` | Registered forecasts against the real deliveries: hit rate at 85%, the forecasts open in the period, calibration per level (§15.2) |
-| `policy_exceptions` | REP-13 | `board_id` (required) | `reports` | Cards that passed a WIP limit (expedite, or any card under `wip_policy: signal`), `allow_rework` switched on or off, WIP limit changes, class-of-service changes — only what happened after `ng_0008` (R14) |
+| `policy_exceptions` | REP-13 | `board_id` (required) | `reports` | Cards that passed a WIP limit (expedite, or any card under `wip_policy: signal`), `allow_rework` switched on or off, WIP limit changes, class-of-service changes — only what happened after `ng_0008` (R14); since NGK-159 (`ng_0024`) also the moves that left a column without ticking all its exit criteria |
 | `demand_capacity` | REP-08 | `board_id` (required) | `reports` | Wave 4: arrivals (cards entering the flow) against deliveries week by week and the stock (arrived, not delivered) at the end of each week; the mix by demand type and class of service; the failure demand share; KPIs against the previous period |
 | `fixed_dates` | REP-10 | `board_id` (required) | `reports` | Wave 4: fixed-date cards delivered in the period on time or late (late = delivered after the end of the due day in the product's time zone), by client (the card's SR Adv client, else its project's) and by project, the late ones, and the open fixed-date cards overdue or due in the next 14 days at the end of the period |
 | `late_cards` | REP-06 | `board_id` (required) | `reports` | Wave 4, for the retrospective: the cards delivered in the period with a lead time above the 85th percentile of the period's deliveries (with fewer than 5 deliveries, above the board's SLE, said in a note; no SLE, no list), each with its lead time, the days in each column of the flow (all visits) and its blockers |
@@ -1644,7 +1646,7 @@ summary the Nagare uses stays.
 - `GET /cards/{id}/proposals` → the open proposals. `Proposal` = `{id, card_id, card_key,
   to_column_id, to_column_name, kind: forward|rework|wait_slot, state, reason, event_type,
   created_at}`.
-- `POST /proposals/{id}/accept` `{rework_category?, rework_reason?}` → the move result
+- `POST /proposals/{id}/accept` `{rework_category?, rework_reason?, policy_checked?}` → the move result
   (as `POST /cards/{id}/move`), under the person's name, the movement noting the event.
   `rework` needs a category and a reason (`400 rework_reason_required`); `wait_slot` is
   made by the server (`409 proposal_waits_slot`); a closed one → `409 proposal_closed`.
@@ -2487,7 +2489,46 @@ the rates against the previous period, the reasons, the cards that left and the 
 triage. The MCP server adds `get_triage`, `discard_card`, `list_discard_reasons` and
 `get_discard_rate`, and `update_card` takes the three cost fields.
 
-## 21. Appendix: implementation notes
+## 21. Explicit column policies (NGK-159, 18/12/2026, decisoes-nagare §27)
+
+Flag `explicit_policies` (Team). The flag only says the plan has it: each board starts with its
+policies **off**, and an administrator switches them on per board (`PATCH /boards/{id}`
+`{"explicit_policies": true}`; 403 `feature_disabled` without the plan; switching off always works).
+`GET /boards/{id}` answers `explicit_policies` (the board switch) and `policies_active` (switch and
+flag together: what the screens and the move use).
+
+**Exit criteria.** Each column carries `exit_criteria`: up to 5 short sentences (120 characters each)
+that say when a card may leave it. `POST /boards/{id}/columns` and `PATCH /columns/{id}` take the
+list; the server trims it, drops blanks and repeats, and stores `null` when nothing is left.
+400 `too_many_exit_criteria` or `exit_criterion_too_long`. Editing the criteria is not a structural
+change: it works on a board that already has cards, for the same roles that edit the board's
+policies. `description` stays as it was (free text about the column). Cloning a board copies the
+switch and the criteria.
+
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| `GET` | `/boards/{id}/exit-criteria/suggestions` | who reads the board | `{board_id, items: [{column_id, column, criteria}]}`: ready-made criteria for the columns whose name is one of the seven standard ones (Backlog, In analysis, Next, In progress, Awaiting release, In acceptance; Done has none), in the reader's language. Nothing is written: the screen offers "Use the suggestion" on an empty column. 403 without the flag |
+
+**At the move (PE3).** `POST /cards/{id}/move` takes `policy_checked: [criterion, ...]` (up to 20),
+the criteria of the column the card is leaving that the person ticked. When the board's policies
+are active, the move goes forward and the origin has criteria, every criterion not in the list is
+**unmet**. The move is never refused: it goes through, the movement keeps `policy_unmet: [...]`,
+the history gets a `moved`/`policy_exception` event (old value = the column, new value = the
+list), `warnings[]` names what was left, and the result carries `policy_unmet`. An API call that
+does not send `policy_checked` counts every criterion as unmet: declare what was done or it is an
+exception. Backward moves (rework, `force`), columns without criteria, boards with the policies
+off and automatic moves (DevOps event rules, the SR Adv sync, the seed and the simulator) never
+ask and never count. `POST /proposals/{id}/accept` takes the same `policy_checked`.
+
+**REP-13 and MCP.** REP-13 `policy_exceptions` opens with the count of moves that left a column
+without its policy and lists them (when, card, the column, the criteria not ticked, by whom). The
+MCP server adds `get_exit_criteria_suggestions`; `get_board` shows each column's `exit_criteria`
+and the board's `explicit_policies` and `policies_active`; `update_board` takes
+`explicit_policies`; `add_column` and `update_column` take `exit_criteria`; `move_card` takes
+`policy_checked`, or `policy_all_met: true` to declare every criterion of the current column, and
+returns `policy_unmet`.
+
+## 22. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 

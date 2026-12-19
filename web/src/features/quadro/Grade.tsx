@@ -44,6 +44,7 @@ import { marcarArrasto } from './atualizacao'
 import { CartaoMini } from './CartaoMini'
 import { EditorWip, SeloWip } from './EditorWip'
 import { MiniMapa, SetasDaGrade, useGradeNaTela, usePanoramica } from './Navegacao'
+import { PoliticaNoCabecalho } from './politicas'
 import {
   alvoPelaAltura,
   compararNaColuna,
@@ -396,6 +397,7 @@ export function Grade({
               wip={visao.wip.columns[coluna.id]}
               podePoliticas={podePoliticas}
               destino={destino[coluna.id]}
+              criterios={quadro.policies_active ? (coluna.exit_criteria ?? []) : []}
             />
           ))}
           {classesDasRaias.map((classe, linha) => {
@@ -468,6 +470,7 @@ function CabecalhoColuna({
   wip,
   podePoliticas,
   destino,
+  criterios,
 }: {
   coluna: Coluna
   indice: number
@@ -477,6 +480,8 @@ function CabecalhoColuna({
   wip: VisaoQuadro['wip']['columns'][string] | undefined
   podePoliticas: boolean
   destino: Destino | undefined
+  /** NGK-159 (PE4): os criterios de saida da coluna, quando o quadro usa politicas. */
+  criterios: string[]
 }) {
   const { t } = useT()
   return (
@@ -512,6 +517,7 @@ function CabecalhoColuna({
             )}
             <b>{coluna.name}</b>
             {coluna.description && <span className="visualmente-oculto">: {coluna.description}</span>}
+            {criterios.length > 0 && <PoliticaNoCabecalho coluna={coluna} criterios={criterios} />}
           </div>
           <div className="ng-cabecalho-info">
             <span className="ng-tipo" title={t(`tipo_coluna.${coluna.kind}.dica`)}>

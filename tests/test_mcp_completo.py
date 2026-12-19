@@ -122,6 +122,7 @@ NOVAS = {
     "update_project",
     "whoami",
     "get_workspace_settings",
+    "get_exit_criteria_suggestions",
 }
 
 
@@ -130,8 +131,8 @@ def test_catalogue_has_the_new_tools_with_closed_schemas() -> None:
     assert nomes == set(mcp.HANDLERS)
     assert nomes >= NOVAS
     # + 3 do NGK-133, 3 do NGK-134, 4 do NGK-135, 4 do NGK-136, 3 do NGK-137, 1 do NGK-144,
-    # 1 do NGK-201, 7 do NGK-202 e 4 do NGK-150
-    assert len(nomes) == len(mcp.TOOLS) == 88
+    # 1 do NGK-201, 7 do NGK-202, 4 do NGK-150 e 1 do NGK-159
+    assert len(nomes) == len(mcp.TOOLS) == 89
     for tool in mcp.TOOLS:
         schema = tool["inputSchema"]
         assert schema["additionalProperties"] is False
@@ -391,3 +392,44 @@ def test_impact_report_and_cases(cliente, quadro) -> None:
         assert _chamar(cliente, "delete_impact_case", case_id=caso["id"])["deleted"]
     finally:
         cliente.patch("/flags/impact_cases", {"is_enabled": False})
+
+
+def test_explicit_policies_through_the_mcp(cliente, quadro) -> None:
+    """NGK-159 (PE1–PE3): suggestions, exit criteria, the board's switch and the move."""
+    sugestoes = _chamar(cliente, "get_exit_criteria_suggestions", board_id=quadro["id"])
+    assert {s["column"] for s in sugestoes["suggestions"]} == {"Backlog", "In Progress"}
+
+    backlog = next(c for c in quadro["columns"] if c["name"] == "Backlog")
+    andamento = next(c for c in quadro["columns"] if c["name"] == "In Progress")
+    coluna = _chamar(
+        cliente, "update_column", column_id=backlog["id"], exit_criteria=["Entendido", "Priorizado"]
+    )["column"]
+    assert coluna["exit_criteria"] == ["Entendido", "Priorizado"]
+    board = _chamar(cliente, "update_board", board_id=quadro["id"], explicit_policies=True)
+    assert board["board"]["policies_active"] is True
+    lido = _chamar(cliente, "get_board", board_id=quadro["id"])
+    assert next(c for c in lido["columns"] if c["id"] == backlog["id"])["exit_criteria"] == [
+        "Entendido",
+        "Priorizado",
+    ]
+
+    parcial = _cartao(cliente, quadro, "Parcial")
+    movido = _chamar(
+        cliente,
+        "move_card",
+        card_id=parcial["id"],
+        to_column_id=andamento["id"],
+        policy_checked=["Entendido"],
+    )
+    assert movido["policy_unmet"] == ["Priorizado"]
+    assert movido["movement"]["policy_unmet"] == ["Priorizado"]
+
+    completo = _cartao(cliente, quadro, "Completo")
+    movido = _chamar(
+        cliente,
+        "move_card",
+        card_id=completo["id"],
+        to_column_id=andamento["id"],
+        policy_all_met=True,
+    )
+    assert "policy_unmet" not in movido

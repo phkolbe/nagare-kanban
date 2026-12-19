@@ -15,7 +15,7 @@ REP-03     ``hours``               time entries by client and by project
 REP-04     ``portfolio``           every product the person opens (``products_for``)
 REP-05     ``risks``               blockers
 REP-11     ``waiting``             flow efficiency and time per column (movements)
-REP-13     ``policy_exceptions``   WIP overrides, WIP limit changes, class changes
+REP-13     ``policy_exceptions``   unticked exit criteria, WIP overrides and changes, class changes
 REP-09     ``forecast_review``     registered forecasts against the deliveries (wave 2)
 =========  ======================  =========================================================
 
@@ -1440,6 +1440,32 @@ async def policy_exceptions(s: AsyncSession, request: ReportRequest) -> dict[str
         for e, key, title in class_changes
     ]
 
+    # NGK-159 (PE3): left a column without ticking every exit criterion.
+    unmet_moves = (
+        await s.execute(
+            select(CardMovement, Card.key, Card.title)
+            .join(Card, Card.id == CardMovement.card_id)
+            .where(
+                CardMovement.board_id == board["id"],
+                CardMovement.policy_unmet.is_not(None),
+                CardMovement.moved_at >= first,
+                CardMovement.moved_at <= last,
+            )
+            .order_by(CardMovement.moved_at)
+        )
+    ).all()
+    policy_rows = [
+        {
+            "when": m.moved_at,
+            "card": _card(key, title),
+            "column": columns.get(str(m.from_column_id), "—"),
+            "unmet": "; ".join(str(c) for c in m.policy_unmet),
+            "by": names.get(str(m.moved_by), "—"),
+        }
+        for m, key, title in unmet_moves
+        if m.policy_unmet
+    ]
+
     sections = [
         section(
             "overview",
@@ -1447,6 +1473,13 @@ async def policy_exceptions(s: AsyncSession, request: ReportRequest) -> dict[str
             [
                 kpis(
                     [
+                        kpi(
+                            "policy_unmet",
+                            _("Left a column without its policy"),
+                            len(policy_rows),
+                            "count",
+                            compare=False,
+                        ),
                         kpi(
                             "wip_overrides",
                             _("Passed over a WIP limit"),
@@ -1477,6 +1510,27 @@ async def policy_exceptions(s: AsyncSession, request: ReportRequest) -> dict[str
                     )
                 ),
             ],
+        ),
+        section(
+            "policy_unmet",
+            _("Left a column without its policy"),
+            [
+                table(
+                    [
+                        ("when", _("When"), "datetime"),
+                        ("card", _("Card"), "card"),
+                        ("column", _("Out of the column"), "text"),
+                        ("unmet", _("Exit criteria not ticked"), "text"),
+                        ("by", _("By"), "text"),
+                    ],
+                    policy_rows,
+                    empty=_("No card left a column without its exit criteria in this period."),
+                )
+            ],
+            description=_(
+                "Moves out of a column with explicit policies that left some exit criteria "
+                "unticked. They are never refused: this list is what to talk about."
+            ),
         ),
         section(
             "wip_overrides",
@@ -1890,8 +1944,8 @@ BASE_TEMPLATES: dict[str, Template] = {
             "REP-13",
             N_("Policy exceptions"),
             N_(
-                "Expedite cards that passed over a WIP limit, WIP limit changes and class of "
-                "service changes."
+                "Moves out of a column without its exit criteria ticked, expedite cards that "
+                "passed over a WIP limit, WIP limit changes and class of service changes."
             ),
             "board",
             "reports",

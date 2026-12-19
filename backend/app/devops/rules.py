@@ -203,6 +203,7 @@ async def apply_event(
                 note=_("Moved by event {detail}", detail=detail),
                 source="api",
                 event_id=event_row_id,
+                automatic=True,
             )
         except Conflict as error:
             await s.rollback()
@@ -290,6 +291,7 @@ async def after_move(
             note=_("Moved when a slot opened (event rule)"),
             source="api",
             event_id=event_id,
+            automatic=True,
         )
     except ApiError:
         await s.rollback()
@@ -362,6 +364,7 @@ async def accept_proposal(
     *,
     rework_category: str | None = None,
     rework_reason: str | None = None,
+    policy_checked: list[str] | None = None,
 ) -> dict[str, Any]:
     """A person accepts: the move under their name, noted with the event (one click)."""
     from ..routers.cards import fetch_card
@@ -402,6 +405,7 @@ async def accept_proposal(
         event_id=event_id,
         rework_category=rework_category if proposal.kind == "rework" else None,
         rework_reason=rework_reason if proposal.kind == "rework" else None,
+        policy_checked=policy_checked,
     )
     await s.execute(
         update(EventProposal)

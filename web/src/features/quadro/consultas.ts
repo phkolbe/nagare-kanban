@@ -124,18 +124,22 @@ export function useMover(quadroId: string) {
   const { t } = useT()
   const recarregar = useRecarregarQuadro()
   return useMutation({
-    mutationFn: ({ cartao, destino, devolucao }: { cartao: Cartao; destino: string; devolucao?: Devolucao }) =>
+    // `criterios` (NGK-159, PE3): os criterios de saida que a pessoa marcou na confirmacao.
+    mutationFn: ({ cartao, destino, devolucao, criterios }: { cartao: Cartao; destino: string; devolucao?: Devolucao; criterios?: string[] }) =>
       nagare<ResultadoMovimento>(produto, `/cards/${cartao.id}/move`, {
         metodo: 'POST',
         corpo: devolucao
           ? { to_column_id: destino, rework_category: devolucao.categoria, rework_reason: devolucao.motivo }
-          : { to_column_id: destino },
+          : criterios
+            ? { to_column_id: destino, policy_checked: criterios }
+            : { to_column_id: destino },
       }),
     onMutate: async ({ cartao, destino }) => {
       await queryClient.cancelQueries({ queryKey: chaves.visoes(produto, quadroId) })
       const antes = queryClient.getQueriesData<VisaoQuadro>({ queryKey: chaves.visoes(produto, quadroId) })
+      // A triagem do upstream (NGK-150) mora debaixo da mesma chave e nao tem `cards`: so mexe na visao.
       queryClient.setQueriesData<VisaoQuadro>({ queryKey: chaves.visoes(produto, quadroId) }, (visao) =>
-        visao
+        visao?.cards
           ? { ...visao, cards: visao.cards.map((c) => (c.id === cartao.id ? { ...c, column_id: destino } : c)) }
           : visao,
       )
@@ -162,7 +166,16 @@ export function useMover(quadroId: string) {
         const onde = e.scope === 'group' ? t('mover.passou_wip_grupo', { nome: e.name }) : e.scope === 'flow' ? t('mover.passou_wip_fluxo') : e.name
         avisar(t('mover.passou_wip', { chave: cartao.key, onde, atual: e.count, max: e.max }), 'info')
       }
-      if (estouros.length === 0 && resultado.warnings.length > 0 && !resultado.is_rework) avisar(t('mover.com_aviso'), 'info')
+      // NGK-159 (PE3): saiu sem marcar todos os criterios; valeu, e fica como excecao de politica.
+      const semMarcar = resultado.policy_unmet ?? []
+      if (semMarcar.length > 0) {
+        const origem = queryClient
+          .getQueriesData<VisaoQuadro>({ queryKey: chaves.visoes(produto, quadroId) })
+          .flatMap(([, v]) => v?.columns ?? [])
+          .find((c) => c.id === cartao.column_id)?.name
+        avisar(t('politica.excecao_feita', { chave: cartao.key, coluna: origem ?? '', n: semMarcar.length }), 'info')
+      }
+      if (estouros.length === 0 && semMarcar.length === 0 && resultado.warnings.length > 0 && !resultado.is_rework) avisar(t('mover.com_aviso'), 'info')
     },
     onSettled: (_r, _e, { cartao }) => recarregar(quadroId, cartao.id),
   })
@@ -186,7 +199,7 @@ export function useReordenar(quadroId: string) {
       await queryClient.cancelQueries({ queryKey: chaves.visoes(produto, quadroId) })
       const antes = queryClient.getQueriesData<VisaoQuadro>({ queryKey: chaves.visoes(produto, quadroId) })
       queryClient.setQueriesData<VisaoQuadro>({ queryKey: chaves.visoes(produto, quadroId) }, (visao) =>
-        visao ? { ...visao, cards: aplicarLugar(visao.cards, cartao.id, lugar) } : visao,
+        visao?.cards ? { ...visao, cards: aplicarLugar(visao.cards, cartao.id, lugar) } : visao,
       )
       return { antes }
     },
