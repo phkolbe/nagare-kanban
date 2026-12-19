@@ -16,6 +16,13 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.23] — 2026-12-19
+
+- Cabeçalho do cartão mais claro (NGK-210): cada ação tem ícone e texto (Mover, Editar, Arquivar,
+  Abrir envelope, e Descartar ou Abortar em vermelho); Abrir em página e Copiar link viram ícones
+  ao lado do X, com dica; as abas do cartão passam a ser sublinhadas, com a contagem em selo e uma
+  bolinha vermelha em Bloqueios quando há bloqueio aberto.
+
 ## [2.0.0-rc.22] — 2026-12-19
 
 - Correções (NGK-208): a versão do quadro, que as telas conferem a cada 10 segundos, não muda
