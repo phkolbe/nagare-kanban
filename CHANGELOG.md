@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.18] — 2026-12-18
+
 - Custo do atraso e descarte com motivo no upstream (NGK-150): cada opção do upstream recebe o custo
   do atraso, numa escala simples (valor para o cliente × urgência) ou, se o administrador mudar o
   produto, em R$ por semana. Com o tamanho, o Nagare calcula o CD3 (custo do atraso ÷ duração; a
