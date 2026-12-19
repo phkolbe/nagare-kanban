@@ -366,6 +366,20 @@ export interface Projeto {
   client_name?: string | null
   external_url?: string | null
   managed_elsewhere?: boolean
+  /** NGK-151 (SP4): o selo da saude da previsao; `null` sem a flag, sem data-alvo ou fora de ativo/descoberta. */
+  forecast_health?: SaudePrevisao | null
+}
+
+/** NGK-151 (SP3, SP4): a saude da previsao do projeto. `band` vazio: desligada ou ainda nao calculada. */
+export interface SaudePrevisao {
+  enabled: boolean
+  band: 'green' | 'yellow' | 'red' | 'no_data' | null
+  chance: number | null
+  p85_date: string | null
+  target_date: string | null
+  open_count: number | null
+  start_date: string | null
+  computed_at: string | null
 }
 
 export interface ProjetoDetalhe extends Projeto {

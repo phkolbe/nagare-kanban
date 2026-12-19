@@ -61,7 +61,8 @@ document follows the code. The decisions behind that work are in the Obsidian va
 19. [AI with the customer's own key (NGK-189)](#19-ai-with-the-customers-own-key-ngk-189-18122026-decisoes-nagare-25)
 20. [Cost of delay (CD3) and discard with a reason (NGK-150)](#20-cost-of-delay-cd3-and-discard-with-a-reason-ngk-150-18122026-decisoes-nagare-26)
 21. [Explicit column policies (NGK-159)](#21-explicit-column-policies-ngk-159-18122026-decisoes-nagare-27)
-22. [Appendix: implementation notes](#22-appendix-implementation-notes)
+22. [Project forecast health](#22-project-forecast-health-ngk-151-19122026-decisoes-nagare-28)
+23. [Appendix: implementation notes](#23-appendix-implementation-notes)
 
 ---
 
@@ -1324,6 +1325,8 @@ its history and metrics stay. Each link and unlink is kept in `history`
 | `NAGARE_AVISOS_LIDOS_DIAS` | `30` | Days a read notice is kept before the cleanup deletes it (§16, NGK-130) |
 | `NAGARE_AVISOS_LIMPEZA_INTERVALO` | `3600` | Seconds between the rounds of that cleanup |
 | `NAGARE_AGENDA_INTERVALO` | `60` | Seconds between the rounds of the Reports' schedules (§15.3) |
+| `NAGARE_SAUDE_PREVISAO_INTERVALO` | `1800` | Seconds between the rounds of the projects' forecast health (§22, NGK-151) |
+| `NAGARE_SAUDE_PREVISAO_HORA` | `2` | Hour, in the product's time zone, from which each day's forecast health runs |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`), for `card_url` |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for `card_url` |
 
@@ -1542,6 +1545,7 @@ products' boards never notify):
 | `wip_exceeded` | A write passes a column, group or flow WIP maximum under `wip_policy: signal` (NGK-132) | The board's active masters and administrators plus the assignee; never the person who moved. Once per episode (the limit went from within to over) |
 | `comment_mention` | `POST /cards/{id}/comments` with `mentions: [user ids]` | Each listed active person whose `@Name` is in the comment's text; never the author |
 | `report_scheduled` | A report schedule issued its report (§15.3) | The schedule's owner; the menu's Reports item counts these |
+| `project_forecast_red` | The project's forecast health turned red (§22, NGK-151) | The project's owner and the active masters and administrators. Once per entry into red |
 
 `title` and `body` are written in the recipient's language (their choice, else the local
 login's default); `link` is the card's page (`/card/<key>`, under `/nagare`), or the issued
@@ -2528,7 +2532,48 @@ and the board's `explicit_policies` and `policies_active`; `update_board` takes
 `policy_checked`, or `policy_all_met: true` to declare every criterion of the current column, and
 returns `policy_unmet`.
 
-## 22. Appendix: implementation notes
+## 22. Project forecast health (NGK-151, 19/12/2026, decisoes-nagare §28)
+
+Flag `forecast_health` (Business, like the Monte Carlo; the "Metrics and forecast" add-on to Team).
+On in the standalone Nagare and **off in the Pampufa products** until a product switches it on
+(`off_in_products`); the bell exists only in the standalone Nagare, so a product gets the badge alone.
+
+**What is computed (SP1).** For a project with a `target_date`, active or in discovery (SP9): every
+open card of the project on an operational board (not delivered, not archived; a discarded or aborted
+card is archived) against the weekly throughput of the **last 12 weeks** of the project's boards
+(every delivery on the boards the project's cards live on, empty weeks kept, as the forecast panel
+samples it). The Monte Carlo "when" (`flow.forecast.monte_carlo_when`, same trials and seed) now takes
+`target_date` and answers `target: {date, days, chance}`, the share of trials finished on or before
+that day. The bands (SP3): `green` from 85%, `yellow` below, `red` below 50%; `no_data` when the boards
+delivered nothing in the window; no open card is `green` at 100%.
+
+**When (SP2, SP7).** A background round (`forecast_health.health_round`, every
+`NAGARE_SAUDE_PREVISAO_INTERVALO` seconds, 1800) computes each eligible project once per local day of
+its product, from `NAGARE_SAUDE_PREVISAO_HORA` (2) in the product's time zone; it shows on the status
+page as `forecast_health`. Creating a project with a target date, or changing its target date or
+status, computes it at once.
+
+**The bell (SP3).** Only the entry into red tells, once per entry (green or yellow, then red again,
+tells again; switching the health off and on again counts as a new entry): the project's owner and the
+administrators (master included), kind `project_forecast_red`, link `/projects/{id}?saude=1`, which
+opens the day's run. Yellow lives on the badge only.
+
+**Badge (SP4).** `GET /projects` and `GET /projects/{id}` carry `forecast_health`:
+`{enabled, band, chance, p85_date, target_date, open_count, start_date, computed_at}`, or `null` when
+the flag is off or the project is not eligible. `band` is empty while switched off or not computed.
+
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{id}/forecast-health` | who reads the metrics | The badge plus `eligible`, `samples` (the 12 weekly values used), `can_switch` and `forecast`: the night's Monte Carlo redrawn from its stored inputs with the same seed, in the reader's language |
+| `PATCH` | `/projects/{id}/forecast-health` | the project's owner, master, administrator | `{"enabled": bool}` (SP5). Off clears the numbers and leaves the round; on computes at once. 403 `insufficient_role` |
+| `POST` | `/projects/{id}/forecast-health/refresh` | the project's owner, master, administrator | Compute now. 409 `forecast_health_not_eligible` (no target date, or not active nor in discovery) or `forecast_health_off` |
+
+All three answer 403 `feature_disabled` without the flag. Table `project_forecast_health` (ng_0025),
+one row per project; no row means "on, never computed". The MCP server adds
+`get_project_forecast_health` (with `refresh`) and `set_project_forecast_health` (91 tools), and
+`list_projects` returns each project's `forecast_health`.
+
+## 23. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 

@@ -697,6 +697,7 @@ def tool_list_projects(client: NagareClient, args: dict[str, Any]) -> dict[str, 
             "opened_count",
             "delivered_count",
             "in_flight_count",
+            "forecast_health",
         )
         for p in _items(payload)
     ]
@@ -2641,6 +2642,53 @@ def tool_get_discard_rate(client: NagareClient, args: dict[str, Any]) -> dict[st
 
 
 _ID = {"type": "string"}
+# -- NGK-151: the project's forecast health (SP1–SP9) ------------------------------
+
+
+def _health_out(data: dict[str, Any]) -> dict[str, Any]:
+    run = data.get("forecast") or {}
+    out = _pick(
+        data,
+        "project_id",
+        "enabled",
+        "eligible",
+        "band",
+        "chance",
+        "p85_date",
+        "target_date",
+        "open_count",
+        "start_date",
+        "computed_at",
+        "samples",
+        "can_switch",
+    )
+    if run:
+        out["levels"] = [
+            {"confidence": lv.get("confidence"), "date": lv.get("date"), "weeks": lv.get("weeks")}
+            for lv in run.get("levels") or []
+        ]
+        out["verdict"] = run.get("verdict")
+        out["low_confidence"] = run.get("low_confidence")
+    return out
+
+
+def tool_get_project_forecast_health(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    project_id = _require(args, "project_id")
+    path = f"/projects/{_q(project_id)}/forecast-health"
+    data = client.post(f"{path}/refresh", {}) if args.get("refresh") else client.get(path)
+    return _health_out(data)
+
+
+def tool_set_project_forecast_health(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    project_id = _require(args, "project_id")
+    if "enabled" not in args:
+        raise ToolError("Missing required argument `enabled` (true or false).")
+    data = client.patch(
+        f"/projects/{_q(project_id)}/forecast-health", {"enabled": bool(args["enabled"])}
+    )
+    return _health_out(data)
+
+
 _PAGE_PROPS = {
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Page size."},
     "offset": {"type": "integer", "minimum": 0, "description": "Rows to skip (next page)."},
@@ -3659,6 +3707,33 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         },
         ["board_id"],
         tool_get_discard_rate,
+    ),
+    (
+        "get_project_forecast_health",
+        "The forecast health of a project with a target date (NGK-151): the chance that all "
+        "its open cards are done by the target date, from a Monte Carlo over the last 12 "
+        "weeks of throughput of the project's boards, run every night. Band green from 85%, "
+        "yellow below, red below 50% (no_data without throughput); the 85% date and the "
+        "50/70/85/95% levels. refresh=true computes it now instead of reading the night's "
+        "run (the project's owner or an administrator).",
+        {
+            "project_id": {"type": "string", "description": "Project id or key."},
+            "refresh": {"type": "boolean", "description": "Compute now (default false)."},
+        },
+        ["project_id"],
+        tool_get_project_forecast_health,
+    ),
+    (
+        "set_project_forecast_health",
+        "Switch a project's forecast health on or off (NGK-151; the project's owner or an "
+        "administrator). Born on in projects with a target date; off hides the badge and "
+        "stops the night's run and the red notice for that project.",
+        {
+            "project_id": {"type": "string", "description": "Project id or key."},
+            "enabled": {"type": "boolean"},
+        },
+        ["project_id", "enabled"],
+        tool_set_project_forecast_health,
     ),
 ]
 

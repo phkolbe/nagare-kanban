@@ -201,6 +201,13 @@ def date_label(value: date, reference: date | None = None) -> str:
 # ---------------------------------------------------------------------------
 
 PT: dict[str, str] = {
+    # NGK-151 (SP3): a saúde da previsão do projeto entrou no vermelho
+    "{key}: the forecast turned red ({chance}% by {date})": (
+        "{key}: a previsão ficou vermelha ({chance}% até {date})"
+    ),
+    "{name} — {open} open cards; 85% likely by {p85}.": (
+        "{name} — {open} cartões abertos; 85% de chance até {p85}."
+    ),
     # NGK-159 (PE1–PE5): políticas explícitas por coluna
     "Request understood: who asked and why": "Pedido entendido: quem pediu e por quê",
     "Priority discussed": "Prioridade conversada",

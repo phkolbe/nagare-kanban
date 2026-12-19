@@ -127,6 +127,14 @@ class Settings:
     #: Seconds between the AI's automatic rounds (NGK-194, NGK-198): the week's summary on
     #: its day and hour, and the flow anomalies.
     ai_interval_s: int = field(default_factory=lambda: _env_int("NAGARE_IA_INTERVALO", 900))
+    #: NGK-151 (SP2): seconds between rounds of the projects' forecast health, and the hour
+    #: (in the product's time zone) from which the night's round runs, once a day.
+    forecast_health_interval_s: int = field(
+        default_factory=lambda: _env_int("NAGARE_SAUDE_PREVISAO_INTERVALO", 1800)
+    )
+    forecast_health_hour: int = field(
+        default_factory=lambda: _env_int("NAGARE_SAUDE_PREVISAO_HORA", 2)
+    )
     #: Seconds between rounds of the Reports' schedules (NGK-121).
     schedule_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_AGENDA_INTERVALO", 60)
@@ -471,6 +479,19 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "description": "Cost of delay on the upstream options, ranked by CD3 (cost of delay ÷ duration) on the board and in a triage panel, and discard with a reason, with the discard and abort rates in the metrics.",
         "min_plan": "business",
         "category": "metrics",
+        "off_in_products": True,
+    },
+    # NGK-151 (SP5, 19/12/2026): the projects' forecast health. Business, like the Monte
+    # Carlo (PR9), sold to Team as the "Metrics and forecast" add-on (PR6). On in the
+    # standalone Nagare, off in the Pampufa products (Paulo, 19/12/2026); each project with a
+    # target date is born on, and its owner or an administrator switches it off.
+    {
+        "key": "forecast_health",
+        "name": "Project forecast health",
+        "description": "Every night, a Monte Carlo of each project with a target date: the chance that all its open cards are done by then, from the last 12 weeks of its boards' throughput. A small green, yellow or red badge on the project and the bell when it turns red.",
+        "min_plan": "business",
+        "category": "forecasting",
+        "addon": "metrics_forecast",
         "off_in_products": True,
     },
     # NGK-159 (PE5, 18/12/2026): explicit policies per column. Team; the flag only says

@@ -35,6 +35,7 @@ LOOPS: tuple[str, ...] = (
     "notice_purge",
     "report_schedules",
     "ai_rounds",
+    "forecast_health",
 )
 
 GRACE_INTERVALS = 3

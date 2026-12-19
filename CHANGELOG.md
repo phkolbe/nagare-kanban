@@ -16,6 +16,17 @@ Como manter:
 
 ## [Não publicado]
 
+- Saúde da previsão do projeto (NGK-151): toda noite o Nagare roda, sozinho, o Monte Carlo de cada
+  projeto com data-alvo (ativo ou em descoberta) e diz com que chance todos os cartões abertos ficam
+  prontos até lá, pela vazão das últimas 12 semanas dos quadros do projeto. Um selo pequeno no projeto
+  e na lista de projetos mostra a chance e a data de 85% ("72% · 85% em 03/02"), com a cor só num
+  ponto: verde a partir de 85%, amarelo abaixo, vermelho abaixo de 50%. Ao clicar, abre a previsão do
+  dia. O sino avisa só quando o projeto entra no vermelho, uma vez por entrada, para o dono do projeto
+  e os administradores. Gravar ou mudar a data-alvo recalcula na hora. O dono do projeto ou o
+  administrador desliga por projeto. Flag `forecast_health`, no Business (add-on Métricas e previsão),
+  ligada no Nagare sozinho e desligada nos produtos da Pampufa. O MCP ganha
+  `get_project_forecast_health` e `set_project_forecast_health` (91). Migração ng_0025.
+
 ## [2.0.0-rc.19] — 2026-12-19
 
 - Políticas explícitas por coluna (NGK-159): cada coluna pode ter até cinco critérios de saída, frases

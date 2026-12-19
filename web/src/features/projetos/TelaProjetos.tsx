@@ -12,6 +12,7 @@ import { SITUACOES_PROJETO, type Projeto, type SituacaoProjeto } from '../../api
 import { useT } from '../../i18n'
 import { useProjetos, useQuadros, useVinculo } from '../quadro/consultas'
 import { FormProjeto } from './FormProjeto'
+import { JanelaSaude, SeloSaude } from './SaudeDaPrevisao'
 import { TrocarFluxo } from './TrocarFluxo'
 import { VazaoDoProjeto } from './VazaoDoProjeto'
 
@@ -24,6 +25,8 @@ export function TelaProjetos() {
   const [situacao, setSituacao] = useState<SituacaoProjeto | ''>('')
   const [editando, setEditando] = useState<Projeto | 'novo' | null>(null)
   const [trocar, setTrocar] = useState(false)
+  // NGK-151 (SP4): o projeto cuja previsao do dia esta aberta.
+  const [saude, setSaude] = useState<Projeto | null>(null)
   const capacidades = eu?.capabilities ?? {}
   const podeGerir = Boolean(capacidades.manage_boards)
   const podeTrocar = ['master', 'administrator'].includes(eu?.role ?? '')
@@ -125,6 +128,7 @@ export function TelaProjetos() {
                   {t(`projeto.situacao.${p.status}`)}
                 </Tag>
                 {link?.project_id === p.id && <Tag cor="azul">{t('vinculo.recebe')}</Tag>}
+                <SeloSaude saude={p.forecast_health} abrir={() => setSaude(p)} />
               </div>
               <h3>
                 <Link to={p.id}>{p.name}</Link>
@@ -162,6 +166,7 @@ export function TelaProjetos() {
 
       {editando && <FormProjeto projeto={editando === 'novo' ? null : editando} fechar={() => setEditando(null)} />}
       {trocar && link && <TrocarFluxo atual={link} fechar={() => setTrocar(false)} />}
+      {saude && <JanelaSaude projeto={saude} fechar={() => setSaude(null)} />}
     </>
   )
 }

@@ -77,6 +77,7 @@ __all__ = [
     "ProductLink",
     "ProductLinkHistory",
     "Project",
+    "ProjectForecastHealth",
     "ReportIssue",
     "ReportLink",
     "ReportSchedule",
@@ -324,6 +325,46 @@ class Project(Base):
     external_source: Mapped[str | None] = mapped_column(String(40))
     external_id: Mapped[str | None] = mapped_column(String(64))
     external_url: Mapped[str | None] = mapped_column(String(300))
+
+
+class ProjectForecastHealth(Base):
+    """The project's forecast health (ng_0025, NGK-151, SP1–SP5 of 19/12/2026).
+
+    One row per project, written by the night's round (and at once when the target date
+    changes): the chance that every open card is done by the target date, its band and the
+    85% date. ``samples``, ``open_count`` and ``start_date`` are the Monte Carlo's inputs,
+    so the screen redraws the very same run (same seed) in the reader's language. No row
+    means "on, never computed": the switch is born on (SP5); off clears the numbers, so
+    switching it back on counts as a new entry.
+    """
+
+    __tablename__ = "project_forecast_health"
+    __table_args__ = (
+        CheckConstraint("band IS NULL OR band IN ('green','yellow','red','no_data')", name="band"),
+        Index("idx_forecast_health_product", "product_id"),
+    )
+
+    project_id: Mapped[str] = mapped_column(
+        Id, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    product_id: Mapped[str] = _product()
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    band: Mapped[str | None] = mapped_column(String(10))
+    #: 0–100, one decimal; null while there is no throughput to sample.
+    chance: Mapped[float | None] = mapped_column(Float)
+    p85_date: Mapped[str | None] = mapped_column(Day)
+    #: The target date the chance was computed for.
+    target_date: Mapped[str | None] = mapped_column(Day)
+    open_count: Mapped[int | None] = mapped_column(Integer)
+    #: Delivered per week on the project's boards, the last 12 weeks, oldest first.
+    samples: Mapped[list[Any] | None] = mapped_column(Json)
+    #: The product's local day of the run (the Monte Carlo starts on it).
+    start_date: Mapped[str | None] = mapped_column(Day)
+    computed_at: Mapped[str | None] = mapped_column(Instant)
+    #: When the bell last told that the project turned red (SP3: once per entry).
+    red_notified_at: Mapped[str | None] = mapped_column(Instant)
+    updated_by: Mapped[str | None] = _fk("users.id", "SET NULL")
+    updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 
 # ---------------------------------------------------------------------------

@@ -2906,3 +2906,77 @@ a.ng-pilula.ng-sem-cartao:hover {
 .ng-politica-remover:focus-visible {
   color: var(--red);
 }
+
+/* NGK-151 (SP3, SP4): a saude da previsao do projeto. Um selo pequeno, neutro, com a cor da
+   faixa so no ponto; ao clicar, a previsao do dia. */
+.ng-saude {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft, inherit);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ng-saude:hover {
+  border-color: currentColor;
+}
+.ng-saude:focus-visible {
+  outline: 2px solid var(--ng-standard);
+  outline-offset: 1px;
+}
+.ng-saude-ponto {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.green > .ng-saude-ponto {
+  background: var(--green);
+}
+.yellow > .ng-saude-ponto {
+  background: var(--amber);
+}
+.red > .ng-saude-ponto {
+  background: var(--red);
+}
+.ng-saude.no_data {
+  border-style: dashed;
+  font-weight: 500;
+}
+.ng-projeto-topo > .ng-saude {
+  margin-left: auto;
+}
+.ng-saude-janela {
+  display: grid;
+  gap: 8px;
+}
+.ng-saude-janela > p {
+  margin: 0;
+}
+.ng-saude-chance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.ng-saude-chance > .ng-saude-ponto {
+  width: 10px;
+  height: 10px;
+}
+.ng-saude-faixas {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft, var(--line));
+}
+.ng-saude-desligada {
+  margin-left: 4px;
+}

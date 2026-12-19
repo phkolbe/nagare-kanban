@@ -99,6 +99,7 @@ def app(database_url: str):
         devops_outbound_enabled=False,
         devops_waits_enabled=False,
         ai_rounds_enabled=False,
+        forecast_health_enabled=False,
     )
 
 

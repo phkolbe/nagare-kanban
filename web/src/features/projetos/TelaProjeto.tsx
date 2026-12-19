@@ -1,7 +1,7 @@
 /** Um projeto: envelopes lacrados, em descoberta, em andamento e entregues; nova demanda. */
 
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Cabecalho, Carregando, ErroDeApi, Tag, Vazio } from '@pampufa/ui'
 
@@ -12,6 +12,7 @@ import { useT, type Chave } from '../../i18n'
 import { useAcaoNoCartao } from '../cartao/acoes'
 import { FormProjeto } from './FormProjeto'
 import { NovaDemanda } from './NovaDemanda'
+import { JanelaSaude, LigarSaude, SeloSaude } from './SaudeDaPrevisao'
 import { FASES, faseDoCartao, type Fase } from './fase'
 
 export function TelaProjeto() {
@@ -20,6 +21,19 @@ export function TelaProjeto() {
   const { t, eu, data } = useT()
   const [editar, setEditar] = useState(false)
   const [demanda, setDemanda] = useState(false)
+  // NGK-151 (SP4): `?saude=1` (o link do aviso no sino) abre a previsao do dia.
+  const [busca, setBusca] = useSearchParams()
+  const saudeAberta = busca.get('saude') === '1'
+  const abrirSaude = (aberta: boolean) =>
+    setBusca(
+      (atual) => {
+        const nova = new URLSearchParams(atual)
+        if (aberta) nova.set('saude', '1')
+        else nova.delete('saude')
+        return nova
+      },
+      { replace: true },
+    )
   const projeto = useQuery({
     queryKey: chaves.projeto(produto, projetoId),
     queryFn: () => nagare<ProjetoDetalhe>(produto, `/projects/${encodeURIComponent(projetoId)}`),
@@ -58,7 +72,9 @@ export function TelaProjeto() {
       <p className="mini">
         <Tag>{t(`projeto.situacao.${p.status}`)}</Tag>{' '}
         {p.started_at && t('projeto.iniciado', { quando: data(p.started_at) })}{' '}
-        {p.target_date && t('projeto.alvo_em', { quando: data(p.target_date) })}
+        {p.target_date && t('projeto.alvo_em', { quando: data(p.target_date) })}{' '}
+        <SeloSaude saude={p.forecast_health} abrir={() => abrirSaude(true)} />
+        <LigarSaude projeto={p} />
       </p>
       {p.cards.length === 0 ? (
         <section className="card">
@@ -84,6 +100,7 @@ export function TelaProjeto() {
       )}
       {editar && <FormProjeto projeto={p} fechar={() => setEditar(false)} />}
       {demanda && <NovaDemanda projeto={p} fechar={() => setDemanda(false)} />}
+      {saudeAberta && p.forecast_health && <JanelaSaude projeto={p} fechar={() => abrirSaude(false)} />}
     </>
   )
 }

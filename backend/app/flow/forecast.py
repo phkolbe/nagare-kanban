@@ -427,6 +427,7 @@ def monte_carlo_when(
     start_date: Any = None,
     confidence_levels: Sequence[int] = CONFIDENCE_LEVELS,
     max_weeks: int = 520,
+    target_date: Any = None,
 ) -> dict[str, Any]:
     """ "How long for ``backlog_size`` items?" — resampled weekly throughput.
 
@@ -436,6 +437,9 @@ def monte_carlo_when(
     averaging 7 is a very different promise from one that always ships 7.
 
     Higher confidence means **more** weeks, so the percentiles ascend.
+
+    With ``target_date`` (NGK-151, SP1) the answer also says the chance of being done by
+    then: the share of trials whose finish (start + weeks) falls on or before that day.
     """
     pool = _clean_samples(throughput_samples)
     if not pool:
@@ -498,7 +502,17 @@ def monte_carlo_when(
     headline = next(
         (row for row in levels if row["confidence"] == 85), levels[-1] if levels else None
     )
-    return {
+    target: dict[str, Any] | None = None
+    if target_date is not None:
+        deadline = _resolve_start_date(target_date)
+        weeks_left = (deadline - origin).days / 7.0
+        on_time = sum(1 for weeks in results if weeks <= weeks_left)
+        target = {
+            "date": deadline.isoformat(),
+            "days": (deadline - origin).days,
+            "chance": round(on_time / trials * 100, 1),
+        }
+    answer: dict[str, Any] = {
         "kind": "monte_carlo_when",
         "question": _(
             "How long to deliver {backlog} {items}?", backlog=backlog, items=_items(backlog)
@@ -524,6 +538,9 @@ def monte_carlo_when(
         "verdict": _when_verdict(levels, backlog, pool),
         "low_confidence": len(pool) < 8,
     }
+    if target is not None:
+        answer["target"] = target
+    return answer
 
 
 def _when_verdict(levels: Sequence[dict[str, Any]], backlog: int, pool: Sequence[float]) -> str:
