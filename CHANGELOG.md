@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.20] — 2026-12-19
+
 - Saúde da previsão do projeto (NGK-151): toda noite o Nagare roda, sozinho, o Monte Carlo de cada
   projeto com data-alvo (ativo ou em descoberta) e diz com que chance todos os cartões abertos ficam
   prontos até lá, pela vazão das últimas 12 semanas dos quadros do projeto. Um selo pequeno no projeto
