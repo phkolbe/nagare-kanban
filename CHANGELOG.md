@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.19] — 2026-12-19
+
 - Políticas explícitas por coluna (NGK-159): cada coluna pode ter até cinco critérios de saída, frases
   curtas que dizem quando um cartão pode sair dela, escritos em Estrutura › Políticas das colunas. As
   sete colunas padrão oferecem uma sugestão pronta, com um clique por coluna, que o administrador
