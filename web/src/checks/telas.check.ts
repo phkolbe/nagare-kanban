@@ -13,6 +13,7 @@ import type { Cartao, Coluna, SituacaoWip } from '../api/tipos'
 import { travaDoUsuario } from '../features/admin/travas'
 import { eficienciaDoCartao } from '../features/cartao/eficiencia'
 import { soAlterados } from '../features/cartao/edicao'
+import { CAMINHOS_DO_CARTAO } from '../features/cartao/IconeDoCartao'
 import { janela } from '../features/metricas/consultas'
 import {
   alertasDoQuadro,
@@ -2193,6 +2194,20 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   confere(
     'todo texto do modo edicao existe nas duas linguas',
     Object.keys(CATALOGOS['pt-BR']).filter((chave) => (chave.startsWith('edicao.') || chave.startsWith('a11y.edi')) && !(chave in CATALOGOS.en)),
+    [],
+  )
+}
+
+// NGK-210 (CB1, CB2): cada acao e link do topo do cartao tem o seu icone, desenhado.
+{
+  confere(
+    'os icones do topo do cartao',
+    Object.keys(CAMINHOS_DO_CARTAO).sort(),
+    ['abortar', 'abrir', 'arquivar', 'descartar', 'editar', 'envelope', 'link', 'mover'],
+  )
+  confere(
+    'todo icone do cartao tem desenho',
+    Object.entries(CAMINHOS_DO_CARTAO).filter(([, d]) => !d.startsWith('M')).map(([nome]) => nome),
     [],
   )
 }
