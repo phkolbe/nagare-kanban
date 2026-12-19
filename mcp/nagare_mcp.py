@@ -862,6 +862,10 @@ _REPORT_SCOPE = (
     "project_id",
     "project_ids",
     "column_id",
+    # REP-19 (NGK-206): the impact report
+    "board_ids",
+    "change_date",
+    "bulk_threshold",
 )
 #: REP-07 (card list): filters that only the live report reads (it is not issued, NGK-122)
 _CARD_LIST_FILTERS = ("client", "service_class", "tag", "date_field", "fields")
@@ -1570,6 +1574,19 @@ TOOLS: list[dict[str, Any]] = [
                         "type": "string",
                         "description": "REP-14: the homologation column (default: the one before delivery); REP-07: one column.",
                     },
+                    "board_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "REP-19 (impact report): the boards, up to 20.",
+                    },
+                    "change_date": {
+                        "type": "string",
+                        "description": "REP-19: a change to measure, YYYY-MM-DD (throughput before and after it).",
+                    },
+                    "bulk_threshold": {
+                        "type": "integer",
+                        "description": "REP-19: movements in one minute that mark a load (default 10; 0 turns the filter off).",
+                    },
                     "client": {"type": "string", "description": "REP-07: the client's name."},
                     "service_class": {
                         "type": "string",
@@ -1627,6 +1644,19 @@ TOOLS: list[dict[str, Any]] = [
                     "column_id": {
                         "type": "string",
                         "description": "REP-14: the homologation column (default: the one before delivery); REP-07: one column.",
+                    },
+                    "board_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "REP-19 (impact report): the boards, up to 20.",
+                    },
+                    "change_date": {
+                        "type": "string",
+                        "description": "REP-19: a change to measure, YYYY-MM-DD (throughput before and after it).",
+                    },
+                    "bulk_threshold": {
+                        "type": "integer",
+                        "description": "REP-19: movements in one minute that mark a load (default 10; 0 turns the filter off).",
                     },
                 },
             },

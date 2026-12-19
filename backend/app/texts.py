@@ -201,6 +201,141 @@ def date_label(value: date, reference: date | None = None) -> str:
 # ---------------------------------------------------------------------------
 
 PT: dict[str, str] = {
+    # NGK-206 (RI1–RI8): REP-19, o relatório de impacto em Reports
+    "{names} and {more} more": "{names} e mais {more}",
+    "Queue": "Espera",
+    "Envelope": "Envelope",
+    "Every delivery in the period has trustworthy dates ({total}).": (
+        "Todas as entregas do período têm datas confiáveis ({total})."
+    ),
+    "Activity": "Toque",
+    "In short": "Em resumo",
+    (
+        "Only deliveries with trustworthy dates count. The SLE counts from the commitment, "
+        "like the SLE warning."
+    ): (
+        "Só contam as entregas com datas confiáveis. O SLE conta desde o compromisso, como "
+        "o aviso do SLE."
+    ),
+    "Before and after the change": "Antes e depois da mudança",
+    "Throughput of the counted deliveries before and after the change date.": (
+        "A vazão das entregas contadas antes e depois da data da mudança."
+    ),
+    "How long it takes": "Quanto tempo leva",
+    (
+        "The system lead time runs from the commitment to the delivery; the customer's, "
+        "from the card's creation."
+    ): "O lead time do sistema vai do compromisso à entrega; o do cliente, da criação do cartão.",
+    (
+        "Mean time the counted deliveries spent in each column before leaving the board, "
+        "and its share of the whole time."
+    ): (
+        "O tempo médio que as entregas contadas passaram em cada coluna antes de sair do "
+        "quadro, e a parte de cada uma no tempo todo."
+    ),
+    "By board": "Por quadro",
+    "Age of the work in progress": "Idade do trabalho em andamento",
+    "The cards committed and not yet delivered at the end of the period, by age.": (
+        "Os cartões comprometidos e ainda não entregues no fim do período, pela idade."
+    ),
+    "The load filter is off: every delivery in the period counts.": (
+        "O filtro de lote está desligado: toda entrega do período conta."
+    ),
+    (
+        "A delivery is left out when its commitment or its delivery fell in a minute with "
+        "{n} or more movements on the board: a load, whose dates say when it ran, not when "
+        "the work happened. Minutes where every movement has zero seconds (dates written by "
+        "hand) and cards corrected through the real-dates route still count. Change the "
+        "limit under “Advanced”."
+    ): (
+        "Fica de fora a entrega cujo compromisso ou entrega caiu num minuto com {n} ou mais "
+        "movimentos no quadro: um lote, cujas datas dizem quando ele rodou, não quando o "
+        "trabalho aconteceu. Continuam contando os minutos em que todos os movimentos têm "
+        "os segundos zerados (datas escritas à mão) e os cartões corrigidos pela rota de "
+        "datas reais. O limite muda em “Avançado”."
+    ),
+    "What was left out": "O que ficou de fora",
+    "Impact report": "Relatório de impacto",
+    (
+        "The numbers of a case study for one or more boards: SLE met, lead time, where the "
+        "work waits, throughput before and after a change, the age of the work in progress "
+        "and the failure demand, only from deliveries with trustworthy dates."
+    ): (
+        "Os números de um estudo de caso para um ou mais quadros: SLE cumprido, lead time, "
+        "onde o trabalho espera, vazão antes e depois de uma mudança, idade do trabalho em "
+        "andamento e demanda de falha, só com as entregas de datas confiáveis."
+    ),
+    "Deliveries counted": "Entregas contadas",
+    "SLE met": "SLE cumprido",
+    "System lead time (P85)": "Lead time do sistema (P85)",
+    "Customer lead time (P85)": "Lead time do cliente (P85)",
+    "Deliveries": "Entregas",
+    "P50": "P50",
+    "P85": "P85",
+    "Mean": "Média",
+    "Oldest": "Mais velho",
+    "Age (P50)": "Idade (P50)",
+    "Age (P85)": "Idade (P85)",
+    "Above the SLE": "Acima do SLE",
+    (
+        "{counted} of {total} deliveries in the period; {left_out} left out because their "
+        "dates came from a load."
+    ): (
+        "{counted} de {total} entregas do período; {left_out} ficaram de fora porque as "
+        "datas vieram de um lote."
+    ),
+    "{within} of {of} deliveries within the board's SLE, counted from the commitment.": (
+        "{within} de {of} entregas dentro do SLE do quadro, contado desde o compromisso."
+    ),
+    "From the commitment to the delivery: 85% of the deliveries took this or less.": (
+        "Do compromisso à entrega: 85% das entregas levaram isto ou menos."
+    ),
+    "Throughput after the change": "Vazão depois da mudança",
+    "At the end of the period: {over} above the SLE; the oldest is {days} days old.": (
+        "No fim do período: {over} acima do SLE; o mais velho tem {days} dias."
+    ),
+    "{failure} of {of} deliveries fixed something that failed.": (
+        "{failure} de {of} entregas consertaram algo que falhou."
+    ),
+    (
+        "{left_out} of {total} deliveries were left out because their dates came from a "
+        "load: see “What was left out”."
+    ): (
+        "{left_out} de {total} entregas ficaram de fora porque as datas vieram de um lote: "
+        "veja “O que ficou de fora”."
+    ),
+    "No delivery with trustworthy dates in this period.": (
+        "Nenhuma entrega com datas confiáveis neste período."
+    ),
+    "All boards": "Todos os quadros",
+    "Kept in: {corrected} cards with corrected dates and {kept} minutes written by hand.": (
+        "Continuaram contando: {corrected} cartões com datas corrigidas e {kept} minutos "
+        "escritos à mão."
+    ),
+    "Nothing was left out: no load in this period.": (
+        "Nada ficou de fora: nenhum lote neste período."
+    ),
+    "Deliveries per week after the change date, against before it.": (
+        "Entregas por semana depois da data da mudança, contra antes dela."
+    ),
+    "Deliveries counted per week in the period.": "Entregas contadas por semana no período.",
+    "Deliveries per week": "Entregas por semana",
+    "Minute": "Minuto",
+    "Movements": "Movimentos",
+    "Deliveries left out": "Entregas de fora",
+    "Before the change": "Antes da mudança",
+    "After the change": "Depois da mudança",
+    "{n} in {days} days": "{n} em {days} dias",
+    "Delivered before": "Entregues antes",
+    "Per week before": "Por semana antes",
+    "Delivered after": "Entregues depois",
+    "Per week after": "Por semana depois",
+    "Mean time per column": "Tempo médio por coluna",
+    "Share of the time": "Parte do tempo",
+    "Mean time": "Tempo médio",
+    "Left out": "De fora",
+    "SLE (days)": "SLE (dias)",
+    "commitment point": "ponto de compromisso",
     # NGK-151 (SP3): a saúde da previsão do projeto entrou no vermelho
     "{key}: the forecast turned red ({chance}% by {date})": (
         "{key}: a previsão ficou vermelha ({chance}% até {date})"

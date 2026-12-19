@@ -11,7 +11,9 @@ flag (Business plan, R20); the portfolio also needs ``reports_portfolio`` (Enter
 
 Common query: ``period`` (``week``, ``month``, ``custom``), ``date`` (a day inside the
 week or month; default the last complete one), ``from`` and ``to`` (``custom``), plus the
-scope: ``board_id``, ``project_id`` or ``project_ids`` (comma separated).
+scope: ``board_id``, ``project_id`` or ``project_ids`` (comma separated). The impact report
+(REP-19, NGK-206) takes ``board_ids`` (comma separated, up to 20), ``change_date`` and
+``bulk_threshold``.
 
 Wave 2 (25/11/2026): issued reports and client links (see :mod:`backend.app.reports.emitidos`).
 
@@ -54,6 +56,7 @@ from ..reports.catalogo import (
     can_read,
     check_issuable,
     check_reader,
+    check_schedulable,
     template_or_400,
 )
 from ..reports.documento import PERIOD_KINDS, resolve_period
@@ -124,6 +127,11 @@ def report_query(
     date_field: str | None = Query(None, description="REP-07: created (default) or delivered."),
     fields: str | None = Query(None, description="REP-07: comma-separated table columns."),
     deployment_id: str | None = Query(None, description="REP-17: the trail of one deploy."),
+    board_ids: str | None = Query(None, description="REP-19: comma-separated board ids."),
+    change_date: str | None = Query(None, description="REP-19: a change to measure (a day)."),
+    bulk_threshold: str | None = Query(
+        None, description="REP-19: movements in one minute that mark a load (0: off)."
+    ),
 ) -> dict[str, Any]:
     if period not in PERIOD_KINDS:
         raise BadRequest(
@@ -131,6 +139,7 @@ def report_query(
             code="report_bad_period",
             details={"period": period},
         )
+    change = _day(_text(change_date), "change_date")
     options = {
         "client": _text(client),
         "service_class": _text(service_class),
@@ -138,6 +147,8 @@ def report_query(
         "date_field": _text(date_field),
         "fields": _text(fields),
         "deployment_id": _text(deployment_id),
+        "change_date": change.isoformat() if change else None,
+        "bulk_threshold": _text(bulk_threshold),
     }
     return {
         "period": period,
@@ -147,6 +158,7 @@ def report_query(
         "board_id": board_id or None,
         "project_id": project_id or None,
         "project_ids": [p for p in (project_ids or "").split(",") if p.strip()],
+        "board_ids": [b.strip() for b in (_text(board_ids) or "").split(",") if b.strip()],
         "column_id": _text(column_id),
         "options": {key: value for key, value in options.items() if value},
     }
@@ -178,6 +190,7 @@ async def _build(
         board_id=query["board_id"],
         project_id=query["project_id"],
         project_ids=query["project_ids"],
+        board_ids=list(query.get("board_ids") or []),
         column_id=query.get("column_id"),
         options=dict(query.get("options") or {}),
     )
@@ -219,6 +232,10 @@ class IssueIn(BaseModel):
     project_ids: list[str] | str | None = None
     #: a column of the board (wave 4: the homologation column of REP-14)
     column_id: str | None = None
+    #: REP-19 (NGK-206): several boards, the change date and the load threshold
+    board_ids: list[str] | str | None = None
+    change_date: str | None = None
+    bulk_threshold: int | None = Field(default=None, ge=0, le=10000)
 
 
 class LinkIn(BaseModel):
@@ -351,6 +368,9 @@ async def issue_report(
         project_id=payload.project_id,
         project_ids=project_ids,
         column_id=payload.column_id,
+        board_ids=",".join(_ids(payload.board_ids)),
+        change_date=payload.change_date,
+        bulk_threshold=None if payload.bulk_threshold is None else str(payload.bulk_threshold),
     )
     document = await _build(s, payload.template, query, user)
     row = new_issue(document, issued_by=user["id"])
@@ -609,7 +629,7 @@ async def create_schedule(
         else None
     )
     day = (payload.day or 1) if payload.cadence == "monthly" else None
-    check_issuable(template_or_400(payload.template))
+    check_schedulable(template_or_400(payload.template))
     project_ids = _ids(payload.project_ids)
     # The report must open with this scope now; otherwise every run would fail.
     await _build(

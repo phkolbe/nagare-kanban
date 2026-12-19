@@ -313,3 +313,163 @@ def test_everyone_who_reads_metrics_reads_it_and_the_flag_gates(
         assert response.json()["error"]["code"] == "feature_disabled"
     finally:
         client.patch(f"{API}/flags/impact_report", json={"is_enabled": True}, headers=master)
+
+
+# ---------------------------------------------------------------------------
+# NGK-206 (RI1–RI8): the same report as REP-19 in the Reports area
+# ---------------------------------------------------------------------------
+
+
+def _rep19(client, headers, board_ids: str, **params: Any):
+    query = {
+        "period": "custom",
+        "from": "2026-01-01",
+        "to": "2026-02-14",
+        "board_ids": board_ids,
+        **params,
+    }
+    return client.get(f"{API}/reports/impact", params=query, headers=headers)
+
+
+def _kpis(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    summary = next(s for s in doc["sections"] if s["id"] == "summary")
+    return {item["key"]: item for item in summary["blocks"][0]["items"]}
+
+
+def _section(doc: dict[str, Any], key: str) -> dict[str, Any]:
+    return next(s for s in doc["sections"] if s["id"] == key)
+
+
+def test_rep19_lays_out_the_numbers_of_the_impact_report(client, master, built, frozen_now) -> None:
+    board = built["board"]["id"]
+    response = _rep19(client, master, board, change_date="2026-01-15")
+    assert response.status_code == 200, response.text
+    doc = response.json()
+    assert (doc["template"], doc["code"]) == ("impact", "REP-19")
+    assert doc["previous"] is None
+    assert doc["params"]["board_ids"] == [board]
+    assert doc["scope"]["change_date"] == "2026-01-15"
+    assert doc["scope"]["bulk_threshold"] == 10
+    assert [s["id"] for s in doc["sections"]] == [
+        "summary",
+        "change",
+        "lead_time",
+        "waiting",
+        "wip",
+        "left_out",
+    ]
+    figures = _kpis(doc)
+    assert figures["counted"]["value"] == 9
+    assert figures["sle_pct"]["value"] == pytest.approx(88.9, abs=0.05)
+    assert figures["system_p85"]["value"] == pytest.approx(6.4, abs=0.01)
+    after = figures["throughput_after"]
+    assert after["previous"] == pytest.approx(1.0, abs=0.01)
+    assert after["trend_pct"] is not None and after["trend_pct"] > 0
+    assert figures["failure_pct"]["value"] == pytest.approx(11.1, abs=0.05)
+    # what was left out: the bulk minute, in UTC, with its four deliveries
+    rows = next(b for b in _section(doc, "left_out")["blocks"] if b["type"] == "table")["rows"]
+    assert [(r["minute"], r["movements"], r["deliveries"]) for r in rows] == [
+        ("2026-01-22T10:00:00Z", 13, 4)
+    ]
+    # the same numbers as GET /impact-report, and still no card or person
+    api = _report(client, master, board, change_date="2026-01-15").json()["all"]
+    assert figures["counted"]["value"] == api["deliveries"]["counted"]
+    assert "Cartão secreto" not in response.text and "Master" not in response.text
+    for card_id in built["ids"].values():
+        assert card_id not in response.text
+
+
+def test_rep19_without_a_change_date_and_with_the_filter_off(
+    client, master, built, frozen_now
+) -> None:
+    board = built["board"]["id"]
+    doc = _rep19(client, master, board, bulk_threshold="0").json()
+    assert "change" not in [s["id"] for s in doc["sections"]]
+    figures = _kpis(doc)
+    assert "throughput" in figures and "throughput_after" not in figures
+    assert figures["counted"]["value"] == 13
+    assert doc["scope"]["bulk_threshold"] == 0
+    response = _rep19(client, master, board, bulk_threshold="muitos")
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "report_bad_bulk_threshold"
+    response = _rep19(client, master, board, change_date="2025-12-01")
+    assert response.json()["error"]["code"] == "invalid_change_date"
+    response = client.get(
+        f"{API}/reports/impact", params={"period": "month", "board_ids": ""}, headers=master
+    )
+    assert response.json()["error"]["code"] == "report_board_required"
+
+
+def test_rep19_pools_several_boards(client, master, built, frozen_now, board_id) -> None:
+    doc = _rep19(client, master, f"{built['board']['id']},{board_id}").json()
+    assert len(doc["scope"]["boards"]) == 2
+    assert "boards" in [s["id"] for s in doc["sections"]]
+    rows = _section(doc, "boards")["blocks"][0]["rows"]
+    assert len(rows) == 2
+    assert " · " in doc["subtitle"]
+
+
+def test_rep19_is_issued_and_exported_but_never_scheduled(
+    client, master, built, frozen_now
+) -> None:
+    board = built["board"]["id"]
+    response = client.post(
+        f"{API}/reports/issued",
+        json={
+            "template": "impact",
+            "period": "custom",
+            "from": "2026-01-01",
+            "to": "2026-02-14",
+            "board_ids": [board],
+            "change_date": "2026-01-15",
+            "bulk_threshold": 0,
+        },
+        headers=master,
+    )
+    assert response.status_code == 201, response.text
+    issued = response.json()["document"]
+    assert _kpis(issued)["counted"]["value"] == 13
+    assert issued["params"]["bulk_threshold"] == "0"
+    assert issued["params"]["change_date"] == "2026-01-15"
+
+    export = client.get(
+        f"{API}/reports/impact/export",
+        params={
+            "format": "csv",
+            "period": "custom",
+            "from": "2026-01-01",
+            "to": "2026-02-14",
+            "board_ids": board,
+        },
+        headers=master,
+    )
+    assert export.status_code == 200, export.text
+
+    response = client.post(
+        f"{API}/reports/schedules",
+        json={"template": "impact", "cadence": "monthly"},
+        headers=master,
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "report_not_schedulable"
+    catalogue = {
+        t["id"]: t for t in client.get(f"{API}/reports/templates", headers=master).json()["items"]
+    }
+    assert catalogue["impact"]["schedulable"] is False
+    assert catalogue["impact"]["scope"] == "boards"
+    assert catalogue["delivery_review"]["schedulable"] is True
+    assert catalogue["card_list"]["schedulable"] is False
+
+
+def test_rep19_follows_the_impact_report_flag(client, master, auth, built, frozen_now) -> None:
+    board = built["board"]["id"]
+    assert _rep19(client, auth("viewer"), board).status_code == 200
+    off = client.patch(f"{API}/flags/impact_report", json={"is_enabled": False}, headers=master)
+    assert off.status_code == 200, off.text
+    try:
+        response = _rep19(client, master, board)
+        assert response.status_code == 403
+        items = client.get(f"{API}/reports/templates", headers=master).json()["items"]
+        assert next(t for t in items if t["id"] == "impact")["available"] is False
+    finally:
+        client.patch(f"{API}/flags/impact_report", json={"is_enabled": True}, headers=master)

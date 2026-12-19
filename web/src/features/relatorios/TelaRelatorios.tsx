@@ -15,10 +15,14 @@
  * - F5 DevOps (NGK-137, DVO-16, 11/12/2026): a trilha de mudanca para auditoria (REP-17) escolhe
  *   o deploy, confere a cadeia de hash e baixa o JSON com as entradas do livro.
  *
+ * - NGK-206 (RI1–RI8, 19/12/2026): o relatorio de impacto (REP-19) escolhe um ou mais quadros, a
+ *   data da mudanca e o limite de lote (Avancado); abre nos ultimos 90 dias; e emitido, nunca
+ *   agendado; e quem administra, com a flag `impact_cases`, cria dali o rascunho de um caso.
+ *
  * As Metricas servem para explorar; os Reports, para prestar contas de um periodo fechado.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Aviso, Cabecalho, Carregando, ErroDeApi, Icone, hojeISO } from '@pampufa/ui'
@@ -28,11 +32,23 @@ import { consulta, nagare } from '../../api/nagare'
 import { baixarLocal } from '../../api/sessaoLocal'
 import { useProdutoSozinho } from '../../sozinho/produto'
 import { anunciar } from '../../componentes/anunciar'
+import { usePopoverPeloTeclado } from '../../componentes/popoverPeloTeclado'
+import { Janela } from '../../componentes/Sobreposicao'
 import { mensagemDeErro, useT } from '../../i18n'
 import { useProjetos, useQuadro, useQuadros, useVinculo } from '../quadro/consultas'
 import { useFiltrosSalvos } from '../quadro/visualizacao'
 import { Documento } from './Documento'
 import { corpoDaEmissao, type Emitido } from './emitidos'
+import {
+  abrirImpacto,
+  alternarQuadro,
+  corpoDoRascunho,
+  limiteDeLote,
+  MAXIMO_DE_QUADROS,
+  mudancaNoPeriodo,
+  quadrosEscolhidos,
+  rascunhoPronto,
+} from './impacto'
 import { JanelaDeAgendar } from './TelaAgendamentos'
 import { UltimosEmitidos } from './TelaEmitidos'
 import {
@@ -138,8 +154,16 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
     if (modelo?.scope === 'board' && !p.board_id && quadroPadrao) mudar({ board_id: quadroPadrao })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelo?.scope, p.board_id, quadroPadrao])
+  // REP-19 (RI6): sem periodo na URL, os ultimos 90 dias em Intervalo; sem quadros, o padrao.
+  useEffect(() => {
+    if (modelo?.scope !== 'boards') return
+    const novo = abrirImpacto(busca, hojeISO(), quadroPadrao)
+    if (Object.keys(novo).length) mudar(novo)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelo?.scope, quadroPadrao])
 
-  const pronto = modelo ? prontoParaPedir(modelo, p) : false
+  const mudancaOk = mudancaNoPeriodo(p)
+  const pronto = modelo ? prontoParaPedir(modelo, p) && mudancaOk : false
   const caminho = `/reports/${encodeURIComponent(modeloId)}${consulta({ ...p })}`
   const relatorio = useQuery({
     queryKey: ['nagare', produto, 'relatorios', modeloId, caminho],
@@ -186,12 +210,15 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
               p={p}
               habilitado={Boolean(doc) && pronto}
               emitivel={modelo.issuable !== false}
+              agendavel={modelo.schedulable !== false}
               json={modeloId === 'change_audit'}
               conferir={modeloId === 'change_audit' ? () => void relatorio.refetch() : undefined}
+              extra={modelo.scope === 'boards' && doc && pronto ? <BotaoDoRascunho p={p} doc={doc} /> : undefined}
             />
           }
         />
         <div className="ng-barra ng-relatorio-barra">
+          {modelo.scope === 'boards' && <SeletorDeQuadros valor={p.board_ids} mudar={(ids) => mudar({ board_ids: ids })} />}
           {(modelo.scope === 'board' || modelo.scope === 'cards') && (
             <select
               aria-label={t('relatorios.quadro')}
@@ -290,6 +317,7 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
               </div>
             )
           )}
+          {modelo.scope === 'boards' && <ControlesDoImpacto p={p} mudar={mudar} mudancaOk={mudancaOk} hoje={hoje} />}
         </div>
         {modelo.scope === 'cards' && (
           <>
@@ -300,7 +328,15 @@ function TelaDoRelatorio({ modeloId }: { modeloId: string }) {
       </div>
 
       {!pronto ? (
-        <Aviso tipo="info">{modelo.scope === 'project' ? t('relatorios.escolha_projeto') : t('relatorios.escolha_quadro')}</Aviso>
+        <Aviso tipo="info">
+          {modelo.scope === 'project'
+            ? t('relatorios.escolha_projeto')
+            : modelo.scope === 'boards'
+              ? mudancaOk
+                ? t('impacto.escolha_quadros')
+                : t('impacto.mudanca_fora')
+              : t('relatorios.escolha_quadro')}
+        </Aviso>
       ) : relatorio.isPending ? (
         <Carregando texto={t('comum.carregando')} />
       ) : relatorio.isError ? (
@@ -319,13 +355,19 @@ function AcoesDoRelatorio({
   p,
   habilitado,
   emitivel,
+  agendavel = true,
   json = false,
   conferir,
+  extra,
 }: {
   modeloId: string
   p: Parametros
   habilitado: boolean
   emitivel: boolean
+  /** o REP-19 e emitido, mas nunca agendado (RI5) */
+  agendavel?: boolean
+  /** o botao do rascunho de caso (REP-19, RI3) */
+  extra?: ReactNode
   /** a trilha (REP-17) baixa tambem o JSON com as entradas do livro */
   json?: boolean
   /** a trilha (REP-17): conferir a cadeia de novo e reabrir o relatorio */
@@ -407,11 +449,12 @@ function AcoesDoRelatorio({
           {emitir.isPending ? t('relatorios.emitindo') : t('relatorios.emitir')}
         </button>
       )}
-      {podeEmitir && (
+      {podeEmitir && agendavel && (
         <button type="button" className="btn sm ghost" disabled={!habilitado} title={t('agenda.dica_agendar')} onClick={() => setAgendando(true)}>
           {t('agenda.agendar')}
         </button>
       )}
+      {extra}
       {agendando && <JanelaDeAgendar modeloId={modeloId} p={p} fechar={() => setAgendando(false)} />}
       {emitir.isError && (
         <span className="ng-ruim mini" role="alert">
@@ -424,6 +467,279 @@ function AcoesDoRelatorio({
         </span>
       )}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// REP-19, o relatorio de impacto (NGK-206, RI1–RI8)
+// ---------------------------------------------------------------------------
+
+/** Fecha o popover ao clicar fora dele (como o sino). */
+function useFecharAoClicarFora(aberto: boolean, fechar: () => void, envoltorio: RefObject<HTMLElement>) {
+  useEffect(() => {
+    if (!aberto) return
+    const clique = (e: MouseEvent) => {
+      if (envoltorio.current && !envoltorio.current.contains(e.target as Node)) fechar()
+    }
+    document.addEventListener('mousedown', clique)
+    return () => document.removeEventListener('mousedown', clique)
+  }, [aberto, fechar, envoltorio])
+}
+
+/** Os quadros do relatorio (ate 20), num popover com caixas de marcar. */
+function SeletorDeQuadros({ valor, mudar }: { valor: string | undefined; mudar: (ids: string | undefined) => void }) {
+  const { t } = useT()
+  const quadros = useQuadros()
+  const [aberto, setAberto] = useState(false)
+  const envoltorio = useRef<HTMLDivElement>(null)
+  const fechar = () => setAberto(false)
+  usePopoverPeloTeclado(aberto, fechar, envoltorio)
+  useFecharAoClicarFora(aberto, fechar, envoltorio)
+  const ativos = (quadros.data?.items ?? []).filter((q) => !q.archived)
+  const escolhidos = quadrosEscolhidos(valor)
+  const nomes = ativos.filter((q) => escolhidos.includes(q.id)).map((q) => q.name)
+  const resumo = nomes.length === 0 ? t('impacto.escolha_quadros') : nomes.length === 1 ? nomes[0] : t('impacto.n_quadros', { n: nomes.length })
+  const cheio = escolhidos.length >= MAXIMO_DE_QUADROS
+  return (
+    <div className="ng-impacto-pop" ref={envoltorio}>
+      <button
+        type="button"
+        className="btn sm ghost ng-impacto-gatilho"
+        aria-expanded={aberto}
+        aria-haspopup="dialog"
+        title={nomes.join(' · ') || undefined}
+        onClick={() => setAberto(!aberto)}
+      >
+        <span className="visualmente-oculto">{t('impacto.quadros')}: </span>
+        {resumo} <span aria-hidden="true">▾</span>
+      </button>
+      {aberto && (
+        <div className="popover ng-impacto-caixa" role="dialog" aria-label={t('impacto.quadros')}>
+          {ativos.length === 0 ? (
+            <p className="mini">{t('impacto.nenhum_quadro')}</p>
+          ) : (
+            <fieldset className="ng-impacto-quadros">
+              <legend className="visualmente-oculto">{t('impacto.quadros')}</legend>
+              {ativos.map((q) => {
+                const marcado = escolhidos.includes(q.id)
+                return (
+                  <label key={q.id}>
+                    <input type="checkbox" checked={marcado} disabled={!marcado && cheio} onChange={() => mudar(alternarQuadro(valor, q.id))} /> {q.name}
+                  </label>
+                )
+              })}
+            </fieldset>
+          )}
+          {cheio && <p className="mini">{t('impacto.limite_quadros', { maximo: MAXIMO_DE_QUADROS })}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A data da mudanca e o limite de lote (Avancado, RI4). */
+function ControlesDoImpacto({
+  p,
+  mudar,
+  mudancaOk,
+  hoje,
+}: {
+  p: Parametros
+  mudar: (novo: Partial<Parametros>) => void
+  mudancaOk: boolean
+  hoje: string
+}) {
+  const { t } = useT()
+  const custom = p.period === 'custom'
+  return (
+    <>
+      <label className="ng-relatorio-data" title={t('impacto.dica_mudanca')}>
+        {t('impacto.mudanca')}
+        <input
+          type="date"
+          value={p.change_date ?? ''}
+          min={custom ? p.from : undefined}
+          max={custom && p.to ? p.to : hoje}
+          aria-invalid={!mudancaOk || undefined}
+          onChange={(e) => mudar({ change_date: e.target.value || undefined })}
+        />
+      </label>
+      {p.change_date && (
+        <button type="button" className="btn sm ghost" aria-label={t('impacto.limpar_mudanca')} title={t('impacto.limpar_mudanca')} onClick={() => mudar({ change_date: undefined })}>
+          ×
+        </button>
+      )}
+      <Avancado valor={p.bulk_threshold} mudar={(limite) => mudar({ bulk_threshold: limite })} />
+    </>
+  )
+}
+
+function Avancado({ valor, mudar }: { valor: string | undefined; mudar: (limite: string | undefined) => void }) {
+  const { t } = useT()
+  const [aberto, setAberto] = useState(false)
+  const [texto, setTexto] = useState(valor ?? '')
+  useEffect(() => setTexto(valor ?? ''), [valor])
+  const envoltorio = useRef<HTMLDivElement>(null)
+  const fechar = () => setAberto(false)
+  usePopoverPeloTeclado(aberto, fechar, envoltorio)
+  useFecharAoClicarFora(aberto, fechar, envoltorio)
+  const limite = limiteDeLote(texto)
+  const aplicar = () => {
+    if (limite === null) return
+    if (limite !== valor) mudar(limite)
+    setAberto(false)
+  }
+  return (
+    <div className="ng-impacto-pop" ref={envoltorio}>
+      <button type="button" className="btn sm ghost" aria-expanded={aberto} aria-haspopup="dialog" onClick={() => setAberto(!aberto)}>
+        {t('impacto.avancado')}
+        {valor !== undefined && (
+          <span className="mini">
+            {' '}
+            · {t('impacto.limite_lote').toLowerCase()} {valor}
+          </span>
+        )}
+      </button>
+      {aberto && (
+        <div className="popover ng-impacto-caixa ng-impacto-avancado" role="dialog" aria-label={t('impacto.avancado')}>
+          <label className="campo">
+            <span>{t('impacto.limite_lote')}</span>
+            <input
+              type="number"
+              min={0}
+              max={10000}
+              step={1}
+              inputMode="numeric"
+              placeholder="10"
+              value={texto}
+              aria-invalid={limite === null || undefined}
+              aria-describedby="ng-impacto-limite-dica"
+              onChange={(e) => setTexto(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') aplicar()
+              }}
+            />
+          </label>
+          <p id="ng-impacto-limite-dica" className="mini">
+            {t('impacto.dica_limite_lote')}
+          </p>
+          {limite === null && (
+            <p className="ng-ruim mini" role="alert">
+              {t('impacto.limite_invalido')}
+            </p>
+          )}
+          <div className="ng-impacto-rodape">
+            <button type="button" className="btn sm" disabled={limite === null} onClick={aplicar}>
+              {t('impacto.aplicar')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** O rascunho de caso (RI3): so master e administradores, com a flag `impact_cases`. */
+function BotaoDoRascunho({ p, doc }: { p: Parametros; doc: Doc }) {
+  const { t, eu } = useT()
+  const [aberto, setAberto] = useState(false)
+  const administra = eu?.role === 'master' || eu?.role === 'administrator'
+  if (!administra || !eu?.flags.impact_cases) return null
+  return (
+    <>
+      <button type="button" className="btn sm ghost" title={t('impacto.dica_criar_caso')} onClick={() => setAberto(true)}>
+        {t('impacto.criar_caso')}
+      </button>
+      {aberto && <JanelaDoRascunho p={p} doc={doc} fechar={() => setAberto(false)} />}
+    </>
+  )
+}
+
+function JanelaDoRascunho({ p, doc, fechar }: { p: Parametros; doc: Doc; fechar: () => void }) {
+  const { t, data } = useT()
+  const { produto } = useNagare()
+  // Os quadros sao os do relatorio na tela (o escopo do Documento), com os nomes que ele mostrou.
+  const quadros = ((doc.scope.boards as { id: string; name: string | null }[] | undefined) ?? []).filter((q) => q.id)
+  const ids = quadros.map((q) => q.id)
+  const [titulo, setTitulo] = useState('')
+  const [rotulos, setRotulos] = useState<Record<string, string>>({})
+  const [tentou, setTentou] = useState(false)
+  const criar = useMutation({
+    mutationFn: () => nagare<{ id: string; title: string }>(produto, '/impact-cases', { metodo: 'POST', corpo: corpoDoRascunho(titulo, ids, rotulos, p, doc) }),
+  })
+  const pronto = rascunhoPronto(titulo, ids, rotulos)
+  const enviar = () => {
+    setTentou(true)
+    if (pronto) criar.mutate()
+  }
+  if (criar.isSuccess) {
+    return (
+      <Janela
+        titulo={t('impacto.caso_titulo')}
+        fechar={fechar}
+        largura={480}
+        rodape={
+          <button type="button" className="btn sm" onClick={fechar}>
+            {t('comum.fechar')}
+          </button>
+        }
+      >
+        <p role="status">{t('impacto.caso_criado', { titulo: criar.data.title })}</p>
+      </Janela>
+    )
+  }
+  return (
+    <Janela
+      titulo={t('impacto.caso_titulo')}
+      fechar={fechar}
+      largura={480}
+      rodape={
+        <>
+          <button type="button" className="btn sm ghost" onClick={fechar}>
+            {t('comum.cancelar')}
+          </button>
+          <button type="button" className="btn sm" disabled={criar.isPending} onClick={enviar}>
+            {criar.isPending ? t('impacto.caso_criando') : t('impacto.caso_criar')}
+          </button>
+        </>
+      }
+    >
+      <div className="ng-impacto-rascunho">
+        <p className="mini">{t('impacto.dica_criar_caso')}</p>
+        <p>
+          {t('impacto.caso_periodo', { periodo: doc.period.label })}
+          {typeof doc.scope.change_date === 'string' && ` · ${t('relatorios.mudanca_em', { data: data(doc.scope.change_date) })}`}
+        </p>
+        <label className="campo">
+          <span>{t('impacto.caso_nome')}</span>
+          <input type="text" required maxLength={200} value={titulo} aria-invalid={(tentou && !titulo.trim()) || undefined} onChange={(e) => setTitulo(e.target.value)} />
+        </label>
+        <p className="mini">{t('impacto.caso_explicacao')}</p>
+        {quadros.map((q) => (
+          <label key={q.id} className="campo">
+            <span>{t('impacto.caso_rotulo', { quadro: q.name ?? q.id })}</span>
+            <input
+              type="text"
+              required
+              maxLength={120}
+              value={rotulos[q.id] ?? ''}
+              aria-invalid={(tentou && !(rotulos[q.id] ?? '').trim()) || undefined}
+              onChange={(e) => setRotulos((r) => ({ ...r, [q.id]: e.target.value }))}
+            />
+          </label>
+        ))}
+        {tentou && !pronto && (
+          <p className="ng-ruim mini" role="alert">
+            {t('impacto.caso_falta')}
+          </p>
+        )}
+        {criar.isError && (
+          <p className="ng-ruim mini" role="alert">
+            {mensagemDeErro(criar.error, t)}
+          </p>
+        )}
+      </div>
+    </Janela>
   )
 }
 

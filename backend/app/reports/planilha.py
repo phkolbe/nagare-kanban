@@ -83,7 +83,8 @@ def _header(document: dict[str, Any]) -> list[list[Any]]:
     if document.get("subtitle"):
         lines.append([document["subtitle"]])
     lines.append([f"{_('Period')}: {period['label']} ({period['from']} — {period['to']})"])
-    lines.append([f"{_('Previous period')}: {previous['label']}"])
+    if previous:
+        lines.append([f"{_('Previous period')}: {previous['label']}"])
     lines.append([f"{_('Generated at')}: {generated} UTC"])
     return lines
 

@@ -68,6 +68,8 @@ TRANSLATED_MODULES: tuple[str, ...] = (
     "policies.py",
     # NGK-151: o aviso da saúde da previsão no sino
     "forecast_health.py",
+    # NGK-206: o relatório de impacto em Reports (REP-19)
+    "reports/impacto.py",
 )
 MARKERS = {"_": 1, "N_": 1, "_n": 2}  # function -> how many leading args are catalog keys
 

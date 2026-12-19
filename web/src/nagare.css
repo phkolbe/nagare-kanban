@@ -1803,6 +1803,59 @@ a.ng-indicador.clicavel:focus-visible {
   align-items: center;
   gap: 6px;
   font-size: 13px;
+  white-space: nowrap;
+}
+/* REP-19, o relatorio de impacto (NGK-206): os quadros e o Avancado em popover, como os filtros. */
+.ng-impacto-pop {
+  position: relative;
+  display: inline-flex;
+}
+.ng-impacto-gatilho {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ng-impacto-caixa {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 280px;
+  max-width: calc(100vw - 32px);
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 10px 12px;
+}
+.ng-impacto-avancado {
+  width: 320px;
+  left: auto;
+  right: 0;
+}
+.ng-impacto-quadros {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+.ng-impacto-quadros label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ng-impacto-rascunho {
+  display: grid;
+  gap: 12px;
+}
+.ng-impacto-rascunho > p {
+  margin: 0;
+}
+.ng-impacto-rodape {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 .ng-relatorio-ocupado {
   opacity: 0.6;
