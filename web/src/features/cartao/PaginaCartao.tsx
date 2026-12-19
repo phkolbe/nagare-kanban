@@ -22,6 +22,7 @@ import { FILTROS_VAZIOS, ordenarColunas, regrasDo, validarDestino } from '../qua
 import { ConfirmarMovimento } from '../quadro/TelaQuadro'
 import { criteriosDaSaida } from '../quadro/politicas'
 import { useCartao } from './acoes'
+import { useEdicaoDoCartao } from './edicao'
 import { ConteudoDoCartao, CopiarLink } from './GavetaCartao'
 
 export function PaginaCartao() {
@@ -60,6 +61,9 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
   const avisar = useAvisos()
   const cartao = useCartao(inicial.id, inicial)
   const c = cartao.data ?? inicial
+  // O modo edicao da aba Detalhes (NGK-209): o "Voltar ao quadro", o menu e recarregar a pagina
+  // perguntam antes quando ha alteracao nao salva.
+  const edicao = useEdicaoDoCartao(c)
   const flags = eu?.flags ?? {}
   // O mesmo segmento que o quadro abre por padrao: a visao (WIP, colunas) vem do mesmo cache.
   const segmentosLigados: SegmentoVisao[] = [
@@ -122,6 +126,7 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
       <section className="card ng-pagina-cartao-corpo">
         <ConteudoDoCartao
           cartao={c}
+          edicao={edicao}
           quadro={q}
           colunas={colunas}
           wip={v.wip}

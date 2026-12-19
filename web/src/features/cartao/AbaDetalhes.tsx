@@ -1,16 +1,15 @@
 /**
- * Detalhes do cartao com edicao no lugar: cada campo grava ao sair dele (texto) ou ao escolher
- * (lista). O responsavel vem das pessoas `nagare.*` do produto (17/10/2026).
+ * Detalhes do cartao. O responsavel vem das pessoas `nagare.*` do produto (17/10/2026).
+ *
+ * NGK-209 (decisoes-nagare §30, ED1–ED3, 19/12/2026): os campos so abrem no modo edicao
+ * (`edicao.ts`) e mudam o rascunho, nao o cartao; Salvar grava tudo de uma vez. Antes cada campo
+ * gravava ao sair dele e cada lista ao escolher.
  */
 
-import { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
-import { useNagare } from '../../app/contexto'
-import { chaves } from '../../api/nagare'
 import { CaixaDeLista } from '../../componentes/CaixaDeLista'
 import { Obrigatorio } from '../../componentes/Obrigatorio'
-import { anunciar } from '../../componentes/anunciar'
 import { useDicaDoCampo } from '../../componentes/dicaDoCampo'
 import {
   CLASSES,
@@ -23,42 +22,17 @@ import { useT, type Chave } from '../../i18n'
 import { FormProjeto } from '../projetos/FormProjeto'
 import { itensDePessoas, itensDeProjetos, podeCriarProjeto } from '../projetos/listas'
 import { usePessoas, useProjetos, useTiposDeCartao, useVinculo } from '../quadro/consultas'
-import { useAcaoNoCartao } from './acoes'
 import { vinculoDoCartao } from './casos'
+import type { CamposDoCartao, EdicaoDoCartao } from './edicao'
 import { LinkDoCaso, SeletorDeCaso } from './SeletorDeCaso'
 import { opcoesDeTipo } from './tiposDeCartao'
 import { CampoCustoDoAtraso } from '../upstream/CustoNoCartao'
 
-type Campos = Partial<
-  Pick<
-    CartaoDetalhe,
-    | 'title'
-    | 'description'
-    | 'project_id'
-    | 'service_class'
-    | 'assignee_id'
-    | 'requester'
-    | 'size'
-    | 'value_area'
-    | 'demand_type'
-    | 'due_date'
-    | 'tags'
-    | 'custom_fields'
-    | 'release_note'
-    | 'case_id'
-    | 'case_label'
-    | 'client_id'
-    | 'client_name'
-    | 'cod_value'
-    | 'cod_urgency'
-    | 'cod_weekly'
-  >
->
-
-export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalhe; quadro: Quadro; editavel: boolean }) {
+export function AbaDetalhes({ quadro, edicao }: { quadro: Quadro; edicao: EdicaoDoCartao }) {
   const { t, eu } = useT()
-  const produto = useNagare().produto
-  const queryClient = useQueryClient()
+  // O que os campos mostram: o cartao com o rascunho por cima, enquanto se edita.
+  const cartao = edicao.visivel
+  const editavel = edicao.editando
   const projetos = useProjetos()
   const pessoas = usePessoas()
   const vinculo = useVinculo()
@@ -66,33 +40,38 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
   const caso = vinculoDoCartao(cartao)
   // "+" ao lado da lista de projetos (09/11/2026): null fechado; texto, aberto com a sugestao.
   const [novoProjeto, setNovoProjeto] = useState<string | null>(null)
-  const acao = useAcaoNoCartao<CartaoDetalhe>(cartao)
-  const gravar = (campos: Campos) =>
-    acao.mutate(
-      { caminho: `/cards/${cartao.id}`, metodo: 'PATCH', corpo: campos },
-      {
-        onSuccess: (atualizado) => {
-          queryClient.setQueryData<CartaoDetalhe>(chaves.cartao(produto, cartao.id), (antes) =>
-            antes ? { ...antes, ...atualizado } : antes,
-          )
-          // Grava ao sair do campo: o leitor de tela ouve que gravou (WCAG 4.1.3, NGK-168).
-          anunciar(t('a11y.salvo'))
-        },
-      },
-    )
+  // Nada grava daqui: so o rascunho muda, ate o Salvar do rodape (ED1).
+  const gravar = (campos: CamposDoCartao) => edicao.mudar(campos)
+  const refTitulo = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  // Ao comecar a editar o foco vai para o titulo; ao salvar sem titulo, volta para ele (NGK-168).
+  useEffect(() => {
+    if (edicao.editando) refTitulo.current?.focus()
+  }, [edicao.editando, edicao.rodada])
+  useEffect(() => {
+    if (edicao.tituloFaltando) refTitulo.current?.focus()
+  }, [edicao.tituloFaltando])
   const flags = eu?.flags ?? {}
   const prazoFaltando = cartao.service_class === 'fixed_date' && !cartao.due_date
   const dicaPrazo = useDicaDoCampo(t('cartao.campo.prazo'), prazoFaltando)
 
   return (
-    <div className="ng-detalhes">
-      <CampoTexto rotulo="cartao.campo.titulo" valor={cartao.title} editavel={editavel} obrigatorio gravar={(v) => gravar({ title: v })} />
+    // A cada entrada e saida da edicao os campos remontam com o valor do cartao (Cancelar volta tudo).
+    <div className="ng-detalhes" key={edicao.rodada}>
+      <CampoTexto
+        rotulo="cartao.campo.titulo"
+        valor={cartao.title}
+        editavel={editavel}
+        obrigatorio
+        erro={edicao.tituloFaltando ? t('edicao.titulo_obrigatorio') : undefined}
+        refCampo={refTitulo}
+        gravar={(v) => gravar({ title: v.trim() })}
+      />
       <CampoTexto
         rotulo="cartao.campo.descricao"
         valor={cartao.description ?? ''}
         editavel={editavel}
         multilinha
-        gravar={(v) => gravar({ description: v || null })}
+        gravar={(v) => gravar({ description: v.trim() || null })}
       />
       <div className="ng-linha-campos">
         {flags.multi_project !== false && (
@@ -135,12 +114,8 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
             {...dicaPrazo.campo}
             aria-invalid={prazoFaltando || undefined}
             disabled={!editavel}
-            defaultValue={cartao.due_date?.slice(0, 10) ?? ''}
-            key={cartao.due_date ?? 'sem-prazo'}
-            onBlur={(e) => {
-              const novo = e.target.value || null
-              if (novo !== (cartao.due_date?.slice(0, 10) ?? null)) gravar({ due_date: novo })
-            }}
+            value={cartao.due_date?.slice(0, 10) ?? ''}
+            onChange={(e) => gravar({ due_date: e.target.value || null })}
           />
           {prazoFaltando && (
             <small className="erro-campo" {...dicaPrazo.dica}>
@@ -184,7 +159,7 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
         rotulo="cartao.campo.solicitante"
         valor={cartao.requester ?? ''}
         editavel={editavel}
-        gravar={(v) => gravar({ requester: v || null })}
+        gravar={(v) => gravar({ requester: v.trim() || null })}
       />
       <CampoTexto
         rotulo="cartao.campo.etiquetas"
@@ -205,7 +180,7 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
           editavel={editavel}
           multilinha
           dica={t('cartao.nota_de_versao_dica')}
-          gravar={(v) => gravar({ release_note: v || null })}
+          gravar={(v) => gravar({ release_note: v.trim() || null })}
         />
       )}
       {flags.custom_fields !== false && (
@@ -232,6 +207,8 @@ function CampoTexto({
   multilinha = false,
   obrigatorio = false,
   dica,
+  erro,
+  refCampo,
 }: {
   rotulo: Chave
   valor: string
@@ -240,15 +217,30 @@ function CampoTexto({
   multilinha?: boolean
   obrigatorio?: boolean
   dica?: string
+  /** O erro do campo (o titulo vazio ao salvar), lido junto com ele. */
+  erro?: string
+  refCampo?: RefObject<HTMLInputElement & HTMLTextAreaElement>
 }) {
   const { t } = useT()
-  const dicaDoCampo = useDicaDoCampo(t(rotulo), Boolean(dica))
+  const ajuda = erro ?? dica
+  const dicaDoCampo = useDicaDoCampo(t(rotulo), Boolean(ajuda))
+  // O texto como se digita; o rascunho recebe a cada tecla (o Esc no meio da digitacao tambem
+  // pergunta). Fora da edicao acompanha o cartao, que pode mudar pelo servidor.
   const [texto, setTexto] = useState(valor)
-  useEffect(() => setTexto(valor), [valor])
-  const sair = () => {
-    const limpo = texto.trim()
-    if (obrigatorio && !limpo) return setTexto(valor)
-    if (limpo !== valor.trim()) gravar(limpo)
+  useEffect(() => {
+    if (!editavel) setTexto(valor)
+  }, [valor, editavel])
+  const mudar = (novo: string) => {
+    setTexto(novo)
+    gravar(novo)
+  }
+  const comum = {
+    ...dicaDoCampo.campo,
+    ref: refCampo,
+    value: texto,
+    disabled: !editavel,
+    required: obrigatorio,
+    'aria-invalid': erro ? true : undefined,
   }
   return (
     <label className="campo">
@@ -257,13 +249,13 @@ function CampoTexto({
         {obrigatorio && editavel && <Obrigatorio />}
       </span>
       {multilinha ? (
-        <textarea {...dicaDoCampo.campo} value={texto} rows={4} disabled={!editavel} required={obrigatorio} onChange={(e) => setTexto(e.target.value)} onBlur={sair} />
+        <textarea {...comum} rows={4} onChange={(e) => mudar(e.target.value)} />
       ) : (
-        <input {...dicaDoCampo.campo} value={texto} disabled={!editavel} required={obrigatorio} onChange={(e) => setTexto(e.target.value)} onBlur={sair} />
+        <input {...comum} onChange={(e) => mudar(e.target.value)} />
       )}
-      {dica && (
-        <small className="mini" {...dicaDoCampo.dica}>
-          {dica}
+      {ajuda && (
+        <small className={erro ? 'erro-campo' : 'mini'} {...dicaDoCampo.dica}>
+          {ajuda}
         </small>
       )}
     </label>

@@ -885,6 +885,45 @@ html.ng-pagina-parada {
 .ng-gaveta-aba {
   padding-top: 10px;
 }
+/*
+ * O rodape do modo edicao (NGK-209, ED1): grudado na borda de baixo da gaveta (e da janela, na
+ * pagina do cartao), sempre a vista sem rolar. Cobre o respiro de baixo da gaveta (32px) para
+ * encostar na borda.
+ */
+.ng-rodape-edicao {
+  position: sticky;
+  bottom: -32px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px -22px -32px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--card);
+}
+.ng-pagina-cartao .ng-rodape-edicao {
+  bottom: 0;
+  margin: 16px -26px -28px;
+  padding: 12px 26px;
+}
+/* No modo leitura os campos sao caixas cinza travadas (ED4), com o texto legivel. */
+.ng-detalhes :is(input, select, textarea):disabled {
+  background: color-mix(in srgb, var(--line-soft) 55%, var(--card));
+  border-color: var(--line-soft);
+  color: inherit;
+  opacity: 1;
+  cursor: default;
+  -webkit-text-fill-color: currentColor;
+}
+.ng-rodape-edicao-aviso {
+  margin-left: auto;
+}
+.ng-pergunta-edicao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 /* A pagina propria do cartao (24/11/2026): o mesmo conteudo da gaveta, numa coluna central. */
 .ng-pagina-cartao {
@@ -910,6 +949,12 @@ html.ng-pagina-parada {
 }
 .ng-gaveta-topo .acoes {
   flex-wrap: wrap;
+}
+.ng-acoes-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: inherit;
+  margin-left: auto;
 }
 @media (max-width: 640px) {
   .ng-pagina-cartao-corpo {

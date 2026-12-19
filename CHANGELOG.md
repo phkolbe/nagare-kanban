@@ -16,6 +16,14 @@ Como manter:
 
 ## [Não publicado]
 
+- Salvar e Cancelar no cartão (NGK-209): a aba Detalhes abre só para leitura, com as caixas cinza
+  travadas, e um botão **Editar** em cima (junto de Mover) e no rodapé, que fica grudado na borda de
+  baixo da gaveta e da página do cartão. Editando, o rodapé mostra **Salvar** e **Cancelar**: nada é
+  gravado até Salvar, que grava tudo de uma vez, só o que mudou; Cancelar volta ao que estava. Sair
+  com alteração não salva (o X, o Esc, o clique fora da gaveta, outra aba, Mover, Arquivar, um link)
+  pergunta Salvar, Descartar alterações ou Continuar editando; fechar ou recarregar a página tem o
+  aviso do próprio navegador. O clique fora da gaveta do cartão agora a fecha. Comentários,
+  tarefas, bloqueios e horas continuam gravando pelos próprios botões.
 ## [2.0.0-rc.21] — 2026-12-19
 
 - Tela do relatório de impacto (NGK-206): o relatório de impacto do NGK-201 vira o **REP-19** em

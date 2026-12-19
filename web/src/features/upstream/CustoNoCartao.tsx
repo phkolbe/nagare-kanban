@@ -76,19 +76,28 @@ export function CampoCustoDoAtraso({
   const config = useConfigDoCusto()
   const triagem = useTriagem(cartao.board_id, ligado && upstream)
   const [semanal, setSemanal] = useState(cartao.cod_weekly == null ? '' : String(cartao.cod_weekly))
-  useEffect(() => setSemanal(cartao.cod_weekly == null ? '' : String(cartao.cod_weekly)), [cartao.cod_weekly])
+  // Editando, o texto e o que se digita ("1," no meio de "1,5"); fora da edicao, o do cartao.
+  useEffect(() => {
+    if (!editavel) setSemanal(cartao.cod_weekly == null ? '' : String(cartao.cod_weekly))
+  }, [cartao.cod_weekly, editavel])
   const idAjuda = useId()
   if (!ligado || !upstream || !config.data) return null
   const item = triagem.data?.items.find((x) => x.id === cartao.id)
   const dinheiro = config.data.mode === 'money'
-  const sairDoSemanal = () => {
-    const limpo = semanal.trim().replace(',', '.')
+  // NGK-209: `gravar` muda o rascunho do modo edicao; o valor vai a cada tecla que forma um numero
+  // valido, e o que nao forma volta ao do rascunho ao sair do campo.
+  const lerSemanal = (texto: string) => {
+    const limpo = texto.trim().replace(',', '.')
     const valor = limpo === '' ? null : Number(limpo)
-    if (valor !== null && (!Number.isFinite(valor) || valor < 0)) {
-      setSemanal(cartao.cod_weekly == null ? '' : String(cartao.cod_weekly))
-      return
-    }
-    if (valor !== (cartao.cod_weekly ?? null)) gravar({ cod_weekly: valor })
+    return valor !== null && (!Number.isFinite(valor) || valor < 0) ? undefined : valor
+  }
+  const mudarSemanal = (texto: string) => {
+    setSemanal(texto)
+    const valor = lerSemanal(texto)
+    if (valor !== undefined && valor !== (cartao.cod_weekly ?? null)) gravar({ cod_weekly: valor })
+  }
+  const sairDoSemanal = () => {
+    if (lerSemanal(semanal) === undefined) setSemanal(cartao.cod_weekly == null ? '' : String(cartao.cod_weekly))
   }
   return (
     <fieldset className="ng-custo" aria-describedby={idAjuda}>
@@ -101,7 +110,7 @@ export function CampoCustoDoAtraso({
               inputMode="decimal"
               value={semanal}
               disabled={!editavel}
-              onChange={(e) => setSemanal(e.target.value)}
+              onChange={(e) => mudarSemanal(e.target.value)}
               onBlur={sairDoSemanal}
             />
           </label>

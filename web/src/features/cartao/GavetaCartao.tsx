@@ -1,10 +1,14 @@
 /**
- * O cartao na gaveta lateral: detalhes (edicao no lugar), tarefas, historico, bloqueios e
+ * O cartao na gaveta lateral: detalhes (modo edicao, NGK-209), tarefas, historico, bloqueios e
  * comentarios, mais mover, abrir envelope e arquivar. Cartao de providencia mostra onde
  * resolver; arquivar descarta a providencia (decisao de 16/10/2026).
  *
  * O conteudo (`ConteudoDoCartao`) e o mesmo da pagina propria do cartao (24/11/2026); a gaveta
  * ganha "Abrir em pagina" e "Copiar link", pelo endereco da chave.
+ *
+ * NGK-209 (decisoes-nagare §30, ED1–ED6, 19/12/2026): a aba Detalhes so grava no Salvar do modo
+ * edicao (`edicao.tsx`). Com alteracao nao salva, o X, o Esc, o clique fora da gaveta, as outras
+ * abas, as acoes do topo e os links perguntam antes; o clique fora, sem alteracao, fecha a gaveta.
  */
 
 import { useId, useState, type ReactNode } from 'react'
@@ -28,6 +32,7 @@ import { AbaBloqueios } from './AbaBloqueios'
 import { useAcaoNoCartao, useCartao } from './acoes'
 import { AbaComentarios } from './AbaComentarios'
 import { AbaDetalhes } from './AbaDetalhes'
+import { PerguntaAoSair, RodapeDaEdicao, useEdicaoDoCartao, type EdicaoDoCartao } from './edicao'
 import { BotaoDescartar } from '../upstream/CustoNoCartao'
 import { AbaEntrega } from './AbaEntrega'
 import { AbaHoras } from './AbaHoras'
@@ -73,11 +78,48 @@ export function GavetaCartao({
       </Gaveta>
     )
   }
-  const c = cartao.data
   return (
-    <Gaveta titulo={`${c.key} · ${c.title}`} fechar={fechar}>
+    <GavetaComCartao
+      key={cartao.data.id}
+      cartao={cartao.data}
+      quadro={quadro}
+      colunas={colunas}
+      wip={wip}
+      podeEditar={podeEditar}
+      fechar={fechar}
+      mover={mover}
+      idadeDias={idadeDias}
+    />
+  )
+}
+
+/** A gaveta com o cartao ja carregado: o modo edicao segura o X, o Esc e o clique fora (ED2). */
+function GavetaComCartao({
+  cartao: c,
+  quadro,
+  colunas,
+  wip,
+  podeEditar,
+  fechar,
+  mover,
+  idadeDias,
+}: {
+  cartao: CartaoDetalhe
+  quadro: Quadro
+  colunas: Coluna[]
+  wip: SituacaoWip
+  podeEditar: boolean
+  fechar: () => void
+  mover: (cartao: Cartao, destino: string) => void
+  idadeDias?: number | null
+}) {
+  const edicao = useEdicaoDoCartao(c)
+  const sair = () => edicao.sair(fechar)
+  return (
+    <Gaveta titulo={`${c.key} · ${c.title}`} fechar={sair} aoClicarFora={sair}>
       <ConteudoDoCartao
         cartao={c}
+        edicao={edicao}
         quadro={quadro}
         colunas={colunas}
         wip={wip}
@@ -97,6 +139,7 @@ export function GavetaCartao({
  */
 export function ConteudoDoCartao({
   cartao: c,
+  edicao,
   quadro,
   colunas,
   wip,
@@ -108,6 +151,8 @@ export function ConteudoDoCartao({
   naPagina = false,
 }: {
   cartao: CartaoDetalhe
+  /** O modo edicao da aba Detalhes (NGK-209), de quem abre o cartao: a gaveta ou a pagina. */
+  edicao: EdicaoDoCartao
   quadro: Quadro
   colunas: Coluna[]
   wip: SituacaoWip
@@ -134,6 +179,8 @@ export function ConteudoDoCartao({
   const lacrado = c.envelope_state === 'sealed'
   const providencia = providenciaDo(c)
   const editavel = podeEditar && !c.archived
+  // Os campos da aba Detalhes abrem pelo Editar (ED1); o envelope lacrado nao se edita.
+  const editaDetalhes = editavel && !lacrado
   // A aba da IA (NGK-190 a NGK-197) so aparece com alguma funcao do cartao ligada (PS3).
   const ia = useIa()
   const abas: Aba[] = [
@@ -178,10 +225,24 @@ export function ConteudoDoCartao({
           {c.delivered_at && ` · ${t('cartao.entregue_em', { quando: dataHora(c.delivered_at) })}`}
         </p>
         {(editavel || links) && (
-          <div className="acoes">
+          // Com alteracao nao salva, cada acao e link daqui pergunta antes (ED2).
+          <div className="acoes" onClickCapture={edicao.guardarClique}>
             {editavel && !lacrado && !c.delivered_at && (
               <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setMenu(true)}>
                 {t('cartao.mover')}
+              </button>
+            )}
+            {/* ED1: o Editar tambem em cima, sem rolar ate o rodape; leva a aba Detalhes. */}
+            {editaDetalhes && !edicao.editando && (
+              <button
+                type="button"
+                className="btn sm sec"
+                onClick={() => {
+                  setAba('detalhes')
+                  edicao.editar()
+                }}
+              >
+                {t('comum.editar')}
               </button>
             )}
             {editavel && lacrado && eu?.flags.envelope !== false && <AbrirEnvelope cartao={c} />}
@@ -192,8 +253,8 @@ export function ConteudoDoCartao({
             )}
             {/* NGK-150 (UP5): sair do quadro com motivo, descartado ou abortado. */}
             {editavel && !lacrado && <BotaoDescartar cartao={c} feito={arquivado} />}
-            {links && <span className="ng-espaco" />}
-            {links}
+            {/* Os links andam juntos, a direita: quebrando a linha, descem os dois (NGK-209). */}
+            {links && <span className="ng-acoes-links">{links}</span>}
           </div>
         )}
       </header>
@@ -221,7 +282,8 @@ export function ConteudoDoCartao({
             aria-selected={aba === nome}
             aria-controls={`${idAbas}-painel`}
             tabIndex={tabDoGrupo(aba === nome)}
-            onClick={() => setAba(nome)}
+            // Outra aba sai da edicao: com alteracao nao salva, pergunta antes (ED2, ED3).
+            onClick={() => nome !== aba && edicao.sair(() => setAba(nome))}
           >
             {t(`cartao.aba.${nome}`)}
             {nome === 'tarefas' && c.tasks.length > 0 && ` (${c.tasks.filter((x) => x.is_done).length}/${c.tasks.length})`}
@@ -238,7 +300,7 @@ export function ConteudoDoCartao({
       <div className="ng-gaveta-aba" role="tabpanel" id={`${idAbas}-painel`} aria-labelledby={`${idAbas}-${aba}`}>
         {/* Na pagina o titulo e h1 e as abas usam h3: o h2 oculto evita o salto (WCAG 1.3.1, NGK-168). */}
         {naPagina && <h2 className="visualmente-oculto">{t(`cartao.aba.${aba}`)}</h2>}
-        {aba === 'detalhes' && <AbaDetalhes cartao={c} quadro={quadro} editavel={editavel && !lacrado} />}
+        {aba === 'detalhes' && <AbaDetalhes quadro={quadro} edicao={edicao} />}
         {aba === 'tarefas' && <AbaTarefas cartao={c} editavel={editavel} />}
         {aba === 'horas' && <AbaHoras cartao={c} editavel={editavel} />}
         {aba === 'historico' && <AbaHistorico cartao={c} colunas={colunas} />}
@@ -247,6 +309,8 @@ export function ConteudoDoCartao({
         {aba === 'ia' && <AbaIa cartao={c} editavel={editavel && !lacrado} />}
         {aba === 'comentarios' && <AbaComentarios cartao={c} podeComentar={Boolean(eu?.capabilities.manage_cards)} />}
       </div>
+      {aba === 'detalhes' && editaDetalhes && <RodapeDaEdicao edicao={edicao} />}
+      <PerguntaAoSair edicao={edicao} />
 
       {menu && (
         <Janela titulo={t('mover.titulo', { chave: c.key })} fechar={() => setMenu(false)} largura={420}>
