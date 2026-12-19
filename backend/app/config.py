@@ -473,6 +473,15 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "category": "metrics",
         "off_in_products": True,
     },
+    # NGK-159 (PE5, 18/12/2026): explicit policies per column. Team; the flag only says
+    # whether the plan offers it: each board is born with its switch off (PS1).
+    {
+        "key": "explicit_policies",
+        "name": "Explicit policies per column",
+        "description": "Up to five exit criteria per column, shown behind a discreet ⓘ on the column header and ticked in the move confirmation, without blocking; leaving a column without ticking them all is a policy exception in the card's history and in REP-13. Each board switches it on.",
+        "min_plan": "team",
+        "category": "board",
+    },
     # NGK-189 and the AI wave (PR7, IA13 and IA17 of 18/12/2026): one flag, Enterprise,
     # sold as the AI add-on to Team and Business when add-ons exist. Born on, but nothing
     # runs without the customer's key; the functions are switched inside the AI settings.

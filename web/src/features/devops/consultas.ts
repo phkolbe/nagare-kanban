@@ -52,10 +52,15 @@ export function useAceitarProposta(quadroId: string) {
   const { t } = useT()
   const recarregar = useRecarregarQuadro()
   return useMutation({
-    mutationFn: ({ proposta, devolucao }: { proposta: Proposta; devolucao?: Devolucao }) =>
+    // `criterios` (NGK-159, PE3): os criterios de saida que a pessoa marcou na confirmacao.
+    mutationFn: ({ proposta, devolucao, criterios }: { proposta: Proposta; devolucao?: Devolucao; criterios?: string[] }) =>
       nagare<ResultadoMovimento>(produto, `/proposals/${encodeURIComponent(proposta.id)}/accept`, {
         metodo: 'POST',
-        corpo: devolucao ? { rework_category: devolucao.categoria, rework_reason: devolucao.motivo } : {},
+        corpo: devolucao
+          ? { rework_category: devolucao.categoria, rework_reason: devolucao.motivo }
+          : criterios
+            ? { policy_checked: criterios }
+            : {},
       }),
     onSuccess: (resultado, { proposta }) => {
       const dados = { chave: proposta.card_key, coluna: proposta.to_column_name }

@@ -20,6 +20,7 @@ import { useAlterarQuadro, useMover, useQuadro, useVisao } from '../quadro/consu
 import { DevolverCartao } from '../quadro/DevolverCartao'
 import { FILTROS_VAZIOS, ordenarColunas, regrasDo, validarDestino } from '../quadro/regras'
 import { ConfirmarMovimento } from '../quadro/TelaQuadro'
+import { criteriosDaSaida } from '../quadro/politicas'
 import { useCartao } from './acoes'
 import { ConteudoDoCartao, CopiarLink } from './GavetaCartao'
 
@@ -70,7 +71,7 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
   const visao = useVisao(c.board_id, segmentosLigados[0] ?? 'unified', FILTROS_VAZIOS)
   const mover = useMover(c.board_id)
   const alterarQuadro = useAlterarQuadro(c.board_id)
-  const [confirmar, setConfirmar] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
+  const [confirmar, setConfirmar] = useState<{ cartao: Cartao; destino: Coluna; criterios: string[] } | null>(null)
   const [devolver, setDevolver] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
 
   useEffect(() => {
@@ -101,8 +102,10 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
       avisar(t(veredito.motivo), 'erro')
       return
     }
+    // NGK-159 (PE3): saindo de uma coluna com criterios, a confirmacao aparece para marca-los.
+    const criterios = criteriosDaSaida(q, colunas, alvo, destinoId)
     if (veredito.devolucao) setDevolver({ cartao: alvo, destino })
-    else if (q.confirm_moves) setConfirmar({ cartao: alvo, destino })
+    else if (q.confirm_moves || criterios.length > 0) setConfirmar({ cartao: alvo, destino, criterios })
     else mover.mutate({ cartao: alvo, destino: destinoId })
   }
 
@@ -134,12 +137,14 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
         <ConfirmarMovimento
           cartao={confirmar.cartao}
           destino={confirmar.destino}
+          origem={colunas.find((x) => x.id === confirmar.cartao.column_id)}
+          criterios={confirmar.criterios}
           fechar={() => setConfirmar(null)}
-          confirmar={(naoPerguntar) => {
-            const { cartao: alvo, destino } = confirmar
+          confirmar={(naoPerguntar, marcados) => {
+            const { cartao: alvo, destino, criterios } = confirmar
             setConfirmar(null)
             if (naoPerguntar) alterarQuadro.mutate({ confirm_moves: false })
-            mover.mutate({ cartao: alvo, destino: destino.id })
+            mover.mutate({ cartao: alvo, destino: destino.id, criterios: criterios.length > 0 ? (marcados ?? []) : undefined })
           }}
         />
       )}

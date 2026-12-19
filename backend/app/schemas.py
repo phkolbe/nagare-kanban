@@ -159,6 +159,9 @@ EmailStr = Annotated[
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 Password = Annotated[str, StringConstraints(min_length=6, max_length=200)]
 HexColor = Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)]
+#: NGK-159 (PE1): a column's exit criteria as sent (``policies.clean_criteria`` trims them,
+#: drops blanks and repeats, and keeps the limits of 5 sentences of 120 characters).
+ExitCriteria = Annotated[list[Annotated[str, Field(max_length=500)]], Field(max_length=20)]
 
 Role = Literal["master", "administrator", "editor", "viewer", "simulator", "system"]
 PlanSlug = Literal["free", "team", "business", "enterprise"]
@@ -510,6 +513,8 @@ class ColumnOut(Schema):
     is_delivery_point: bool = False
     color: str | None = None
     description: str | None = None
+    #: NGK-159 (PE1): what must be done for a card to leave the column (up to 5)
+    exit_criteria: list[str] | None = None
 
 
 class ColumnCreate(Schema):
@@ -524,6 +529,7 @@ class ColumnCreate(Schema):
     description: str | None = None
     is_commitment_point: bool | None = None
     is_delivery_point: bool | None = None
+    exit_criteria: ExitCriteria | None = None
 
 
 class ColumnUpdate(Schema):
@@ -538,6 +544,8 @@ class ColumnUpdate(Schema):
     description: str | None = None
     is_commitment_point: bool | None = None
     is_delivery_point: bool | None = None
+    #: NGK-159 (PE1): up to 5 short sentences; an empty list removes the column's policy
+    exit_criteria: ExitCriteria | None = None
 
 
 class ColumnReorderRequest(Schema):
@@ -555,6 +563,10 @@ class BoardOut(Schema):
     confirm_moves: bool = True
     #: DV6 (NGK-132): a move back is a recorded rework, by whoever can move
     allow_rework: bool = False
+    #: NGK-159 (PE5): the board's switch for the columns' exit criteria (born off) and
+    #: whether they are in force (the switch and the plan's flag ``explicit_policies``)
+    explicit_policies: bool = False
+    policies_active: bool = False
     #: DV5 (NGK-132): the WIP policy of the board's product, read only here
     wip_policy: WipPolicy = "signal"
     #: NGK-133: where a card counts as accepted for readiness (empty: the delivery column)
@@ -599,6 +611,7 @@ class BoardUpdate(Schema):
     count_envelope_in_metrics: bool | None = None
     confirm_moves: bool | None = None
     allow_rework: bool | None = None
+    explicit_policies: bool | None = None
     wip_min: Annotated[int, Field(ge=0)] | None = None
     wip_max: Annotated[int, Field(ge=0)] | None = None
     sle_days: Annotated[int, Field(gt=0)] | None = None
@@ -865,6 +878,8 @@ class MovementOut(Schema):
     #: a move back made as a rework (DV6, NGK-132)
     rework_category: str | None = None
     rework_reason: str | None = None
+    #: NGK-159 (PE3): the exit criteria not ticked when it left the column
+    policy_unmet: list[str] | None = None
 
 
 class EventOut(Schema):
@@ -905,6 +920,11 @@ class MoveRequest(Schema):
     #: DV6 (NGK-132): a move back on a board with ``allow_rework`` — both are required
     rework_category: ReworkCategory | None = None
     rework_reason: Annotated[str, Field(max_length=2000)] | None = None
+    #: NGK-159 (PE3): the exit criteria of the column being left that were met. On a board
+    #: with explicit policies, what is not named here is a policy exception (never blocks).
+    policy_checked: list[Annotated[str, Field(max_length=200)]] | None = Field(
+        default=None, max_length=20
+    )
 
 
 class MoveResult(OpenSchema):
@@ -916,6 +936,8 @@ class MoveResult(OpenSchema):
     wip_breaches: list[dict[str, Any]] = Field(default_factory=list)
     #: a move back recorded as a rework (DV6, NGK-132)
     is_rework: bool = False
+    #: NGK-159 (PE3): the exit criteria left unmet (a policy exception); empty when none
+    policy_unmet: list[str] = Field(default_factory=list)
     #: advisory messages, e.g. a ``starving`` column below its WIP min
     warnings: list[str] = Field(default_factory=list)
     wip: WipStatusOut | None = None

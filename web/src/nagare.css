@@ -2771,3 +2771,138 @@ a.ng-pilula.ng-sem-cartao:hover {
 .ng-triagem td button.link {
   text-align: left;
 }
+
+/* NGK-159 (PE4): o i discreto no cabecalho das colunas com politica e a lista ao passar o mouse. */
+.ng-politica-icone {
+  position: relative;
+  display: inline-flex;
+}
+.ng-politica-botao {
+  border: 0;
+  padding: 0 2px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: help;
+  opacity: 0.7;
+}
+.ng-politica-botao:hover,
+.ng-politica-botao:focus-visible,
+.ng-politica-botao[aria-expanded='true'] {
+  color: var(--navy);
+  opacity: 1;
+}
+/* O cabecalho com a lista aberta fica por cima dos vizinhos (todos sao sticky, com z-index 3). */
+.ng-cabecalho:has(.ng-politica-pop) {
+  z-index: 7;
+}
+.ng-politica-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: -8px;
+  width: 260px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+.ng-politica-pop ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+
+/* NGK-159 (PE3): os criterios para marcar na confirmacao de mover. */
+.ng-politica-marcar {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+.ng-politica-marcar legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+  font-size: 13px;
+}
+.ng-politica-marcar .ng-alternar {
+  align-items: flex-start;
+}
+.ng-politica-marcar .ng-alternar input {
+  margin-top: 2px;
+}
+.ng-politica-marcar .mini {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+/* NGK-159 (PE1, PE2): uma ficha por coluna na estrutura do quadro. */
+.ng-politicas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.ng-politica {
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line-soft, var(--line));
+  border-top: 3px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.ng-politica-cab {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.ng-politica-vazia {
+  margin: 0 0 4px;
+  color: var(--muted);
+}
+.ng-politica-itens {
+  margin: 0 0 4px;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ng-politica-itens li {
+  padding-left: 2px;
+}
+.ng-politica-itens li > * {
+  vertical-align: middle;
+}
+.ng-politica-itens input {
+  width: calc(100% - 26px);
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text, inherit);
+}
+.ng-politica-remover {
+  width: 22px;
+  margin-left: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ng-politica-remover:hover,
+.ng-politica-remover:focus-visible {
+  color: var(--red);
+}

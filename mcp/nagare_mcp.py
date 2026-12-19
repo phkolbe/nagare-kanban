@@ -403,6 +403,8 @@ def _compact_board(board: dict[str, Any]) -> dict[str, Any]:
         "count_envelope_in_metrics",
         "confirm_moves",
         "allow_rework",
+        "explicit_policies",
+        "policies_active",
         "wip_policy",
         "archived",
         "card_count",
@@ -459,6 +461,7 @@ def _compact_movement(movement: dict[str, Any]) -> dict[str, Any]:
         "rework_category",
         "rework_reason",
         "wip_breaches",
+        "policy_unmet",
     )
 
 
@@ -511,6 +514,9 @@ def tool_get_board(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]
             "wip_max",
             "description",
         )
+        if column.get("exit_criteria"):
+            # NGK-159 (PE1): what must be done to leave the column (when the board uses it).
+            row["exit_criteria"] = column["exit_criteria"]
         if column.get("is_commitment_point"):
             row["is_commitment_point"] = True
         if column.get("is_delivery_point"):
@@ -635,6 +641,17 @@ def tool_move_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]
     for key in ("rework_category", "rework_reason"):
         if args.get(key):
             body[key] = args[key]
+    checked = args.get("policy_checked")
+    if args.get("policy_all_met"):
+        # NGK-159 (PE3): the agent says every exit criterion of the current column is met.
+        card = client.get(f"/cards/{urllib.parse.quote(card_id)}")
+        board = client.get(f"/boards/{urllib.parse.quote(card.get('board_id') or '')}")
+        column = next(
+            (c for c in board.get("columns") or [] if c.get("id") == card.get("column_id")), {}
+        )
+        checked = list(column.get("exit_criteria") or [])
+    if checked is not None:
+        body["policy_checked"] = list(checked)
     result = client.post(f"/cards/{urllib.parse.quote(card_id)}/move", body)
     out: dict[str, Any] = {
         "moved": True,
@@ -646,6 +663,8 @@ def tool_move_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]
             out[key] = True
     if result.get("wip_breaches"):
         out["wip_breaches"] = result["wip_breaches"]
+    if result.get("policy_unmet"):
+        out["policy_unmet"] = result["policy_unmet"]
     if result.get("warnings"):
         out["warnings"] = result["warnings"]
     flow = (result.get("wip") or {}).get("flow") if isinstance(result.get("wip"), dict) else None
@@ -1287,7 +1306,11 @@ TOOLS: list[dict[str, Any]] = [
             "delivered_at. A target over its WIP maximum passes and is signalled "
             "(wip_override, wip_breaches) under the default wip_policy signal; under "
             "block it is rejected with wip_limit_exceeded (expedite cards pass a full "
-            "column)."
+            "column). On a board with explicit policies (policies_active, from get_board) "
+            "the column being left may have exit_criteria: pass the ones that are met in "
+            "policy_checked, or policy_all_met when all are. The move is never refused; "
+            "what is not stated is a policy exception (policy_unmet), in the card's "
+            "history and in the policy exceptions report (REP-13)."
         ),
         "inputSchema": _schema(
             {
@@ -1319,6 +1342,20 @@ TOOLS: list[dict[str, Any]] = [
                 "rework_reason": {
                     "type": "string",
                     "description": "The person's words for the rework; required with the category.",
+                },
+                "policy_checked": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "maxItems": 20,
+                    "description": (
+                        "The exit criteria of the column being left that are met, as "
+                        "written in get_board (exit_criteria)."
+                    ),
+                },
+                "policy_all_met": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Every exit criterion of the column being left is met.",
                 },
             },
             ["card_id", "to_column_id"],
@@ -2035,6 +2072,7 @@ _BOARD_POLICY_FIELDS = (
     "description",
     "confirm_moves",
     "allow_rework",
+    "explicit_policies",
     "count_envelope_in_metrics",
     "wip_min",
     "wip_max",
@@ -2052,6 +2090,7 @@ _COLUMN_FIELDS = (
     "description",
     "is_commitment_point",
     "is_delivery_point",
+    "exit_criteria",
 )
 
 
@@ -2066,6 +2105,15 @@ def tool_update_column(client: NagareClient, args: dict[str, Any]) -> dict[str, 
     body = _require_some(_body(args, _COLUMN_FIELDS), "column")
     column = client.patch(f"/columns/{_q(column_id)}", body)
     return {"updated": True, "column": _pick(column, "id", "name", *_COLUMN_FIELDS)}
+
+
+def tool_get_exit_criteria_suggestions(
+    client: NagareClient, args: dict[str, Any]
+) -> dict[str, Any]:
+    """NGK-159 (PE2): the ready-made exit criteria of the board's standard columns."""
+    board_id = _require(args, "board_id")
+    payload = client.get(f"/boards/{_q(board_id)}/exit-criteria/suggestions")
+    return {"suggestions": _items(payload), "total": len(_items(payload))}
 
 
 def tool_add_column(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
@@ -2599,6 +2647,12 @@ _PAGE_PROPS = {
 }
 _CARD_ID = {"type": "string", "description": "Card id or key (e.g. NGK-123)."}
 _WIP = {"type": "integer", "minimum": 0}
+_EXIT_CRITERIA = {
+    "type": "array",
+    "items": {"type": "string", "maxLength": 120},
+    "maxItems": 5,
+    "description": "NGK-159: what must be done for a card to leave the column.",
+}
 
 NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] = [
     (
@@ -2947,13 +3001,16 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         "update_board",
         "Change a board's policies: name, description, whole-flow WIP, SLE (days and "
         "percentile), confirm_moves, allow_rework (a move back becomes a recorded "
-        "rework) and whether the envelope counts in the metrics.",
+        "rework), explicit_policies (the columns' exit criteria are shown and ticked when "
+        "moving; needs the explicit_policies flag) and whether the envelope counts in the "
+        "metrics.",
         {
             "board_id": _ID,
             "name": {"type": "string"},
             "description": {"type": "string"},
             "confirm_moves": {"type": "boolean"},
             "allow_rework": {"type": "boolean"},
+            "explicit_policies": {"type": "boolean"},
             "count_envelope_in_metrics": {"type": "boolean"},
             "wip_min": _WIP,
             "wip_max": _WIP,
@@ -2965,8 +3022,9 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
     ),
     (
         "update_column",
-        "Change a column: name, WIP limits, kind, segment, group, place, description, or "
-        "make it the commitment or delivery point.",
+        "Change a column: name, WIP limits, kind, segment, group, place, description, its "
+        "exit criteria (up to 5 short sentences; an empty list removes them), or make it "
+        "the commitment or delivery point.",
         {
             "column_id": _ID,
             "name": {"type": "string"},
@@ -2979,9 +3037,19 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
             "description": {"type": "string"},
             "is_commitment_point": {"type": "boolean"},
             "is_delivery_point": {"type": "boolean"},
+            "exit_criteria": _EXIT_CRITERIA,
         },
         ["column_id"],
         tool_update_column,
+    ),
+    (
+        "get_exit_criteria_suggestions",
+        "The ready-made exit criteria of the board's standard columns (Backlog, Em análise, "
+        "Próximos, Em construção, Aguardando publicação, Na homologação; pt or en names). "
+        "Nothing is written: apply one with update_column (exit_criteria).",
+        {"board_id": _ID},
+        ["board_id"],
+        tool_get_exit_criteria_suggestions,
     ),
     (
         "add_column",
@@ -2996,6 +3064,7 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
             "wip_max": _WIP,
             "group_id": {"type": "string"},
             "description": {"type": "string"},
+            "exit_criteria": _EXIT_CRITERIA,
         },
         ["board_id", "name"],
         tool_add_column,

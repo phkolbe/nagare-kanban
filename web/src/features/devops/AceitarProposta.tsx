@@ -11,6 +11,7 @@ import type { Cartao, Coluna, Proposta, Quadro } from '../../api/tipos'
 import { useAlterarQuadro } from '../quadro/consultas'
 import { DevolverCartao } from '../quadro/DevolverCartao'
 import { ConfirmarMovimento } from '../quadro/TelaQuadro'
+import { criteriosDaSaida } from '../quadro/politicas'
 import { useAceitarProposta } from './consultas'
 
 /** A coluna de destino da proposta (para o titulo das janelas), mesmo fora da visao carregada. */
@@ -25,13 +26,15 @@ export function usePedirProposta(
 ): { pedir: (cartao: Cartao, proposta: Proposta) => void; janela: ReactNode; ocupado: boolean } {
   const aceitar = useAceitarProposta(quadroId)
   const alterarQuadro = useAlterarQuadro(quadroId)
-  const [confirmar, setConfirmar] = useState<{ cartao: Cartao; proposta: Proposta } | null>(null)
+  const [confirmar, setConfirmar] = useState<{ cartao: Cartao; proposta: Proposta; criterios: string[] } | null>(null)
   const [devolver, setDevolver] = useState<{ cartao: Cartao; proposta: Proposta } | null>(null)
 
   const pedir = (cartao: Cartao, proposta: Proposta) => {
     if (proposta.kind === 'wait_slot' || proposta.state !== 'open') return
+    // NGK-159 (PE3): saindo de uma coluna com criterios, a confirmacao aparece para marca-los.
+    const criterios = proposta.kind === 'rework' ? [] : criteriosDaSaida(quadro, colunas, cartao, proposta.to_column_id)
     if (proposta.kind === 'rework') setDevolver({ cartao, proposta })
-    else if (quadro?.confirm_moves) setConfirmar({ cartao, proposta })
+    else if (quadro?.confirm_moves || criterios.length > 0) setConfirmar({ cartao, proposta, criterios })
     else aceitar.mutate({ proposta })
   }
 
@@ -41,12 +44,14 @@ export function usePedirProposta(
         <ConfirmarMovimento
           cartao={confirmar.cartao}
           destino={colunaDaProposta(confirmar.proposta, colunas)}
+          origem={colunas.find((c) => c.id === confirmar.cartao.column_id)}
+          criterios={confirmar.criterios}
           fechar={() => setConfirmar(null)}
-          confirmar={(naoPerguntar) => {
-            const { proposta } = confirmar
+          confirmar={(naoPerguntar, marcados) => {
+            const { proposta, criterios } = confirmar
             setConfirmar(null)
             if (naoPerguntar) alterarQuadro.mutate({ confirm_moves: false })
-            aceitar.mutate({ proposta })
+            aceitar.mutate({ proposta, criterios: criterios.length > 0 ? (marcados ?? []) : undefined })
           }}
         />
       )}

@@ -201,6 +201,34 @@ def date_label(value: date, reference: date | None = None) -> str:
 # ---------------------------------------------------------------------------
 
 PT: dict[str, str] = {
+    # NGK-159 (PE1–PE5): políticas explícitas por coluna
+    "Request understood: who asked and why": "Pedido entendido: quem pediu e por quê",
+    "Priority discussed": "Prioridade conversada",
+    "Open questions answered": "Perguntas respondidas",
+    "Scope and acceptance on the card": "Escopo e aceite no cartão",
+    "Size estimated": "Tamanho estimado",
+    "Priority confirmed": "Prioridade confirmada",
+    "Nothing prevents starting": "Nada impede começar",
+    "Acceptance criteria met": "Critérios de aceite atendidos",
+    "Tests passing": "Testes passando",
+    "Code reviewed": "Código revisado",
+    "Released to the test environment": "Publicado na homologação",
+    "Test script in a comment": "Roteiro de teste no comentário",
+    "The requester tested and accepted": "Quem pediu testou e aceitou",
+    "Released to production": "Publicado na produção",
+    "Left a column without its policy": "Saídas sem a política da coluna",
+    "Out of the column": "Saiu da coluna",
+    "Exit criteria not ticked": "Critérios de saída não marcados",
+    "No card left a column without its exit criteria in this period.": (
+        "Nenhum cartão saiu de uma coluna sem os critérios de saída neste período."
+    ),
+    (
+        "Moves out of a column with explicit policies that left some exit criteria "
+        "unticked. They are never refused: this list is what to talk about."
+    ): (
+        "Movimentos para fora de uma coluna com política explícita que deixaram critérios de "
+        "saída sem marcar. Nunca são recusados: esta lista é o que conversar."
+    ),
     # NGK-150 (UP1–UP9): custo do atraso, triagem e descarte com motivo
     "Upstream discard rate": "Taxa de descarte no upstream",
     (
@@ -1291,11 +1319,11 @@ PT: dict[str, str] = {
         "segura o fluxo."
     ),
     (
-        "Expedite cards that passed over a WIP limit, WIP limit changes and class of service "
-        "changes."
+        "Moves out of a column without its exit criteria ticked, expedite cards that passed "
+        "over a WIP limit, WIP limit changes and class of service changes."
     ): (
-        "Urgentes que passaram por cima do limite de WIP, mudanças de limite de WIP e trocas de "
-        "classe de serviço."
+        "Saídas de coluna sem os critérios de saída marcados, urgentes que passaram por cima do "
+        "limite de WIP, mudanças de limite de WIP e trocas de classe de serviço."
     ),
     "yes": "sim",
     "no": "não",

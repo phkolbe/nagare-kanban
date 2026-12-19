@@ -118,9 +118,12 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
         : t('historico.entrou', { para: m.to_column_name ?? '' }),
       nota: m.note,
       // DV6 (NGK-132): a devolucao conta a categoria e o motivo de quem devolveu.
+      // NGK-159 (PE3): a saida sem marcar todos os criterios conta quais ficaram de fora.
       detalhe: m.rework_category
         ? t('historico.devolucao', { categoria: t(`devolucao.${m.rework_category}`), motivo: m.rework_reason ?? '' })
-        : null,
+        : m.policy_unmet?.length
+          ? t('historico.policy_exception', { coluna: m.from_column_name ?? '', criterios: m.policy_unmet.join('; ') })
+          : null,
     })),
     ...historico.data.events
       .filter((e) => e.event_type !== 'moved')

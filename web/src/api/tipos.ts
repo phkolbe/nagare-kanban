@@ -124,6 +124,8 @@ export interface Coluna {
   is_delivery_point: boolean
   color: string | null
   description: string | null
+  /** NGK-159 (PE1): o que precisa estar feito para o cartao sair da coluna (ate 5). */
+  exit_criteria?: string[] | null
 }
 
 export interface Quadro {
@@ -135,6 +137,9 @@ export interface Quadro {
   confirm_moves: boolean
   /** DV6: a volta para tras vira devolucao registrada (com categoria e motivo). */
   allow_rework?: boolean
+  /** NGK-159 (PE5): o interruptor do quadro e se vale agora (ele e a flag do plano). */
+  explicit_policies?: boolean
+  policies_active?: boolean
   /** DV5: a politica de WIP do produto do quadro. */
   wip_policy?: PoliticaWip
   count_envelope_in_metrics: boolean
@@ -277,6 +282,8 @@ export interface Movimento {
   wip_breaches?: EstouroWip[] | null
   rework_category?: CategoriaDevolucao | null
   rework_reason?: string | null
+  /** NGK-159 (PE3): os criterios de saida que ficaram sem marcar (excecao de politica). */
+  policy_unmet?: string[] | null
 }
 
 /** Um limite que o movimento passou (DV4): coluna, grupo ou fluxo, com a contagem depois. */
@@ -322,6 +329,8 @@ export interface ResultadoMovimento {
   delivered: boolean
   wip_breaches?: EstouroWip[]
   is_rework?: boolean
+  /** NGK-159 (PE3): os criterios de saida que ficaram sem marcar. */
+  policy_unmet?: string[]
 }
 
 /** Onde o cartao fica na propria coluna (NGK-129): logo antes ou logo depois de um vizinho. */

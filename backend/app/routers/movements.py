@@ -36,6 +36,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import policies
 from ..config import REWORK_CATEGORIES
 from ..db import new_id, seconds_between, utcnow
 from ..deps import CurrentUser, get_current_user, get_session, require_flag
@@ -162,11 +163,18 @@ async def move_card(
     rework_category: str | None = None,
     rework_reason: str | None = None,
     event_id: str | None = None,
+    policy_checked: list[str] | None = None,
+    automatic: bool = False,
 ) -> dict[str, Any]:
     """Move one card forward through the flow, enforcing every SPEC §6 rule.
 
     ``event_id`` (NGK-133) names the DevOps event behind the move — an automatic event rule
     or a proposal a person accepted; the history says so.
+
+    ``policy_checked`` (NGK-159, PE3) are the exit criteria of the column being left that the
+    person ticked. On a board with explicit policies, a forward move that leaves any of them
+    unticked is a policy exception — recorded, never refused. ``automatic`` marks a move
+    nobody confirmed (an event rule, a service bringing its card along): it never counts.
 
     Returns the :class:`~backend.app.schemas.MoveResult` payload: the updated
     card, the movement row that was written, the recomputed WIP status for the
@@ -274,6 +282,17 @@ async def move_card(
             },
         )
 
+    # -- PE3: the exit criteria of the column being left (a forward move made by someone)
+    policy_unmet: list[str] = []
+    if (
+        not is_backward
+        and not automatic
+        and (source or "") not in policies.AUTOMATIC_SOURCES
+        and origin.get("exit_criteria")
+        and await policies.policies_active(s, board)
+    ):
+        policy_unmet = policies.unmet_criteria(origin, policy_checked)
+
     now = utcnow()
 
     # Commitment is crossing the point of no return, not merely touching one
@@ -330,28 +349,30 @@ async def move_card(
     )
 
     movement_id = new_id()
-    s.add(
-        CardMovement(
-            id=movement_id,
-            card_id=card["id"],
-            board_id=board["id"],
-            from_column_id=origin["id"],
-            to_column_id=target["id"],
-            from_segment=origin["segment"],
-            to_segment=target["segment"],
-            moved_at=now,
-            moved_by=user["id"],
-            seconds_in_from_column=seconds_in_from_column,
-            note=note,
-            is_backward=bool(is_backward),
-            source=source or ("api" if user.get("role") == "system" else "ui"),
-            wip_override=bool(wip_override),
-            wip_breaches=breaches_out(check),
-            rework_category=rework_category if is_rework else None,
-            rework_reason=reason if is_rework else None,
-            event_id=event_id,
-        )
+    movement_row_new = CardMovement(
+        id=movement_id,
+        card_id=card["id"],
+        board_id=board["id"],
+        from_column_id=origin["id"],
+        to_column_id=target["id"],
+        from_segment=origin["segment"],
+        to_segment=target["segment"],
+        moved_at=now,
+        moved_by=user["id"],
+        seconds_in_from_column=seconds_in_from_column,
+        note=note,
+        is_backward=bool(is_backward),
+        source=source or ("api" if user.get("role") == "system" else "ui"),
+        wip_override=bool(wip_override),
+        wip_breaches=breaches_out(check),
+        rework_category=rework_category if is_rework else None,
+        rework_reason=reason if is_rework else None,
+        event_id=event_id,
     )
+    if policy_unmet:
+        # Only set when there is an exception: an unset JSON column stays SQL NULL.
+        movement_row_new.policy_unmet = policy_unmet
+    s.add(movement_row_new)
 
     position = await next_position(s, target["id"])
     values: dict[str, Any] = {
@@ -400,6 +421,19 @@ async def move_card(
             field="backward_override",
             old_value=origin["name"],
             new_value=target["name"],
+            at=now,
+        )
+    if policy_unmet:
+        # PE3: left the column without ticking every exit criterion — the policy exception,
+        # with the column (old_value) and what was left unticked (new_value, a JSON list).
+        record_event(
+            s,
+            card,
+            "moved",
+            actor_id=user["id"],
+            field="policy_exception",
+            old_value=origin["name"],
+            new_value=json.dumps(policy_unmet, ensure_ascii=False),
             at=now,
         )
     if will_commit:
@@ -484,6 +518,11 @@ async def move_card(
             f"Backward move recorded against flow policy and flagged in the audit trail "
             f"({origin['name']} → {target['name']})."
         )
+    if policy_unmet:
+        warnings.append(
+            f"Left {_quote(origin['name'])} without: {'; '.join(policy_unmet)} "
+            "(a policy exception, in the history and in REP-13)."
+        )
     if card.get("is_blocked"):
         warnings.append(f"{card['key']} is still blocked; the blocker was carried over.")
     if will_deliver:
@@ -520,6 +559,7 @@ async def move_card(
         "is_backward": bool(is_backward),
         "is_rework": is_rework,
         "wip_breaches": breaches_out(check) or [],
+        "policy_unmet": policy_unmet,
     }
 
 
@@ -549,6 +589,7 @@ async def move(
         source=payload.source,
         rework_category=payload.rework_category,
         rework_reason=payload.rework_reason,
+        policy_checked=payload.policy_checked,
     )
 
 
@@ -718,6 +759,13 @@ def _event_label(event: dict[str, Any]) -> str:
     if kind == "moved":
         if field == "backward_override":
             return f"Backward move forced from {_quote(old)} to {_quote(new)}"
+        if field == "policy_exception":
+            # NGK-159 (PE3): left the column without ticking every exit criterion.
+            try:
+                unmet = json.loads(new or "[]")
+            except ValueError:
+                unmet = [new]
+            return f"Left {_quote(old)} without: {'; '.join(str(u) for u in unmet)}"
         return f"Moved from {_quote(old)} to {_quote(new)}"
     if kind == "blocked":
         return f"Blocked — {new}" if new else "Blocked"

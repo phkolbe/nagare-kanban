@@ -38,6 +38,7 @@ import { itensDePessoas, itensDeProjetos, itensDeQuadros, itensDoTrocadorDeQuadr
 import type { Projeto, Quadro, Vinculo } from '../api/tipos'
 import { melhorLinha, rebalancear } from '../features/simulador/tipos'
 import { eixoRedondo, passoRedondo } from '../graficos/escalas'
+import { criteriosDaSaida } from '../features/quadro/politicas'
 import { rotaDoLinkAntigo } from '../sozinho/linksAntigos'
 import { tokenVencido, vencimentoDoToken } from '../api/sessaoLocal'
 import { ErroApi } from '@pampufa/ui'
@@ -281,6 +282,24 @@ confere(
   validarDestino(cartao({ envelope_state: 'sealed' }), 'entrada', colunas, wip({})).estado,
   'ok',
 )
+
+// Politicas explicitas por coluna (NGK-159, PE3): so para a frente, so com o quadro valendo.
+{
+  const comPolitica = colunas.map((c) => (c.id === 'entrada' ? { ...c, exit_criteria: ['Entendido', 'Priorizado'] } : c))
+  const quadro = (policies_active: boolean) => ({ policies_active }) as Quadro
+  confere('sai da coluna com criterios: mostra os criterios', criteriosDaSaida(quadro(true), comPolitica, cartao(), 'a-fazer'), [
+    'Entendido',
+    'Priorizado',
+  ])
+  confere('quadro sem politica valendo: nada a marcar', criteriosDaSaida(quadro(false), comPolitica, cartao(), 'a-fazer'), [])
+  confere('coluna sem criterios: nenhum passo a mais', criteriosDaSaida(quadro(true), comPolitica, cartao({ column_id: 'a-fazer' }), 'fazendo'), [])
+  confere('para tras nao pede criterio', criteriosDaSaida(quadro(true), comPolitica, cartao({ column_id: 'a-fazer' }), 'entrada'), [])
+  confere(
+    'todo texto das politicas existe nas duas linguas',
+    Object.keys(CATALOGOS['pt-BR']).filter((chave) => chave.startsWith('politica.') && !(chave in CATALOGOS.en)),
+    [],
+  )
+}
 
 // Ordem na coluna (NGK-129): sempre pelos vizinhos visiveis.
 {

@@ -325,6 +325,7 @@ async def _move_to(
             note="Situação da etapa mudou no SR Adv",
             force=True,
             source="api",
+            automatic=True,
         )
     except ApiError as erro:  # WIP policy that blocks, a board turned read-only...
         await s.rollback()
