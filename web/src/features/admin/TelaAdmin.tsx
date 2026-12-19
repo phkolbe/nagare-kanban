@@ -20,6 +20,7 @@ import { mensagemDeErro, useT, type Chave } from '../../i18n'
 import { AdminDevops } from './AdminDevops'
 import { AdminStatus } from './AdminStatus'
 import { AdminIa } from '../ia/AdminIa'
+import { RegrasDoUpstream } from '../upstream/MotivosDeDescarte'
 import { iniciaisDe } from '../quadro/CartaoMini'
 import { travaDoUsuario } from './travas'
 
@@ -76,7 +77,7 @@ interface Espaco {
   plans: Plano[]
 }
 
-type Aba = 'usuarios' | 'papeis' | 'flags' | 'planos' | 'devops' | 'status' | 'ia'
+type Aba = 'usuarios' | 'papeis' | 'flags' | 'planos' | 'devops' | 'status' | 'ia' | 'upstream'
 
 export function TelaAdmin() {
   // Na URL o nome vem em ingles (`users`, `roles`, `plans`, 19/10/2026).
@@ -103,6 +104,13 @@ export function TelaAdmin() {
       chave: 'ia',
       pode: Boolean(capacidades.manage_boards) && eu?.flags.ai === true,
       motivo: capacidades.manage_boards && eu?.flags.ai !== true ? 'ia.flag_desligada' : undefined,
+    },
+    // NGK-150: custo do atraso e motivos de descarte (flag `cost_of_delay`); todos leem, quem
+    // gere quadros muda
+    {
+      chave: 'upstream',
+      pode: eu?.flags.cost_of_delay === true,
+      motivo: eu?.flags.cost_of_delay !== true ? 'custo.flag_desligada' : undefined,
     },
   ]
   const atual = abas.find((a) => a.chave === aba)
@@ -138,6 +146,8 @@ export function TelaAdmin() {
         <AdminStatus />
       ) : aba === 'ia' ? (
         <AdminIa />
+      ) : aba === 'upstream' ? (
+        <RegrasDoUpstream />
       ) : (
         <Planos />
       )}

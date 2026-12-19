@@ -61,6 +61,9 @@ TRANSLATED_MODULES: tuple[str, ...] = (
     "ai/rounds.py",
     "mcp_remote.py",
     "ai/service.py",
+    # NGK-150: custo do atraso, triagem e descarte com motivo
+    "upstream.py",
+    "reports/descarte.py",
 )
 MARKERS = {"_": 1, "N_": 1, "_n": 2}  # function -> how many leading args are catalog keys
 

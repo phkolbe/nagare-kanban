@@ -28,6 +28,7 @@ import { AbaBloqueios } from './AbaBloqueios'
 import { useAcaoNoCartao, useCartao } from './acoes'
 import { AbaComentarios } from './AbaComentarios'
 import { AbaDetalhes } from './AbaDetalhes'
+import { BotaoDescartar } from '../upstream/CustoNoCartao'
 import { AbaEntrega } from './AbaEntrega'
 import { AbaHoras } from './AbaHoras'
 import { AbaHistorico } from './AbaHistorico'
@@ -189,6 +190,8 @@ export function ConteudoDoCartao({
                 {t('cartao.arquivar')}
               </button>
             )}
+            {/* NGK-150 (UP5): sair do quadro com motivo, descartado ou abortado. */}
+            {editavel && !lacrado && <BotaoDescartar cartao={c} feito={arquivado} />}
             {links && <span className="ng-espaco" />}
             {links}
           </div>

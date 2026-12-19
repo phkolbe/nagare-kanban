@@ -11,6 +11,7 @@ from typing import Any
 
 from ..errors import BadRequest, Forbidden
 from .auditoria import AUDIT_TEMPLATES
+from .descarte import UPSTREAM_TEMPLATES
 from .entrega import DELIVERY_TEMPLATES
 from .extras import EXTRAS
 from .modelos import BASE_TEMPLATES, Template
@@ -34,6 +35,8 @@ TEMPLATES: dict[str, Template] = {
     **{t.id: t for t in DELIVERY_TEMPLATES},
     # NGK-137 (F5 DevOps, DVO-16): REP-17 Change trail for audit.
     **{t.id: t for t in AUDIT_TEMPLATES},
+    # NGK-150 (UP8): REP-18 Upstream: triage and discard.
+    **{t.id: t for t in UPSTREAM_TEMPLATES},
 }
 
 

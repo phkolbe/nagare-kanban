@@ -57,6 +57,7 @@ import {
   type Destino,
   type Direcao,
 } from './regras'
+import type { OpcaoDaTriagem } from '../upstream/consultas'
 
 /**
  * O cartao e um link de verdade (24/11/2026). Ao soltar um arrasto o navegador ainda dispara o
@@ -131,6 +132,8 @@ export function Grade({
   compactos = false,
   marcaDaClasse = null,
   acoes,
+  cd3 = null,
+  ordenarPorCd3 = false,
 }: {
   visao: VisaoQuadro
   /** O quadro inteiro (todas as colunas): a ordem do fluxo nao depende do segmento visto. */
@@ -146,8 +149,17 @@ export function Grade({
   /** Selo ou icone da classe nos cartoes quando nao ha raias (NGK-129); `null` desliga. */
   marcaDaClasse?: MarcaDaClasse | null
   acoes: AcoesDaGrade
+  /** NGK-150 (UP3): o CD3 dos cartoes do upstream, pelo id; `null` com a flag desligada. */
+  cd3?: Map<string, OpcaoDaTriagem> | null
+  /** NGK-150 (UP3): o upstream na ordem do CD3, so na tela (a ordem gravada nao muda). */
+  ordenarPorCd3?: boolean
 }) {
   const { t } = useT()
+  // NGK-150: o selo do CD3 sai nos cartoes com custo; o "CD3 ?" (falta custo ou tamanho) so com a ordem por CD3.
+  const triagemNaTela = (id: string) => {
+    const opcao = cd3?.get(id)
+    return opcao && (opcao.cd3 !== null || ordenarPorCd3) ? opcao : null
+  }
   const colunas = useMemo(() => ordenarColunas(visao.columns), [visao.columns])
   const todasColunas = useMemo(() => ordenarColunas(quadro.columns ?? visao.columns), [quadro.columns, visao.columns])
   const [arrastado, setArrastado] = useState<Cartao | null>(null)
@@ -171,8 +183,23 @@ export function Grade({
     const mapa = new Map<string, Cartao[]>()
     for (const c of cartoes) mapa.set(c.column_id, [...(mapa.get(c.column_id) ?? []), c])
     for (const lista of mapa.values()) lista.sort(compararNaColuna)
+    if (ordenarPorCd3 && cd3) {
+      // Maior CD3 primeiro; sem CD3 no fim, na ordem de sempre. So o upstream esta no mapa.
+      const valor = (c: Cartao) => cd3.get(c.id)?.cd3 ?? null
+      for (const lista of mapa.values()) {
+        if (!lista.some((c) => cd3.has(c.id))) continue
+        lista.sort((a, b) => {
+          const va = valor(a)
+          const vb = valor(b)
+          if (va === null && vb === null) return compararNaColuna(a, b)
+          if (va === null) return 1
+          if (vb === null) return -1
+          return vb - va || compararNaColuna(a, b)
+        })
+      }
+    }
     return mapa
-  }, [cartoes])
+  }, [cartoes, cd3, ordenarPorCd3])
 
   // Depois de reordenar pelo teclado, o foco volta ao cartao no lugar novo.
   useEffect(() => {
@@ -410,6 +437,7 @@ export function Grade({
                       menuMover={() => acoes.menuMover(cartao)}
                       reordenar={podeMover ? (direcao) => reordenarPeloTeclado(cartao, direcao) : undefined}
                       aceitarProposta={podeMover && acoes.aceitarProposta ? (proposta) => acoes.aceitarProposta?.(cartao, proposta) : undefined}
+                      triagem={triagemNaTela(cartao.id)}
                     />
                   ))}
                 </Celula>

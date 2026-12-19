@@ -60,6 +60,7 @@ __all__ = [
     "Deployment",
     "DevopsEvent",
     "DevopsEventCard",
+    "DiscardReason",
     "Environment",
     "EventProposal",
     "EventRule",
@@ -343,6 +344,7 @@ class Card(Base):
         Index("idx_cards_service_class", "board_id", "service_class"),
         Index("idx_cards_envelope", "board_id", "envelope_state"),
         Index("idx_cards_case", "product_id", "case_id"),
+        Index("idx_cards_exit", "board_id", "exit_kind", "exited_at"),
     )
 
     id: Mapped[str] = _id()
@@ -388,6 +390,17 @@ class Card(Base):
     #: NGK-135 (DVO-12, ng_0015): the line the release notes show for the card; without it
     #: the notes use the title.
     release_note: Mapped[str | None] = mapped_column(Text)
+    #: NGK-150 (ng_0023, UP1): the cost of delay, on the scale (``cod_value`` ×
+    #: ``cod_urgency``) or in money per week (``cod_weekly``), as the product chose.
+    cod_value: Mapped[str | None] = mapped_column(String(12))
+    cod_urgency: Mapped[str | None] = mapped_column(String(12))
+    cod_weekly: Mapped[float | None] = mapped_column(Float)
+    #: NGK-150 (UP5): the card left the board with a reason: ``discarded`` before the
+    #: commitment point, ``aborted`` after it. Restoring the card clears the four.
+    exit_kind: Mapped[str | None] = mapped_column(String(10))
+    exit_reason: Mapped[str | None] = mapped_column(String(20))
+    exit_note: Mapped[str | None] = mapped_column(String(500))
+    exited_at: Mapped[str | None] = mapped_column(Instant)
 
 
 class CardType(Base):
@@ -402,6 +415,30 @@ class CardType(Base):
     __table_args__ = (
         UniqueConstraint("product_id", "key"),
         Index("idx_card_types_product", "product_id", "position"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    key: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str | None] = mapped_column(String(80))
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    archived: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+
+
+class DiscardReason(Base):
+    """A product's reasons to discard or abort a card (NGK-150, UP4), keys of ``exit_reason``.
+
+    A product without rows uses :data:`~backend.app.upstream.DEFAULT_REASONS`; the first
+    edit copies them into rows. A reason in use is archived, never deleted.
+    """
+
+    __tablename__ = "discard_reasons"
+    __table_args__ = (
+        UniqueConstraint("product_id", "key"),
+        Index("idx_discard_reasons_product", "product_id", "position"),
     )
 
     id: Mapped[str] = _id()
@@ -857,6 +894,10 @@ class ProductSettings(Base):
     devops_settings: Mapped[dict[str, Any] | None] = mapped_column(Json)
     #: NGK-188 (ng_0022): the Admin's "MCP remoto" switch, born off (IA16).
     mcp_remote: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    #: NGK-150 (ng_0023, UP1/UP2): ``scale`` or ``money`` (empty: scale), and the days per
+    #: size used while a board has too few delivered cards of that size.
+    cod_mode: Mapped[str | None] = mapped_column(String(10))
+    size_days: Mapped[dict[str, Any] | None] = mapped_column(Json)
     updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 

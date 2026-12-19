@@ -1612,14 +1612,14 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   // MT3: nenhum painel da pagina antiga some; cada assunto tem painel e fecha as linhas sem buraco
   // F5 (NGK-137): Inteligencia entra logo depois de Riscos, com tres paineis
   confere('nove assuntos na ordem', ASSUNTOS, ['indicadores', 'fluxo', 'tempo', 'entrega', 'demanda', 'riscos', 'inteligencia', 'pessoas', 'maturidade'])
-  confere('vinte e um paineis (F4: SLA de seguranca em Riscos; F5: tres em Inteligencia)', PAINEIS.length, 21)
+  confere('vinte e dois paineis (F4: SLA de seguranca em Riscos; F5: tres em Inteligencia; NGK-150: descarte em Demanda)', PAINEIS.length, 22)
   confere('todo assunto tem painel', ASSUNTOS.filter((a) => paineisDoAssunto(a).length === 0), [])
   confere(
     'os paineis de meia largura vao em pares',
     ASSUNTOS.filter((a) => PAINEIS.filter((p) => p.assunto === a && !p.largo).length % 2 !== 0),
     [],
   )
-  confere('sem projeto, a demanda por projeto sai do indice', paineisDoAssunto('demanda', (p) => p !== 'demanda-projeto'), ['mix'])
+  confere('sem projeto, a demanda por projeto sai do indice', paineisDoAssunto('demanda', (p) => p !== 'demanda-projeto'), ['mix', 'descarte'])
   const textos = [
     ...ASSUNTOS.map(nomeDoAssunto),
     ...PAINEIS.flatMap((p) => [nomeDoPainel(p.id), ajudaDoPainel(p.id, 'mostra'), ajudaDoPainel(p.id, 'ler'), ajudaDoPainel(p.id, 'fazer')]),

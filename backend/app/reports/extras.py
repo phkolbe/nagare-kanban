@@ -27,7 +27,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..card_types import product_types
-from ..deps import get_board_or_404
+from ..deps import get_board_or_404, is_flag_effective
 from ..errors import BadRequest, NotFound
 from ..flow.intervals import DAY, column_at
 from ..flow.kmm import compute_kmm
@@ -43,6 +43,8 @@ from ..flow.metrics import (
 from ..models import Board, BoardColumn, Card, CardEvent, Project, TimeEntry, as_dict
 from ..tenancy import current_product, in_product
 from ..texts import N_, _, date_label
+from ..upstream import FLAG as UPSTREAM_FLAG
+from ..upstream import discard_stats
 from .documento import bars, kpi, kpis, note, section, table
 from .modelos import (
     ReportRequest,
@@ -1262,6 +1264,18 @@ async def kmm_evolution(s: AsyncSession, request: ReportRequest) -> dict[str, An
     )
     births = [m for m in (_instant(board.get("created_at")), _instant(first_card)) if m]
     born_month = min(births).astimezone(zone).date().replace(day=1) if births else None
+    # NGK-150 (UP8): with the flag on, ML4 also reads the discard rate of each month's window,
+    # as the KMM panel does.
+    upstream: dict[date, dict[str, Any]] = {}
+    if await is_flag_effective(s, UPSTREAM_FLAG):
+        for first in months:
+            if born_month and first < born_month:
+                continue
+            last = _add_months(first, 1) - timedelta(days=1)
+            end = _local_window(first, last, zone)[1]
+            upstream[first] = await discard_stats(
+                s, board, end - timedelta(days=KMM_WINDOW_DAYS), end
+            )
 
     def build(session: Any) -> list[tuple[date, dict[str, Any] | None]]:
         out: list[tuple[date, dict[str, Any] | None]] = []
@@ -1274,7 +1288,7 @@ async def kmm_evolution(s: AsyncSession, request: ReportRequest) -> dict[str, An
             context = MetricsContext(
                 session, board, frm=end - timedelta(days=KMM_WINDOW_DAYS), to=end
             )
-            out.append((first, compute_kmm(context)))
+            out.append((first, compute_kmm(context, upstream.get(first))))
         return out
 
     readings = await s.run_sync(build)

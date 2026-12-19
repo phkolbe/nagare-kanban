@@ -12,6 +12,7 @@ import type { CartaoDetalhe, Coluna, Historico } from '../../api/tipos'
 import { comEsteira, eficienciaDoCartao } from './eficiencia'
 import { useEsteira } from '../devops/consultas'
 import { useT, type Chave } from '../../i18n'
+import { nomeDoMotivo, useMotivos } from '../upstream/consultas'
 
 const EVENTOS = new Set([
   'created',
@@ -46,6 +47,7 @@ function datasPedidas(correcao: Correcao) {
 export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colunas: Coluna[] }) {
   const { t, dataHora, numero, eu } = useT()
   const produto = useNagare().produto
+  const motivos = useMotivos()
   const historico = useQuery({
     queryKey: chaves.historico(produto, cartao.id),
     queryFn: () => nagare<Historico>(produto, `/cards/${cartao.id}/history`),
@@ -74,6 +76,15 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
     if (e.event_type === 'updated' && e.field === 'timeline') {
       const correcao = lerCorrecao(e.new_value)
       return t('historico.datas_corrigidas', { n: String(datasPedidas(correcao).length), motivo: correcao.reason })
+    }
+    // NGK-150 (UP5): saiu do quadro com motivo (old_value) e observacao (new_value).
+    if (e.event_type === 'archived' && (e.field === 'discarded' || e.field === 'aborted')) {
+      const chave = e.old_value ?? ''
+      const motivo = motivos.data?.items.find((m) => m.key === chave) ?? { key: chave, name: null }
+      const nome = nomeDoMotivo(motivo, t)
+      return e.new_value
+        ? t(`historico.${e.field}_com_nota`, { motivo: nome, nota: e.new_value })
+        : t(`historico.${e.field}`, { motivo: nome })
     }
     // IA9 (NGK-190): a pessoa aplicou uma proposta da IA (o valor e a funcao).
     if (e.event_type === 'updated' && e.field === 'ai_assist') {

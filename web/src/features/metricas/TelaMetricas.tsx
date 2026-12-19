@@ -83,6 +83,7 @@ import {
 import type { SinaisDoFluxo } from './inteligencia'
 import { PainelAgentes } from './PainelAgentes'
 import { PainelDevolucao } from './PainelDevolucao'
+import { PainelDescarte } from './PainelDescarte'
 import { PainelFluxoReal } from './PainelFluxoReal'
 import { PainelPiora } from './PainelPiora'
 import { PainelEntrega } from './PainelEntrega'
@@ -889,6 +890,14 @@ function MetricasDoQuadro({ quadroId }: { quadroId: string }) {
               }}
               </PainelDe>
             )}
+            {/* NGK-150 (UP8): so com a flag (Business); sem ela, bloqueado pelo plano (MT9). */}
+            <MolduraPainel painel="descarte" largo>
+              {flags.cost_of_delay === true ? (
+                <PainelDescarte quadroId={quadroId} filtros={filtros} hoje={hoje} criacao={criacao} ligado={ligado('discard')} />
+              ) : (
+                <Bloqueado flag="cost_of_delay" />
+              )}
+            </MolduraPainel>
           </Assunto>
 
           <Assunto assunto="riscos">

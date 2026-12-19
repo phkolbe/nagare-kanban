@@ -1761,6 +1761,10 @@ _CARD_UPDATE_FIELDS = (
     "tags",
     "custom_fields",
     "release_note",
+    # NGK-150 (UP1)
+    "cod_value",
+    "cod_urgency",
+    "cod_weekly",
 )
 
 
@@ -2533,6 +2537,61 @@ def tool_delete_impact_case(client: NagareClient, args: dict[str, Any]) -> dict[
     return {"deleted": True, "case_id": case_id}
 
 
+# -- NGK-150: cost of delay, triage and discard with a reason (UP1–UP9) ---------
+
+
+def tool_get_triage(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    data = client.get(f"/boards/{_q(board_id)}/triage")
+    keep = (
+        "rank",
+        "key",
+        "title",
+        "column_name",
+        "size",
+        "cod",
+        "duration_days",
+        "duration_source",
+        "cd3",
+        "missing",
+    )
+    return {
+        "mode": data.get("mode"),
+        "durations": data.get("durations"),
+        "options": [{k: item.get(k) for k in keep} for item in data.get("items") or []],
+    }
+
+
+def tool_discard_card(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    card_id = _require(args, "card_id")
+    body = {"reason": _require(args, "reason")}
+    if args.get("note"):
+        body["note"] = args["note"]
+    card = client.post(f"/cards/{_q(card_id)}/discard", body)
+    return {
+        "exit": card.get("exit_kind"),
+        "reason": card.get("exit_reason"),
+        "card": _compact_card(card),
+    }
+
+
+def tool_list_discard_reasons(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    data = client.get("/discard-reasons")
+    return {
+        "reasons": [
+            _pick(r, "key", "name") for r in data.get("items") or [] if not r.get("archived")
+        ]
+    }
+
+
+def tool_get_discard_rate(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    board_id = _require(args, "board_id")
+    params = {k: args[k] for k in ("from", "to", "project_id") if args.get(k)}
+    data = client.get(f"/boards/{_q(board_id)}/metrics/discard", params or None)
+    data.pop("cards", None)
+    return data
+
+
 _ID = {"type": "string"}
 _PAGE_PROPS = {
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Page size."},
@@ -2566,6 +2625,22 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
                 "maxLength": 2000,
                 "description": "Release note: the line the release notes use instead of "
                 "the title (empty clears it).",
+            },
+            "cod_value": {
+                "type": "string",
+                "enum": ["low", "medium", "high", "very_high"],
+                "description": "Cost of delay on the scale: the value for the customer.",
+            },
+            "cod_urgency": {
+                "type": "string",
+                "enum": ["can_wait", "decays", "fixed_date", "now"],
+                "description": "Cost of delay on the scale: how the value is lost while the "
+                "card waits.",
+            },
+            "cod_weekly": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Cost of delay in money per week, when the product uses money.",
             },
         },
         ["card_id"],
@@ -3469,6 +3544,52 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         {"case_id": _ID},
         ["case_id"],
         tool_delete_impact_case,
+    ),
+    (
+        "get_triage",
+        "The upstream options of a board ranked by CD3 (NGK-150): cost of delay per week "
+        "divided by the duration in weeks, the duration being the board's median lead time "
+        "for the card's size (or the product's table while there is little history). Cards "
+        "without a size or a cost of delay come last, saying which one is missing. Set the "
+        "cost of delay with update_card (cod_value and cod_urgency, or cod_weekly).",
+        {"board_id": {"type": "string", "description": "Board id."}},
+        ["board_id"],
+        tool_get_triage,
+    ),
+    (
+        "discard_card",
+        "Take a card off the board with a reason (NGK-150): before the commitment point it is "
+        "discarded (a good, cheap decision), after it aborted. The card is archived and the "
+        "reason feeds the discard and abort rates. Reasons from list_discard_reasons; "
+        "'other' needs a note. Undo with archive_card restore.",
+        {
+            "card_id": _CARD_ID,
+            "reason": {"type": "string", "description": "Reason key (list_discard_reasons)."},
+            "note": {"type": "string", "maxLength": 500, "description": "A few words on why."},
+        },
+        ["card_id", "reason"],
+        tool_discard_card,
+    ),
+    (
+        "list_discard_reasons",
+        "The product's reasons to discard or abort a card (NGK-150), in use.",
+        {},
+        [],
+        tool_list_discard_reasons,
+    ),
+    (
+        "get_discard_rate",
+        "Discard rate upstream (discarded ÷ (discarded + committed)) and abort rate after the "
+        "commitment point (aborted ÷ (aborted + delivered)) of a board in a window, with the "
+        "reasons grouped (NGK-150). Window defaults to the last 90 days.",
+        {
+            "board_id": {"type": "string", "description": "Board id."},
+            "from": {"type": "string", "description": "YYYY-MM-DD, first day."},
+            "to": {"type": "string", "description": "YYYY-MM-DD, last day."},
+            "project_id": {"type": "string"},
+        },
+        ["board_id"],
+        tool_get_discard_rate,
     ),
 ]
 

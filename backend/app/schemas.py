@@ -733,6 +733,10 @@ class CardCreate(Schema):
     client_name: str | None = Field(default=None, max_length=200)
     #: NGK-135 (DVO-12): the card's line in the release notes
     release_note: str | None = Field(default=None, max_length=2000)
+    #: NGK-150 (UP1): the cost of delay, on the scale or in money per week.
+    cod_value: Literal["low", "medium", "high", "very_high"] | None = None
+    cod_urgency: Literal["can_wait", "decays", "fixed_date", "now"] | None = None
+    cod_weekly: float | None = Field(default=None, ge=0, le=1_000_000_000)
     #: NGK-190 (IA9): the AI function whose proposal the person applied; the history says so.
     ai_assist: AiFunction | None = None
 
@@ -759,6 +763,10 @@ class CardUpdate(Schema):
     case_label: str | None = Field(default=None, max_length=200)
     client_id: ExternalId | None = None
     client_name: str | None = Field(default=None, max_length=200)
+    #: NGK-150 (UP1): the cost of delay, on the scale or in money per week (null clears it).
+    cod_value: Literal["low", "medium", "high", "very_high"] | None = None
+    cod_urgency: Literal["can_wait", "decays", "fixed_date", "now"] | None = None
+    cod_weekly: float | None = Field(default=None, ge=0, le=1_000_000_000)
     #: NGK-190 (IA9): the AI function whose proposal the person applied; the history says so.
     ai_assist: AiFunction | None = None
 

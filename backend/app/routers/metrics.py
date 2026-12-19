@@ -82,6 +82,8 @@ from ..flow.metrics import (
 )
 from ..models import Card
 from ..schemas import KmmOut, OpenSchema, SeriesOut, SummaryOut
+from ..upstream import FLAG as UPSTREAM_FLAG
+from ..upstream import discard_stats
 
 router = APIRouter(tags=["metrics"])
 
@@ -374,7 +376,14 @@ async def get_kmm(
     user: CurrentUser = Depends(require_capability("read_boards_metrics")),
 ) -> dict[str, Any]:
     """Per-level metric availability, current level and concrete next actions."""
-    return compute_kmm(await _ctx(s, id, filters))
+    ctx = await _ctx(s, id, filters)
+    upstream = None
+    if await is_flag_effective(s, UPSTREAM_FLAG):
+        # NGK-150 (UP8): the discard rate joins ML4 while the flag is on.
+        upstream = await discard_stats(
+            s, ctx.board, ctx.window_start, ctx.window_end, project_id=ctx.project_id
+        )
+    return compute_kmm(ctx, upstream)
 
 
 # ---------------------------------------------------------------------------

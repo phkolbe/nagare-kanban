@@ -33,6 +33,8 @@ export type PainelId =
   | 'demanda-projeto'
   | 'bloqueios'
   | 'devolucao'
+  // NGK-150 (UP8): a taxa de descarte do upstream e a de aborto
+  | 'descarte'
   // F4 DevOps (NGK-136): o SLA de correcao de seguranca
   | 'seguranca'
   | 'agentes'
@@ -63,6 +65,7 @@ export const PAINEIS: { id: PainelId; assunto: AssuntoId; largo: boolean }[] = [
   { id: 'dora', assunto: 'entrega', largo: true },
   { id: 'mix', assunto: 'demanda', largo: true },
   { id: 'demanda-projeto', assunto: 'demanda', largo: true },
+  { id: 'descarte', assunto: 'demanda', largo: true },
   { id: 'bloqueios', assunto: 'riscos', largo: false },
   { id: 'devolucao', assunto: 'riscos', largo: false },
   { id: 'seguranca', assunto: 'riscos', largo: true },

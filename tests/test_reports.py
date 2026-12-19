@@ -36,6 +36,7 @@ TEMPLATES = (
     "people_focus",
     "delivery_dora",
     "change_audit",
+    "upstream_triage",
 )
 
 
@@ -119,6 +120,7 @@ def test_every_reader_of_metrics_sees_the_catalogue(client, auth) -> None:
             "REP-14",
             "REP-16",
             "REP-17",
+            "REP-18",
         }
 
 
