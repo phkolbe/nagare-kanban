@@ -2,6 +2,9 @@
  * Janela (modal) e gaveta lateral: Esc fecha, o foco entra e volta para onde estava. O clique
  * no fundo NAO fecha (regra geral da homologacao, 08/11/2026: um clique sem querer perdia o que
  * foi digitado); fecham o X, o Cancelar/Fechar de cada tela e o Esc.
+ *
+ * Excecao (NGK-209, ED6, 19/12/2026): a gaveta do cartao fecha no clique fora (`aoClicarFora`),
+ * porque o modo edicao pergunta antes quando ha alteracao nao salva.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -148,16 +151,29 @@ export function Gaveta({
   titulo,
   fechar,
   children,
+  aoClicarFora,
 }: {
   titulo: string
   fechar: () => void
   children: ReactNode
+  /** O clique no fundo, fora da gaveta (so a do cartao, NGK-209); sem ele, o fundo nao faz nada. */
+  aoClicarFora?: () => void
 }) {
   const { t } = useT()
   const ref = useFocoPreso<HTMLElement>()
   useFecharComEsc(fechar, ref)
+  // So conta o clique que comecou e terminou no fundo: arrastar a selecao de um texto da gaveta
+  // ate fora dela nao fecha.
+  const comecouNoFundo = useRef(false)
   return (
-    <div className="ng-fundo ng-fundo-gaveta">
+    <div
+      className="ng-fundo ng-fundo-gaveta"
+      onMouseDown={(e) => (comecouNoFundo.current = e.target === e.currentTarget)}
+      onClick={(e) => {
+        if (aoClicarFora && comecouNoFundo.current && e.target === e.currentTarget) aoClicarFora()
+        comecouNoFundo.current = false
+      }}
+    >
       <aside className="ng-gaveta" role="dialog" aria-modal="true" aria-label={titulo} ref={ref} tabIndex={-1}>
         <button type="button" className="ng-fechar ng-fechar-gaveta" aria-label={t('comum.fechar')} onClick={fechar}>
           ×

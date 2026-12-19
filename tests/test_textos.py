@@ -30,46 +30,10 @@ from backend.app.texts import PT, date_label, delta_pct, num
 API = "/api/v1"
 ROOT = Path(__file__).resolve().parents[1] / "backend" / "app"
 
-#: The modules whose human-readable output goes through the catalog.
-TRANSLATED_MODULES: tuple[str, ...] = (
-    "flow/metrics.py",
-    "flow/kmm.py",
-    "flow/forecast.py",
-    "routers/metrics.py",
-    "routers/simulator.py",
-    "reports/documento.py",
-    "reports/modelos.py",
-    "reports/extras.py",
-    "reports/planilha.py",
-    "avisos.py",
-    "reports/agenda.py",
-    "devops/core.py",
-    "devops/rules.py",
-    "devops/outbound.py",
-    "devops/waits.py",
-    "devops/feedback.py",
-    # NGK-135 (F3 DevOps)
-    "flow/delivery.py",
-    "reports/entrega.py",
-    # NGK-136 (F4 DevOps)
-    "devops/failure.py",
-    "devops/security.py",
-    # NGK-137 (F5 DevOps): o aviso de piora do fluxo
-    "devops/degraded.py",
-    # A onda de IA (NGK-189 a NGK-198): o teto do mês e os avisos da IA no sino
-    "ai/boards.py",
-    "ai/rounds.py",
-    "mcp_remote.py",
-    "ai/service.py",
-    # NGK-150: custo do atraso, triagem e descarte com motivo
-    "upstream.py",
-    "reports/descarte.py",
-    # NGK-159: as sugestões de critérios de saída
-    "policies.py",
-    # NGK-151: o aviso da saúde da previsão no sino
-    "forecast_health.py",
-    # NGK-206: o relatório de impacto em Reports (REP-19)
-    "reports/impacto.py",
+#: Every module of the app (NGK-208, 19/12/2026). The hand-kept list this replaced left
+#: ``reports/auditoria.py`` and ``devops/audit.py`` out, and the REP-17 went out in English.
+TRANSLATED_MODULES: tuple[str, ...] = tuple(
+    sorted(path.relative_to(ROOT).as_posix() for path in ROOT.rglob("*.py"))
 )
 MARKERS = {"_": 1, "N_": 1, "_n": 2}  # function -> how many leading args are catalog keys
 
@@ -87,9 +51,20 @@ def _catalog_calls() -> list[tuple[str, int, ast.expr]]:
     for name in TRANSLATED_MODULES:
         tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+            if not isinstance(node, ast.Call):
                 continue
-            keys = MARKERS.get(node.func.id)
+            func = node.func
+            # ``_("...")`` and also ``texts._("...")`` (the bell notices of devops/audit.py)
+            if isinstance(func, ast.Name):
+                keys = MARKERS.get(func.id)
+            elif (
+                isinstance(func, ast.Attribute)
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "texts"
+            ):
+                keys = MARKERS.get(func.attr)
+            else:
+                continue
             if keys:
                 found.extend((name, node.lineno, arg) for arg in node.args[:keys])
     return found

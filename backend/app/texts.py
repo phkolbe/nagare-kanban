@@ -2270,4 +2270,68 @@ PT: dict[str, str] = {
     "The return address is not the one this application registered.": (
         "O endereço de volta não é o que este aplicativo registrou."
     ),
+    # NGK-208 (19/12/2026): a trilha de mudança para auditoria (REP-17, NGK-137) e o aviso de
+    # cadeia quebrada no sino, que ficaram fora do catálogo
+    "Change trail for audit": "Trilha de mudança para auditoria",
+    "Every change of the board from the commits to the incidents (approvals, pipeline, deploy "
+    "with who, when and where, acceptance), per period or per deploy, from the append-only "
+    "ledger chained by hash, checked when you open it.": (
+        "Cada mudança do quadro, do commit aos incidentes (aprovações, esteira, deploy com "
+        "quem, quando e onde, aceite), por período ou por deploy, a partir do livro só de "
+        "acréscimo encadeado por hash, conferido ao abrir."
+    ),
+    "Commits": "Commits",
+    "Merge": "Merge",
+    "Acceptance": "Aceite",
+    "Delivery": "Entrega",
+    "Incident": "Incidente",
+    "the content no longer matches its hash": "o conteúdo não bate mais com o hash",
+    "it does not follow the entry before it": "não segue a entrada anterior",
+    "an entry is missing": "falta uma entrada",
+    "the end of the chain does not match its last entry": (
+        "o fim da cadeia não bate com a última entrada"
+    ),
+    "{count} commits: {first}": "{count} commits: {first}",
+    "Merged {what}": "Merge de {what}",
+    "{version} ({result})": "{version} ({result})",
+    "Moved to {column}": "Movido para {column}",
+    "Sent back to {column}: {reason}": "Devolvido para {column}: {reason}",
+    "{title}: change {state}": "{title}: mudança {state}",
+    "{title} ({severity}, {state})": "{title} ({severity}, {state})",
+    "Entries in the chain": "Entradas na cadeia",
+    "Cards in the trail": "Cartões na trilha",
+    "Chain checked now: whole, {count} entries, last hash {hash}.": (
+        "Cadeia conferida agora: inteira, {count} entradas, último hash {hash}."
+    ),
+    "Chain broken at entry {seq}: {reason}.": "Cadeia quebrada na entrada {seq}: {reason}.",
+    "{count} facts still to seal.": "{count} fatos ainda por selar.",
+    "The chain": "A cadeia",
+    "Every fact is written when it happens and sealed in a SHA-256 chain: editing, removing or "
+    "reordering an entry shows here.": (
+        "Cada fato é gravado quando acontece e selado numa cadeia SHA-256: editar, apagar ou "
+        "reordenar uma entrada aparece aqui."
+    ),
+    "Change trail": "Trilha de mudança",
+    "Step": "Etapa",
+    "Who": "Quem",
+    "What": "O quê",
+    "Entry": "Entrada",
+    "Hash": "Hash",
+    "No change in this period.": "Nenhuma mudança neste período.",
+    "Per card, from the commits to the incidents: approvals, merge, pipeline, deploy, "
+    "acceptance and delivery.": (
+        "Por cartão, do commit aos incidentes: aprovações, merge, esteira, deploy, aceite e "
+        "entrega."
+    ),
+    "No deploy in this period.": "Nenhum deploy neste período.",
+    "How to check it yourself": "Como conferir por conta própria",
+    "The JSON export carries every ledger entry of these cards, with its hash: recompute them in "
+    "order and compare.": (
+        "A exportação em JSON traz cada entrada do livro destes cartões, com o seu hash: "
+        "recalcule-as em ordem e compare."
+    ),
+    "The audit chain is broken": "A cadeia de auditoria está quebrada",
+    "Entry {seq}: {reason}. Nothing was fixed; check the change trail.": (
+        "Entrada {seq}: {reason}. Nada foi corrigido; confira a trilha de mudança."
+    ),
 }

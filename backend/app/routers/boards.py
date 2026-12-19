@@ -2014,20 +2014,22 @@ async def board_version(s: AsyncSession, board: dict[str, Any]) -> str:
     row (archived ones too) and per-board aggregates of events, movements, comments, tasks,
     blockers and hours. Any change to one of them changes the version; equal versions mean
     the screen is current.
+
+    Every list is read ``ORDER BY id`` (NGK-208, 19/12/2026): without it PostgreSQL returns
+    the rows in whatever order the plan gives (heap order on a sequential scan, position
+    order on the ``(board_id, position)`` index), and an autovacuum ANALYZE between two polls
+    could switch the plan and change the version with nothing changed.
     """
     board_id = board["id"]
     of_board = select(Card.id).where(Card.board_id == board_id)
+    groups = select(ColumnGroup).where(ColumnGroup.board_id == board_id).order_by(ColumnGroup.id)
+    columns = select(BoardColumn).where(BoardColumn.board_id == board_id).order_by(BoardColumn.id)
+    cards = select(Card).where(Card.board_id == board_id).order_by(Card.id)
     parts: list[Any] = [
         {k: v for k, v in board.items() if k not in ("card_count",)},
-        [
-            as_dict(g)
-            for g in await s.scalars(select(ColumnGroup).where(ColumnGroup.board_id == board_id))
-        ],
-        [
-            as_dict(c)
-            for c in await s.scalars(select(BoardColumn).where(BoardColumn.board_id == board_id))
-        ],
-        [as_dict(c) for c in await s.scalars(select(Card).where(Card.board_id == board_id))],
+        [as_dict(g) for g in await s.scalars(groups)],
+        [as_dict(c) for c in await s.scalars(columns)],
+        [as_dict(c) for c in await s.scalars(cards)],
     ]
     aggregates = [
         select(func.count(), func.max(CardEvent.created_at)).where(CardEvent.board_id == board_id),

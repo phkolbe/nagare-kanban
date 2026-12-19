@@ -12,6 +12,7 @@ import { ehSoDoNagare } from '../componentes/Atalhos'
 import type { Cartao, Coluna, SituacaoWip } from '../api/tipos'
 import { travaDoUsuario } from '../features/admin/travas'
 import { eficienciaDoCartao } from '../features/cartao/eficiencia'
+import { soAlterados } from '../features/cartao/edicao'
 import { janela } from '../features/metricas/consultas'
 import {
   alertasDoQuadro,
@@ -2163,6 +2164,35 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   confere(
     'todo texto do relatorio de impacto existe nas duas linguas',
     Object.keys(CATALOGOS['pt-BR']).filter((chave) => chave.startsWith('impacto.') && !(chave in CATALOGOS.en)),
+    [],
+  )
+}
+
+// NGK-209 (ED1): o Salvar manda so o que mudou, num PATCH so.
+{
+  const base = {
+    title: 'Corrigir login',
+    description: null,
+    due_date: '2026-12-20T00:00:00Z',
+    tags: ['login', 'mobile'],
+    custom_fields: { a: '1' },
+    size: null,
+  } as unknown as Parameters<typeof soAlterados>[0]
+  confere('rascunho vazio nao manda nada', soAlterados(base, {}), {})
+  confere(
+    'campo que voltou ao valor de antes sai do PATCH',
+    soAlterados(base, { title: 'Corrigir login', description: null, size: null, tags: ['login', 'mobile'] }),
+    {},
+  )
+  confere('o prazo compara so a data', soAlterados(base, { due_date: '2026-12-20' }), {})
+  confere(
+    'so os campos que mudaram vao no PATCH',
+    soAlterados(base, { title: 'Corrigir login no celular', due_date: null, tags: ['login'], custom_fields: { a: '1', b: '2' } }),
+    { title: 'Corrigir login no celular', due_date: null, tags: ['login'], custom_fields: { a: '1', b: '2' } },
+  )
+  confere(
+    'todo texto do modo edicao existe nas duas linguas',
+    Object.keys(CATALOGOS['pt-BR']).filter((chave) => (chave.startsWith('edicao.') || chave.startsWith('a11y.edi')) && !(chave in CATALOGOS.en)),
     [],
   )
 }
