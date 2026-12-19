@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.21] — 2026-12-19
+
 - Tela do relatório de impacto (NGK-206): o relatório de impacto do NGK-201 vira o **REP-19** em
   Relatórios. Quem lê métricas escolhe os quadros (até 20), o período (abre nos últimos 90 dias) e,
   se quiser, a data de uma mudança, e vê os números do estudo de caso: entregas contadas, SLE
