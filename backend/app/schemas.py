@@ -1006,6 +1006,20 @@ class BoardVersionOut(Schema):
 # ---------------------------------------------------------------------------
 
 
+class ForecastHealthBadge(Schema):
+    """NGK-151 (SP3, SP4): the project's badge. ``band`` is empty while switched off or
+    not computed yet."""
+
+    enabled: bool = True
+    band: Literal["green", "yellow", "red", "no_data"] | None = None
+    chance: float | None = None
+    p85_date: str | None = None
+    target_date: str | None = None
+    open_count: int | None = None
+    start_date: str | None = None
+    computed_at: str | None = None
+
+
 class ProjectOut(Schema):
     id: str
     name: str
@@ -1028,6 +1042,9 @@ class ProjectOut(Schema):
     opened_count: int | None = None
     delivered_count: int | None = None
     in_flight_count: int | None = None
+    #: NGK-151 (SP4): the forecast health badge; ``None`` when the flag is off or the
+    #: project has no target date or is not active nor in discovery.
+    forecast_health: ForecastHealthBadge | None = None
 
 
 class ProjectCreate(Schema):

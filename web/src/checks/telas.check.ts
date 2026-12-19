@@ -116,6 +116,7 @@ import {
   validarDestino,
 } from '../features/quadro/regras'
 import { CATALOGOS, pt, type Chave } from '../i18n/mensagens'
+import { FAIXAS_SAUDE, mostraSelo, podeMexerNaSaude } from '../features/projetos/saude'
 import { itensDeCasos, rotuloDoCaso, SEM_CASO, termoDaBusca, vinculoDoCartao, vinculoDoCaso } from '../features/cartao/casos'
 import { moverTipo, opcoesDeTipo, rotuloDoTipo, tipoInicial } from '../features/cartao/tiposDeCartao'
 import type { CasoDoSrAdv, TipoDeCartao } from '../api/tipos'
@@ -297,6 +298,31 @@ confere(
   confere(
     'todo texto das politicas existe nas duas linguas',
     Object.keys(CATALOGOS['pt-BR']).filter((chave) => chave.startsWith('politica.') && !(chave in CATALOGOS.en)),
+    [],
+  )
+}
+
+// Saude da previsao do projeto (NGK-151, SP3–SP5): quem mexe, quando o selo aparece e os textos.
+{
+  const dono = { owner_id: 'u-dono' }
+  confere('o dono mexe na saude', podeMexerNaSaude({ id: 'u-dono', role: 'editor' }, dono), true)
+  confere('o administrador mexe na saude', podeMexerNaSaude({ id: 'outro', role: 'administrator' }, dono), true)
+  confere('o master mexe na saude', podeMexerNaSaude({ id: 'outro', role: 'master' }, { owner_id: null }), true)
+  confere('outro editor nao mexe', podeMexerNaSaude({ id: 'outro', role: 'editor' }, dono), false)
+  confere('projeto sem dono: so o administrador', podeMexerNaSaude({ id: 'u-dono', role: 'editor' }, { owner_id: null }), false)
+  const base = { chance: 72, p85_date: null, target_date: '2027-02-03', open_count: 4, start_date: null, computed_at: null }
+  confere('selo com a rodada feita', mostraSelo({ ...base, enabled: true, band: 'yellow' }), true)
+  confere('sem selo antes da rodada', mostraSelo({ ...base, enabled: true, band: null }), false)
+  confere('sem selo desligada', mostraSelo({ ...base, enabled: false, band: null }), false)
+  confere('sem selo sem a flag', mostraSelo(null), false)
+  confere(
+    'todo texto da saude existe nas duas linguas',
+    [
+      ...FAIXAS_SAUDE.map((f) => `saude.faixa.${f}`),
+      'flag.forecast_health',
+      'flag.forecast_health.dica',
+      ...Object.keys(CATALOGOS['pt-BR']).filter((chave) => chave.startsWith('saude.')),
+    ].filter((chave) => !(chave in CATALOGOS['pt-BR'] && chave in CATALOGOS.en)),
     [],
   )
 }

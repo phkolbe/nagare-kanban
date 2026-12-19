@@ -123,6 +123,8 @@ NOVAS = {
     "whoami",
     "get_workspace_settings",
     "get_exit_criteria_suggestions",
+    "get_project_forecast_health",
+    "set_project_forecast_health",
 }
 
 
@@ -131,8 +133,8 @@ def test_catalogue_has_the_new_tools_with_closed_schemas() -> None:
     assert nomes == set(mcp.HANDLERS)
     assert nomes >= NOVAS
     # + 3 do NGK-133, 3 do NGK-134, 4 do NGK-135, 4 do NGK-136, 3 do NGK-137, 1 do NGK-144,
-    # 1 do NGK-201, 7 do NGK-202, 4 do NGK-150 e 1 do NGK-159
-    assert len(nomes) == len(mcp.TOOLS) == 89
+    # 1 do NGK-201, 7 do NGK-202, 4 do NGK-150, 1 do NGK-159 e 2 do NGK-151
+    assert len(nomes) == len(mcp.TOOLS) == 91
     for tool in mcp.TOOLS:
         schema = tool["inputSchema"]
         assert schema["additionalProperties"] is False
@@ -433,3 +435,30 @@ def test_explicit_policies_through_the_mcp(cliente, quadro) -> None:
         policy_all_met=True,
     )
     assert "policy_unmet" not in movido
+
+
+def test_project_forecast_health_through_the_mcp(cliente, quadro, db) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    alvo = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
+    chave = "H" + uuid.uuid4().hex[:4].upper()
+    projeto = _chamar(cliente, "create_project", name="Saúde MCP", key=chave, target_date=alvo)
+    projeto = projeto["project"]
+    try:
+        lista = _chamar(cliente, "list_projects")["projects"]
+        selo = next(p for p in lista if p["id"] == projeto["id"])["forecast_health"]
+        assert selo["band"] == "green" and selo["open_count"] == 0
+
+        lido = _chamar(cliente, "get_project_forecast_health", project_id=chave, refresh=True)
+        assert lido["band"] == "green" and lido["chance"] == 100.0 and lido["can_switch"]
+        desligado = _chamar(
+            cliente, "set_project_forecast_health", project_id=projeto["id"], enabled=False
+        )
+        assert desligado["enabled"] is False and desligado.get("band") is None
+        with pytest.raises(mcp.ToolError, match="forecast_health_off"):
+            _chamar(cliente, "get_project_forecast_health", project_id=chave, refresh=True)
+        with pytest.raises(mcp.ToolError, match="enabled"):
+            _chamar(cliente, "set_project_forecast_health", project_id=chave)
+    finally:
+        db.ex("DELETE FROM project_forecast_health WHERE project_id = ?", projeto["id"])
+        _chamar(cliente, "update_project", project_id=projeto["id"], archive=True)

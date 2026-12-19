@@ -237,6 +237,7 @@ def test_the_lifespan_registers_the_loops_it_starts(database_url: str, monkeypat
         devops_outbound_enabled=False,
         devops_waits_enabled=False,
         ai_rounds_enabled=False,
+        forecast_health_enabled=False,
     )
     try:
         with TestClient(app):

@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import forecast_health
 from ..card_types import check_type, default_type
 from ..db import new_id, seconds_between, utcnow
 from ..deps import (
@@ -244,6 +245,10 @@ async def list_projects(
         merged["owner_name"] = row._mapping["owner_name"]
         merged.update(counts.get(merged["id"], _ZERO_COUNTS))
         items.append(merged)
+    # NGK-151 (SP4): the forecast health badge of each project.
+    badges = await forecast_health.summaries(s, items)
+    for item in items:
+        item["forecast_health"] = badges.get(item["id"])
     return page.envelope(*page_slice(items, page))
 
 
@@ -293,7 +298,10 @@ async def create_project(
     )
     s.add(project)
     await s.commit()
-    return {**(as_dict(project) or {}), **_ZERO_COUNTS}
+    created = as_dict(project) or {}
+    # NGK-151 (SP7): a target date computes the forecast health at once.
+    await forecast_health.after_project_change(s, created, user.get("id"))
+    return {**created, **_ZERO_COUNTS}
 
 
 @router.get(
@@ -338,8 +346,10 @@ async def get_project(
     }
 
     cards = await select_cards(s, project_id=project["id"], archived=False, order="project")
+    badge = (await forecast_health.summaries(s, [project])).get(project["id"])
     return {
         **project,
+        "forecast_health": badge,
         "owner_name": owner_name,
         "card_count": demands.get("total", 0),
         "sealed_count": demands.get("sealed", 0),
@@ -380,7 +390,14 @@ async def update_project(
             )
         await s.execute(update(Project).where(Project.id == project["id"]).values(**fields))
         await s.commit()
-    return {**await _get_project_or_404(s, project["id"]), **_ZERO_COUNTS}
+    changed = await _get_project_or_404(s, project["id"])
+    # NGK-151 (SP7): a new target date (or status) computes the forecast health at once.
+    if {"target_date", "status"} & set(fields) and (
+        changed.get("target_date") != project.get("target_date")
+        or changed.get("status") != project.get("status")
+    ):
+        await forecast_health.after_project_change(s, changed, user.get("id"))
+    return {**changed, **_ZERO_COUNTS}
 
 
 @router.delete("/projects/{id}", response_model=OkResponse, summary="Archive a project")

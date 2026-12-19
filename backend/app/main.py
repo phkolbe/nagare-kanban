@@ -147,6 +147,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         ai_rounds = asyncio.create_task(ai_loop(database.sessions, settings.ai_interval_s))
         heartbeat.register("ai_rounds", ai_rounds, settings.ai_interval_s)
+    # NGK-151 (SP2): the projects' forecast health, once a night.
+    health: asyncio.Task[None] | None = None
+    if app.state.forecast_health_enabled:
+        from .forecast_health import health_loop
+
+        health = asyncio.create_task(
+            health_loop(database.sessions, settings.forecast_health_interval_s)
+        )
+        heartbeat.register("forecast_health", health, settings.forecast_health_interval_s)
     try:
         yield
     finally:
@@ -160,6 +169,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             purger,
             scheduler,
             ai_rounds,
+            health,
         ):
             if task is not None:
                 task.cancel()
@@ -220,6 +230,7 @@ def create_app(
     devops_outbound_enabled: bool = True,
     devops_waits_enabled: bool = True,
     ai_rounds_enabled: bool = True,
+    forecast_health_enabled: bool = True,
 ) -> FastAPI:
     """Build the application. ``database_url`` lets tests point at their own database."""
     app = FastAPI(
@@ -256,6 +267,8 @@ def create_app(
     app.state.devops_waits_enabled = devops_waits_enabled
     #: ... and the AI's automatic round (``ai.rounds.ai_round``, NGK-194 and NGK-198).
     app.state.ai_rounds_enabled = ai_rounds_enabled
+    #: ... and the projects' forecast health (``forecast_health.health_round``, NGK-151).
+    app.state.forecast_health_enabled = forecast_health_enabled
 
     app.add_middleware(
         CORSMiddleware,
