@@ -2734,3 +2734,40 @@ a.ng-pilula.ng-sem-cartao:hover {
   display: grid;
   gap: 6px;
 }
+
+/* NGK-150 (UP3): o selo discreto do CD3 nos cartoes do upstream. */
+.ng-sinal.ng-cd3 {
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink-soft, inherit);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.ng-sinal.ng-cd3.sem {
+  border-style: dashed;
+  opacity: 0.75;
+}
+/* NGK-150 (UP1): o custo do atraso na aba Detalhes. */
+.ng-custo {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line-soft, var(--line));
+  border-radius: 8px;
+}
+.ng-custo legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.ng-campo-curto input {
+  width: 5.5em;
+}
+.ng-triagem td.num,
+.ng-triagem th {
+  white-space: nowrap;
+}
+.ng-triagem td button.link {
+  text-align: left;
+}

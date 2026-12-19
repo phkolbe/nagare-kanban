@@ -731,6 +731,10 @@ def _event_label(event: dict[str, Any]) -> str:
         return f"Task completed: {new}"
     if kind == "opened_envelope":
         return "Envelope opened"
+    if kind == "archived" and field in ("discarded", "aborted"):
+        # NGK-150 (UP5): the exit with its reason (old_value) and note (new_value).
+        head = "Discarded" if field == "discarded" else "Aborted"
+        return f"{head} — {old}: {new}" if new else f"{head} — {old}"
     if kind == "archived":
         return "Archived"
     if kind == "updated" and field == "timeline":

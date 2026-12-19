@@ -1341,6 +1341,9 @@ async def create_card(
             created_by=user["id"],
             over_wip=check.override,
             release_note=(payload.release_note or "").strip() or None,
+            cod_value=payload.cod_value,
+            cod_urgency=payload.cod_urgency,
+            cod_weekly=payload.cod_weekly,
             **case,
         )
     )
@@ -1481,6 +1484,10 @@ _EDITABLE: tuple[str, ...] = (
     "archived",
     # NGK-135 (DVO-12)
     "release_note",
+    # NGK-150 (UP1): the cost of delay
+    "cod_value",
+    "cod_urgency",
+    "cod_weekly",
 )
 
 _JSON_FIELDS = {"tags", "custom_fields"}
@@ -1599,6 +1606,8 @@ async def update_card(
             applied.append({"field": "case", "old": old_case, "new": new_case})
 
     if values.get("archived") is False:
+        # NGK-150 (UP5): a restored card is no longer discarded nor aborted.
+        values.update(exit_kind=None, exit_reason=None, exit_note=None, exited_at=None)
         # Restoring a card puts it back in its column: it has to fit there.
         column = next(
             (c for c in await board_columns(s, board["id"]) if c["id"] == row["column_id"]), None

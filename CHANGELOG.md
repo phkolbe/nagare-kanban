@@ -16,6 +16,16 @@ Como manter:
 
 ## [Não publicado]
 
+- Custo do atraso e descarte com motivo no upstream (NGK-150): cada opção do upstream recebe o custo
+  do atraso, numa escala simples (valor para o cliente × urgência) ou, se o administrador mudar o
+  produto, em R$ por semana. Com o tamanho, o Nagare calcula o CD3 (custo do atraso ÷ duração; a
+  duração é a mediana do lead time do quadro para aquele tamanho, ou a tabela do produto enquanto há
+  pouco histórico). Os cartões do upstream mostram o selo do CD3, o quadro ordena o upstream por ele
+  (só na tela) e o painel Triagem dá a ordem para a reunião de reposição. Tirar um cartão do quadro
+  pede um motivo da lista do produto: descartado antes do compromisso, abortado depois; desarquivar
+  desfaz. As taxas de descarte e de aborto entram em Métricas › Demanda, no KMM (ML4) e no relatório
+  REP-18; o MCP ganha quatro ferramentas (88). Flag `cost_of_delay`, no Business. Migração ng_0023.
+
 ## [2.0.0-rc.17] — 2026-12-18
 
 - IA com a chave do cliente (Admin › IA): o administrador escolhe o provedor — Anthropic (Claude, pelo

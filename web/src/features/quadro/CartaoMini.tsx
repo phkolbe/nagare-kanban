@@ -16,6 +16,8 @@ import { useT } from '../../i18n'
 import { ambienteAtual, seloDaProposta, seloDoAmbiente } from '../devops/entrega'
 import { ICONE_DA_CLASSE, providenciaDo, situacaoDoPrazo, type Direcao } from './regras'
 import { BarraDoTempo, SeloDoTempo, useTempoDoCartao } from './TempoDoCartao'
+import type { OpcaoDaTriagem } from '../upstream/consultas'
+import { SeloCd3 } from '../upstream/CustoNoCartao'
 
 /** Iniciais so com letras: "Admin (demo)" vira "AD", nao "A(". */
 export function iniciaisDe(nome: string): string {
@@ -65,6 +67,7 @@ export function CartaoMini({
   menuMover,
   reordenar,
   aceitarProposta,
+  triagem = null,
 }: {
   cartao: Cartao
   sleDias: number | null
@@ -83,6 +86,8 @@ export function CartaoMini({
   reordenar?: (direcao: Direcao) => void
   /** F1 DevOps (NGK-133): o clique no selo "pronto para puxar"; sem ele (leitor), so o selo. */
   aceitarProposta?: (proposta: Proposta) => void
+  /** NGK-150 (UP3): o CD3 do cartao do upstream; sem ele (downstream ou flag desligada), nada. */
+  triagem?: OpcaoDaTriagem | null
 }) {
   const { t, data } = useT()
   const { rotaDoCartao } = useNagare()
@@ -205,6 +210,7 @@ export function CartaoMini({
               {t('cartao.acima_do_wip_selo')}
             </span>
           )}
+          {triagem && <SeloCd3 item={triagem} />}
           {prazo && (
             <span className={`ng-prazo ${prazo}`} title={t(`prazo.${prazo}`)}>
               {data(cartao.due_date)}
@@ -230,6 +236,7 @@ export function CartaoMini({
               {t('cartao.acima_do_wip_selo')}
             </span>
           )}
+          {triagem && <SeloCd3 item={triagem} />}
           {cartao.task_total ? (
             <span className="ng-tarefas" title={t('cartao.tarefas')}>
               ☑ {cartao.task_done ?? 0}/{cartao.task_total}
@@ -262,6 +269,7 @@ export function CartaoMini({
               {t('cartao.acima_do_wip_selo')}
             </span>
           )}
+          {triagem && <SeloCd3 item={triagem} />}
           {prazo && (
             <span className={`ng-prazo ${prazo}`} title={t(`prazo.${prazo}`)}>
               {data(cartao.due_date)}

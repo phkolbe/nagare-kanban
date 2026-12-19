@@ -462,6 +462,17 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "addon": "reports",
         "default_enabled": False,
     },
+    # NGK-150 (UP9, 18/12/2026): cost of delay (CD3), the triage panel and discard with a
+    # reason. Business, on in the standalone Nagare, off in the Pampufa products until the
+    # product switches it on.
+    {
+        "key": "cost_of_delay",
+        "name": "Cost of delay and discard",
+        "description": "Cost of delay on the upstream options, ranked by CD3 (cost of delay ÷ duration) on the board and in a triage panel, and discard with a reason, with the discard and abort rates in the metrics.",
+        "min_plan": "business",
+        "category": "metrics",
+        "off_in_products": True,
+    },
     # NGK-189 and the AI wave (PR7, IA13 and IA17 of 18/12/2026): one flag, Enterprise,
     # sold as the AI add-on to Team and Business when add-ons exist. Born on, but nothing
     # runs without the customer's key; the functions are switched inside the AI settings.

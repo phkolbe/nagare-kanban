@@ -23,6 +23,8 @@ import { GavetaCartao } from '../cartao/GavetaCartao'
 import { ABAS_IA_DO_QUADRO, PainelIaDoQuadro, useAbasIaDoQuadro, type AbaIaDoQuadro } from '../ia/PainelIaDoQuadro'
 import { usePedirProposta } from '../devops/AceitarProposta'
 import { ContadorSemCartao } from '../devops/ContadorSemCartao'
+import { useCd3DoQuadro, useCustoLigado } from '../upstream/consultas'
+import { PainelTriagem } from '../upstream/PainelTriagem'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
 import { EditorEstrutura } from '../../app/telasSobDemanda'
 import { SeletorDaMarca } from './SeletorDaMarca'
@@ -147,6 +149,21 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const [barraAberta, setBarraAberta] = useLigadoNoNavegador('nagare.ferramentas.aberta', false)
   const [compactos, setCompactos] = useLigadoNoNavegador('nagare.cartoes.compactos', false)
   const [painelAberto, setPainelAberto] = useState(false)
+  // NGK-150 (UP3): o CD3 no upstream, a ordem por ele (so na tela, neste navegador) e a Triagem.
+  const custoLigado = useCustoLigado()
+  const [ordenarPorCd3, setOrdenarPorCd3] = useLigadoNoNavegador('nagare.upstream.ordem_cd3', false)
+  const cd3 = useCd3DoQuadro(quadroId)
+  const triagemAberta = busca.get('triagem') === '1'
+  const abrirTriagem = (aberta: boolean) =>
+    setBusca(
+      (b) => {
+        const nova = new URLSearchParams(b)
+        if (aberta) nova.set('triagem', '1')
+        else nova.delete('triagem')
+        return nova
+      },
+      { replace: true },
+    )
   // A IA do quadro (NGK-193 a 198): aberta pelo botao ou pelo link do sino (`?ia=semana`).
   const abasIa = useAbasIaDoQuadro()
   const abaIa = busca.get('ia') as AbaIaDoQuadro | null
@@ -305,6 +322,12 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
             <input type="checkbox" checked={compactos} onChange={(e) => setCompactos(e.target.checked)} />
             {t('quadro.cartoes_compactos')}
           </label>
+          {custoLigado && (
+            <label className="ng-alternar" title={t('triagem.ordenar_dica')}>
+              <input type="checkbox" checked={ordenarPorCd3} onChange={(e) => setOrdenarPorCd3(e.target.checked)} />
+              {t('triagem.ordenar')}
+            </label>
+          )}
           {flags.service_classes !== false && (
             <SeletorDaMarca marca={marcaDaClasse} trocar={trocarMarcaDaClasse} />
           )}
@@ -395,6 +418,21 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
                 </span>
               </button>
             </PainelFlutuante>
+            {custoLigado && (
+              <button
+                type="button"
+                className={`btn sm ${triagemAberta ? '' : 'ghost'}`}
+                aria-haspopup="dialog"
+                aria-expanded={triagemAberta}
+                aria-label={t('triagem.titulo')}
+                title={t('triagem.dica')}
+                onClick={() => abrirTriagem(!triagemAberta)}
+              >
+                <span>
+                  ⇅ <span className="ng-so-largo">{t('triagem.botao')}</span>
+                </span>
+              </button>
+            )}
             {abasIa.length > 0 && (
               <button
                 type="button"
@@ -478,6 +516,8 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
           alternarRecolhida={alternarRecolhida}
           compactos={compactos}
           marcaDaClasse={flags.service_classes !== false ? marcaDaClasse : null}
+          cd3={cd3}
+          ordenarPorCd3={ordenarPorCd3}
           acoes={{
             abrirCartao,
             menuMover: setMenu,
@@ -567,6 +607,14 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       {proposta.janela}
 
       {estrutura && <EditorEstrutura quadro={q} fechar={() => setEstrutura(false)} />}
+
+      {triagemAberta && custoLigado && (
+        <PainelTriagem
+          quadroId={quadroId}
+          fechar={() => abrirTriagem(false)}
+          abrirCartao={(id) => trocarBusca((b) => b.set('cartao', id))}
+        />
+      )}
 
       {painelIa && (
         <PainelIaDoQuadro

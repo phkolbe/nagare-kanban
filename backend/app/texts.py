@@ -201,6 +201,78 @@ def date_label(value: date, reference: date | None = None) -> str:
 # ---------------------------------------------------------------------------
 
 PT: dict[str, str] = {
+    # NGK-150 (UP1–UP9): custo do atraso, triagem e descarte com motivo
+    "Upstream discard rate": "Taxa de descarte no upstream",
+    (
+        "Discarding options deliberately, with a reason, is what Anderson's KMM asks of upstream "
+        "Kanban: a team that commits to everything that arrives is not choosing. The discard rate "
+        "shows the options left behind on purpose."
+    ): (
+        "Descartar opções de propósito, com motivo, é o que o KMM de Anderson pede do Kanban de "
+        "upstream: o time que se compromete com tudo o que chega não está escolhendo. A taxa de "
+        "descarte mostra as opções deixadas de lado de propósito."
+    ),
+    (
+        "Decide at least {n} upstream options in the window — commit them or discard them with a "
+        "reason — so the discard rate has a sample."
+    ): (
+        "Decida pelo menos {n} opções do upstream no período — comprometa ou descarte com motivo — "
+        "para a taxa de descarte ter amostra."
+    ),
+    "Not enough value": "Sem valor suficiente",
+    "Duplicate": "Duplicada",
+    "Solved another way": "Resolvida de outro jeito",
+    "Costs too much": "Custo alto demais",
+    "Missed the window": "Prazo perdido",
+    "Discarded": "Descartado",
+    "Aborted": "Abortado",
+    "Upstream: triage and discard": "Upstream: triagem e descarte",
+    (
+        "The discard rate upstream and the abort rate after the commitment point, with the reasons "
+        "and the cards that left, and the upstream options ranked by CD3."
+    ): (
+        "A taxa de descarte no upstream e a de aborto depois do compromisso, com os motivos e os "
+        "cartões que saíram, e as opções do upstream em ordem de CD3."
+    ),
+    "Discard and abort": "Descarte e aborto",
+    (
+        "Discarding upstream is a good, cheap decision; aborting after the commitment point is the "
+        "expensive one."
+    ): ("Descartar no upstream é decisão boa e barata; abortar depois do compromisso é a cara."),
+    "Reasons": "Motivos",
+    "Cards that left the board": "Cartões que saíram do quadro",
+    "Triage of the upstream today": "Triagem do upstream hoje",
+    (
+        "CD3 is the cost of delay per week divided by the duration in weeks; the duration is the "
+        "board's median lead time for the card's size."
+    ): (
+        "O CD3 é o custo do atraso por semana dividido pela duração em semanas; a duração é a "
+        "mediana do lead time do quadro para o tamanho do cartão."
+    ),
+    "Discard rate (upstream)": "Taxa de descarte (upstream)",
+    "Abort rate (after commitment)": "Taxa de aborto (depois do compromisso)",
+    "Committed": "Comprometidos",
+    "Few options were decided in the period: read the discard rate as a hint, not a trend.": (
+        "Poucas opções foram decididas no período: leia a taxa de descarte como indício, não como "
+        "tendência."
+    ),
+    "Discarded ÷ (discarded + committed) in the period.": (
+        "Descartados ÷ (descartados + comprometidos) no período."
+    ),
+    "Aborted ÷ (aborted + delivered) in the period.": (
+        "Abortados ÷ (abortados + entregues) no período."
+    ),
+    "No card left the board with a reason in this period.": (
+        "Nenhum cartão saiu do quadro com motivo neste período."
+    ),
+    "No open option upstream.": "Nenhuma opção aberta no upstream.",
+    "Exit": "Saída",
+    "Note": "Observação",
+    "Rank": "Posição",
+    "Duration": "Duração",
+    "CD3": "CD3",
+    "Cost of delay per week (money)": "Custo do atraso por semana (R$)",
+    "Cost of delay per week (points)": "Custo do atraso por semana (pontos)",
     # -- flow/metrics.py -------------------------------------------------------
     "Expedite": "Urgente",
     "Standard": "Padrão",

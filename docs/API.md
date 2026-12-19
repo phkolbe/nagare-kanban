@@ -58,7 +58,9 @@ document follows the code. The decisions behind that work are in the Obsidian va
 16. [Notifications: the standalone bell](#16-notifications-the-standalone-bell)
 17. [DevOps integration (F1)](#17-devops-integration-f1-ngk-133-06122026)
 18. [Status page and version (NGK-146)](#18-status-page-and-version-ngk-146-13122026)
-19. [Appendix: implementation notes](#19-appendix-implementation-notes)
+19. [AI with the customer's own key (NGK-189)](#19-ai-with-the-customers-own-key-ngk-189-18122026-decisoes-nagare-25)
+20. [Cost of delay (CD3) and discard with a reason (NGK-150)](#20-cost-of-delay-cd3-and-discard-with-a-reason-ngk-150-18122026-decisoes-nagare-26)
+21. [Appendix: implementation notes](#21-appendix-implementation-notes)
 
 ---
 
@@ -2451,7 +2453,41 @@ provider down) the plain notice goes out instead. With the AI anomaly on, the pl
 `devops_flow_insights` steps back for it; the channel event stays. Automatic calls have no person,
 so no daily limit; the month's caps still apply.
 
-## 20. Appendix: implementation notes
+## 20. Cost of delay (CD3) and discard with a reason (NGK-150, 18/12/2026, decisoes-nagare §26)
+
+Flag `cost_of_delay` (Business; off in the Pampufa products). Without it every route below answers
+403 and the KMM leaves the discard rate out.
+
+**On the card.** `POST /cards` and `PATCH /cards/{id}` take `cod_value` (`low`, `medium`, `high`,
+`very_high`), `cod_urgency` (`can_wait`, `decays`, `fixed_date`, `now`) and `cod_weekly` (money per
+week, 0 to 1e9). Which pair counts depends on the product's mode. In the **scale** mode the cost per
+week is value points {1, 3, 5, 8} × urgency points {1, 2, 3, 5}; in the **money** mode it is
+`cod_weekly`. The card answers `exit_kind`, `exit_reason`, `exit_note` and `exited_at` when it left
+with a reason.
+
+**CD3** = cost per week ÷ (duration in days ÷ 7), the duration at least half a day. The duration of
+a size is the board's median lead time (commitment to delivery) for cards of that size delivered in
+the last 365 days, when there are five or more; otherwise the product's table.
+
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| `GET` | `/boards/{id}/triage` | who reads the board | `{mode, durations: {xs..xl: {days, source: history\|table, sample}}, items, with_cd3}`; `items` are the open, non-archived cards of the upstream columns, best CD3 first (`rank`), then those without CD3 with `missing` = `size` or `cost` |
+| `GET` | `/boards/{id}/metrics/discard` | `read_boards_metrics` | the metric filters (`from`, `to`, `project_id`); `{discarded, committed, aborted, delivered, discard_rate_pct, abort_rate_pct, decided, low_confidence, reasons, cards}`. Discard rate = discarded ÷ (discarded + committed); abort rate = aborted ÷ (aborted + delivered); `low_confidence` under 8 decided |
+| `POST` | `/cards/{id}/discard` | who edits cards | `{reason, note}`: archives the card as `discarded` (no commitment yet) or `aborted` (after the commitment point), with a history line. 409 `card_archived` or `card_delivered`; 400 `invalid_discard_reason`; 400 `discard_note_required` with the reason `other`. Restoring the card (`PATCH archived=false`) clears the exit |
+| `GET` | `/discard-reasons` | signed in | the product's list (`{items, customised}`); the default six until the first change: `no_value`, `duplicate`, `solved_elsewhere`, `too_costly`, `missed_window`, `other` |
+| `POST` | `/discard-reasons` | administrator | `{name}` → 201 |
+| `PATCH` | `/discard-reasons/{key}` | administrator | `{name?, archived?}` |
+| `POST` | `/discard-reasons/order` | administrator | `{keys: [...]}` |
+| `DELETE` | `/discard-reasons/{key}` | administrator | 409 `discard_reason_in_use` (archive it instead) or `discard_reason_last_active` |
+| `GET` / `PUT` | `/cost-of-delay/settings` | read: signed in; write: administrator | `{mode: scale\|money, size_days: {xs..xl} \| null}`; `null` goes back to the default table; 400 `invalid_size_days` |
+
+**KMM, report and MCP.** With the flag, ML4 gains the metric `upstream_discard_rate` (available from
+8 decided options) in `GET /boards/{id}/metrics/kmm` and in REP-12. REP-18 `upstream_triage` gives
+the rates against the previous period, the reasons, the cards that left and the top 20 of the
+triage. The MCP server adds `get_triage`, `discard_card`, `list_discard_reasons` and
+`get_discard_rate`, and `update_card` takes the three cost fields.
+
+## 21. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 

@@ -27,6 +27,7 @@ import { useAcaoNoCartao } from './acoes'
 import { vinculoDoCartao } from './casos'
 import { LinkDoCaso, SeletorDeCaso } from './SeletorDeCaso'
 import { opcoesDeTipo } from './tiposDeCartao'
+import { CampoCustoDoAtraso } from '../upstream/CustoNoCartao'
 
 type Campos = Partial<
   Pick<
@@ -48,6 +49,9 @@ type Campos = Partial<
     | 'case_label'
     | 'client_id'
     | 'client_name'
+    | 'cod_value'
+    | 'cod_urgency'
+    | 'cod_weekly'
   >
 >
 
@@ -169,6 +173,8 @@ export function AbaDetalhes({ cartao, quadro, editavel }: { cartao: CartaoDetalh
           gravar={(v) => gravar({ size: (v || null) as CartaoDetalhe['size'] })}
         />
       </div>
+      {/* NGK-150 (UP1): o custo do atraso e o CD3, so no upstream e com a flag ligada. */}
+      <CampoCustoDoAtraso cartao={cartao} editavel={editavel} gravar={gravar} />
       {/* PPLAT-310: o caso do SR Adv (o cliente vem dele) e o link para a pagina do caso. */}
       {editavel ? (
         <SeletorDeCaso valor={caso} aoMudar={(novo) => gravar(novo)} />

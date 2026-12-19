@@ -190,6 +190,15 @@ export interface Cartao {
   custom_fields: Record<string, unknown>
   /** F3 DevOps (NGK-135, DVO-12): a linha das notas de versao no lugar do titulo. */
   release_note?: string | null
+  /** NGK-150 (UP1): o custo do atraso, pela escala ou em dinheiro por semana. */
+  cod_value?: 'low' | 'medium' | 'high' | 'very_high' | null
+  cod_urgency?: 'can_wait' | 'decays' | 'fixed_date' | 'now' | null
+  cod_weekly?: number | null
+  /** NGK-150 (UP5): saiu do quadro com motivo (descartado antes do compromisso, abortado depois). */
+  exit_kind?: 'discarded' | 'aborted' | null
+  exit_reason?: string | null
+  exit_note?: string | null
+  exited_at?: string | null
   created_at: string | null
   opened_at: string | null
   committed_at: string | null

@@ -81,13 +81,15 @@ class _Snapshot:
     throughput: dict[str, Any]
     operational_board_count: int
     wip_experiment_count: int
+    #: NGK-150 (UP8): the discard rates of the window, when the flag is on.
+    upstream: dict[str, Any] | None = None
 
     @property
     def metrics(self) -> dict[str, dict[str, Any]]:
         return self.summary["metrics"]
 
 
-def _build_snapshot(ctx: MetricsContext) -> _Snapshot:
+def _build_snapshot(ctx: MetricsContext, upstream: dict[str, Any] | None = None) -> _Snapshot:
     board_count = ctx.operational_board_count
     wip_experiments = ctx.wip_experiment_count
     return _Snapshot(
@@ -102,6 +104,7 @@ def _build_snapshot(ctx: MetricsContext) -> _Snapshot:
         throughput=_throughput(ctx),
         operational_board_count=board_count,
         wip_experiment_count=wip_experiments,
+        upstream=upstream,
     )
 
 
@@ -478,6 +481,28 @@ def _ml4_specs() -> list[_MetricSpec]:
     ]
 
 
+def _discard_spec() -> _MetricSpec:
+    """NGK-150 (UP8): the upstream discard rate, on the ladder while the flag is on."""
+    return _MetricSpec(
+        key="upstream_discard_rate",
+        label=_("Upstream discard rate"),
+        why=_(
+            "Discarding options deliberately, with a reason, is what Anderson's KMM asks of "
+            "upstream Kanban: a team that commits to everything that arrives is not choosing. "
+            "The discard rate shows the options left behind on purpose."
+        ),
+        action=_(
+            "Decide at least {n} upstream options in the window — commit them or discard "
+            "them with a reason — so the discard rate has a sample.",
+            n=LOW_CONFIDENCE_SAMPLE,
+        ),
+        check=lambda s: (
+            int((s.upstream or {}).get("decided") or 0) >= LOW_CONFIDENCE_SAMPLE,
+            (s.upstream or {}).get("discard_rate_pct"),
+        ),
+    )
+
+
 # ---------------------------------------------------------------------------
 # ML5 — Optimizing: end-to-end view, bottlenecks, cross-board comparison, WIP experiments.
 # ---------------------------------------------------------------------------
@@ -734,7 +759,7 @@ def _next_actions(
     return actions[:6]
 
 
-def compute_kmm(ctx: MetricsContext) -> dict[str, Any]:
+def compute_kmm(ctx: MetricsContext, upstream: dict[str, Any] | None = None) -> dict[str, Any]:
     """The full ML0..ML6 ladder for one board (SPEC §7.2).
 
     Returns ``{levels, current_level, overall_readiness_pct, next_actions,
@@ -742,12 +767,14 @@ def compute_kmm(ctx: MetricsContext) -> dict[str, Any]:
     ``readiness_pct`` is at least :data:`READINESS_THRESHOLD`; ``next_actions``
     names the concrete data gaps standing between the board and the level above.
     """
-    snapshot = _build_snapshot(ctx)
+    snapshot = _build_snapshot(ctx, upstream)
     specs_by_level: dict[str, list[_MetricSpec]] = {}
     levels: list[dict[str, Any]] = []
 
     for level, name, focus, factory in _LEVEL_DEFS:
         specs = factory() if factory else []
+        if level == "ML4" and upstream is not None:
+            specs.append(_discard_spec())
         specs_by_level[level] = specs
         levels.append(_level_payload(level, _(name), _(focus), specs, snapshot if specs else None))
 
