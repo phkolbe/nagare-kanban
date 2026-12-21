@@ -1,0 +1,1317 @@
+{
+ "anonymised": {
+  "all": {
+   "deliveries": {
+    "counted": 152,
+    "left_out": 10,
+    "total": 162
+   },
+   "failure_demand": {
+    "failure": 28,
+    "of": 152,
+    "pct": 18.4
+   },
+   "lead_time": {
+    "customer": {
+     "low_confidence": false,
+     "mean_days": 17.43,
+     "n": 152,
+     "p50_days": 16.78,
+     "p85_days": 22.1
+    },
+    "system": {
+     "low_confidence": false,
+     "mean_days": 10.64,
+     "n": 152,
+     "p50_days": 10.07,
+     "p85_days": 14.71
+    }
+   },
+   "sle": {
+    "of": 150,
+    "pct": 99.3,
+    "within": 149
+   },
+   "throughput": {
+    "after": {
+     "days": 91.0,
+     "delivered": 84,
+     "from": "2026-09-01T03:00:00Z",
+     "per_week": 6.46,
+     "to": "2026-12-01T03:00:00Z"
+    },
+    "before": {
+     "days": 92.0,
+     "delivered": 68,
+     "from": "2026-06-01T03:00:00Z",
+     "per_week": 5.17,
+     "to": "2026-09-01T03:00:00Z"
+    },
+    "change_date": "2026-09-01T03:00:00Z",
+    "change_pct": 25.0,
+    "delivered": 152,
+    "per_week": 5.81
+   },
+   "wip": {
+    "count": 27,
+    "oldest_days": 23.7,
+    "over_sle": 1
+   }
+  },
+  "boards": [
+   {
+    "deliveries": {
+     "bulk_minutes": [
+      {
+       "deliveries": 10,
+       "minute": "2026-09-15T21:30",
+       "movements": 11
+      }
+     ],
+     "corrected_cards": 1,
+     "counted": 150,
+     "left_out": 10,
+     "round_minutes_kept": 1,
+     "total": 160
+    },
+    "failure_demand": {
+     "failure": 27,
+     "of": 150,
+     "pct": 18.0
+    },
+    "label": "Caso A",
+    "lead_time": {
+     "customer": {
+      "low_confidence": false,
+      "mean_days": 17.54,
+      "n": 150,
+      "p50_days": 16.82,
+      "p85_days": 22.13
+     },
+     "system": {
+      "low_confidence": false,
+      "mean_days": 10.68,
+      "n": 150,
+      "p50_days": 10.07,
+      "p85_days": 14.75
+     }
+    },
+    "sle": {
+     "days": 21,
+     "met": true,
+     "of": 150,
+     "pct": 99.3,
+     "percentile": 85,
+     "within": 149
+    },
+    "throughput": {
+     "after": {
+      "days": 91.0,
+      "delivered": 82,
+      "from": "2026-09-01T03:00:00Z",
+      "per_week": 6.31,
+      "to": "2026-12-01T03:00:00Z"
+     },
+     "before": {
+      "days": 92.0,
+      "delivered": 68,
+      "from": "2026-06-01T03:00:00Z",
+      "per_week": 5.17,
+      "to": "2026-09-01T03:00:00Z"
+     },
+     "change_date": "2026-09-01T03:00:00Z",
+     "change_pct": 22.1,
+     "delivered": 150,
+     "per_week": 5.74
+    },
+    "time_in_column": [
+     {
+      "cards": 26,
+      "column": "Caixa de entrada",
+      "is_commitment_point": false,
+      "kind": "envelope",
+      "mean_days": 0.2,
+      "share_pct": 1.1
+     },
+     {
+      "cards": 150,
+      "column": "Opções",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 5.27,
+      "share_pct": 29.7
+     },
+     {
+      "cards": 139,
+      "column": "Refinando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 1.6,
+      "share_pct": 9.0
+     },
+     {
+      "cards": 150,
+      "column": "Pronto para começar",
+      "is_commitment_point": true,
+      "kind": "queue",
+      "mean_days": 2.81,
+      "share_pct": 15.8
+     },
+     {
+      "cards": 140,
+      "column": "Fazendo",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 3.45,
+      "share_pct": 19.5
+     },
+     {
+      "cards": 139,
+      "column": "Aguardando revisão",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 1.98,
+      "share_pct": 11.2
+     },
+     {
+      "cards": 149,
+      "column": "Testando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 2.44,
+      "share_pct": 13.7
+     }
+    ],
+    "wip": {
+     "aged": 26,
+     "as_of": "2026-12-01T03:00:00Z",
+     "count": 26,
+     "oldest_days": 23.7,
+     "over_sle": 1,
+     "p50_age_days": 10.4,
+     "p85_age_days": 18.4
+    }
+   },
+   {
+    "deliveries": {
+     "bulk_minutes": [],
+     "corrected_cards": 0,
+     "counted": 2,
+     "left_out": 0,
+     "round_minutes_kept": 0,
+     "total": 2
+    },
+    "failure_demand": {
+     "failure": 1,
+     "of": 2,
+     "pct": 50.0
+    },
+    "label": "Caso B",
+    "lead_time": {
+     "customer": {
+      "low_confidence": true,
+      "mean_days": 9.3,
+      "n": 2,
+      "p50_days": 9.3,
+      "p85_days": 13.52
+     },
+     "system": {
+      "low_confidence": true,
+      "mean_days": 8.3,
+      "n": 2,
+      "p50_days": 8.3,
+      "p85_days": 12.52
+     }
+    },
+    "sle": {
+     "days": null,
+     "met": null,
+     "of": null,
+     "pct": null,
+     "percentile": 85,
+     "within": null
+    },
+    "throughput": {
+     "after": {
+      "days": 91.0,
+      "delivered": 2,
+      "from": "2026-09-01T03:00:00Z",
+      "per_week": 0.15,
+      "to": "2026-12-01T03:00:00Z"
+     },
+     "before": {
+      "days": 92.0,
+      "delivered": 0,
+      "from": "2026-06-01T03:00:00Z",
+      "per_week": 0.0,
+      "to": "2026-09-01T03:00:00Z"
+     },
+     "change_date": "2026-09-01T03:00:00Z",
+     "change_pct": null,
+     "delivered": 2,
+     "per_week": 0.08
+    },
+    "time_in_column": [
+     {
+      "cards": 0,
+      "column": "Caixa de entrada",
+      "is_commitment_point": false,
+      "kind": "envelope",
+      "mean_days": 0.0,
+      "share_pct": 0.0
+     },
+     {
+      "cards": 2,
+      "column": "Opções",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 1.0,
+      "share_pct": 10.8
+     },
+     {
+      "cards": 0,
+      "column": "Refinando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 0.0,
+      "share_pct": 0.0
+     },
+     {
+      "cards": 2,
+      "column": "Pronto para começar",
+      "is_commitment_point": true,
+      "kind": "queue",
+      "mean_days": 2.1,
+      "share_pct": 22.6
+     },
+     {
+      "cards": 2,
+      "column": "Fazendo",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 2.53,
+      "share_pct": 27.2
+     },
+     {
+      "cards": 1,
+      "column": "Aguardando revisão",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 3.67,
+      "share_pct": 39.4
+     },
+     {
+      "cards": 0,
+      "column": "Testando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 0.0,
+      "share_pct": 0.0
+     }
+    ],
+    "wip": {
+     "aged": 1,
+     "as_of": "2026-12-01T03:00:00Z",
+     "count": 1,
+     "oldest_days": 6.6,
+     "over_sle": null,
+     "p50_age_days": 6.6,
+     "p85_age_days": 6.6
+    }
+   },
+   {
+    "deliveries": {
+     "bulk_minutes": [],
+     "corrected_cards": 0,
+     "counted": 0,
+     "left_out": 0,
+     "round_minutes_kept": 0,
+     "total": 0
+    },
+    "failure_demand": {
+     "failure": 0,
+     "of": 0,
+     "pct": null
+    },
+    "label": "",
+    "lead_time": {
+     "customer": {
+      "low_confidence": true,
+      "mean_days": null,
+      "n": 0,
+      "p50_days": null,
+      "p85_days": null
+     },
+     "system": {
+      "low_confidence": true,
+      "mean_days": null,
+      "n": 0,
+      "p50_days": null,
+      "p85_days": null
+     }
+    },
+    "sle": {
+     "days": 7,
+     "met": null,
+     "of": 0,
+     "pct": null,
+     "percentile": 85,
+     "within": 0
+    },
+    "throughput": {
+     "after": {
+      "days": 91.0,
+      "delivered": 0,
+      "from": "2026-09-01T03:00:00Z",
+      "per_week": 0.0,
+      "to": "2026-12-01T03:00:00Z"
+     },
+     "before": {
+      "days": 92.0,
+      "delivered": 0,
+      "from": "2026-06-01T03:00:00Z",
+      "per_week": 0.0,
+      "to": "2026-09-01T03:00:00Z"
+     },
+     "change_date": "2026-09-01T03:00:00Z",
+     "change_pct": null,
+     "delivered": 0,
+     "per_week": 0.0
+    },
+    "time_in_column": [
+     {
+      "cards": 0,
+      "column": "Caixa de entrada",
+      "is_commitment_point": false,
+      "kind": "envelope",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Opções",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Refinando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Pronto para começar",
+      "is_commitment_point": true,
+      "kind": "queue",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Fazendo",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Aguardando revisão",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Testando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": null,
+      "share_pct": null
+     }
+    ],
+    "wip": {
+     "aged": 0,
+     "as_of": "2026-12-01T03:00:00Z",
+     "count": 0,
+     "oldest_days": null,
+     "over_sle": 0,
+     "p50_age_days": null,
+     "p85_age_days": null
+    }
+   }
+  ],
+  "change_date": "2026-09-01T03:00:00Z",
+  "format_version": 1,
+  "generated_at": "2026-12-01T15:00:00Z",
+  "period": {
+   "days": 183.0,
+   "from": "2026-06-01T03:00:00Z",
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "rules": {
+   "bulk_threshold": 10,
+   "sle_from": "commitment",
+   "trusted": "deliveries whose commitment and delivery are outside bulk minutes; round minutes and corrected timelines count"
+  }
+ },
+ "no_bulk_filter": {
+  "all": {
+   "deliveries": {
+    "counted": 160,
+    "left_out": 0,
+    "total": 160
+   },
+   "failure_demand": {
+    "failure": 27,
+    "of": 160,
+    "pct": 16.9
+   },
+   "lead_time": {
+    "customer": {
+     "low_confidence": false,
+     "mean_days": 17.33,
+     "n": 160,
+     "p50_days": 16.64,
+     "p85_days": 21.89
+    },
+    "system": {
+     "low_confidence": false,
+     "mean_days": 10.77,
+     "n": 160,
+     "p50_days": 10.42,
+     "p85_days": 14.56
+    }
+   },
+   "sle": {
+    "of": 160,
+    "pct": 99.4,
+    "within": 159
+   },
+   "throughput": {
+    "after": {
+     "days": 91.0,
+     "delivered": 92,
+     "from": "2026-09-01T03:00:00Z",
+     "per_week": 7.08,
+     "to": "2026-12-01T03:00:00Z"
+    },
+    "before": {
+     "days": 92.0,
+     "delivered": 68,
+     "from": "2026-06-01T03:00:00Z",
+     "per_week": 5.17,
+     "to": "2026-09-01T03:00:00Z"
+    },
+    "change_date": "2026-09-01T03:00:00Z",
+    "change_pct": 36.9,
+    "delivered": 160,
+    "per_week": 6.12
+   },
+   "wip": {
+    "count": 26,
+    "oldest_days": 23.7,
+    "over_sle": 1
+   }
+  },
+  "boards": [
+   {
+    "board_id": "00000000-0000-7000-8100-000000000001",
+    "board_name": "Fluxo de referência",
+    "deliveries": {
+     "bulk_minutes": [],
+     "corrected_cards": 1,
+     "counted": 160,
+     "left_out": 0,
+     "round_minutes_kept": 0,
+     "total": 160
+    },
+    "failure_demand": {
+     "failure": 27,
+     "of": 160,
+     "pct": 16.9
+    },
+    "lead_time": {
+     "customer": {
+      "low_confidence": false,
+      "mean_days": 17.33,
+      "n": 160,
+      "p50_days": 16.64,
+      "p85_days": 21.89
+     },
+     "system": {
+      "low_confidence": false,
+      "mean_days": 10.77,
+      "n": 160,
+      "p50_days": 10.42,
+      "p85_days": 14.56
+     }
+    },
+    "sle": {
+     "days": 21,
+     "met": true,
+     "of": 160,
+     "pct": 99.4,
+     "percentile": 85,
+     "within": 159
+    },
+    "throughput": {
+     "after": {
+      "days": 91.0,
+      "delivered": 92,
+      "from": "2026-09-01T03:00:00Z",
+      "per_week": 7.08,
+      "to": "2026-12-01T03:00:00Z"
+     },
+     "before": {
+      "days": 92.0,
+      "delivered": 68,
+      "from": "2026-06-01T03:00:00Z",
+      "per_week": 5.17,
+      "to": "2026-09-01T03:00:00Z"
+     },
+     "change_date": "2026-09-01T03:00:00Z",
+     "change_pct": 36.9,
+     "delivered": 160,
+     "per_week": 6.12
+    },
+    "time_in_column": [
+     {
+      "cards": 26,
+      "column": "Caixa de entrada",
+      "is_commitment_point": false,
+      "kind": "envelope",
+      "mean_days": 0.18,
+      "share_pct": 1.1
+     },
+     {
+      "cards": 160,
+      "column": "Opções",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 5.07,
+      "share_pct": 28.9
+     },
+     {
+      "cards": 139,
+      "column": "Refinando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 1.5,
+      "share_pct": 8.5
+     },
+     {
+      "cards": 160,
+      "column": "Pronto para começar",
+      "is_commitment_point": true,
+      "kind": "queue",
+      "mean_days": 2.69,
+      "share_pct": 15.4
+     },
+     {
+      "cards": 150,
+      "column": "Fazendo",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 3.93,
+      "share_pct": 22.5
+     },
+     {
+      "cards": 139,
+      "column": "Aguardando revisão",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 1.86,
+      "share_pct": 10.6
+     },
+     {
+      "cards": 149,
+      "column": "Testando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 2.28,
+      "share_pct": 13.0
+     }
+    ],
+    "wip": {
+     "aged": 26,
+     "as_of": "2026-12-01T03:00:00Z",
+     "count": 26,
+     "oldest_days": 23.7,
+     "over_sle": 1,
+     "p50_age_days": 10.4,
+     "p85_age_days": 18.4
+    }
+   }
+  ],
+  "change_date": "2026-09-01T03:00:00Z",
+  "format_version": 1,
+  "generated_at": "2026-12-01T15:00:00Z",
+  "period": {
+   "days": 183.0,
+   "from": "2026-06-01T03:00:00Z",
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "rules": {
+   "bulk_threshold": 0,
+   "sle_from": "commitment",
+   "trusted": "deliveries whose commitment and delivery are outside bulk minutes; round minutes and corrected timelines count"
+  }
+ },
+ "no_change": {
+  "all": {
+   "deliveries": {
+    "counted": 150,
+    "left_out": 10,
+    "total": 160
+   },
+   "failure_demand": {
+    "failure": 27,
+    "of": 150,
+    "pct": 18.0
+   },
+   "lead_time": {
+    "customer": {
+     "low_confidence": false,
+     "mean_days": 17.54,
+     "n": 150,
+     "p50_days": 16.82,
+     "p85_days": 22.13
+    },
+    "system": {
+     "low_confidence": false,
+     "mean_days": 10.68,
+     "n": 150,
+     "p50_days": 10.07,
+     "p85_days": 14.75
+    }
+   },
+   "sle": {
+    "of": 150,
+    "pct": 99.3,
+    "within": 149
+   },
+   "throughput": {
+    "after": null,
+    "before": null,
+    "change_date": null,
+    "change_pct": null,
+    "delivered": 150,
+    "per_week": 5.74
+   },
+   "wip": {
+    "count": 26,
+    "oldest_days": 23.7,
+    "over_sle": 1
+   }
+  },
+  "boards": [
+   {
+    "board_id": "00000000-0000-7000-8100-000000000001",
+    "board_name": "Fluxo de referência",
+    "deliveries": {
+     "bulk_minutes": [
+      {
+       "deliveries": 10,
+       "minute": "2026-09-15T21:30",
+       "movements": 11
+      }
+     ],
+     "corrected_cards": 1,
+     "counted": 150,
+     "left_out": 10,
+     "round_minutes_kept": 1,
+     "total": 160
+    },
+    "failure_demand": {
+     "failure": 27,
+     "of": 150,
+     "pct": 18.0
+    },
+    "lead_time": {
+     "customer": {
+      "low_confidence": false,
+      "mean_days": 17.54,
+      "n": 150,
+      "p50_days": 16.82,
+      "p85_days": 22.13
+     },
+     "system": {
+      "low_confidence": false,
+      "mean_days": 10.68,
+      "n": 150,
+      "p50_days": 10.07,
+      "p85_days": 14.75
+     }
+    },
+    "sle": {
+     "days": 21,
+     "met": true,
+     "of": 150,
+     "pct": 99.3,
+     "percentile": 85,
+     "within": 149
+    },
+    "throughput": {
+     "after": null,
+     "before": null,
+     "change_date": null,
+     "change_pct": null,
+     "delivered": 150,
+     "per_week": 5.74
+    },
+    "time_in_column": [
+     {
+      "cards": 26,
+      "column": "Caixa de entrada",
+      "is_commitment_point": false,
+      "kind": "envelope",
+      "mean_days": 0.2,
+      "share_pct": 1.1
+     },
+     {
+      "cards": 150,
+      "column": "Opções",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 5.27,
+      "share_pct": 29.7
+     },
+     {
+      "cards": 139,
+      "column": "Refinando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 1.6,
+      "share_pct": 9.0
+     },
+     {
+      "cards": 150,
+      "column": "Pronto para começar",
+      "is_commitment_point": true,
+      "kind": "queue",
+      "mean_days": 2.81,
+      "share_pct": 15.8
+     },
+     {
+      "cards": 140,
+      "column": "Fazendo",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 3.45,
+      "share_pct": 19.5
+     },
+     {
+      "cards": 139,
+      "column": "Aguardando revisão",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 1.98,
+      "share_pct": 11.2
+     },
+     {
+      "cards": 149,
+      "column": "Testando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 2.44,
+      "share_pct": 13.7
+     }
+    ],
+    "wip": {
+     "aged": 26,
+     "as_of": "2026-12-01T03:00:00Z",
+     "count": 26,
+     "oldest_days": 23.7,
+     "over_sle": 1,
+     "p50_age_days": 10.4,
+     "p85_age_days": 18.4
+    }
+   }
+  ],
+  "change_date": null,
+  "format_version": 1,
+  "generated_at": "2026-12-01T15:00:00Z",
+  "period": {
+   "days": 183.0,
+   "from": "2026-06-01T03:00:00Z",
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "rules": {
+   "bulk_threshold": 10,
+   "sle_from": "commitment",
+   "trusted": "deliveries whose commitment and delivery are outside bulk minutes; round minutes and corrected timelines count"
+  }
+ },
+ "report": {
+  "all": {
+   "deliveries": {
+    "counted": 152,
+    "left_out": 10,
+    "total": 162
+   },
+   "failure_demand": {
+    "failure": 28,
+    "of": 152,
+    "pct": 18.4
+   },
+   "lead_time": {
+    "customer": {
+     "low_confidence": false,
+     "mean_days": 17.43,
+     "n": 152,
+     "p50_days": 16.78,
+     "p85_days": 22.1
+    },
+    "system": {
+     "low_confidence": false,
+     "mean_days": 10.64,
+     "n": 152,
+     "p50_days": 10.07,
+     "p85_days": 14.71
+    }
+   },
+   "sle": {
+    "of": 150,
+    "pct": 99.3,
+    "within": 149
+   },
+   "throughput": {
+    "after": {
+     "days": 91.0,
+     "delivered": 84,
+     "from": "2026-09-01T03:00:00Z",
+     "per_week": 6.46,
+     "to": "2026-12-01T03:00:00Z"
+    },
+    "before": {
+     "days": 92.0,
+     "delivered": 68,
+     "from": "2026-06-01T03:00:00Z",
+     "per_week": 5.17,
+     "to": "2026-09-01T03:00:00Z"
+    },
+    "change_date": "2026-09-01T03:00:00Z",
+    "change_pct": 25.0,
+    "delivered": 152,
+    "per_week": 5.81
+   },
+   "wip": {
+    "count": 27,
+    "oldest_days": 23.7,
+    "over_sle": 1
+   }
+  },
+  "boards": [
+   {
+    "board_id": "00000000-0000-7000-8100-000000000001",
+    "board_name": "Fluxo de referência",
+    "deliveries": {
+     "bulk_minutes": [
+      {
+       "deliveries": 10,
+       "minute": "2026-09-15T21:30",
+       "movements": 11
+      }
+     ],
+     "corrected_cards": 1,
+     "counted": 150,
+     "left_out": 10,
+     "round_minutes_kept": 1,
+     "total": 160
+    },
+    "failure_demand": {
+     "failure": 27,
+     "of": 150,
+     "pct": 18.0
+    },
+    "lead_time": {
+     "customer": {
+      "low_confidence": false,
+      "mean_days": 17.54,
+      "n": 150,
+      "p50_days": 16.82,
+      "p85_days": 22.13
+     },
+     "system": {
+      "low_confidence": false,
+      "mean_days": 10.68,
+      "n": 150,
+      "p50_days": 10.07,
+      "p85_days": 14.75
+     }
+    },
+    "sle": {
+     "days": 21,
+     "met": true,
+     "of": 150,
+     "pct": 99.3,
+     "percentile": 85,
+     "within": 149
+    },
+    "throughput": {
+     "after": {
+      "days": 91.0,
+      "delivered": 82,
+      "from": "2026-09-01T03:00:00Z",
+      "per_week": 6.31,
+      "to": "2026-12-01T03:00:00Z"
+     },
+     "before": {
+      "days": 92.0,
+      "delivered": 68,
+      "from": "2026-06-01T03:00:00Z",
+      "per_week": 5.17,
+      "to": "2026-09-01T03:00:00Z"
+     },
+     "change_date": "2026-09-01T03:00:00Z",
+     "change_pct": 22.1,
+     "delivered": 150,
+     "per_week": 5.74
+    },
+    "time_in_column": [
+     {
+      "cards": 26,
+      "column": "Caixa de entrada",
+      "is_commitment_point": false,
+      "kind": "envelope",
+      "mean_days": 0.2,
+      "share_pct": 1.1
+     },
+     {
+      "cards": 150,
+      "column": "Opções",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 5.27,
+      "share_pct": 29.7
+     },
+     {
+      "cards": 139,
+      "column": "Refinando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 1.6,
+      "share_pct": 9.0
+     },
+     {
+      "cards": 150,
+      "column": "Pronto para começar",
+      "is_commitment_point": true,
+      "kind": "queue",
+      "mean_days": 2.81,
+      "share_pct": 15.8
+     },
+     {
+      "cards": 140,
+      "column": "Fazendo",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 3.45,
+      "share_pct": 19.5
+     },
+     {
+      "cards": 139,
+      "column": "Aguardando revisão",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 1.98,
+      "share_pct": 11.2
+     },
+     {
+      "cards": 149,
+      "column": "Testando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 2.44,
+      "share_pct": 13.7
+     }
+    ],
+    "wip": {
+     "aged": 26,
+     "as_of": "2026-12-01T03:00:00Z",
+     "count": 26,
+     "oldest_days": 23.7,
+     "over_sle": 1,
+     "p50_age_days": 10.4,
+     "p85_age_days": 18.4
+    }
+   },
+   {
+    "board_id": "00000000-0000-7000-8100-000000000002",
+    "board_name": "Amostra baixa",
+    "deliveries": {
+     "bulk_minutes": [],
+     "corrected_cards": 0,
+     "counted": 2,
+     "left_out": 0,
+     "round_minutes_kept": 0,
+     "total": 2
+    },
+    "failure_demand": {
+     "failure": 1,
+     "of": 2,
+     "pct": 50.0
+    },
+    "lead_time": {
+     "customer": {
+      "low_confidence": true,
+      "mean_days": 9.3,
+      "n": 2,
+      "p50_days": 9.3,
+      "p85_days": 13.52
+     },
+     "system": {
+      "low_confidence": true,
+      "mean_days": 8.3,
+      "n": 2,
+      "p50_days": 8.3,
+      "p85_days": 12.52
+     }
+    },
+    "sle": {
+     "days": null,
+     "met": null,
+     "of": null,
+     "pct": null,
+     "percentile": 85,
+     "within": null
+    },
+    "throughput": {
+     "after": {
+      "days": 91.0,
+      "delivered": 2,
+      "from": "2026-09-01T03:00:00Z",
+      "per_week": 0.15,
+      "to": "2026-12-01T03:00:00Z"
+     },
+     "before": {
+      "days": 92.0,
+      "delivered": 0,
+      "from": "2026-06-01T03:00:00Z",
+      "per_week": 0.0,
+      "to": "2026-09-01T03:00:00Z"
+     },
+     "change_date": "2026-09-01T03:00:00Z",
+     "change_pct": null,
+     "delivered": 2,
+     "per_week": 0.08
+    },
+    "time_in_column": [
+     {
+      "cards": 0,
+      "column": "Caixa de entrada",
+      "is_commitment_point": false,
+      "kind": "envelope",
+      "mean_days": 0.0,
+      "share_pct": 0.0
+     },
+     {
+      "cards": 2,
+      "column": "Opções",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 1.0,
+      "share_pct": 10.8
+     },
+     {
+      "cards": 0,
+      "column": "Refinando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 0.0,
+      "share_pct": 0.0
+     },
+     {
+      "cards": 2,
+      "column": "Pronto para começar",
+      "is_commitment_point": true,
+      "kind": "queue",
+      "mean_days": 2.1,
+      "share_pct": 22.6
+     },
+     {
+      "cards": 2,
+      "column": "Fazendo",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 2.53,
+      "share_pct": 27.2
+     },
+     {
+      "cards": 1,
+      "column": "Aguardando revisão",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": 3.67,
+      "share_pct": 39.4
+     },
+     {
+      "cards": 0,
+      "column": "Testando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": 0.0,
+      "share_pct": 0.0
+     }
+    ],
+    "wip": {
+     "aged": 1,
+     "as_of": "2026-12-01T03:00:00Z",
+     "count": 1,
+     "oldest_days": 6.6,
+     "over_sle": null,
+     "p50_age_days": 6.6,
+     "p85_age_days": 6.6
+    }
+   },
+   {
+    "board_id": "00000000-0000-7000-8100-000000000003",
+    "board_name": "Quadro vazio",
+    "deliveries": {
+     "bulk_minutes": [],
+     "corrected_cards": 0,
+     "counted": 0,
+     "left_out": 0,
+     "round_minutes_kept": 0,
+     "total": 0
+    },
+    "failure_demand": {
+     "failure": 0,
+     "of": 0,
+     "pct": null
+    },
+    "lead_time": {
+     "customer": {
+      "low_confidence": true,
+      "mean_days": null,
+      "n": 0,
+      "p50_days": null,
+      "p85_days": null
+     },
+     "system": {
+      "low_confidence": true,
+      "mean_days": null,
+      "n": 0,
+      "p50_days": null,
+      "p85_days": null
+     }
+    },
+    "sle": {
+     "days": 7,
+     "met": null,
+     "of": 0,
+     "pct": null,
+     "percentile": 85,
+     "within": 0
+    },
+    "throughput": {
+     "after": {
+      "days": 91.0,
+      "delivered": 0,
+      "from": "2026-09-01T03:00:00Z",
+      "per_week": 0.0,
+      "to": "2026-12-01T03:00:00Z"
+     },
+     "before": {
+      "days": 92.0,
+      "delivered": 0,
+      "from": "2026-06-01T03:00:00Z",
+      "per_week": 0.0,
+      "to": "2026-09-01T03:00:00Z"
+     },
+     "change_date": "2026-09-01T03:00:00Z",
+     "change_pct": null,
+     "delivered": 0,
+     "per_week": 0.0
+    },
+    "time_in_column": [
+     {
+      "cards": 0,
+      "column": "Caixa de entrada",
+      "is_commitment_point": false,
+      "kind": "envelope",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Opções",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Refinando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Pronto para começar",
+      "is_commitment_point": true,
+      "kind": "queue",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Fazendo",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Aguardando revisão",
+      "is_commitment_point": false,
+      "kind": "queue",
+      "mean_days": null,
+      "share_pct": null
+     },
+     {
+      "cards": 0,
+      "column": "Testando",
+      "is_commitment_point": false,
+      "kind": "activity",
+      "mean_days": null,
+      "share_pct": null
+     }
+    ],
+    "wip": {
+     "aged": 0,
+     "as_of": "2026-12-01T03:00:00Z",
+     "count": 0,
+     "oldest_days": null,
+     "over_sle": 0,
+     "p50_age_days": null,
+     "p85_age_days": null
+    }
+   }
+  ],
+  "change_date": "2026-09-01T03:00:00Z",
+  "format_version": 1,
+  "generated_at": "2026-12-01T15:00:00Z",
+  "period": {
+   "days": 183.0,
+   "from": "2026-06-01T03:00:00Z",
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "rules": {
+   "bulk_threshold": 10,
+   "sle_from": "commitment",
+   "trusted": "deliveries whose commitment and delivery are outside bulk minutes; round minutes and corrected timelines count"
+  }
+ }
+}

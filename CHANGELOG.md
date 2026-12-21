@@ -16,6 +16,12 @@ Como manter:
 
 ## [Não publicado]
 
+- Interno, sem mudança para quem usa (KAWA-101, M0 do Kawa): testes de referência fixam os números
+  de hoje do motor de fluxo (permanências, lead times, os painéis de métricas, impacto, custo do
+  atraso, Monte Carlo com a semente 20260816 e XmR) antes que ele saia para o pacote Kawa, e duas
+  ferramentas medem a latência por painel e a memória (`tools/medir_motor.py` e
+  `tools/medir_paineis_http.py`).
+
 ## [2.0.0-rc.24] — 2026-12-20
 
 - Correção (NGK-211): o X de fechar a gaveta volta a responder no botão inteiro. Desde a rc.23 o

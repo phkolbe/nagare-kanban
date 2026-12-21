@@ -1,0 +1,118 @@
+{
+ "alerts": [],
+ "baseline_points": 20,
+ "board_id": "00000000-0000-7000-8100-000000000002",
+ "charts": [
+  {
+   "enough_sample": false,
+   "limits": null,
+   "points": [
+    {
+     "moving_range": null,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-11-02"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-11-09"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-11-16"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-11-23"
+    }
+   ],
+   "series": "throughput",
+   "worse": "down"
+  },
+  {
+   "enough_sample": false,
+   "limits": null,
+   "points": [
+    {
+     "moving_range": null,
+     "signals": [],
+     "value": 3.62,
+     "week": "2026-11-02"
+    },
+    {
+     "moving_range": 7.0,
+     "signals": [],
+     "value": 10.62,
+     "week": "2026-11-09"
+    },
+    {
+     "moving_range": 10.62,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-11-16"
+    },
+    {
+     "moving_range": 5.62,
+     "signals": [],
+     "value": 5.62,
+     "week": "2026-11-23"
+    }
+   ],
+   "series": "wip_age",
+   "worse": "up"
+  },
+  {
+   "enough_sample": false,
+   "limits": null,
+   "points": [
+    {
+     "moving_range": null,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-11-02"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-11-09"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-11-16"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-11-23"
+    }
+   ],
+   "series": "net_flow",
+   "worse": "up"
+  }
+ ],
+ "kind": "flow_degradation",
+ "meta": {
+  "filters": {
+   "as_of": "2026-11-30T23:59:59Z",
+   "from": "2026-06-01T00:00:00Z",
+   "include_envelope": false,
+   "project_id": null,
+   "segment": "unified",
+   "service_class": null,
+   "to": "2026-11-30T23:59:59Z",
+   "window_days": 183.0
+  }
+ },
+ "min_points": 6,
+ "weeks": 4
+}
