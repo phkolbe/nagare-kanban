@@ -14,6 +14,7 @@ import { travaDoUsuario } from '../features/admin/travas'
 import { eficienciaDoCartao } from '../features/cartao/eficiencia'
 import { soAlterados } from '../features/cartao/edicao'
 import { CAMINHOS_DO_CARTAO } from '../features/cartao/IconeDoCartao'
+import CSS_DO_NAGARE from '../nagare.css'
 import { janela } from '../features/metricas/consultas'
 import {
   alertasDoQuadro,
@@ -2208,6 +2209,36 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   confere(
     'todo icone do cartao tem desenho',
     Object.entries(CAMINHOS_DO_CARTAO).filter(([, d]) => !d.startsWith('M')).map(([nome]) => nome),
+    [],
+  )
+}
+
+// NGK-211: o X de fechar a gaveta responde no botao inteiro. O cabecalho do cartao
+// (`.ng-gaveta-topo`, com position relative desde o NGK-210) vem depois do X no HTML; sem z-index
+// no X, cobria quase todo o botao e so uma tira de cima e da direita fechava a gaveta. Aqui nao ha
+// navegador para medir o ponto (elementFromPoint), entao a conferencia e a das camadas no CSS:
+// o X tem z-index, acima de tudo o que fica no topo do cartao.
+{
+  const semComentarios = CSS_DO_NAGARE.replace(/\/\*[\s\S]*?\*\//g, '')
+  /** As declaracoes de cada regra cujo seletor menciona a classe (fora de @media, dentro tambem). */
+  const regrasCom = (classe: string) =>
+    [...semComentarios.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, seletor]) => seletor!.split(',').some((s) => new RegExp(`\\.${classe}(?![\\w-])`).test(s)))
+      .map(([, seletor, corpo]) => ({
+        seletor: seletor!.trim(),
+        z: Number(/(?:^|;)\s*z-index\s*:\s*(-?\d+)/.exec(corpo!)?.[1] ?? 0),
+        posicionada: /(?:^|;)\s*position\s*:\s*(relative|absolute|sticky|fixed)/.test(corpo!),
+      }))
+  const doX = regrasCom('ng-fechar-gaveta')
+  const zDoX = Math.max(0, ...doX.map((r) => r.z))
+  confere('o X da gaveta e posicionado e tem z-index (NGK-211)', [doX.some((r) => r.posicionada), zDoX >= 1], [true, true])
+  confere(
+    'nada do topo do cartao fica por cima do X da gaveta (NGK-211)',
+    ['ng-gaveta-topo', 'ng-topo-links', 'ng-gaveta-chips', 'ng-chips-com-links']
+      .flatMap(regrasCom)
+      .filter((r) => r.posicionada && r.z >= zDoX)
+      .filter((r) => !/ng-fechar-gaveta/.test(r.seletor))
+      .map((r) => r.seletor),
     [],
   )
 }
