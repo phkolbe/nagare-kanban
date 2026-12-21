@@ -16,6 +16,11 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.24] — 2026-12-20
+
+- Correção (NGK-211): o X de fechar a gaveta volta a responder no botão inteiro. Desde a rc.23 o
+  cabeçalho do cartão cobria quase todo o X e só um canto fechava a gaveta.
+
 ## [2.0.0-rc.23] — 2026-12-19
 
 - Cabeçalho do cartão mais claro (NGK-210): cada ação tem ícone e texto (Mover, Editar, Arquivar,
