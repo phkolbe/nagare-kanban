@@ -1,0 +1,1199 @@
+{
+ "baixa": {
+  "discard_stats": {
+   "abort_rate_pct": 0.0,
+   "aborted": 0,
+   "board_id": "00000000-0000-7000-8100-000000000002",
+   "cards": [],
+   "committed": 3,
+   "decided": 3,
+   "delivered": 2,
+   "discard_rate_pct": 0.0,
+   "discarded": 0,
+   "from": "2026-06-01T03:00:00Z",
+   "low_confidence": true,
+   "reasons": [],
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "discard_stats_plt": {
+   "abort_rate_pct": null,
+   "aborted": 0,
+   "board_id": "00000000-0000-7000-8100-000000000002",
+   "cards": [],
+   "committed": 0,
+   "decided": 0,
+   "delivered": 0,
+   "discard_rate_pct": null,
+   "discarded": 0,
+   "from": "2026-06-01T03:00:00Z",
+   "low_confidence": true,
+   "reasons": [],
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "durations": {
+   "l": {
+    "days": 20,
+    "sample": 1,
+    "source": "table"
+   },
+   "m": {
+    "days": 8,
+    "sample": 1,
+    "source": "table"
+   },
+   "s": {
+    "days": 3,
+    "sample": 0,
+    "source": "table"
+   },
+   "xl": {
+    "days": 40,
+    "sample": 0,
+    "source": "table"
+   },
+   "xs": {
+    "days": 1,
+    "sample": 0,
+    "source": "table"
+   }
+  },
+  "triage": {
+   "board_id": "00000000-0000-7000-8100-000000000002",
+   "durations": {
+    "l": {
+     "days": 20,
+     "sample": 1,
+     "source": "table"
+    },
+    "m": {
+     "days": 8,
+     "sample": 1,
+     "source": "table"
+    },
+    "s": {
+     "days": 3,
+     "sample": 0,
+     "source": "table"
+    },
+    "xl": {
+     "days": 40,
+     "sample": 0,
+     "source": "table"
+    },
+    "xs": {
+     "days": 1,
+     "sample": 0,
+     "source": "table"
+    }
+   },
+   "generated_at": "2026-12-01T15:00:00Z",
+   "items": [
+    {
+     "cd3": 8.75,
+     "cod": 10.0,
+     "cod_urgency": "decays",
+     "cod_value": "high",
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8202-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-20T15:00:00Z",
+     "duration_days": 8,
+     "duration_source": "table",
+     "id": "00000000-0000-7000-8302-000000000004",
+     "key": "BAI-4",
+     "missing": null,
+     "rank": 1,
+     "service_class": "standard",
+     "size": "m",
+     "title": "Cartão BAI-4"
+    }
+   ],
+   "mode": "scale",
+   "with_cd3": 1
+  }
+ },
+ "cd3": {
+  "money": [
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": 8,
+    "duration_source": "table",
+    "missing": "cost"
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": 1,
+    "duration_source": "table",
+    "missing": "cost"
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": null,
+    "duration_source": null,
+    "missing": "cost"
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": 20,
+    "duration_source": "table",
+    "missing": "cost"
+   },
+   {
+    "cd3": 262.5,
+    "cod": 1500.0,
+    "duration_days": 40,
+    "duration_source": "table",
+    "missing": null
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": 3,
+    "duration_source": "table",
+    "missing": "cost"
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": null,
+    "duration_source": null,
+    "missing": "cost"
+   }
+  ],
+  "scale": [
+   {
+    "cd3": 21.88,
+    "cod": 25.0,
+    "duration_days": 8,
+    "duration_source": "table",
+    "missing": null
+   },
+   {
+    "cd3": 7.0,
+    "cod": 1.0,
+    "duration_days": 1,
+    "duration_source": "table",
+    "missing": null
+   },
+   {
+    "cd3": null,
+    "cod": 6.0,
+    "duration_days": null,
+    "duration_source": null,
+    "missing": "size"
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": 20,
+    "duration_source": "table",
+    "missing": "cost"
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": 40,
+    "duration_source": "table",
+    "missing": "cost"
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": 3,
+    "duration_source": "table",
+    "missing": "cost"
+   },
+   {
+    "cd3": null,
+    "cod": null,
+    "duration_days": null,
+    "duration_source": null,
+    "missing": "cost"
+   }
+  ]
+ },
+ "referencia": {
+  "discard_stats": {
+   "abort_rate_pct": 3.6,
+   "aborted": 6,
+   "board_id": "00000000-0000-7000-8100-000000000001",
+   "cards": [
+    {
+     "exited_at": "2026-11-29T16:07:18Z",
+     "id": "00000000-0000-7000-8301-0000000000cb",
+     "key": "REF-203",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-203"
+    },
+    {
+     "exited_at": "2026-11-28T16:27:55Z",
+     "id": "00000000-0000-7000-8301-0000000000cf",
+     "key": "REF-207",
+     "kind": "discarded",
+     "note": null,
+     "reason": "no_value",
+     "reason_name": "Not enough value",
+     "title": "Cartão REF-207"
+    },
+    {
+     "exited_at": "2026-11-14T23:40:11Z",
+     "id": "00000000-0000-7000-8301-0000000000ad",
+     "key": "REF-173",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-173"
+    },
+    {
+     "exited_at": "2026-11-10T02:21:50Z",
+     "id": "00000000-0000-7000-8301-0000000000bb",
+     "key": "REF-187",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-187"
+    },
+    {
+     "exited_at": "2026-11-04T21:20:09Z",
+     "id": "00000000-0000-7000-8301-0000000000a6",
+     "key": "REF-166",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-166"
+    },
+    {
+     "exited_at": "2026-11-04T17:33:26Z",
+     "id": "00000000-0000-7000-8301-0000000000a8",
+     "key": "REF-168",
+     "kind": "discarded",
+     "note": null,
+     "reason": "other",
+     "reason_name": "Other",
+     "title": "Cartão REF-168"
+    },
+    {
+     "exited_at": "2026-10-26T16:10:02Z",
+     "id": "00000000-0000-7000-8301-0000000000a2",
+     "key": "REF-162",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-162"
+    },
+    {
+     "exited_at": "2026-10-23T11:42:58Z",
+     "id": "00000000-0000-7000-8301-00000000009d",
+     "key": "REF-157",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-157"
+    },
+    {
+     "exited_at": "2026-10-13T20:07:08Z",
+     "id": "00000000-0000-7000-8301-000000000094",
+     "key": "REF-148",
+     "kind": "discarded",
+     "note": null,
+     "reason": "other",
+     "reason_name": "Other",
+     "title": "Cartão REF-148"
+    },
+    {
+     "exited_at": "2026-10-01T06:33:43Z",
+     "id": "00000000-0000-7000-8301-000000000087",
+     "key": "REF-135",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-135"
+    },
+    {
+     "exited_at": "2026-09-23T14:18:02Z",
+     "id": "00000000-0000-7000-8301-000000000082",
+     "key": "REF-130",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-130"
+    },
+    {
+     "exited_at": "2026-09-20T07:46:40Z",
+     "id": "00000000-0000-7000-8301-000000000077",
+     "key": "REF-119",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-119"
+    },
+    {
+     "exited_at": "2026-09-15T18:37:13Z",
+     "id": "00000000-0000-7000-8301-00000000007d",
+     "key": "REF-125",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-125"
+    },
+    {
+     "exited_at": "2026-09-12T14:59:50Z",
+     "id": "00000000-0000-7000-8301-000000000074",
+     "key": "REF-116",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-116"
+    },
+    {
+     "exited_at": "2026-09-09T07:55:08Z",
+     "id": "00000000-0000-7000-8301-000000000071",
+     "key": "REF-113",
+     "kind": "discarded",
+     "note": null,
+     "reason": "no_value",
+     "reason_name": "Not enough value",
+     "title": "Cartão REF-113"
+    },
+    {
+     "exited_at": "2026-08-31T11:50:48Z",
+     "id": "00000000-0000-7000-8301-000000000065",
+     "key": "REF-101",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-101"
+    },
+    {
+     "exited_at": "2026-08-28T04:05:30Z",
+     "id": "00000000-0000-7000-8301-00000000006a",
+     "key": "REF-106",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-106"
+    },
+    {
+     "exited_at": "2026-08-28T00:30:18Z",
+     "id": "00000000-0000-7000-8301-000000000061",
+     "key": "REF-97",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-97"
+    },
+    {
+     "exited_at": "2026-08-24T22:28:03Z",
+     "id": "00000000-0000-7000-8301-00000000005f",
+     "key": "REF-95",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-95"
+    },
+    {
+     "exited_at": "2026-08-23T00:03:09Z",
+     "id": "00000000-0000-7000-8301-000000000060",
+     "key": "REF-96",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-96"
+    },
+    {
+     "exited_at": "2026-08-22T07:02:59Z",
+     "id": "00000000-0000-7000-8301-00000000005a",
+     "key": "REF-90",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-90"
+    },
+    {
+     "exited_at": "2026-07-28T06:45:23Z",
+     "id": "00000000-0000-7000-8301-000000000049",
+     "key": "REF-73",
+     "kind": "discarded",
+     "note": null,
+     "reason": "no_value",
+     "reason_name": "Not enough value",
+     "title": "Cartão REF-73"
+    },
+    {
+     "exited_at": "2026-07-22T22:37:42Z",
+     "id": "00000000-0000-7000-8301-00000000003c",
+     "key": "REF-60",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-60"
+    },
+    {
+     "exited_at": "2026-07-20T14:46:58Z",
+     "id": "00000000-0000-7000-8301-00000000003d",
+     "key": "REF-61",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-61"
+    },
+    {
+     "exited_at": "2026-07-15T15:36:40Z",
+     "id": "00000000-0000-7000-8301-000000000040",
+     "key": "REF-64",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-64"
+    },
+    {
+     "exited_at": "2026-07-13T00:08:33Z",
+     "id": "00000000-0000-7000-8301-000000000036",
+     "key": "REF-54",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-54"
+    },
+    {
+     "exited_at": "2026-07-12T18:59:01Z",
+     "id": "00000000-0000-7000-8301-000000000037",
+     "key": "REF-55",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-55"
+    },
+    {
+     "exited_at": "2026-07-01T14:20:53Z",
+     "id": "00000000-0000-7000-8301-00000000002c",
+     "key": "REF-44",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-44"
+    },
+    {
+     "exited_at": "2026-06-29T06:14:01Z",
+     "id": "00000000-0000-7000-8301-00000000002b",
+     "key": "REF-43",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-43"
+    },
+    {
+     "exited_at": "2026-06-26T00:02:25Z",
+     "id": "00000000-0000-7000-8301-000000000028",
+     "key": "REF-40",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-40"
+    },
+    {
+     "exited_at": "2026-06-25T16:12:31Z",
+     "id": "00000000-0000-7000-8301-000000000033",
+     "key": "REF-51",
+     "kind": "discarded",
+     "note": null,
+     "reason": "other",
+     "reason_name": "Other",
+     "title": "Cartão REF-51"
+    },
+    {
+     "exited_at": "2026-06-21T10:30:07Z",
+     "id": "00000000-0000-7000-8301-000000000022",
+     "key": "REF-34",
+     "kind": "discarded",
+     "note": null,
+     "reason": "other",
+     "reason_name": "Other",
+     "title": "Cartão REF-34"
+    },
+    {
+     "exited_at": "2026-06-17T09:15:39Z",
+     "id": "00000000-0000-7000-8301-000000000024",
+     "key": "REF-36",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-36"
+    },
+    {
+     "exited_at": "2026-06-16T13:18:25Z",
+     "id": "00000000-0000-7000-8301-00000000001c",
+     "key": "REF-28",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-28"
+    },
+    {
+     "exited_at": "2026-06-03T10:17:57Z",
+     "id": "00000000-0000-7000-8301-000000000017",
+     "key": "REF-23",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-23"
+    }
+   ],
+   "committed": 185,
+   "decided": 214,
+   "delivered": 160,
+   "discard_rate_pct": 13.6,
+   "discarded": 29,
+   "from": "2026-06-01T03:00:00Z",
+   "low_confidence": false,
+   "reasons": [
+    {
+     "count": 11,
+     "kind": "discarded",
+     "name": "Duplicate",
+     "reason": "duplicate"
+    },
+    {
+     "count": 11,
+     "kind": "discarded",
+     "name": "Costs too much",
+     "reason": "too_costly"
+    },
+    {
+     "count": 6,
+     "kind": "aborted",
+     "name": "Costs too much",
+     "reason": "too_costly"
+    },
+    {
+     "count": 4,
+     "kind": "discarded",
+     "name": "Other",
+     "reason": "other"
+    },
+    {
+     "count": 3,
+     "kind": "discarded",
+     "name": "Not enough value",
+     "reason": "no_value"
+    }
+   ],
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "discard_stats_plt": {
+   "abort_rate_pct": 5.6,
+   "aborted": 4,
+   "board_id": "00000000-0000-7000-8100-000000000001",
+   "cards": [
+    {
+     "exited_at": "2026-11-14T23:40:11Z",
+     "id": "00000000-0000-7000-8301-0000000000ad",
+     "key": "REF-173",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-173"
+    },
+    {
+     "exited_at": "2026-11-10T02:21:50Z",
+     "id": "00000000-0000-7000-8301-0000000000bb",
+     "key": "REF-187",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-187"
+    },
+    {
+     "exited_at": "2026-10-23T11:42:58Z",
+     "id": "00000000-0000-7000-8301-00000000009d",
+     "key": "REF-157",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-157"
+    },
+    {
+     "exited_at": "2026-10-01T06:33:43Z",
+     "id": "00000000-0000-7000-8301-000000000087",
+     "key": "REF-135",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-135"
+    },
+    {
+     "exited_at": "2026-09-23T14:18:02Z",
+     "id": "00000000-0000-7000-8301-000000000082",
+     "key": "REF-130",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-130"
+    },
+    {
+     "exited_at": "2026-09-20T07:46:40Z",
+     "id": "00000000-0000-7000-8301-000000000077",
+     "key": "REF-119",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-119"
+    },
+    {
+     "exited_at": "2026-09-12T14:59:50Z",
+     "id": "00000000-0000-7000-8301-000000000074",
+     "key": "REF-116",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-116"
+    },
+    {
+     "exited_at": "2026-08-31T11:50:48Z",
+     "id": "00000000-0000-7000-8301-000000000065",
+     "key": "REF-101",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-101"
+    },
+    {
+     "exited_at": "2026-08-28T00:30:18Z",
+     "id": "00000000-0000-7000-8301-000000000061",
+     "key": "REF-97",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-97"
+    },
+    {
+     "exited_at": "2026-08-23T00:03:09Z",
+     "id": "00000000-0000-7000-8301-000000000060",
+     "key": "REF-96",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-96"
+    },
+    {
+     "exited_at": "2026-08-22T07:02:59Z",
+     "id": "00000000-0000-7000-8301-00000000005a",
+     "key": "REF-90",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-90"
+    },
+    {
+     "exited_at": "2026-07-22T22:37:42Z",
+     "id": "00000000-0000-7000-8301-00000000003c",
+     "key": "REF-60",
+     "kind": "aborted",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-60"
+    },
+    {
+     "exited_at": "2026-06-17T09:15:39Z",
+     "id": "00000000-0000-7000-8301-000000000024",
+     "key": "REF-36",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-36"
+    },
+    {
+     "exited_at": "2026-06-16T13:18:25Z",
+     "id": "00000000-0000-7000-8301-00000000001c",
+     "key": "REF-28",
+     "kind": "discarded",
+     "note": null,
+     "reason": "duplicate",
+     "reason_name": "Duplicate",
+     "title": "Cartão REF-28"
+    },
+    {
+     "exited_at": "2026-06-03T10:17:57Z",
+     "id": "00000000-0000-7000-8301-000000000017",
+     "key": "REF-23",
+     "kind": "discarded",
+     "note": null,
+     "reason": "too_costly",
+     "reason_name": "Costs too much",
+     "title": "Cartão REF-23"
+    }
+   ],
+   "committed": 80,
+   "decided": 91,
+   "delivered": 67,
+   "discard_rate_pct": 12.1,
+   "discarded": 11,
+   "from": "2026-06-01T03:00:00Z",
+   "low_confidence": false,
+   "reasons": [
+    {
+     "count": 8,
+     "kind": "discarded",
+     "name": "Duplicate",
+     "reason": "duplicate"
+    },
+    {
+     "count": 4,
+     "kind": "aborted",
+     "name": "Costs too much",
+     "reason": "too_costly"
+    },
+    {
+     "count": 3,
+     "kind": "discarded",
+     "name": "Costs too much",
+     "reason": "too_costly"
+    }
+   ],
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "durations": {
+   "l": {
+    "days": 13.1,
+    "sample": 31,
+    "source": "history"
+   },
+   "m": {
+    "days": 10.6,
+    "sample": 56,
+    "source": "history"
+   },
+   "s": {
+    "days": 9.2,
+    "sample": 58,
+    "source": "history"
+   },
+   "xl": {
+    "days": 10.9,
+    "sample": 7,
+    "source": "history"
+   },
+   "xs": {
+    "days": 7.7,
+    "sample": 16,
+    "source": "history"
+   }
+  },
+  "triage": {
+   "board_id": "00000000-0000-7000-8100-000000000001",
+   "durations": {
+    "l": {
+     "days": 13.1,
+     "sample": 31,
+     "source": "history"
+    },
+    "m": {
+     "days": 10.6,
+     "sample": 56,
+     "source": "history"
+    },
+    "s": {
+     "days": 9.2,
+     "sample": 58,
+     "source": "history"
+    },
+    "xl": {
+     "days": 10.9,
+     "sample": 7,
+     "source": "history"
+    },
+    "xs": {
+     "days": 7.7,
+     "sample": 16,
+     "source": "history"
+    }
+   },
+   "generated_at": "2026-12-01T15:00:00Z",
+   "items": [
+    {
+     "cd3": 16.51,
+     "cod": 25.0,
+     "cod_urgency": "now",
+     "cod_value": "high",
+     "cod_weekly": 4000.0,
+     "column_id": "00000000-0000-7000-8201-000000000003",
+     "column_name": "Refinando",
+     "column_position": 2,
+     "created_at": "2026-11-24T12:35:53Z",
+     "duration_days": 10.6,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000de",
+     "key": "REF-222",
+     "missing": null,
+     "rank": 1,
+     "service_class": "standard",
+     "size": "m",
+     "title": "Cartão REF-222"
+    },
+    {
+     "cd3": 11.41,
+     "cod": 15.0,
+     "cod_urgency": "now",
+     "cod_value": "medium",
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-29T04:25:20Z",
+     "duration_days": 9.2,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000dc",
+     "key": "REF-220",
+     "missing": null,
+     "rank": 2,
+     "service_class": "standard",
+     "size": "s",
+     "title": "Cartão REF-220"
+    },
+    {
+     "cd3": 10.57,
+     "cod": 16.0,
+     "cod_urgency": "decays",
+     "cod_value": "very_high",
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-23T06:31:15Z",
+     "duration_days": 10.6,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000d7",
+     "key": "REF-215",
+     "missing": null,
+     "rank": 3,
+     "service_class": "standard",
+     "size": "m",
+     "title": "Cartão REF-215"
+    },
+    {
+     "cd3": 8.18,
+     "cod": 9.0,
+     "cod_urgency": "fixed_date",
+     "cod_value": "medium",
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-29T13:10:29Z",
+     "duration_days": 7.7,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000d9",
+     "key": "REF-217",
+     "missing": null,
+     "rank": 4,
+     "service_class": "standard",
+     "size": "xs",
+     "title": "Cartão REF-217"
+    },
+    {
+     "cd3": 7.61,
+     "cod": 10.0,
+     "cod_urgency": "decays",
+     "cod_value": "high",
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-29T06:18:30Z",
+     "duration_days": 9.2,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000dd",
+     "key": "REF-221",
+     "missing": null,
+     "rank": 5,
+     "service_class": "standard",
+     "size": "s",
+     "title": "Cartão REF-221"
+    },
+    {
+     "cd3": 7.27,
+     "cod": 8.0,
+     "cod_urgency": "can_wait",
+     "cod_value": "very_high",
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-29T05:01:01Z",
+     "duration_days": 7.7,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000d6",
+     "key": "REF-214",
+     "missing": null,
+     "rank": 6,
+     "service_class": "standard",
+     "size": "xs",
+     "title": "Cartão REF-214"
+    },
+    {
+     "cd3": 3.3,
+     "cod": 5.0,
+     "cod_urgency": "can_wait",
+     "cod_value": "high",
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-21T01:07:51Z",
+     "duration_days": 10.6,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000cc",
+     "key": "REF-204",
+     "missing": null,
+     "rank": 7,
+     "service_class": "standard",
+     "size": "m",
+     "title": "Cartão REF-204"
+    },
+    {
+     "cd3": 1.98,
+     "cod": 3.0,
+     "cod_urgency": "can_wait",
+     "cod_value": "medium",
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000003",
+     "column_name": "Refinando",
+     "column_position": 2,
+     "created_at": "2026-11-23T10:17:44Z",
+     "duration_days": 10.6,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000db",
+     "key": "REF-219",
+     "missing": null,
+     "rank": 8,
+     "service_class": "standard",
+     "size": "m",
+     "title": "Cartão REF-219"
+    },
+    {
+     "cd3": null,
+     "cod": null,
+     "cod_urgency": null,
+     "cod_value": null,
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-27T07:54:55Z",
+     "duration_days": 10.6,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000da",
+     "key": "REF-218",
+     "missing": "cost",
+     "rank": null,
+     "service_class": "standard",
+     "size": "m",
+     "title": "Cartão REF-218"
+    },
+    {
+     "cd3": null,
+     "cod": null,
+     "cod_urgency": null,
+     "cod_value": null,
+     "cod_weekly": 3500.0,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "column_position": 1,
+     "created_at": "2026-11-28T23:58:13Z",
+     "duration_days": 10.6,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000e0",
+     "key": "REF-224",
+     "missing": "cost",
+     "rank": null,
+     "service_class": "intangible",
+     "size": "m",
+     "title": "Cartão REF-224"
+    },
+    {
+     "cd3": null,
+     "cod": null,
+     "cod_urgency": null,
+     "cod_value": null,
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000003",
+     "column_name": "Refinando",
+     "column_position": 2,
+     "created_at": "2026-11-24T12:04:47Z",
+     "duration_days": 10.9,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000d8",
+     "key": "REF-216",
+     "missing": "cost",
+     "rank": null,
+     "service_class": "standard",
+     "size": "xl",
+     "title": "Cartão REF-216"
+    },
+    {
+     "cd3": null,
+     "cod": null,
+     "cod_urgency": null,
+     "cod_value": null,
+     "cod_weekly": null,
+     "column_id": "00000000-0000-7000-8201-000000000003",
+     "column_name": "Refinando",
+     "column_position": 2,
+     "created_at": "2026-11-26T21:33:46Z",
+     "duration_days": 10.6,
+     "duration_source": "history",
+     "id": "00000000-0000-7000-8301-0000000000df",
+     "key": "REF-223",
+     "missing": "cost",
+     "rank": null,
+     "service_class": "standard",
+     "size": "m",
+     "title": "Cartão REF-223"
+    }
+   ],
+   "mode": "scale",
+   "with_cd3": 8
+  }
+ },
+ "vazio": {
+  "discard_stats": {
+   "abort_rate_pct": null,
+   "aborted": 0,
+   "board_id": "00000000-0000-7000-8100-000000000003",
+   "cards": [],
+   "committed": 0,
+   "decided": 0,
+   "delivered": 0,
+   "discard_rate_pct": null,
+   "discarded": 0,
+   "from": "2026-06-01T03:00:00Z",
+   "low_confidence": true,
+   "reasons": [],
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "discard_stats_plt": {
+   "abort_rate_pct": null,
+   "aborted": 0,
+   "board_id": "00000000-0000-7000-8100-000000000003",
+   "cards": [],
+   "committed": 0,
+   "decided": 0,
+   "delivered": 0,
+   "discard_rate_pct": null,
+   "discarded": 0,
+   "from": "2026-06-01T03:00:00Z",
+   "low_confidence": true,
+   "reasons": [],
+   "to": "2026-12-01T03:00:00Z"
+  },
+  "durations": {
+   "l": {
+    "days": 20,
+    "sample": 0,
+    "source": "table"
+   },
+   "m": {
+    "days": 8,
+    "sample": 0,
+    "source": "table"
+   },
+   "s": {
+    "days": 3,
+    "sample": 0,
+    "source": "table"
+   },
+   "xl": {
+    "days": 40,
+    "sample": 0,
+    "source": "table"
+   },
+   "xs": {
+    "days": 1,
+    "sample": 0,
+    "source": "table"
+   }
+  },
+  "triage": {
+   "board_id": "00000000-0000-7000-8100-000000000003",
+   "durations": {
+    "l": {
+     "days": 20,
+     "sample": 0,
+     "source": "table"
+    },
+    "m": {
+     "days": 8,
+     "sample": 0,
+     "source": "table"
+    },
+    "s": {
+     "days": 3,
+     "sample": 0,
+     "source": "table"
+    },
+    "xl": {
+     "days": 40,
+     "sample": 0,
+     "source": "table"
+    },
+    "xs": {
+     "days": 1,
+     "sample": 0,
+     "source": "table"
+    }
+   },
+   "generated_at": "2026-12-01T15:00:00Z",
+   "items": [],
+   "mode": "scale",
+   "with_cd3": 0
+  }
+ }
+}

@@ -1,0 +1,5272 @@
+{
+ "aging": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "categories": [
+   {
+    "count": 0,
+    "id": "00000000-0000-7000-8201-000000000001",
+    "kind": "envelope",
+    "name": "Caixa de entrada",
+    "segment": "upstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 9,
+    "id": "00000000-0000-7000-8201-000000000002",
+    "kind": "queue",
+    "name": "Opções",
+    "segment": "upstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 4,
+    "id": "00000000-0000-7000-8201-000000000003",
+    "kind": "activity",
+    "name": "Refinando",
+    "segment": "upstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 4,
+    "id": "00000000-0000-7000-8201-000000000004",
+    "kind": "queue",
+    "name": "Pronto para começar",
+    "segment": "downstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 11,
+    "id": "00000000-0000-7000-8201-000000000005",
+    "kind": "activity",
+    "name": "Fazendo",
+    "segment": "downstream",
+    "wip_max": 3,
+    "wip_min": null
+   },
+   {
+    "count": 9,
+    "id": "00000000-0000-7000-8201-000000000006",
+    "kind": "queue",
+    "name": "Aguardando revisão",
+    "segment": "downstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 1,
+    "id": "00000000-0000-7000-8201-000000000007",
+    "kind": "activity",
+    "name": "Testando",
+    "segment": "downstream",
+    "wip_max": 3,
+    "wip_min": null
+   }
+  ],
+  "generated_at": "2026-12-01T15:00:00Z",
+  "kind": "aging",
+  "low_confidence": false,
+  "meta": {
+   "as_of": "2026-11-30T23:59:59Z",
+   "band_basis": "system lead time of items delivered in this window",
+   "bands": {
+    "p50": 10.4229,
+    "p70": 12.3726,
+    "p85": 14.5605,
+    "p95": 18.6207
+   },
+   "blocked": 1,
+   "customer_bands": {
+    "p50": 16.7193,
+    "p70": 19.5899,
+    "p85": 22.1799,
+    "p95": 25.5514
+   },
+   "filters": {
+    "as_of": "2026-11-30T23:59:59Z",
+    "from": "2026-06-01T00:00:00Z",
+    "include_envelope": true,
+    "project_id": null,
+    "segment": "unified",
+    "service_class": null,
+    "to": "2026-11-30T23:59:59Z",
+    "window_days": 183.0
+   },
+   "mean_age_days": 8.91,
+   "median_age_days": 7.65,
+   "oldest": {
+    "assignee_id": null,
+    "band": "p95",
+    "band_scale": "system",
+    "card_id": "00000000-0000-7000-8301-0000000000b3",
+    "color_role": "sc-standard",
+    "column_id": "00000000-0000-7000-8201-000000000006",
+    "column_kind": "queue",
+    "column_name": "Aguardando revisão",
+    "committed": true,
+    "days_in_column": 5.68,
+    "days_in_flight": 23.54,
+    "is_blocked": false,
+    "key": "REF-179",
+    "over_sle": true,
+    "position": 5,
+    "project": null,
+    "project_id": null,
+    "project_key": null,
+    "segment": "downstream",
+    "service_class": "standard",
+    "title": "Cartão REF-179",
+    "x": "00000000-0000-7000-8201-000000000006",
+    "y": 23.54
+   },
+   "over_p85": 8,
+   "sle_days": 21,
+   "sle_percentile": 85,
+   "wip": 25
+  },
+  "percentiles": {
+   "p50": 10.4229,
+   "p70": 12.3726,
+   "p85": 14.5605,
+   "p95": 18.6207
+  },
+  "sample_size": 38,
+  "series": [
+   {
+    "color_role": "accent",
+    "key": "cards",
+    "label": "In-flight cards",
+    "mark": "dot",
+    "points": [
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000cc",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 8.64,
+      "days_in_flight": 9.95,
+      "is_blocked": false,
+      "key": "REF-204",
+      "over_sle": false,
+      "position": 1,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-204",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 9.95
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000d7",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 7.14,
+      "days_in_flight": 7.73,
+      "is_blocked": false,
+      "key": "REF-215",
+      "over_sle": false,
+      "position": 1,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-215",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 7.73
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000db",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 7.57,
+      "days_in_flight": 7.57,
+      "is_blocked": false,
+      "key": "REF-219",
+      "over_sle": false,
+      "position": 1,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-219",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 7.57
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000da",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 3.67,
+      "days_in_flight": 3.67,
+      "is_blocked": false,
+      "key": "REF-218",
+      "over_sle": false,
+      "position": 1,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-218",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 3.67
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000e0",
+      "color_role": "sc-intangible",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 2.0,
+      "days_in_flight": 2.0,
+      "is_blocked": false,
+      "key": "REF-224",
+      "over_sle": false,
+      "position": 1,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "upstream",
+      "service_class": "intangible",
+      "title": "Cartão REF-224",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 2.0
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000dc",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 1.82,
+      "days_in_flight": 1.82,
+      "is_blocked": false,
+      "key": "REF-220",
+      "over_sle": false,
+      "position": 1,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-220",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 1.82
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000d6",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 1.79,
+      "days_in_flight": 1.79,
+      "is_blocked": false,
+      "key": "REF-214",
+      "over_sle": false,
+      "position": 1,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-214",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 1.79
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000dd",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 1.74,
+      "days_in_flight": 1.74,
+      "is_blocked": false,
+      "key": "REF-221",
+      "over_sle": false,
+      "position": 1,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-221",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 1.74
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000d9",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "column_kind": "queue",
+      "column_name": "Opções",
+      "committed": false,
+      "days_in_column": 0.01,
+      "days_in_flight": 1.45,
+      "is_blocked": false,
+      "key": "REF-217",
+      "over_sle": false,
+      "position": 1,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-217",
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 1.45
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000d8",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000003",
+      "column_kind": "activity",
+      "column_name": "Refinando",
+      "committed": false,
+      "days_in_column": 0.8,
+      "days_in_flight": 6.5,
+      "is_blocked": false,
+      "key": "REF-216",
+      "over_sle": false,
+      "position": 2,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-216",
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 6.5
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000de",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000003",
+      "column_kind": "activity",
+      "column_name": "Refinando",
+      "committed": false,
+      "days_in_column": 0.36,
+      "days_in_flight": 6.48,
+      "is_blocked": false,
+      "key": "REF-222",
+      "over_sle": false,
+      "position": 2,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-222",
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 6.48
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000df",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000003",
+      "column_kind": "activity",
+      "column_name": "Refinando",
+      "committed": false,
+      "days_in_column": 0.67,
+      "days_in_flight": 4.1,
+      "is_blocked": false,
+      "key": "REF-223",
+      "over_sle": false,
+      "position": 2,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-223",
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 4.1
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "customer",
+      "card_id": "00000000-0000-7000-8301-0000000000cd",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000003",
+      "column_kind": "activity",
+      "column_name": "Refinando",
+      "committed": false,
+      "days_in_column": 2.81,
+      "days_in_flight": 0.0,
+      "is_blocked": true,
+      "key": "REF-205",
+      "over_sle": false,
+      "position": 2,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "upstream",
+      "service_class": "standard",
+      "title": "Cartão REF-205",
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 0.0
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c2",
+      "color_role": "sc-intangible",
+      "column_id": "00000000-0000-7000-8201-000000000004",
+      "column_kind": "queue",
+      "column_name": "Pronto para começar",
+      "committed": true,
+      "days_in_column": 9.35,
+      "days_in_flight": 9.35,
+      "is_blocked": false,
+      "key": "REF-194",
+      "over_sle": false,
+      "position": 3,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "intangible",
+      "title": "Cartão REF-194",
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 9.35
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000d2",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000004",
+      "column_kind": "queue",
+      "column_name": "Pronto para começar",
+      "committed": true,
+      "days_in_column": 5.88,
+      "days_in_flight": 5.88,
+      "is_blocked": false,
+      "key": "REF-210",
+      "over_sle": false,
+      "position": 3,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-210",
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 5.88
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000d0",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000004",
+      "column_kind": "queue",
+      "column_name": "Pronto para começar",
+      "committed": true,
+      "days_in_column": 2.43,
+      "days_in_flight": 2.43,
+      "is_blocked": false,
+      "key": "REF-208",
+      "over_sle": false,
+      "position": 3,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-208",
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 2.43
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000d1",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000004",
+      "column_kind": "queue",
+      "column_name": "Pronto para começar",
+      "committed": true,
+      "days_in_column": 2.25,
+      "days_in_flight": 2.25,
+      "is_blocked": false,
+      "key": "REF-209",
+      "over_sle": false,
+      "position": 3,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-209",
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 2.25
+     },
+     {
+      "assignee_id": null,
+      "band": "p85",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000be",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 8.67,
+      "days_in_flight": 18.27,
+      "is_blocked": false,
+      "key": "REF-190",
+      "over_sle": false,
+      "position": 4,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-190",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 18.27
+     },
+     {
+      "assignee_id": null,
+      "band": "p85",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000b9",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 10.55,
+      "days_in_flight": 18.23,
+      "is_blocked": false,
+      "key": "REF-185",
+      "over_sle": false,
+      "position": 4,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-185",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 18.23
+     },
+     {
+      "assignee_id": null,
+      "band": "p85",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000b7",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 7.94,
+      "days_in_flight": 16.32,
+      "is_blocked": false,
+      "key": "REF-183",
+      "over_sle": false,
+      "position": 4,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-183",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 16.32
+     },
+     {
+      "assignee_id": null,
+      "band": "p50",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c6",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 8.44,
+      "days_in_flight": 10.68,
+      "is_blocked": false,
+      "key": "REF-198",
+      "over_sle": false,
+      "position": 4,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-198",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 10.68
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c8",
+      "color_role": "sc-fixed-date",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 0.15,
+      "days_in_flight": 9.82,
+      "is_blocked": false,
+      "key": "REF-200",
+      "over_sle": false,
+      "position": 4,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "downstream",
+      "service_class": "fixed_date",
+      "title": "Cartão REF-200",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 9.82
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c7",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 3.52,
+      "days_in_flight": 8.03,
+      "is_blocked": false,
+      "key": "REF-199",
+      "over_sle": false,
+      "position": 4,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-199",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 8.03
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000ce",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 3.65,
+      "days_in_flight": 7.29,
+      "is_blocked": false,
+      "key": "REF-206",
+      "over_sle": false,
+      "position": 4,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-206",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 7.29
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c9",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 5.74,
+      "days_in_flight": 6.81,
+      "is_blocked": false,
+      "key": "REF-201",
+      "over_sle": false,
+      "position": 4,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-201",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 6.81
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c4",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 3.26,
+      "days_in_flight": 6.36,
+      "is_blocked": false,
+      "key": "REF-196",
+      "over_sle": false,
+      "position": 4,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-196",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 6.36
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000d5",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 1.84,
+      "days_in_flight": 5.08,
+      "is_blocked": false,
+      "key": "REF-213",
+      "over_sle": false,
+      "position": 4,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-213",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 5.08
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000d3",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "column_kind": "activity",
+      "column_name": "Fazendo",
+      "committed": true,
+      "days_in_column": 1.03,
+      "days_in_flight": 2.8,
+      "is_blocked": false,
+      "key": "REF-211",
+      "over_sle": false,
+      "position": 4,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-211",
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 2.8
+     },
+     {
+      "assignee_id": null,
+      "band": "p95",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000b3",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 5.68,
+      "days_in_flight": 23.54,
+      "is_blocked": false,
+      "key": "REF-179",
+      "over_sle": true,
+      "position": 5,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-179",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 23.54
+     },
+     {
+      "assignee_id": null,
+      "band": "p95",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000b6",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 3.91,
+      "days_in_flight": 19.93,
+      "is_blocked": false,
+      "key": "REF-182",
+      "over_sle": false,
+      "position": 5,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-182",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 19.93
+     },
+     {
+      "assignee_id": null,
+      "band": "p85",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000af",
+      "color_role": "sc-intangible",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 1.38,
+      "days_in_flight": 18.51,
+      "is_blocked": false,
+      "key": "REF-175",
+      "over_sle": false,
+      "position": 5,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "intangible",
+      "title": "Cartão REF-175",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 18.51
+     },
+     {
+      "assignee_id": null,
+      "band": "p85",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000bd",
+      "color_role": "sc-fixed-date",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 0.42,
+      "days_in_flight": 16.0,
+      "is_blocked": false,
+      "key": "REF-189",
+      "over_sle": false,
+      "position": 5,
+      "project": null,
+      "project_id": null,
+      "project_key": null,
+      "segment": "downstream",
+      "service_class": "fixed_date",
+      "title": "Cartão REF-189",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 16.0
+     },
+     {
+      "assignee_id": null,
+      "band": "p85",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000b4",
+      "color_role": "sc-fixed-date",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 1.89,
+      "days_in_flight": 14.69,
+      "is_blocked": false,
+      "key": "REF-180",
+      "over_sle": false,
+      "position": 5,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "downstream",
+      "service_class": "fixed_date",
+      "title": "Cartão REF-180",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 14.69
+     },
+     {
+      "assignee_id": null,
+      "band": "p70",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c1",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 1.79,
+      "days_in_flight": 14.3,
+      "is_blocked": false,
+      "key": "REF-193",
+      "over_sle": false,
+      "position": 5,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-193",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 14.3
+     },
+     {
+      "assignee_id": null,
+      "band": "p70",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c5",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 0.67,
+      "days_in_flight": 13.35,
+      "is_blocked": false,
+      "key": "REF-197",
+      "over_sle": false,
+      "position": 5,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-197",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 13.35
+     },
+     {
+      "assignee_id": null,
+      "band": "p70",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c0",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 4.09,
+      "days_in_flight": 12.77,
+      "is_blocked": false,
+      "key": "REF-192",
+      "over_sle": false,
+      "position": 5,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-192",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 12.77
+     },
+     {
+      "assignee_id": null,
+      "band": "p50",
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000c3",
+      "color_role": "sc-standard",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "column_kind": "queue",
+      "column_name": "Aguardando revisão",
+      "committed": true,
+      "days_in_column": 2.35,
+      "days_in_flight": 11.71,
+      "is_blocked": false,
+      "key": "REF-195",
+      "over_sle": false,
+      "position": 5,
+      "project": "Relatórios",
+      "project_id": "00000000-0000-7000-8400-000000000002",
+      "project_key": "REL",
+      "segment": "downstream",
+      "service_class": "standard",
+      "title": "Cartão REF-195",
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 11.71
+     },
+     {
+      "assignee_id": null,
+      "band": null,
+      "band_scale": "system",
+      "card_id": "00000000-0000-7000-8301-0000000000d4",
+      "color_role": "sc-fixed-date",
+      "column_id": "00000000-0000-7000-8201-000000000007",
+      "column_kind": "activity",
+      "column_name": "Testando",
+      "committed": true,
+      "days_in_column": 0.72,
+      "days_in_flight": 9.23,
+      "is_blocked": false,
+      "key": "REF-212",
+      "over_sle": false,
+      "position": 6,
+      "project": "Plataforma",
+      "project_id": "00000000-0000-7000-8400-000000000001",
+      "project_key": "PLT",
+      "segment": "downstream",
+      "service_class": "fixed_date",
+      "title": "Cartão REF-212",
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 9.23
+     }
+    ]
+   },
+   {
+    "color_role": "info",
+    "key": "p50",
+    "label": "50th percentile — 10.4d",
+    "mark": "band",
+    "points": [
+     {
+      "x": "00000000-0000-7000-8201-000000000001",
+      "y": 10.4229
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 10.4229
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 10.4229
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 10.4229
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 10.4229
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 10.4229
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 10.4229
+     }
+    ]
+   },
+   {
+    "color_role": "success",
+    "key": "p70",
+    "label": "70th percentile — 12.4d",
+    "mark": "band",
+    "points": [
+     {
+      "x": "00000000-0000-7000-8201-000000000001",
+      "y": 12.3726
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 12.3726
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 12.3726
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 12.3726
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 12.3726
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 12.3726
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 12.3726
+     }
+    ]
+   },
+   {
+    "color_role": "warning",
+    "key": "p85",
+    "label": "85th percentile — 14.6d",
+    "mark": "band",
+    "points": [
+     {
+      "x": "00000000-0000-7000-8201-000000000001",
+      "y": 14.5605
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 14.5605
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 14.5605
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 14.5605
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 14.5605
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 14.5605
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 14.5605
+     }
+    ]
+   },
+   {
+    "color_role": "danger",
+    "key": "p95",
+    "label": "95th percentile — 18.6d",
+    "mark": "band",
+    "points": [
+     {
+      "x": "00000000-0000-7000-8201-000000000001",
+      "y": 18.6207
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 18.6207
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 18.6207
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 18.6207
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 18.6207
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 18.6207
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 18.6207
+     }
+    ]
+   }
+  ],
+  "unit": "days",
+  "x_label": "Column",
+  "y_label": "Age (days)"
+ },
+ "flow_efficiency": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "categories": [
+   "Caixa de entrada",
+   "Opções",
+   "Refinando",
+   "Pronto para começar",
+   "Fazendo",
+   "Aguardando revisão",
+   "Testando",
+   "Entregue"
+  ],
+  "generated_at": "2026-12-01T15:00:00Z",
+  "kind": "flow-efficiency",
+  "low_confidence": false,
+  "meta": {
+   "by_column": [
+    {
+     "avg_days_per_card": 1.134,
+     "cards": 26,
+     "column_id": "00000000-0000-7000-8201-000000000001",
+     "column_name": "Caixa de entrada",
+     "days": 29.48,
+     "kind": "envelope",
+     "position": 0,
+     "seconds": 2547092.0,
+     "segment": "upstream",
+     "share_of_lead_time_pct": 1.1,
+     "visits": 26
+    },
+    {
+     "avg_days_per_card": 5.068,
+     "cards": 160,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "days": 810.81,
+     "kind": "queue",
+     "position": 1,
+     "seconds": 70054394.0,
+     "segment": "upstream",
+     "share_of_lead_time_pct": 28.9,
+     "visits": 160
+    },
+    {
+     "avg_days_per_card": 1.722,
+     "cards": 139,
+     "column_id": "00000000-0000-7000-8201-000000000003",
+     "column_name": "Refinando",
+     "days": 239.39,
+     "kind": "activity",
+     "position": 2,
+     "seconds": 20682868.0,
+     "segment": "upstream",
+     "share_of_lead_time_pct": 8.5,
+     "visits": 139
+    },
+    {
+     "avg_days_per_card": 2.695,
+     "cards": 160,
+     "column_id": "00000000-0000-7000-8201-000000000004",
+     "column_name": "Pronto para começar",
+     "days": 431.17,
+     "kind": "queue",
+     "position": 3,
+     "seconds": 37252751.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 15.4,
+     "visits": 160
+    },
+    {
+     "avg_days_per_card": 4.196,
+     "cards": 150,
+     "column_id": "00000000-0000-7000-8201-000000000005",
+     "column_name": "Fazendo",
+     "days": 629.44,
+     "kind": "activity",
+     "position": 4,
+     "seconds": 54383543.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 22.5,
+     "visits": 165
+    },
+    {
+     "avg_days_per_card": 2.137,
+     "cards": 139,
+     "column_id": "00000000-0000-7000-8201-000000000006",
+     "column_name": "Aguardando revisão",
+     "days": 297.04,
+     "kind": "queue",
+     "position": 5,
+     "seconds": 25664257.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 10.6,
+     "visits": 139
+    },
+    {
+     "avg_days_per_card": 2.452,
+     "cards": 149,
+     "column_id": "00000000-0000-7000-8201-000000000007",
+     "column_name": "Testando",
+     "days": 365.31,
+     "kind": "activity",
+     "position": 6,
+     "seconds": 31562920.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 13.0,
+     "visits": 164
+    },
+    {
+     "avg_days_per_card": 0.0,
+     "cards": 160,
+     "column_id": "00000000-0000-7000-8201-000000000008",
+     "column_name": "Entregue",
+     "days": 0.0,
+     "kind": "done",
+     "position": 7,
+     "seconds": 0.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 0.0,
+     "visits": 160
+    }
+   ],
+   "envelope_days": 29.48,
+   "filters": {
+    "as_of": "2026-11-30T23:59:59Z",
+    "from": "2026-06-01T00:00:00Z",
+    "include_envelope": true,
+    "project_id": null,
+    "segment": "unified",
+    "service_class": null,
+    "to": "2026-11-30T23:59:59Z",
+    "window_days": 183.0
+   },
+   "flow_efficiency": 44.03,
+   "include_envelope": true,
+   "interpretation": "Excellent — very little of the lead time is spent waiting.",
+   "median_card_efficiency": 40.53,
+   "per_card": [
+    {
+     "card_id": "00000000-0000-7000-8301-000000000007",
+     "delivered_at": "2026-06-01T17:49:52Z",
+     "envelope_days": 1.183,
+     "flow_efficiency": 32.34,
+     "key": "REF-7",
+     "lead_time_days": 24.7693,
+     "service_class": "standard",
+     "title": "Cartão REF-7",
+     "touch_days": 8.01,
+     "wait_days": 15.576
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000010",
+     "delivered_at": "2026-06-04T19:24:38Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 35.76,
+     "key": "REF-16",
+     "lead_time_days": 13.98,
+     "service_class": "standard",
+     "title": "Cartão REF-16",
+     "touch_days": 4.999,
+     "wait_days": 8.981
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000000c",
+     "delivered_at": "2026-06-06T16:17:36Z",
+     "envelope_days": 1.806,
+     "flow_efficiency": 38.08,
+     "key": "REF-12",
+     "lead_time_days": 22.8741,
+     "service_class": "standard",
+     "title": "Cartão REF-12",
+     "touch_days": 8.71,
+     "wait_days": 12.358
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000011",
+     "delivered_at": "2026-06-07T20:38:04Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 27.76,
+     "key": "REF-17",
+     "lead_time_days": 19.5355,
+     "service_class": "intangible",
+     "title": "Cartão REF-17",
+     "touch_days": 5.422,
+     "wait_days": 14.113
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000015",
+     "delivered_at": "2026-06-09T10:13:43Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 47.42,
+     "key": "REF-21",
+     "lead_time_days": 13.7782,
+     "service_class": "standard",
+     "title": "Cartão REF-21",
+     "touch_days": 6.534,
+     "wait_days": 7.244
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000000d",
+     "delivered_at": "2026-06-11T05:25:05Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 41.03,
+     "key": "REF-13",
+     "lead_time_days": 17.1977,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-13",
+     "touch_days": 7.056,
+     "wait_days": 10.142
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000000a",
+     "delivered_at": "2026-06-11T07:00:27Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 35.19,
+     "key": "REF-10",
+     "lead_time_days": 24.6496,
+     "service_class": "standard",
+     "title": "Cartão REF-10",
+     "touch_days": 8.674,
+     "wait_days": 15.976
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000018",
+     "delivered_at": "2026-06-11T19:10:53Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 48.3,
+     "key": "REF-24",
+     "lead_time_days": 16.5469,
+     "service_class": "standard",
+     "title": "Cartão REF-24",
+     "touch_days": 7.992,
+     "wait_days": 8.554
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000001f",
+     "delivered_at": "2026-06-15T05:53:02Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 36.08,
+     "key": "REF-31",
+     "lead_time_days": 13.8678,
+     "service_class": "standard",
+     "title": "Cartão REF-31",
+     "touch_days": 5.004,
+     "wait_days": 8.864
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000020",
+     "delivered_at": "2026-06-17T17:46:51Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 55.06,
+     "key": "REF-32",
+     "lead_time_days": 15.6802,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-32",
+     "touch_days": 8.633,
+     "wait_days": 7.047
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000001d",
+     "delivered_at": "2026-06-18T19:40:45Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 42.52,
+     "key": "REF-29",
+     "lead_time_days": 16.6159,
+     "service_class": "standard",
+     "title": "Cartão REF-29",
+     "touch_days": 7.065,
+     "wait_days": 9.551
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000014",
+     "delivered_at": "2026-06-18T20:31:32Z",
+     "envelope_days": 1.093,
+     "flow_efficiency": 37.65,
+     "key": "REF-20",
+     "lead_time_days": 19.0642,
+     "service_class": "standard",
+     "title": "Cartão REF-20",
+     "touch_days": 7.178,
+     "wait_days": 10.793
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000019",
+     "delivered_at": "2026-06-19T01:32:24Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 34.88,
+     "key": "REF-25",
+     "lead_time_days": 16.6555,
+     "service_class": "expedite",
+     "title": "Cartão REF-25",
+     "touch_days": 5.809,
+     "wait_days": 10.846
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000013",
+     "delivered_at": "2026-06-19T11:41:13Z",
+     "envelope_days": 0.431,
+     "flow_efficiency": 45.83,
+     "key": "REF-19",
+     "lead_time_days": 25.2806,
+     "service_class": "standard",
+     "title": "Cartão REF-19",
+     "touch_days": 11.585,
+     "wait_days": 13.264
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000001a",
+     "delivered_at": "2026-06-20T17:21:07Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 39.68,
+     "key": "REF-26",
+     "lead_time_days": 16.0015,
+     "service_class": "standard",
+     "title": "Cartão REF-26",
+     "touch_days": 6.349,
+     "wait_days": 9.653
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000023",
+     "delivered_at": "2026-06-22T20:21:56Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 52.82,
+     "key": "REF-35",
+     "lead_time_days": 9.4729,
+     "service_class": "standard",
+     "title": "Cartão REF-35",
+     "touch_days": 5.004,
+     "wait_days": 4.469
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000001e",
+     "delivered_at": "2026-06-24T03:59:31Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 49.5,
+     "key": "REF-30",
+     "lead_time_days": 21.0783,
+     "service_class": "standard",
+     "title": "Cartão REF-30",
+     "touch_days": 10.434,
+     "wait_days": 10.645
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000012",
+     "delivered_at": "2026-06-24T22:52:46Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 48.74,
+     "key": "REF-18",
+     "lead_time_days": 28.7673,
+     "service_class": "standard",
+     "title": "Cartão REF-18",
+     "touch_days": 14.022,
+     "wait_days": 14.746
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000025",
+     "delivered_at": "2026-06-27T03:06:09Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 37.11,
+     "key": "REF-37",
+     "lead_time_days": 14.8814,
+     "service_class": "standard",
+     "title": "Cartão REF-37",
+     "touch_days": 5.522,
+     "wait_days": 9.359
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000021",
+     "delivered_at": "2026-06-28T22:46:06Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 31.79,
+     "key": "REF-33",
+     "lead_time_days": 14.1094,
+     "service_class": "standard",
+     "title": "Cartão REF-33",
+     "touch_days": 4.485,
+     "wait_days": 9.624
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000027",
+     "delivered_at": "2026-07-01T06:29:49Z",
+     "envelope_days": 1.333,
+     "flow_efficiency": 27.02,
+     "key": "REF-39",
+     "lead_time_days": 14.7941,
+     "service_class": "expedite",
+     "title": "Cartão REF-39",
+     "touch_days": 3.998,
+     "wait_days": 9.463
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000001b",
+     "delivered_at": "2026-07-01T17:15:52Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 39.45,
+     "key": "REF-27",
+     "lead_time_days": 26.1861,
+     "service_class": "standard",
+     "title": "Cartão REF-27",
+     "touch_days": 10.329,
+     "wait_days": 15.857
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000002d",
+     "delivered_at": "2026-07-04T07:13:11Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 39.07,
+     "key": "REF-45",
+     "lead_time_days": 14.4266,
+     "service_class": "standard",
+     "title": "Cartão REF-45",
+     "touch_days": 5.637,
+     "wait_days": 8.79
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000029",
+     "delivered_at": "2026-07-04T18:11:04Z",
+     "envelope_days": 1.879,
+     "flow_efficiency": 36.0,
+     "key": "REF-41",
+     "lead_time_days": 16.7385,
+     "service_class": "standard",
+     "title": "Cartão REF-41",
+     "touch_days": 6.026,
+     "wait_days": 8.834
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000002a",
+     "delivered_at": "2026-07-04T21:57:07Z",
+     "envelope_days": 1.302,
+     "flow_efficiency": 26.65,
+     "key": "REF-42",
+     "lead_time_days": 17.2654,
+     "service_class": "standard",
+     "title": "Cartão REF-42",
+     "touch_days": 4.601,
+     "wait_days": 11.363
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000026",
+     "delivered_at": "2026-07-07T05:54:41Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 26.85,
+     "key": "REF-38",
+     "lead_time_days": 19.1838,
+     "service_class": "intangible",
+     "title": "Cartão REF-38",
+     "touch_days": 5.152,
+     "wait_days": 14.032
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000002f",
+     "delivered_at": "2026-07-08T05:36:55Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 39.1,
+     "key": "REF-47",
+     "lead_time_days": 15.2663,
+     "service_class": "standard",
+     "title": "Cartão REF-47",
+     "touch_days": 5.969,
+     "wait_days": 9.297
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000032",
+     "delivered_at": "2026-07-14T07:45:48Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 55.78,
+     "key": "REF-50",
+     "lead_time_days": 16.6958,
+     "service_class": "standard",
+     "title": "Cartão REF-50",
+     "touch_days": 9.313,
+     "wait_days": 7.382
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000030",
+     "delivered_at": "2026-07-16T05:08:12Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 32.22,
+     "key": "REF-48",
+     "lead_time_days": 19.2667,
+     "service_class": "standard",
+     "title": "Cartão REF-48",
+     "touch_days": 6.207,
+     "wait_days": 13.06
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000031",
+     "delivered_at": "2026-07-16T10:25:48Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 33.99,
+     "key": "REF-49",
+     "lead_time_days": 20.79,
+     "service_class": "standard",
+     "title": "Cartão REF-49",
+     "touch_days": 7.067,
+     "wait_days": 13.723
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000034",
+     "delivered_at": "2026-07-16T15:42:25Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 57.74,
+     "key": "REF-52",
+     "lead_time_days": 14.109,
+     "service_class": "standard",
+     "title": "Cartão REF-52",
+     "touch_days": 8.147,
+     "wait_days": 5.962
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000038",
+     "delivered_at": "2026-07-17T05:14:27Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.38,
+     "key": "REF-56",
+     "lead_time_days": 12.4665,
+     "service_class": "standard",
+     "title": "Cartão REF-56",
+     "touch_days": 5.034,
+     "wait_days": 7.433
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000003b",
+     "delivered_at": "2026-07-23T16:05:44Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 32.12,
+     "key": "REF-59",
+     "lead_time_days": 16.3133,
+     "service_class": "intangible",
+     "title": "Cartão REF-59",
+     "touch_days": 5.239,
+     "wait_days": 11.074
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000002e",
+     "delivered_at": "2026-07-24T08:01:19Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 53.26,
+     "key": "REF-46",
+     "lead_time_days": 26.4534,
+     "service_class": "standard",
+     "title": "Cartão REF-46",
+     "touch_days": 14.089,
+     "wait_days": 12.365
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000044",
+     "delivered_at": "2026-07-24T15:04:37Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 42.1,
+     "key": "REF-68",
+     "lead_time_days": 8.4898,
+     "service_class": "expedite",
+     "title": "Cartão REF-68",
+     "touch_days": 3.574,
+     "wait_days": 4.916
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000035",
+     "delivered_at": "2026-07-25T02:16:36Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.38,
+     "key": "REF-53",
+     "lead_time_days": 22.3612,
+     "service_class": "standard",
+     "title": "Cartão REF-53",
+     "touch_days": 9.03,
+     "wait_days": 13.331
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000003a",
+     "delivered_at": "2026-07-25T10:06:15Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 50.65,
+     "key": "REF-58",
+     "lead_time_days": 19.3338,
+     "service_class": "standard",
+     "title": "Cartão REF-58",
+     "touch_days": 9.792,
+     "wait_days": 9.541
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000003e",
+     "delivered_at": "2026-07-26T15:23:37Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 36.47,
+     "key": "REF-62",
+     "lead_time_days": 17.4711,
+     "service_class": "standard",
+     "title": "Cartão REF-62",
+     "touch_days": 6.372,
+     "wait_days": 11.099
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000039",
+     "delivered_at": "2026-07-28T07:11:44Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 46.52,
+     "key": "REF-57",
+     "lead_time_days": 27.8496,
+     "service_class": "intangible",
+     "title": "Cartão REF-57",
+     "touch_days": 12.956,
+     "wait_days": 14.893
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000003f",
+     "delivered_at": "2026-07-28T20:12:36Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 32.82,
+     "key": "REF-63",
+     "lead_time_days": 21.0158,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-63",
+     "touch_days": 6.898,
+     "wait_days": 14.118
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000045",
+     "delivered_at": "2026-07-28T23:30:46Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 38.5,
+     "key": "REF-69",
+     "lead_time_days": 14.7626,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-69",
+     "touch_days": 5.683,
+     "wait_days": 9.08
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000004a",
+     "delivered_at": "2026-08-01T05:48:26Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 38.9,
+     "key": "REF-74",
+     "lead_time_days": 11.9834,
+     "service_class": "standard",
+     "title": "Cartão REF-74",
+     "touch_days": 4.662,
+     "wait_days": 7.321
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000004c",
+     "delivered_at": "2026-08-03T01:39:34Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 39.83,
+     "key": "REF-76",
+     "lead_time_days": 8.4371,
+     "service_class": "standard",
+     "title": "Cartão REF-76",
+     "touch_days": 3.36,
+     "wait_days": 5.077
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000042",
+     "delivered_at": "2026-08-04T14:55:18Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 49.87,
+     "key": "REF-66",
+     "lead_time_days": 20.8397,
+     "service_class": "intangible",
+     "title": "Cartão REF-66",
+     "touch_days": 10.394,
+     "wait_days": 10.446
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000043",
+     "delivered_at": "2026-08-06T02:24:31Z",
+     "envelope_days": 1.594,
+     "flow_efficiency": 24.27,
+     "key": "REF-67",
+     "lead_time_days": 20.8971,
+     "service_class": "standard",
+     "title": "Cartão REF-67",
+     "touch_days": 5.072,
+     "wait_days": 14.231
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000004f",
+     "delivered_at": "2026-08-06T04:21:43Z",
+     "envelope_days": 1.486,
+     "flow_efficiency": 27.98,
+     "key": "REF-79",
+     "lead_time_days": 16.1085,
+     "service_class": "standard",
+     "title": "Cartão REF-79",
+     "touch_days": 4.508,
+     "wait_days": 10.115
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000004b",
+     "delivered_at": "2026-08-07T22:31:26Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.11,
+     "key": "REF-75",
+     "lead_time_days": 18.1666,
+     "service_class": "standard",
+     "title": "Cartão REF-75",
+     "touch_days": 7.286,
+     "wait_days": 10.88
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000046",
+     "delivered_at": "2026-08-08T01:42:04Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 30.1,
+     "key": "REF-70",
+     "lead_time_days": 22.0564,
+     "service_class": "standard",
+     "title": "Cartão REF-70",
+     "touch_days": 6.639,
+     "wait_days": 15.418
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000041",
+     "delivered_at": "2026-08-09T17:58:58Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 52.43,
+     "key": "REF-65",
+     "lead_time_days": 25.5463,
+     "service_class": "standard",
+     "title": "Cartão REF-65",
+     "touch_days": 13.393,
+     "wait_days": 12.153
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000053",
+     "delivered_at": "2026-08-09T23:40:59Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 34.88,
+     "key": "REF-83",
+     "lead_time_days": 11.1176,
+     "service_class": "expedite",
+     "title": "Cartão REF-83",
+     "touch_days": 3.878,
+     "wait_days": 7.24
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000048",
+     "delivered_at": "2026-08-11T05:54:47Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 28.39,
+     "key": "REF-72",
+     "lead_time_days": 20.783,
+     "service_class": "standard",
+     "title": "Cartão REF-72",
+     "touch_days": 5.901,
+     "wait_days": 14.882
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000047",
+     "delivered_at": "2026-08-11T06:27:41Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 22.93,
+     "key": "REF-71",
+     "lead_time_days": 16.0698,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-71",
+     "touch_days": 3.685,
+     "wait_days": 12.384
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000004e",
+     "delivered_at": "2026-08-14T01:36:40Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 32.25,
+     "key": "REF-78",
+     "lead_time_days": 20.9045,
+     "service_class": "intangible",
+     "title": "Cartão REF-78",
+     "touch_days": 6.742,
+     "wait_days": 14.163
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000052",
+     "delivered_at": "2026-08-14T05:58:19Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 33.76,
+     "key": "REF-82",
+     "lead_time_days": 12.1867,
+     "service_class": "expedite",
+     "title": "Cartão REF-82",
+     "touch_days": 4.115,
+     "wait_days": 8.072
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000004d",
+     "delivered_at": "2026-08-14T10:31:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 58.1,
+     "key": "REF-77",
+     "lead_time_days": 24.9431,
+     "service_class": "standard",
+     "title": "Cartão REF-77",
+     "touch_days": 14.492,
+     "wait_days": 10.451
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000005c",
+     "delivered_at": "2026-08-15T00:18:47Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 47.09,
+     "key": "REF-92",
+     "lead_time_days": 7.2784,
+     "service_class": "expedite",
+     "title": "Cartão REF-92",
+     "touch_days": 3.427,
+     "wait_days": 3.851
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000051",
+     "delivered_at": "2026-08-19T02:29:20Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 45.55,
+     "key": "REF-81",
+     "lead_time_days": 20.1231,
+     "service_class": "standard",
+     "title": "Cartão REF-81",
+     "touch_days": 9.165,
+     "wait_days": 10.958
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000050",
+     "delivered_at": "2026-08-19T10:09:04Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 21.45,
+     "key": "REF-80",
+     "lead_time_days": 16.8983,
+     "service_class": "standard",
+     "title": "Cartão REF-80",
+     "touch_days": 3.624,
+     "wait_days": 13.274
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000005d",
+     "delivered_at": "2026-08-19T10:46:02Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 58.26,
+     "key": "REF-93",
+     "lead_time_days": 11.2884,
+     "service_class": "standard",
+     "title": "Cartão REF-93",
+     "touch_days": 6.576,
+     "wait_days": 4.712
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000059",
+     "delivered_at": "2026-08-20T19:27:55Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 29.65,
+     "key": "REF-89",
+     "lead_time_days": 16.8854,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-89",
+     "touch_days": 5.007,
+     "wait_days": 11.879
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000005b",
+     "delivered_at": "2026-08-22T04:39:01Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 60.09,
+     "key": "REF-91",
+     "lead_time_days": 12.1497,
+     "service_class": "standard",
+     "title": "Cartão REF-91",
+     "touch_days": 7.3,
+     "wait_days": 4.85
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000057",
+     "delivered_at": "2026-08-23T04:28:02Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 22.33,
+     "key": "REF-87",
+     "lead_time_days": 14.0747,
+     "service_class": "expedite",
+     "title": "Cartão REF-87",
+     "touch_days": 3.143,
+     "wait_days": 10.931
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000054",
+     "delivered_at": "2026-08-23T21:06:22Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 31.52,
+     "key": "REF-84",
+     "lead_time_days": 21.4321,
+     "service_class": "standard",
+     "title": "Cartão REF-84",
+     "touch_days": 6.755,
+     "wait_days": 14.677
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000058",
+     "delivered_at": "2026-08-24T06:09:29Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 30.78,
+     "key": "REF-88",
+     "lead_time_days": 17.0391,
+     "service_class": "standard",
+     "title": "Cartão REF-88",
+     "touch_days": 5.245,
+     "wait_days": 11.794
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000005e",
+     "delivered_at": "2026-08-24T12:10:51Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 31.36,
+     "key": "REF-94",
+     "lead_time_days": 13.6055,
+     "service_class": "intangible",
+     "title": "Cartão REF-94",
+     "touch_days": 4.266,
+     "wait_days": 9.339
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000055",
+     "delivered_at": "2026-08-24T22:49:12Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.31,
+     "key": "REF-85",
+     "lead_time_days": 21.3073,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-85",
+     "touch_days": 8.589,
+     "wait_days": 12.718
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000062",
+     "delivered_at": "2026-08-25T00:17:39Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 50.59,
+     "key": "REF-98",
+     "lead_time_days": 11.0072,
+     "service_class": "standard",
+     "title": "Cartão REF-98",
+     "touch_days": 5.568,
+     "wait_days": 5.439
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000056",
+     "delivered_at": "2026-08-25T05:46:45Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 34.73,
+     "key": "REF-86",
+     "lead_time_days": 16.7001,
+     "service_class": "standard",
+     "title": "Cartão REF-86",
+     "touch_days": 5.8,
+     "wait_days": 10.9
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000067",
+     "delivered_at": "2026-09-01T19:04:24Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.81,
+     "key": "REF-103",
+     "lead_time_days": 13.8437,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-103",
+     "touch_days": 5.649,
+     "wait_days": 8.194
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000063",
+     "delivered_at": "2026-09-03T21:26:19Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.27,
+     "key": "REF-99",
+     "lead_time_days": 21.0253,
+     "service_class": "standard",
+     "title": "Cartão REF-99",
+     "touch_days": 8.468,
+     "wait_days": 12.558
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000064",
+     "delivered_at": "2026-09-03T23:30:51Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 35.17,
+     "key": "REF-100",
+     "lead_time_days": 17.2759,
+     "service_class": "intangible",
+     "title": "Cartão REF-100",
+     "touch_days": 6.076,
+     "wait_days": 11.2
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000069",
+     "delivered_at": "2026-09-05T23:46:31Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 45.68,
+     "key": "REF-105",
+     "lead_time_days": 18.97,
+     "service_class": "standard",
+     "title": "Cartão REF-105",
+     "touch_days": 8.666,
+     "wait_days": 10.304
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000068",
+     "delivered_at": "2026-09-07T21:53:42Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.68,
+     "key": "REF-104",
+     "lead_time_days": 15.6032,
+     "service_class": "intangible",
+     "title": "Cartão REF-104",
+     "touch_days": 6.347,
+     "wait_days": 9.256
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000006d",
+     "delivered_at": "2026-09-09T06:35:29Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 32.29,
+     "key": "REF-109",
+     "lead_time_days": 12.0267,
+     "service_class": "standard",
+     "title": "Cartão REF-109",
+     "touch_days": 3.884,
+     "wait_days": 8.143
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000006c",
+     "delivered_at": "2026-09-09T21:51:28Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 33.03,
+     "key": "REF-108",
+     "lead_time_days": 16.3618,
+     "service_class": "standard",
+     "title": "Cartão REF-108",
+     "touch_days": 5.404,
+     "wait_days": 10.958
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000006f",
+     "delivered_at": "2026-09-12T09:49:45Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 35.43,
+     "key": "REF-111",
+     "lead_time_days": 18.5939,
+     "service_class": "standard",
+     "title": "Cartão REF-111",
+     "touch_days": 6.587,
+     "wait_days": 12.007
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000066",
+     "delivered_at": "2026-09-14T13:49:48Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 37.15,
+     "key": "REF-102",
+     "lead_time_days": 23.8899,
+     "service_class": "standard",
+     "title": "Cartão REF-102",
+     "touch_days": 8.874,
+     "wait_days": 15.016
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e1",
+     "delivered_at": "2026-09-15T21:30:01Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 79.16,
+     "key": "REF-225",
+     "lead_time_days": 14.3958,
+     "service_class": "standard",
+     "title": "Cartão REF-225",
+     "touch_days": 11.396,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e2",
+     "delivered_at": "2026-09-15T21:30:02Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 79.1,
+     "key": "REF-226",
+     "lead_time_days": 14.3542,
+     "service_class": "standard",
+     "title": "Cartão REF-226",
+     "touch_days": 11.354,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e3",
+     "delivered_at": "2026-09-15T21:30:03Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 79.04,
+     "key": "REF-227",
+     "lead_time_days": 14.3125,
+     "service_class": "standard",
+     "title": "Cartão REF-227",
+     "touch_days": 11.313,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e4",
+     "delivered_at": "2026-09-15T21:30:04Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 78.98,
+     "key": "REF-228",
+     "lead_time_days": 14.2709,
+     "service_class": "standard",
+     "title": "Cartão REF-228",
+     "touch_days": 11.271,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e5",
+     "delivered_at": "2026-09-15T21:30:05Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 78.92,
+     "key": "REF-229",
+     "lead_time_days": 14.2292,
+     "service_class": "standard",
+     "title": "Cartão REF-229",
+     "touch_days": 11.229,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e6",
+     "delivered_at": "2026-09-15T21:30:06Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 78.85,
+     "key": "REF-230",
+     "lead_time_days": 14.1876,
+     "service_class": "standard",
+     "title": "Cartão REF-230",
+     "touch_days": 11.188,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e7",
+     "delivered_at": "2026-09-15T21:30:07Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 78.79,
+     "key": "REF-231",
+     "lead_time_days": 14.1459,
+     "service_class": "standard",
+     "title": "Cartão REF-231",
+     "touch_days": 11.146,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e8",
+     "delivered_at": "2026-09-15T21:30:08Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 78.73,
+     "key": "REF-232",
+     "lead_time_days": 14.1043,
+     "service_class": "standard",
+     "title": "Cartão REF-232",
+     "touch_days": 11.104,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000e9",
+     "delivered_at": "2026-09-15T21:30:09Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 78.67,
+     "key": "REF-233",
+     "lead_time_days": 14.0626,
+     "service_class": "standard",
+     "title": "Cartão REF-233",
+     "touch_days": 11.063,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ea",
+     "delivered_at": "2026-09-15T21:30:10Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 78.6,
+     "key": "REF-234",
+     "lead_time_days": 14.0209,
+     "service_class": "standard",
+     "title": "Cartão REF-234",
+     "touch_days": 11.021,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000eb",
+     "delivered_at": "2026-09-15T21:30:11Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 78.54,
+     "key": "REF-235",
+     "lead_time_days": 13.9793,
+     "service_class": "standard",
+     "title": "Cartão REF-235",
+     "touch_days": 10.979,
+     "wait_days": 3.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000006b",
+     "delivered_at": "2026-09-16T00:48:28Z",
+     "envelope_days": 0.911,
+     "flow_efficiency": 28.28,
+     "key": "REF-107",
+     "lead_time_days": 17.7252,
+     "service_class": "standard",
+     "title": "Cartão REF-107",
+     "touch_days": 5.012,
+     "wait_days": 11.801
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000006e",
+     "delivered_at": "2026-09-18T02:25:34Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 41.52,
+     "key": "REF-110",
+     "lead_time_days": 21.6265,
+     "service_class": "standard",
+     "title": "Cartão REF-110",
+     "touch_days": 8.979,
+     "wait_days": 12.647
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000075",
+     "delivered_at": "2026-09-19T06:50:09Z",
+     "envelope_days": 1.027,
+     "flow_efficiency": 37.19,
+     "key": "REF-117",
+     "lead_time_days": 15.0623,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-117",
+     "touch_days": 5.601,
+     "wait_days": 8.434
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000070",
+     "delivered_at": "2026-09-19T21:38:56Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 53.33,
+     "key": "REF-112",
+     "lead_time_days": 14.6263,
+     "service_class": "standard",
+     "title": "Cartão REF-112",
+     "touch_days": 7.8,
+     "wait_days": 6.826
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000007a",
+     "delivered_at": "2026-09-19T23:32:12Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 56.26,
+     "key": "REF-122",
+     "lead_time_days": 7.1303,
+     "service_class": "expedite",
+     "title": "Cartão REF-122",
+     "touch_days": 4.011,
+     "wait_days": 3.119
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000007b",
+     "delivered_at": "2026-09-20T18:14:21Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 39.48,
+     "key": "REF-123",
+     "lead_time_days": 12.0818,
+     "service_class": "standard",
+     "title": "Cartão REF-123",
+     "touch_days": 4.769,
+     "wait_days": 7.312
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000072",
+     "delivered_at": "2026-09-21T16:12:05Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 45.57,
+     "key": "REF-114",
+     "lead_time_days": 17.2681,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-114",
+     "touch_days": 7.868,
+     "wait_days": 9.4
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000076",
+     "delivered_at": "2026-09-21T18:47:47Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 30.71,
+     "key": "REF-118",
+     "lead_time_days": 15.7162,
+     "service_class": "standard",
+     "title": "Cartão REF-118",
+     "touch_days": 4.826,
+     "wait_days": 10.89
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000073",
+     "delivered_at": "2026-09-22T23:18:02Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 31.39,
+     "key": "REF-115",
+     "lead_time_days": 19.2672,
+     "service_class": "standard",
+     "title": "Cartão REF-115",
+     "touch_days": 6.047,
+     "wait_days": 13.22
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000079",
+     "delivered_at": "2026-09-24T18:46:20Z",
+     "envelope_days": 1.34,
+     "flow_efficiency": 31.35,
+     "key": "REF-121",
+     "lead_time_days": 12.5453,
+     "service_class": "expedite",
+     "title": "Cartão REF-121",
+     "touch_days": 3.933,
+     "wait_days": 7.272
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000085",
+     "delivered_at": "2026-09-26T23:51:43Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 36.92,
+     "key": "REF-133",
+     "lead_time_days": 12.7298,
+     "service_class": "standard",
+     "title": "Cartão REF-133",
+     "touch_days": 4.699,
+     "wait_days": 8.03
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000007c",
+     "delivered_at": "2026-09-27T19:42:43Z",
+     "envelope_days": 1.427,
+     "flow_efficiency": 45.64,
+     "key": "REF-124",
+     "lead_time_days": 16.1242,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-124",
+     "touch_days": 7.359,
+     "wait_days": 7.338
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000007e",
+     "delivered_at": "2026-09-29T14:56:58Z",
+     "envelope_days": 1.124,
+     "flow_efficiency": 19.75,
+     "key": "REF-126",
+     "lead_time_days": 20.7427,
+     "service_class": "standard",
+     "title": "Cartão REF-126",
+     "touch_days": 4.097,
+     "wait_days": 15.521
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000086",
+     "delivered_at": "2026-09-30T23:27:08Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 41.97,
+     "key": "REF-134",
+     "lead_time_days": 16.2852,
+     "service_class": "standard",
+     "title": "Cartão REF-134",
+     "touch_days": 6.835,
+     "wait_days": 9.45
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000083",
+     "delivered_at": "2026-10-03T10:38:52Z",
+     "envelope_days": 0.419,
+     "flow_efficiency": 35.16,
+     "key": "REF-131",
+     "lead_time_days": 19.2105,
+     "service_class": "standard",
+     "title": "Cartão REF-131",
+     "touch_days": 6.753,
+     "wait_days": 12.038
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ec",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 75.06,
+     "key": "REF-236",
+     "lead_time_days": 16.0417,
+     "service_class": "standard",
+     "title": "Cartão REF-236",
+     "touch_days": 12.042,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ed",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 74.87,
+     "key": "REF-237",
+     "lead_time_days": 15.9167,
+     "service_class": "standard",
+     "title": "Cartão REF-237",
+     "touch_days": 11.917,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ee",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 74.67,
+     "key": "REF-238",
+     "lead_time_days": 15.7917,
+     "service_class": "standard",
+     "title": "Cartão REF-238",
+     "touch_days": 11.792,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ef",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 74.47,
+     "key": "REF-239",
+     "lead_time_days": 15.6667,
+     "service_class": "standard",
+     "title": "Cartão REF-239",
+     "touch_days": 11.667,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000f0",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 74.26,
+     "key": "REF-240",
+     "lead_time_days": 15.5417,
+     "service_class": "standard",
+     "title": "Cartão REF-240",
+     "touch_days": 11.542,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000f1",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 74.05,
+     "key": "REF-241",
+     "lead_time_days": 15.4167,
+     "service_class": "standard",
+     "title": "Cartão REF-241",
+     "touch_days": 11.417,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000f2",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 73.84,
+     "key": "REF-242",
+     "lead_time_days": 15.2917,
+     "service_class": "standard",
+     "title": "Cartão REF-242",
+     "touch_days": 11.292,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000f3",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 73.63,
+     "key": "REF-243",
+     "lead_time_days": 15.1667,
+     "service_class": "standard",
+     "title": "Cartão REF-243",
+     "touch_days": 11.167,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000f4",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 73.41,
+     "key": "REF-244",
+     "lead_time_days": 15.0417,
+     "service_class": "standard",
+     "title": "Cartão REF-244",
+     "touch_days": 11.042,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000f5",
+     "delivered_at": "2026-10-06T13:00:00Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 73.18,
+     "key": "REF-245",
+     "lead_time_days": 14.9167,
+     "service_class": "standard",
+     "title": "Cartão REF-245",
+     "touch_days": 10.917,
+     "wait_days": 4.0
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000081",
+     "delivered_at": "2026-10-06T17:59:34Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 33.03,
+     "key": "REF-129",
+     "lead_time_days": 17.6912,
+     "service_class": "standard",
+     "title": "Cartão REF-129",
+     "touch_days": 5.843,
+     "wait_days": 11.848
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000007f",
+     "delivered_at": "2026-10-07T04:03:07Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 36.47,
+     "key": "REF-127",
+     "lead_time_days": 16.4055,
+     "service_class": "standard",
+     "title": "Cartão REF-127",
+     "touch_days": 5.984,
+     "wait_days": 10.422
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000008d",
+     "delivered_at": "2026-10-08T22:08:11Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 67.17,
+     "key": "REF-141",
+     "lead_time_days": 8.8536,
+     "service_class": "expedite",
+     "title": "Cartão REF-141",
+     "touch_days": 5.947,
+     "wait_days": 2.906
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000084",
+     "delivered_at": "2026-10-08T22:42:06Z",
+     "envelope_days": 1.226,
+     "flow_efficiency": 22.29,
+     "key": "REF-132",
+     "lead_time_days": 19.3449,
+     "service_class": "standard",
+     "title": "Cartão REF-132",
+     "touch_days": 4.313,
+     "wait_days": 13.806
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000080",
+     "delivered_at": "2026-10-09T16:49:38Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 59.97,
+     "key": "REF-128",
+     "lead_time_days": 20.5928,
+     "service_class": "standard",
+     "title": "Cartão REF-128",
+     "touch_days": 12.35,
+     "wait_days": 8.242
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000088",
+     "delivered_at": "2026-10-10T02:10:47Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 44.3,
+     "key": "REF-136",
+     "lead_time_days": 16.4133,
+     "service_class": "standard",
+     "title": "Cartão REF-136",
+     "touch_days": 7.271,
+     "wait_days": 9.142
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000078",
+     "delivered_at": "2026-10-10T13:12:24Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 45.39,
+     "key": "REF-120",
+     "lead_time_days": 32.3206,
+     "service_class": "intangible",
+     "title": "Cartão REF-120",
+     "touch_days": 14.672,
+     "wait_days": 17.649
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000008b",
+     "delivered_at": "2026-10-11T16:36:04Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 65.86,
+     "key": "REF-139",
+     "lead_time_days": 14.0137,
+     "service_class": "standard",
+     "title": "Cartão REF-139",
+     "touch_days": 9.229,
+     "wait_days": 4.785
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000008c",
+     "delivered_at": "2026-10-12T18:39:08Z",
+     "envelope_days": 0.21,
+     "flow_efficiency": 49.45,
+     "key": "REF-140",
+     "lead_time_days": 17.613,
+     "service_class": "standard",
+     "title": "Cartão REF-140",
+     "touch_days": 8.71,
+     "wait_days": 8.694
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000008a",
+     "delivered_at": "2026-10-13T15:17:21Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 47.05,
+     "key": "REF-138",
+     "lead_time_days": 20.2767,
+     "service_class": "standard",
+     "title": "Cartão REF-138",
+     "touch_days": 9.541,
+     "wait_days": 10.736
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000089",
+     "delivered_at": "2026-10-15T10:46:13Z",
+     "envelope_days": 0.366,
+     "flow_efficiency": 39.8,
+     "key": "REF-137",
+     "lead_time_days": 21.2702,
+     "service_class": "standard",
+     "title": "Cartão REF-137",
+     "touch_days": 8.465,
+     "wait_days": 12.438
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000008e",
+     "delivered_at": "2026-10-15T15:34:45Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 60.15,
+     "key": "REF-142",
+     "lead_time_days": 12.009,
+     "service_class": "standard",
+     "title": "Cartão REF-142",
+     "touch_days": 7.224,
+     "wait_days": 4.785
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000090",
+     "delivered_at": "2026-10-16T08:45:27Z",
+     "envelope_days": 0.916,
+     "flow_efficiency": 44.17,
+     "key": "REF-144",
+     "lead_time_days": 12.6886,
+     "service_class": "standard",
+     "title": "Cartão REF-144",
+     "touch_days": 5.605,
+     "wait_days": 6.168
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000092",
+     "delivered_at": "2026-10-22T02:28:55Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 29.12,
+     "key": "REF-146",
+     "lead_time_days": 19.8003,
+     "service_class": "standard",
+     "title": "Cartão REF-146",
+     "touch_days": 5.766,
+     "wait_days": 14.034
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000093",
+     "delivered_at": "2026-10-22T18:55:05Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 43.68,
+     "key": "REF-147",
+     "lead_time_days": 16.7459,
+     "service_class": "expedite",
+     "title": "Cartão REF-147",
+     "touch_days": 7.315,
+     "wait_days": 9.431
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000008f",
+     "delivered_at": "2026-10-22T19:29:05Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 58.13,
+     "key": "REF-143",
+     "lead_time_days": 17.7405,
+     "service_class": "intangible",
+     "title": "Cartão REF-143",
+     "touch_days": 10.312,
+     "wait_days": 7.428
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000091",
+     "delivered_at": "2026-10-23T02:37:49Z",
+     "envelope_days": 1.606,
+     "flow_efficiency": 32.09,
+     "key": "REF-145",
+     "lead_time_days": 24.6144,
+     "service_class": "standard",
+     "title": "Cartão REF-145",
+     "touch_days": 7.899,
+     "wait_days": 15.109
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000099",
+     "delivered_at": "2026-10-27T02:31:25Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 45.22,
+     "key": "REF-153",
+     "lead_time_days": 19.2469,
+     "service_class": "standard",
+     "title": "Cartão REF-153",
+     "touch_days": 8.703,
+     "wait_days": 10.544
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000009b",
+     "delivered_at": "2026-10-27T12:52:23Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 48.4,
+     "key": "REF-155",
+     "lead_time_days": 11.1855,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-155",
+     "touch_days": 5.414,
+     "wait_days": 5.771
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000098",
+     "delivered_at": "2026-10-29T05:22:14Z",
+     "envelope_days": 1.264,
+     "flow_efficiency": 33.66,
+     "key": "REF-152",
+     "lead_time_days": 21.1815,
+     "service_class": "standard",
+     "title": "Cartão REF-152",
+     "touch_days": 7.131,
+     "wait_days": 12.787
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000095",
+     "delivered_at": "2026-10-29T08:28:24Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 42.94,
+     "key": "REF-149",
+     "lead_time_days": 18.3504,
+     "service_class": "standard",
+     "title": "Cartão REF-149",
+     "touch_days": 7.88,
+     "wait_days": 10.471
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000009c",
+     "delivered_at": "2026-10-29T13:23:47Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 29.08,
+     "key": "REF-156",
+     "lead_time_days": 17.3523,
+     "service_class": "standard",
+     "title": "Cartão REF-156",
+     "touch_days": 5.045,
+     "wait_days": 12.307
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000009a",
+     "delivered_at": "2026-10-31T18:35:36Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 56.12,
+     "key": "REF-154",
+     "lead_time_days": 16.8168,
+     "service_class": "intangible",
+     "title": "Cartão REF-154",
+     "touch_days": 9.437,
+     "wait_days": 7.38
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000097",
+     "delivered_at": "2026-10-31T23:09:46Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 39.51,
+     "key": "REF-151",
+     "lead_time_days": 23.2348,
+     "service_class": "standard",
+     "title": "Cartão REF-151",
+     "touch_days": 9.18,
+     "wait_days": 14.055
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000a1",
+     "delivered_at": "2026-11-01T20:45:44Z",
+     "envelope_days": 1.151,
+     "flow_efficiency": 49.39,
+     "key": "REF-161",
+     "lead_time_days": 12.7109,
+     "service_class": "standard",
+     "title": "Cartão REF-161",
+     "touch_days": 6.277,
+     "wait_days": 5.283
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000a3",
+     "delivered_at": "2026-11-03T10:23:57Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.22,
+     "key": "REF-163",
+     "lead_time_days": 11.8377,
+     "service_class": "standard",
+     "title": "Cartão REF-163",
+     "touch_days": 4.761,
+     "wait_days": 7.076
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000009f",
+     "delivered_at": "2026-11-04T19:10:13Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 50.24,
+     "key": "REF-159",
+     "lead_time_days": 19.7168,
+     "service_class": "standard",
+     "title": "Cartão REF-159",
+     "touch_days": 9.906,
+     "wait_days": 9.81
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000096",
+     "delivered_at": "2026-11-05T18:01:02Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 43.61,
+     "key": "REF-150",
+     "lead_time_days": 25.0871,
+     "service_class": "intangible",
+     "title": "Cartão REF-150",
+     "touch_days": 10.941,
+     "wait_days": 14.146
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000009e",
+     "delivered_at": "2026-11-05T20:29:12Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 39.67,
+     "key": "REF-158",
+     "lead_time_days": 18.347,
+     "service_class": "standard",
+     "title": "Cartão REF-158",
+     "touch_days": 7.278,
+     "wait_days": 11.069
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000a0",
+     "delivered_at": "2026-11-06T11:43:07Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 66.34,
+     "key": "REF-160",
+     "lead_time_days": 19.1903,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-160",
+     "touch_days": 12.732,
+     "wait_days": 6.459
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000a4",
+     "delivered_at": "2026-11-07T04:04:34Z",
+     "envelope_days": 0.343,
+     "flow_efficiency": 35.24,
+     "key": "REF-164",
+     "lead_time_days": 15.2854,
+     "service_class": "intangible",
+     "title": "Cartão REF-164",
+     "touch_days": 5.386,
+     "wait_days": 9.556
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000a5",
+     "delivered_at": "2026-11-10T19:01:03Z",
+     "envelope_days": 1.415,
+     "flow_efficiency": 46.2,
+     "key": "REF-165",
+     "lead_time_days": 17.4221,
+     "service_class": "standard",
+     "title": "Cartão REF-165",
+     "touch_days": 8.049,
+     "wait_days": 7.958
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000b2",
+     "delivered_at": "2026-11-12T10:17:39Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 31.31,
+     "key": "REF-178",
+     "lead_time_days": 14.4467,
+     "service_class": "expedite",
+     "title": "Cartão REF-178",
+     "touch_days": 4.523,
+     "wait_days": 9.924
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000a7",
+     "delivered_at": "2026-11-12T20:30:38Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 48.47,
+     "key": "REF-167",
+     "lead_time_days": 22.7944,
+     "service_class": "standard",
+     "title": "Cartão REF-167",
+     "touch_days": 11.049,
+     "wait_days": 11.745
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000a9",
+     "delivered_at": "2026-11-12T21:28:22Z",
+     "envelope_days": 1.74,
+     "flow_efficiency": 29.06,
+     "key": "REF-169",
+     "lead_time_days": 12.4583,
+     "service_class": "expedite",
+     "title": "Cartão REF-169",
+     "touch_days": 3.621,
+     "wait_days": 7.097
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000b1",
+     "delivered_at": "2026-11-15T08:17:40Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 48.03,
+     "key": "REF-177",
+     "lead_time_days": 20.2124,
+     "service_class": "standard",
+     "title": "Cartão REF-177",
+     "touch_days": 9.708,
+     "wait_days": 10.505
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ac",
+     "delivered_at": "2026-11-17T05:44:07Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 57.45,
+     "key": "REF-172",
+     "lead_time_days": 21.8642,
+     "service_class": "standard",
+     "title": "Cartão REF-172",
+     "touch_days": 12.561,
+     "wait_days": 9.303
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ae",
+     "delivered_at": "2026-11-21T18:46:54Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 32.45,
+     "key": "REF-174",
+     "lead_time_days": 24.3798,
+     "service_class": "standard",
+     "title": "Cartão REF-174",
+     "touch_days": 7.91,
+     "wait_days": 16.469
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ab",
+     "delivered_at": "2026-11-23T23:02:15Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 41.2,
+     "key": "REF-171",
+     "lead_time_days": 25.6482,
+     "service_class": "standard",
+     "title": "Cartão REF-171",
+     "touch_days": 10.566,
+     "wait_days": 15.082
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000b0",
+     "delivered_at": "2026-11-24T18:09:11Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 22.49,
+     "key": "REF-176",
+     "lead_time_days": 26.2622,
+     "service_class": "standard",
+     "title": "Cartão REF-176",
+     "touch_days": 5.906,
+     "wait_days": 20.356
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000b5",
+     "delivered_at": "2026-11-24T20:07:18Z",
+     "envelope_days": 0.888,
+     "flow_efficiency": 21.59,
+     "key": "REF-181",
+     "lead_time_days": 22.2406,
+     "service_class": "standard",
+     "title": "Cartão REF-181",
+     "touch_days": 4.802,
+     "wait_days": 16.55
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000bc",
+     "delivered_at": "2026-11-27T14:53:26Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 33.34,
+     "key": "REF-188",
+     "lead_time_days": 22.1692,
+     "service_class": "intangible",
+     "title": "Cartão REF-188",
+     "touch_days": 7.39,
+     "wait_days": 14.779
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ba",
+     "delivered_at": "2026-11-28T02:33:57Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 53.78,
+     "key": "REF-186",
+     "lead_time_days": 21.1636,
+     "service_class": "standard",
+     "title": "Cartão REF-186",
+     "touch_days": 11.382,
+     "wait_days": 9.781
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ca",
+     "delivered_at": "2026-11-28T07:15:07Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 50.51,
+     "key": "REF-202",
+     "lead_time_days": 10.1383,
+     "service_class": "expedite",
+     "title": "Cartão REF-202",
+     "touch_days": 5.121,
+     "wait_days": 5.017
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000aa",
+     "delivered_at": "2026-11-28T19:38:31Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 40.98,
+     "key": "REF-170",
+     "lead_time_days": 30.7075,
+     "service_class": "standard",
+     "title": "Cartão REF-170",
+     "touch_days": 12.584,
+     "wait_days": 18.124
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000bf",
+     "delivered_at": "2026-11-29T10:53:15Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 38.81,
+     "key": "REF-191",
+     "lead_time_days": 24.8106,
+     "service_class": "intangible",
+     "title": "Cartão REF-191",
+     "touch_days": 9.63,
+     "wait_days": 15.181
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000b8",
+     "delivered_at": "2026-11-30T22:59:17Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 32.21,
+     "key": "REF-184",
+     "lead_time_days": 25.5191,
+     "service_class": "fixed_date",
+     "title": "Cartão REF-184",
+     "touch_days": 8.22,
+     "wait_days": 17.299
+    }
+   ],
+   "total_days": 2802.64,
+   "touch_days": 1234.14,
+   "wait_days": 1539.02,
+   "wait_pareto": [
+    {
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "cumulative_pct": 51.7,
+     "days": 810.81,
+     "kind": "queue",
+     "share_pct": 51.7
+    },
+    {
+     "column_id": "00000000-0000-7000-8201-000000000004",
+     "column_name": "Pronto para começar",
+     "cumulative_pct": 79.2,
+     "days": 431.17,
+     "kind": "queue",
+     "share_pct": 27.5
+    },
+    {
+     "column_id": "00000000-0000-7000-8201-000000000006",
+     "column_name": "Aguardando revisão",
+     "cumulative_pct": 98.1,
+     "days": 297.04,
+     "kind": "queue",
+     "share_pct": 18.9
+    },
+    {
+     "column_id": "00000000-0000-7000-8201-000000000001",
+     "column_name": "Caixa de entrada",
+     "cumulative_pct": 100.0,
+     "days": 29.48,
+     "kind": "envelope",
+     "share_pct": 1.9
+    }
+   ],
+   "worst_queue": {
+    "column_id": "00000000-0000-7000-8201-000000000002",
+    "column_name": "Opções",
+    "cumulative_pct": 51.7,
+    "days": 810.81,
+    "kind": "queue",
+    "share_pct": 51.7
+   }
+  },
+  "percentiles": {
+   "p50": 40.529,
+   "p70": 49.4057,
+   "p85": 61.0091,
+   "p95": 78.67
+  },
+  "sample_size": 160,
+  "series": [
+   {
+    "color_role": "success",
+    "key": "touch",
+    "label": "Touch time",
+    "mark": "bar",
+    "points": [
+     {
+      "pct": 44.0,
+      "x": "flow",
+      "y": 1234.14
+     }
+    ]
+   },
+   {
+    "color_role": "warning",
+    "key": "wait",
+    "label": "Wait time",
+    "mark": "bar",
+    "points": [
+     {
+      "pct": 54.9,
+      "x": "flow",
+      "y": 1539.02
+     }
+    ]
+   },
+   {
+    "color_role": "muted",
+    "key": "envelope",
+    "label": "Sealed envelope",
+    "mark": "bar",
+    "points": [
+     {
+      "pct": 1.1,
+      "x": "flow",
+      "y": 29.48
+     }
+    ]
+   },
+   {
+    "color_role": "neutral",
+    "key": "by_column",
+    "label": "Average days per card by column",
+    "mark": "bar",
+    "points": [
+     {
+      "cards": 26,
+      "color_role": "envelope",
+      "column_id": "00000000-0000-7000-8201-000000000001",
+      "kind": "envelope",
+      "segment": "upstream",
+      "share_of_lead_time_pct": 1.1,
+      "total_days": 29.48,
+      "visits": 26,
+      "x": "Caixa de entrada",
+      "y": 1.134
+     },
+     {
+      "cards": 160,
+      "color_role": "queue",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "kind": "queue",
+      "segment": "upstream",
+      "share_of_lead_time_pct": 28.9,
+      "total_days": 810.81,
+      "visits": 160,
+      "x": "Opções",
+      "y": 5.068
+     },
+     {
+      "cards": 139,
+      "color_role": "activity",
+      "column_id": "00000000-0000-7000-8201-000000000003",
+      "kind": "activity",
+      "segment": "upstream",
+      "share_of_lead_time_pct": 8.5,
+      "total_days": 239.39,
+      "visits": 139,
+      "x": "Refinando",
+      "y": 1.722
+     },
+     {
+      "cards": 160,
+      "color_role": "queue",
+      "column_id": "00000000-0000-7000-8201-000000000004",
+      "kind": "queue",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 15.4,
+      "total_days": 431.17,
+      "visits": 160,
+      "x": "Pronto para começar",
+      "y": 2.695
+     },
+     {
+      "cards": 150,
+      "color_role": "activity",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "kind": "activity",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 22.5,
+      "total_days": 629.44,
+      "visits": 165,
+      "x": "Fazendo",
+      "y": 4.196
+     },
+     {
+      "cards": 139,
+      "color_role": "queue",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "kind": "queue",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 10.6,
+      "total_days": 297.04,
+      "visits": 139,
+      "x": "Aguardando revisão",
+      "y": 2.137
+     },
+     {
+      "cards": 149,
+      "color_role": "activity",
+      "column_id": "00000000-0000-7000-8201-000000000007",
+      "kind": "activity",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 13.0,
+      "total_days": 365.31,
+      "visits": 164,
+      "x": "Testando",
+      "y": 2.452
+     },
+     {
+      "cards": 160,
+      "color_role": "done",
+      "column_id": "00000000-0000-7000-8201-000000000008",
+      "kind": "done",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 0.0,
+      "total_days": 0.0,
+      "visits": 160,
+      "x": "Entregue",
+      "y": 0.0
+     }
+    ],
+    "stacked": false
+   }
+  ],
+  "unit": "days",
+  "x_label": "Column",
+  "y_label": "Days"
+ },
+ "littles_law": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "categories": [],
+  "generated_at": "2026-12-01T15:00:00Z",
+  "kind": "littles-law",
+  "low_confidence": false,
+  "meta": {
+   "arrivals": 187,
+   "avg_customer_lead_time_days": 17.52,
+   "avg_system_lead_time_days": 10.77,
+   "avg_wip": 10.8,
+   "coherence_ratio": 1.148,
+   "conservation_gap": 27,
+   "departures": 160,
+   "filters": {
+    "as_of": "2026-11-30T23:59:59Z",
+    "from": "2026-06-01T00:00:00Z",
+    "include_envelope": true,
+    "project_id": null,
+    "segment": "unified",
+    "service_class": null,
+    "to": "2026-11-30T23:59:59Z",
+    "window_days": 183.0
+   },
+   "implied_lead_time_days": 12.36,
+   "predicted_wip": 9.42,
+   "stable": true,
+   "throughput_per_day": 0.8743,
+   "throughput_per_week": 6.12,
+   "verdict": "The system is behaving as a stable queue: observed WIP matches throughput × cycle time. Arrivals and departures are balanced.",
+   "wip_now": 25
+  },
+  "percentiles": {
+   "p50": 10.4229,
+   "p70": 12.3726,
+   "p85": 14.5605,
+   "p95": 18.6207
+  },
+  "sample_size": 160,
+  "series": [
+   {
+    "color_role": "accent",
+    "key": "wip",
+    "label": "Work in progress",
+    "mark": "line",
+    "points": [
+     {
+      "t": "2026-06-01T00:00:00Z",
+      "x": "2026-06-01",
+      "y": 7
+     },
+     {
+      "t": "2026-06-02T00:00:00Z",
+      "x": "2026-06-02",
+      "y": 7
+     },
+     {
+      "t": "2026-06-03T00:00:00Z",
+      "x": "2026-06-03",
+      "y": 7
+     },
+     {
+      "t": "2026-06-04T00:00:00Z",
+      "x": "2026-06-04",
+      "y": 7
+     },
+     {
+      "t": "2026-06-05T00:00:00Z",
+      "x": "2026-06-05",
+      "y": 6
+     },
+     {
+      "t": "2026-06-06T00:00:00Z",
+      "x": "2026-06-06",
+      "y": 8
+     },
+     {
+      "t": "2026-06-07T00:00:00Z",
+      "x": "2026-06-07",
+      "y": 9
+     },
+     {
+      "t": "2026-06-08T00:00:00Z",
+      "x": "2026-06-08",
+      "y": 9
+     },
+     {
+      "t": "2026-06-09T00:00:00Z",
+      "x": "2026-06-09",
+      "y": 9
+     },
+     {
+      "t": "2026-06-10T00:00:00Z",
+      "x": "2026-06-10",
+      "y": 9
+     },
+     {
+      "t": "2026-06-11T00:00:00Z",
+      "x": "2026-06-11",
+      "y": 10
+     },
+     {
+      "t": "2026-06-12T00:00:00Z",
+      "x": "2026-06-12",
+      "y": 7
+     },
+     {
+      "t": "2026-06-13T00:00:00Z",
+      "x": "2026-06-13",
+      "y": 9
+     },
+     {
+      "t": "2026-06-14T00:00:00Z",
+      "x": "2026-06-14",
+      "y": 9
+     },
+     {
+      "t": "2026-06-15T00:00:00Z",
+      "x": "2026-06-15",
+      "y": 9
+     },
+     {
+      "t": "2026-06-16T00:00:00Z",
+      "x": "2026-06-16",
+      "y": 8
+     },
+     {
+      "t": "2026-06-17T00:00:00Z",
+      "x": "2026-06-17",
+      "y": 10
+     },
+     {
+      "t": "2026-06-18T00:00:00Z",
+      "x": "2026-06-18",
+      "y": 9
+     },
+     {
+      "t": "2026-06-19T00:00:00Z",
+      "x": "2026-06-19",
+      "y": 8
+     },
+     {
+      "t": "2026-06-20T00:00:00Z",
+      "x": "2026-06-20",
+      "y": 7
+     },
+     {
+      "t": "2026-06-21T00:00:00Z",
+      "x": "2026-06-21",
+      "y": 6
+     },
+     {
+      "t": "2026-06-22T00:00:00Z",
+      "x": "2026-06-22",
+      "y": 6
+     },
+     {
+      "t": "2026-06-23T00:00:00Z",
+      "x": "2026-06-23",
+      "y": 5
+     },
+     {
+      "t": "2026-06-24T00:00:00Z",
+      "x": "2026-06-24",
+      "y": 5
+     },
+     {
+      "t": "2026-06-25T00:00:00Z",
+      "x": "2026-06-25",
+      "y": 4
+     },
+     {
+      "t": "2026-06-26T00:00:00Z",
+      "x": "2026-06-26",
+      "y": 4
+     },
+     {
+      "t": "2026-06-27T00:00:00Z",
+      "x": "2026-06-27",
+      "y": 5
+     },
+     {
+      "t": "2026-06-28T00:00:00Z",
+      "x": "2026-06-28",
+      "y": 5
+     },
+     {
+      "t": "2026-06-29T00:00:00Z",
+      "x": "2026-06-29",
+      "y": 6
+     },
+     {
+      "t": "2026-06-30T00:00:00Z",
+      "x": "2026-06-30",
+      "y": 7
+     },
+     {
+      "t": "2026-07-01T00:00:00Z",
+      "x": "2026-07-01",
+      "y": 7
+     },
+     {
+      "t": "2026-07-02T00:00:00Z",
+      "x": "2026-07-02",
+      "y": 5
+     },
+     {
+      "t": "2026-07-03T00:00:00Z",
+      "x": "2026-07-03",
+      "y": 5
+     },
+     {
+      "t": "2026-07-04T00:00:00Z",
+      "x": "2026-07-04",
+      "y": 6
+     },
+     {
+      "t": "2026-07-05T00:00:00Z",
+      "x": "2026-07-05",
+      "y": 3
+     },
+     {
+      "t": "2026-07-06T00:00:00Z",
+      "x": "2026-07-06",
+      "y": 3
+     },
+     {
+      "t": "2026-07-07T00:00:00Z",
+      "x": "2026-07-07",
+      "y": 6
+     },
+     {
+      "t": "2026-07-08T00:00:00Z",
+      "x": "2026-07-08",
+      "y": 5
+     },
+     {
+      "t": "2026-07-09T00:00:00Z",
+      "x": "2026-07-09",
+      "y": 5
+     },
+     {
+      "t": "2026-07-10T00:00:00Z",
+      "x": "2026-07-10",
+      "y": 7
+     },
+     {
+      "t": "2026-07-11T00:00:00Z",
+      "x": "2026-07-11",
+      "y": 8
+     },
+     {
+      "t": "2026-07-12T00:00:00Z",
+      "x": "2026-07-12",
+      "y": 9
+     },
+     {
+      "t": "2026-07-13T00:00:00Z",
+      "x": "2026-07-13",
+      "y": 9
+     },
+     {
+      "t": "2026-07-14T00:00:00Z",
+      "x": "2026-07-14",
+      "y": 9
+     },
+     {
+      "t": "2026-07-15T00:00:00Z",
+      "x": "2026-07-15",
+      "y": 9
+     },
+     {
+      "t": "2026-07-16T00:00:00Z",
+      "x": "2026-07-16",
+      "y": 9
+     },
+     {
+      "t": "2026-07-17T00:00:00Z",
+      "x": "2026-07-17",
+      "y": 6
+     },
+     {
+      "t": "2026-07-18T00:00:00Z",
+      "x": "2026-07-18",
+      "y": 6
+     },
+     {
+      "t": "2026-07-19T00:00:00Z",
+      "x": "2026-07-19",
+      "y": 7
+     },
+     {
+      "t": "2026-07-20T00:00:00Z",
+      "x": "2026-07-20",
+      "y": 8
+     },
+     {
+      "t": "2026-07-21T00:00:00Z",
+      "x": "2026-07-21",
+      "y": 9
+     },
+     {
+      "t": "2026-07-22T00:00:00Z",
+      "x": "2026-07-22",
+      "y": 9
+     },
+     {
+      "t": "2026-07-23T00:00:00Z",
+      "x": "2026-07-23",
+      "y": 10
+     },
+     {
+      "t": "2026-07-24T00:00:00Z",
+      "x": "2026-07-24",
+      "y": 9
+     },
+     {
+      "t": "2026-07-25T00:00:00Z",
+      "x": "2026-07-25",
+      "y": 7
+     },
+     {
+      "t": "2026-07-26T00:00:00Z",
+      "x": "2026-07-26",
+      "y": 8
+     },
+     {
+      "t": "2026-07-27T00:00:00Z",
+      "x": "2026-07-27",
+      "y": 7
+     },
+     {
+      "t": "2026-07-28T00:00:00Z",
+      "x": "2026-07-28",
+      "y": 8
+     },
+     {
+      "t": "2026-07-29T00:00:00Z",
+      "x": "2026-07-29",
+      "y": 6
+     },
+     {
+      "t": "2026-07-30T00:00:00Z",
+      "x": "2026-07-30",
+      "y": 8
+     },
+     {
+      "t": "2026-07-31T00:00:00Z",
+      "x": "2026-07-31",
+      "y": 10
+     },
+     {
+      "t": "2026-08-01T00:00:00Z",
+      "x": "2026-08-01",
+      "y": 10
+     },
+     {
+      "t": "2026-08-02T00:00:00Z",
+      "x": "2026-08-02",
+      "y": 9
+     },
+     {
+      "t": "2026-08-03T00:00:00Z",
+      "x": "2026-08-03",
+      "y": 9
+     },
+     {
+      "t": "2026-08-04T00:00:00Z",
+      "x": "2026-08-04",
+      "y": 9
+     },
+     {
+      "t": "2026-08-05T00:00:00Z",
+      "x": "2026-08-05",
+      "y": 9
+     },
+     {
+      "t": "2026-08-06T00:00:00Z",
+      "x": "2026-08-06",
+      "y": 10
+     },
+     {
+      "t": "2026-08-07T00:00:00Z",
+      "x": "2026-08-07",
+      "y": 9
+     },
+     {
+      "t": "2026-08-08T00:00:00Z",
+      "x": "2026-08-08",
+      "y": 8
+     },
+     {
+      "t": "2026-08-09T00:00:00Z",
+      "x": "2026-08-09",
+      "y": 7
+     },
+     {
+      "t": "2026-08-10T00:00:00Z",
+      "x": "2026-08-10",
+      "y": 6
+     },
+     {
+      "t": "2026-08-11T00:00:00Z",
+      "x": "2026-08-11",
+      "y": 6
+     },
+     {
+      "t": "2026-08-12T00:00:00Z",
+      "x": "2026-08-12",
+      "y": 8
+     },
+     {
+      "t": "2026-08-13T00:00:00Z",
+      "x": "2026-08-13",
+      "y": 9
+     },
+     {
+      "t": "2026-08-14T00:00:00Z",
+      "x": "2026-08-14",
+      "y": 9
+     },
+     {
+      "t": "2026-08-15T00:00:00Z",
+      "x": "2026-08-15",
+      "y": 7
+     },
+     {
+      "t": "2026-08-16T00:00:00Z",
+      "x": "2026-08-16",
+      "y": 8
+     },
+     {
+      "t": "2026-08-17T00:00:00Z",
+      "x": "2026-08-17",
+      "y": 8
+     },
+     {
+      "t": "2026-08-18T00:00:00Z",
+      "x": "2026-08-18",
+      "y": 8
+     },
+     {
+      "t": "2026-08-19T00:00:00Z",
+      "x": "2026-08-19",
+      "y": 10
+     },
+     {
+      "t": "2026-08-20T00:00:00Z",
+      "x": "2026-08-20",
+      "y": 9
+     },
+     {
+      "t": "2026-08-21T00:00:00Z",
+      "x": "2026-08-21",
+      "y": 9
+     },
+     {
+      "t": "2026-08-22T00:00:00Z",
+      "x": "2026-08-22",
+      "y": 9
+     },
+     {
+      "t": "2026-08-23T00:00:00Z",
+      "x": "2026-08-23",
+      "y": 8
+     },
+     {
+      "t": "2026-08-24T00:00:00Z",
+      "x": "2026-08-24",
+      "y": 6
+     },
+     {
+      "t": "2026-08-25T00:00:00Z",
+      "x": "2026-08-25",
+      "y": 5
+     },
+     {
+      "t": "2026-08-26T00:00:00Z",
+      "x": "2026-08-26",
+      "y": 3
+     },
+     {
+      "t": "2026-08-27T00:00:00Z",
+      "x": "2026-08-27",
+      "y": 3
+     },
+     {
+      "t": "2026-08-28T00:00:00Z",
+      "x": "2026-08-28",
+      "y": 4
+     },
+     {
+      "t": "2026-08-29T00:00:00Z",
+      "x": "2026-08-29",
+      "y": 4
+     },
+     {
+      "t": "2026-08-30T00:00:00Z",
+      "x": "2026-08-30",
+      "y": 4
+     },
+     {
+      "t": "2026-08-31T00:00:00Z",
+      "x": "2026-08-31",
+      "y": 5
+     },
+     {
+      "t": "2026-09-01T00:00:00Z",
+      "x": "2026-09-01",
+      "y": 6
+     },
+     {
+      "t": "2026-09-02T00:00:00Z",
+      "x": "2026-09-02",
+      "y": 6
+     },
+     {
+      "t": "2026-09-03T00:00:00Z",
+      "x": "2026-09-03",
+      "y": 7
+     },
+     {
+      "t": "2026-09-04T00:00:00Z",
+      "x": "2026-09-04",
+      "y": 17
+     },
+     {
+      "t": "2026-09-05T00:00:00Z",
+      "x": "2026-09-05",
+      "y": 17
+     },
+     {
+      "t": "2026-09-06T00:00:00Z",
+      "x": "2026-09-06",
+      "y": 16
+     },
+     {
+      "t": "2026-09-07T00:00:00Z",
+      "x": "2026-09-07",
+      "y": 17
+     },
+     {
+      "t": "2026-09-08T00:00:00Z",
+      "x": "2026-09-08",
+      "y": 17
+     },
+     {
+      "t": "2026-09-09T00:00:00Z",
+      "x": "2026-09-09",
+      "y": 18
+     },
+     {
+      "t": "2026-09-10T00:00:00Z",
+      "x": "2026-09-10",
+      "y": 16
+     },
+     {
+      "t": "2026-09-11T00:00:00Z",
+      "x": "2026-09-11",
+      "y": 17
+     },
+     {
+      "t": "2026-09-12T00:00:00Z",
+      "x": "2026-09-12",
+      "y": 18
+     },
+     {
+      "t": "2026-09-13T00:00:00Z",
+      "x": "2026-09-13",
+      "y": 17
+     },
+     {
+      "t": "2026-09-14T00:00:00Z",
+      "x": "2026-09-14",
+      "y": 18
+     },
+     {
+      "t": "2026-09-15T00:00:00Z",
+      "x": "2026-09-15",
+      "y": 17
+     },
+     {
+      "t": "2026-09-16T00:00:00Z",
+      "x": "2026-09-16",
+      "y": 7
+     },
+     {
+      "t": "2026-09-17T00:00:00Z",
+      "x": "2026-09-17",
+      "y": 8
+     },
+     {
+      "t": "2026-09-18T00:00:00Z",
+      "x": "2026-09-18",
+      "y": 8
+     },
+     {
+      "t": "2026-09-19T00:00:00Z",
+      "x": "2026-09-19",
+      "y": 8
+     },
+     {
+      "t": "2026-09-20T00:00:00Z",
+      "x": "2026-09-20",
+      "y": 6
+     },
+     {
+      "t": "2026-09-21T00:00:00Z",
+      "x": "2026-09-21",
+      "y": 7
+     },
+     {
+      "t": "2026-09-22T00:00:00Z",
+      "x": "2026-09-22",
+      "y": 12
+     },
+     {
+      "t": "2026-09-23T00:00:00Z",
+      "x": "2026-09-23",
+      "y": 17
+     },
+     {
+      "t": "2026-09-24T00:00:00Z",
+      "x": "2026-09-24",
+      "y": 17
+     },
+     {
+      "t": "2026-09-25T00:00:00Z",
+      "x": "2026-09-25",
+      "y": 17
+     },
+     {
+      "t": "2026-09-26T00:00:00Z",
+      "x": "2026-09-26",
+      "y": 17
+     },
+     {
+      "t": "2026-09-27T00:00:00Z",
+      "x": "2026-09-27",
+      "y": 16
+     },
+     {
+      "t": "2026-09-28T00:00:00Z",
+      "x": "2026-09-28",
+      "y": 15
+     },
+     {
+      "t": "2026-09-29T00:00:00Z",
+      "x": "2026-09-29",
+      "y": 17
+     },
+     {
+      "t": "2026-09-30T00:00:00Z",
+      "x": "2026-09-30",
+      "y": 17
+     },
+     {
+      "t": "2026-10-01T00:00:00Z",
+      "x": "2026-10-01",
+      "y": 17
+     },
+     {
+      "t": "2026-10-02T00:00:00Z",
+      "x": "2026-10-02",
+      "y": 20
+     },
+     {
+      "t": "2026-10-03T00:00:00Z",
+      "x": "2026-10-03",
+      "y": 21
+     },
+     {
+      "t": "2026-10-04T00:00:00Z",
+      "x": "2026-10-04",
+      "y": 21
+     },
+     {
+      "t": "2026-10-05T00:00:00Z",
+      "x": "2026-10-05",
+      "y": 21
+     },
+     {
+      "t": "2026-10-06T00:00:00Z",
+      "x": "2026-10-06",
+      "y": 22
+     },
+     {
+      "t": "2026-10-07T00:00:00Z",
+      "x": "2026-10-07",
+      "y": 11
+     },
+     {
+      "t": "2026-10-08T00:00:00Z",
+      "x": "2026-10-08",
+      "y": 10
+     },
+     {
+      "t": "2026-10-09T00:00:00Z",
+      "x": "2026-10-09",
+      "y": 8
+     },
+     {
+      "t": "2026-10-10T00:00:00Z",
+      "x": "2026-10-10",
+      "y": 10
+     },
+     {
+      "t": "2026-10-11T00:00:00Z",
+      "x": "2026-10-11",
+      "y": 8
+     },
+     {
+      "t": "2026-10-12T00:00:00Z",
+      "x": "2026-10-12",
+      "y": 8
+     },
+     {
+      "t": "2026-10-13T00:00:00Z",
+      "x": "2026-10-13",
+      "y": 7
+     },
+     {
+      "t": "2026-10-14T00:00:00Z",
+      "x": "2026-10-14",
+      "y": 6
+     },
+     {
+      "t": "2026-10-15T00:00:00Z",
+      "x": "2026-10-15",
+      "y": 6
+     },
+     {
+      "t": "2026-10-16T00:00:00Z",
+      "x": "2026-10-16",
+      "y": 4
+     },
+     {
+      "t": "2026-10-17T00:00:00Z",
+      "x": "2026-10-17",
+      "y": 3
+     },
+     {
+      "t": "2026-10-18T00:00:00Z",
+      "x": "2026-10-18",
+      "y": 6
+     },
+     {
+      "t": "2026-10-19T00:00:00Z",
+      "x": "2026-10-19",
+      "y": 6
+     },
+     {
+      "t": "2026-10-20T00:00:00Z",
+      "x": "2026-10-20",
+      "y": 7
+     },
+     {
+      "t": "2026-10-21T00:00:00Z",
+      "x": "2026-10-21",
+      "y": 8
+     },
+     {
+      "t": "2026-10-22T00:00:00Z",
+      "x": "2026-10-22",
+      "y": 10
+     },
+     {
+      "t": "2026-10-23T00:00:00Z",
+      "x": "2026-10-23",
+      "y": 11
+     },
+     {
+      "t": "2026-10-24T00:00:00Z",
+      "x": "2026-10-24",
+      "y": 11
+     },
+     {
+      "t": "2026-10-25T00:00:00Z",
+      "x": "2026-10-25",
+      "y": 11
+     },
+     {
+      "t": "2026-10-26T00:00:00Z",
+      "x": "2026-10-26",
+      "y": 11
+     },
+     {
+      "t": "2026-10-27T00:00:00Z",
+      "x": "2026-10-27",
+      "y": 12
+     },
+     {
+      "t": "2026-10-28T00:00:00Z",
+      "x": "2026-10-28",
+      "y": 10
+     },
+     {
+      "t": "2026-10-29T00:00:00Z",
+      "x": "2026-10-29",
+      "y": 14
+     },
+     {
+      "t": "2026-10-30T00:00:00Z",
+      "x": "2026-10-30",
+      "y": 12
+     },
+     {
+      "t": "2026-10-31T00:00:00Z",
+      "x": "2026-10-31",
+      "y": 12
+     },
+     {
+      "t": "2026-11-01T00:00:00Z",
+      "x": "2026-11-01",
+      "y": 10
+     },
+     {
+      "t": "2026-11-02T00:00:00Z",
+      "x": "2026-11-02",
+      "y": 10
+     },
+     {
+      "t": "2026-11-03T00:00:00Z",
+      "x": "2026-11-03",
+      "y": 10
+     },
+     {
+      "t": "2026-11-04T00:00:00Z",
+      "x": "2026-11-04",
+      "y": 9
+     },
+     {
+      "t": "2026-11-05T00:00:00Z",
+      "x": "2026-11-05",
+      "y": 11
+     },
+     {
+      "t": "2026-11-06T00:00:00Z",
+      "x": "2026-11-06",
+      "y": 9
+     },
+     {
+      "t": "2026-11-07T00:00:00Z",
+      "x": "2026-11-07",
+      "y": 11
+     },
+     {
+      "t": "2026-11-08T00:00:00Z",
+      "x": "2026-11-08",
+      "y": 11
+     },
+     {
+      "t": "2026-11-09T00:00:00Z",
+      "x": "2026-11-09",
+      "y": 11
+     },
+     {
+      "t": "2026-11-10T00:00:00Z",
+      "x": "2026-11-10",
+      "y": 12
+     },
+     {
+      "t": "2026-11-11T00:00:00Z",
+      "x": "2026-11-11",
+      "y": 13
+     },
+     {
+      "t": "2026-11-12T00:00:00Z",
+      "x": "2026-11-12",
+      "y": 15
+     },
+     {
+      "t": "2026-11-13T00:00:00Z",
+      "x": "2026-11-13",
+      "y": 16
+     },
+     {
+      "t": "2026-11-14T00:00:00Z",
+      "x": "2026-11-14",
+      "y": 16
+     },
+     {
+      "t": "2026-11-15T00:00:00Z",
+      "x": "2026-11-15",
+      "y": 17
+     },
+     {
+      "t": "2026-11-16T00:00:00Z",
+      "x": "2026-11-16",
+      "y": 17
+     },
+     {
+      "t": "2026-11-17T00:00:00Z",
+      "x": "2026-11-17",
+      "y": 19
+     },
+     {
+      "t": "2026-11-18T00:00:00Z",
+      "x": "2026-11-18",
+      "y": 19
+     },
+     {
+      "t": "2026-11-19T00:00:00Z",
+      "x": "2026-11-19",
+      "y": 20
+     },
+     {
+      "t": "2026-11-20T00:00:00Z",
+      "x": "2026-11-20",
+      "y": 21
+     },
+     {
+      "t": "2026-11-21T00:00:00Z",
+      "x": "2026-11-21",
+      "y": 22
+     },
+     {
+      "t": "2026-11-22T00:00:00Z",
+      "x": "2026-11-22",
+      "y": 25
+     },
+     {
+      "t": "2026-11-23T00:00:00Z",
+      "x": "2026-11-23",
+      "y": 26
+     },
+     {
+      "t": "2026-11-24T00:00:00Z",
+      "x": "2026-11-24",
+      "y": 26
+     },
+     {
+      "t": "2026-11-25T00:00:00Z",
+      "x": "2026-11-25",
+      "y": 26
+     },
+     {
+      "t": "2026-11-26T00:00:00Z",
+      "x": "2026-11-26",
+      "y": 28
+     },
+     {
+      "t": "2026-11-27T00:00:00Z",
+      "x": "2026-11-27",
+      "y": 28
+     },
+     {
+      "t": "2026-11-28T00:00:00Z",
+      "x": "2026-11-28",
+      "y": 27
+     },
+     {
+      "t": "2026-11-29T00:00:00Z",
+      "x": "2026-11-29",
+      "y": 27
+     },
+     {
+      "t": "2026-11-30T00:00:00Z",
+      "x": "2026-11-30",
+      "y": 26
+     },
+     {
+      "t": "2026-11-30T23:59:59Z",
+      "x": "2026-11-30",
+      "y": 25
+     }
+    ]
+   }
+  ],
+  "unit": "count",
+  "x_label": "Date",
+  "y_label": "WIP"
+ },
+ "summary": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "filters": {
+   "as_of": "2026-11-30T23:59:59Z",
+   "from": "2026-06-01T00:00:00Z",
+   "include_envelope": true,
+   "project_id": null,
+   "segment": "unified",
+   "service_class": null,
+   "to": "2026-11-30T23:59:59Z",
+   "window_days": 183.0
+  },
+  "from": "2026-06-01T00:00:00Z",
+  "generated_at": "2026-12-01T15:00:00Z",
+  "low_confidence": false,
+  "metrics": {
+   "arrival_rate": {
+    "description": "New demand entering the flow per week. Compare with throughput.",
+    "higher_is_better": null,
+    "label": "Arrival rate",
+    "low_confidence": false,
+    "previous_value": 0.73,
+    "sample_size": 187,
+    "trend_pct": 879.5,
+    "unit": "cards/week",
+    "value": 7.15
+   },
+   "average_age": {
+    "description": "Mean age of items currently in flight, measured from commitment.",
+    "higher_is_better": false,
+    "label": "Average age",
+    "low_confidence": false,
+    "previous_value": 3.64,
+    "sample_size": 25,
+    "trend_pct": 211.5,
+    "unit": "days",
+    "value": 11.34
+   },
+   "avg_wip": {
+    "description": "Mean daily work in progress across the window.",
+    "higher_is_better": false,
+    "label": "Average WIP",
+    "low_confidence": false,
+    "previous_value": 0.58,
+    "sample_size": 25,
+    "trend_pct": 1762.1,
+    "unit": "count",
+    "value": 10.8
+   },
+   "blocked_cards": {
+    "description": "Distinct cards that were blocked at some point in the window.",
+    "higher_is_better": false,
+    "label": "Cards blocked",
+    "low_confidence": false,
+    "previous_value": 3.0,
+    "sample_size": 15,
+    "trend_pct": 400.0,
+    "unit": "count",
+    "value": 15.0
+   },
+   "blocked_time": {
+    "description": "Share of delivered items' lead time spent explicitly blocked.",
+    "higher_is_better": false,
+    "label": "Lead time blocked",
+    "low_confidence": false,
+    "previous_value": 2.9,
+    "sample_size": 160,
+    "trend_pct": -72.4,
+    "unit": "percent",
+    "value": 0.8
+   },
+   "customer_lead_time": {
+    "description": "Mean elapsed time from the moment demand entered the flow to delivery (sealed-envelope time counted).",
+    "higher_is_better": false,
+    "label": "Customer lead time",
+    "low_confidence": false,
+    "previous_value": 14.36,
+    "sample_size": 160,
+    "trend_pct": 22.0,
+    "unit": "days",
+    "value": 17.52
+   },
+   "customer_lead_time_p85": {
+    "description": "85% of delivered work finished within this many days.",
+    "higher_is_better": false,
+    "label": "Lead time (85th pct)",
+    "low_confidence": false,
+    "previous_value": 16.26,
+    "sample_size": 160,
+    "trend_pct": 36.4,
+    "unit": "days",
+    "value": 22.18
+   },
+   "delivered": {
+    "description": "Items that reached the delivery point inside the window.",
+    "higher_is_better": true,
+    "label": "Delivered",
+    "low_confidence": false,
+    "previous_value": 8.0,
+    "sample_size": 160,
+    "trend_pct": 1900.0,
+    "unit": "count",
+    "value": 160.0
+   },
+   "discovery_lead_time": {
+    "description": "Mean time demand spends upstream before the team commits to it.",
+    "higher_is_better": false,
+    "label": "Discovery lead time",
+    "low_confidence": false,
+    "previous_value": 4.85,
+    "sample_size": 160,
+    "trend_pct": 39.2,
+    "unit": "days",
+    "value": 6.75
+   },
+   "due_date_performance": {
+    "description": "Fixed-date items delivered on or before their due date.",
+    "higher_is_better": true,
+    "label": "Due-date performance",
+    "low_confidence": false,
+    "previous_value": null,
+    "sample_size": 14,
+    "trend_pct": null,
+    "unit": "percent",
+    "value": 71.43
+   },
+   "failure_demand": {
+    "description": "Delivered items that existed only because something else failed.",
+    "higher_is_better": false,
+    "label": "Failure demand",
+    "low_confidence": false,
+    "previous_value": 0.0,
+    "sample_size": 160,
+    "trend_pct": null,
+    "unit": "percent",
+    "value": 16.88
+   },
+   "flow_efficiency": {
+    "description": "Touch time as a share of total lead time. Most teams start near 15%.",
+    "higher_is_better": true,
+    "label": "Flow efficiency",
+    "low_confidence": false,
+    "previous_value": 41.08,
+    "sample_size": 160,
+    "trend_pct": 7.2,
+    "unit": "percent",
+    "value": 44.03
+   },
+   "littles_law_coherence": {
+    "description": "Observed average WIP divided by throughput × cycle time. A value near 1.0 means the system is stable and the metrics can be trusted.",
+    "higher_is_better": null,
+    "label": "Little's Law coherence",
+    "low_confidence": false,
+    "previous_value": null,
+    "sample_size": 160,
+    "trend_pct": null,
+    "unit": "ratio",
+    "value": 1.15
+   },
+   "net_flow": {
+    "description": "Arrivals minus departures. Sustained positive net flow grows the queue.",
+    "higher_is_better": false,
+    "label": "Net flow",
+    "low_confidence": false,
+    "previous_value": 11.0,
+    "sample_size": 347,
+    "trend_pct": 145.5,
+    "unit": "count",
+    "value": 27.0
+   },
+   "oldest_age": {
+    "description": "Age of the longest-running item in flight. The first thing to unblock.",
+    "higher_is_better": false,
+    "label": "Oldest item",
+    "low_confidence": false,
+    "previous_value": 12.31,
+    "sample_size": 25,
+    "trend_pct": 91.2,
+    "unit": "days",
+    "value": 23.54
+   },
+   "rework_rate": {
+    "description": "Delivered items that were sent back at least once (a recorded rework) before delivery.",
+    "higher_is_better": false,
+    "label": "Rework rate",
+    "low_confidence": false,
+    "previous_value": 0.0,
+    "sample_size": 160,
+    "trend_pct": null,
+    "unit": "percent",
+    "value": 9.38
+   },
+   "sle_attainment": {
+    "description": "Share of delivered work inside the 21-day service level expectation (target 85%).",
+    "higher_is_better": true,
+    "label": "SLE attainment",
+    "low_confidence": false,
+    "previous_value": 100.0,
+    "sample_size": 160,
+    "trend_pct": -22.5,
+    "unit": "percent",
+    "value": 77.5
+   },
+   "system_lead_time": {
+    "description": "Mean cycle time from the commitment point to delivery.",
+    "higher_is_better": false,
+    "label": "System lead time",
+    "low_confidence": false,
+    "previous_value": 9.51,
+    "sample_size": 160,
+    "trend_pct": 13.2,
+    "unit": "days",
+    "value": 10.77
+   },
+   "throughput": {
+    "description": "Delivered items per week across the selected window.",
+    "higher_is_better": true,
+    "label": "Throughput",
+    "low_confidence": false,
+    "previous_value": 0.31,
+    "sample_size": 160,
+    "trend_pct": 1874.2,
+    "unit": "cards/week",
+    "value": 6.12
+   },
+   "throughput_variability": {
+    "description": "Coefficient of variation of weekly throughput. Below 0.5 the flow is predictable enough to forecast without heroics.",
+    "higher_is_better": false,
+    "label": "Throughput variability",
+    "low_confidence": false,
+    "previous_value": 3.55,
+    "sample_size": 27,
+    "trend_pct": -81.4,
+    "unit": "ratio",
+    "value": 0.66
+   },
+   "touch_time": {
+    "description": "Mean time per delivered item spent in activity columns.",
+    "higher_is_better": null,
+    "label": "Touch time",
+    "low_confidence": false,
+    "previous_value": 5.9,
+    "sample_size": 160,
+    "trend_pct": 30.7,
+    "unit": "days",
+    "value": 7.71
+   },
+   "wait_time": {
+    "description": "Mean time per delivered item spent parked in queue columns.",
+    "higher_is_better": false,
+    "label": "Wait time",
+    "low_confidence": false,
+    "previous_value": 8.31,
+    "sample_size": 160,
+    "trend_pct": 15.8,
+    "unit": "days",
+    "value": 9.62
+   },
+   "wip": {
+    "description": "Committed items not yet delivered, as of the end of the window.",
+    "higher_is_better": false,
+    "label": "Work in progress",
+    "low_confidence": false,
+    "previous_value": 7.0,
+    "sample_size": 25,
+    "trend_pct": 257.1,
+    "unit": "count",
+    "value": 25.0
+   }
+  },
+  "percentiles": {
+   "p50": 16.7193,
+   "p70": 19.5899,
+   "p85": 22.1799,
+   "p95": 25.5514
+  },
+  "sample_size": 160,
+  "system_percentiles": {
+   "p50": 10.4229,
+   "p70": 12.3726,
+   "p85": 14.5605,
+   "p95": 18.6207
+  },
+  "to": "2026-11-30T23:59:59Z"
+ },
+ "throughput_week": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "categories": [
+   "2026-06-01",
+   "2026-06-08",
+   "2026-06-15",
+   "2026-06-22",
+   "2026-06-29",
+   "2026-07-06",
+   "2026-07-13",
+   "2026-07-20",
+   "2026-07-27",
+   "2026-08-03",
+   "2026-08-10",
+   "2026-08-17",
+   "2026-08-24",
+   "2026-08-31",
+   "2026-09-07",
+   "2026-09-14",
+   "2026-09-21",
+   "2026-09-28",
+   "2026-10-05",
+   "2026-10-12",
+   "2026-10-19",
+   "2026-10-26",
+   "2026-11-02",
+   "2026-11-09",
+   "2026-11-16",
+   "2026-11-23",
+   "2026-11-30"
+  ],
+  "generated_at": "2026-12-01T15:00:00Z",
+  "kind": "throughput",
+  "low_confidence": false,
+  "meta": {
+   "cov": 0.66,
+   "filters": {
+    "as_of": "2026-11-30T23:59:59Z",
+    "from": "2026-06-01T00:00:00Z",
+    "include_envelope": true,
+    "project_id": null,
+    "segment": "unified",
+    "service_class": null,
+    "to": "2026-11-30T23:59:59Z",
+    "window_days": 183.0
+   },
+   "max": 18,
+   "mean": 5.93,
+   "median": 5.0,
+   "min": 1,
+   "period": "week",
+   "periods": 27,
+   "rolling_window": 4,
+   "stdev": 3.912,
+   "total": 160,
+   "variability_label": "Normal variability — probabilistic forecasting works well here.",
+   "zero_periods": 0
+  },
+  "percentiles": {
+   "p50": 5.0,
+   "p70": 6.0,
+   "p85": 8.0,
+   "p95": 15.0
+  },
+  "sample_size": 160,
+  "series": [
+   {
+    "color_role": "accent",
+    "key": "throughput",
+    "label": "Delivered per week",
+    "mark": "bar",
+    "points": [
+     {
+      "by_service_class": {
+       "intangible": 1,
+       "standard": 3
+      },
+      "period_end": "2026-06-07T23:59:59Z",
+      "t": "2026-06-01T00:00:00Z",
+      "x": "2026-06-01",
+      "y": 4
+     },
+     {
+      "by_service_class": {
+       "fixed_date": 1,
+       "standard": 3
+      },
+      "period_end": "2026-06-14T23:59:59Z",
+      "t": "2026-06-08T00:00:00Z",
+      "x": "2026-06-08",
+      "y": 4
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "fixed_date": 1,
+       "standard": 5
+      },
+      "period_end": "2026-06-21T23:59:59Z",
+      "t": "2026-06-15T00:00:00Z",
+      "x": "2026-06-15",
+      "y": 7
+     },
+     {
+      "by_service_class": {
+       "standard": 5
+      },
+      "period_end": "2026-06-28T23:59:59Z",
+      "t": "2026-06-22T00:00:00Z",
+      "x": "2026-06-22",
+      "y": 5
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "standard": 4
+      },
+      "period_end": "2026-07-05T23:59:59Z",
+      "t": "2026-06-29T00:00:00Z",
+      "x": "2026-06-29",
+      "y": 5
+     },
+     {
+      "by_service_class": {
+       "intangible": 1,
+       "standard": 1
+      },
+      "period_end": "2026-07-12T23:59:59Z",
+      "t": "2026-07-06T00:00:00Z",
+      "x": "2026-07-06",
+      "y": 2
+     },
+     {
+      "by_service_class": {
+       "standard": 5
+      },
+      "period_end": "2026-07-19T23:59:59Z",
+      "t": "2026-07-13T00:00:00Z",
+      "x": "2026-07-13",
+      "y": 5
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "intangible": 1,
+       "standard": 4
+      },
+      "period_end": "2026-07-26T23:59:59Z",
+      "t": "2026-07-20T00:00:00Z",
+      "x": "2026-07-20",
+      "y": 6
+     },
+     {
+      "by_service_class": {
+       "fixed_date": 2,
+       "intangible": 1,
+       "standard": 1
+      },
+      "period_end": "2026-08-02T23:59:59Z",
+      "t": "2026-07-27T00:00:00Z",
+      "x": "2026-07-27",
+      "y": 4
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "intangible": 1,
+       "standard": 6
+      },
+      "period_end": "2026-08-09T23:59:59Z",
+      "t": "2026-08-03T00:00:00Z",
+      "x": "2026-08-03",
+      "y": 8
+     },
+     {
+      "by_service_class": {
+       "expedite": 2,
+       "fixed_date": 1,
+       "intangible": 1,
+       "standard": 2
+      },
+      "period_end": "2026-08-16T23:59:59Z",
+      "t": "2026-08-10T00:00:00Z",
+      "x": "2026-08-10",
+      "y": 6
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "fixed_date": 1,
+       "standard": 5
+      },
+      "period_end": "2026-08-23T23:59:59Z",
+      "t": "2026-08-17T00:00:00Z",
+      "x": "2026-08-17",
+      "y": 7
+     },
+     {
+      "by_service_class": {
+       "fixed_date": 1,
+       "intangible": 1,
+       "standard": 3
+      },
+      "period_end": "2026-08-30T23:59:59Z",
+      "t": "2026-08-24T00:00:00Z",
+      "x": "2026-08-24",
+      "y": 5
+     },
+     {
+      "by_service_class": {
+       "fixed_date": 1,
+       "intangible": 1,
+       "standard": 2
+      },
+      "period_end": "2026-09-06T23:59:59Z",
+      "t": "2026-08-31T00:00:00Z",
+      "x": "2026-08-31",
+      "y": 4
+     },
+     {
+      "by_service_class": {
+       "intangible": 1,
+       "standard": 3
+      },
+      "period_end": "2026-09-13T23:59:59Z",
+      "t": "2026-09-07T00:00:00Z",
+      "x": "2026-09-07",
+      "y": 4
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "fixed_date": 1,
+       "standard": 16
+      },
+      "period_end": "2026-09-20T23:59:59Z",
+      "t": "2026-09-14T00:00:00Z",
+      "x": "2026-09-14",
+      "y": 18
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "fixed_date": 2,
+       "standard": 3
+      },
+      "period_end": "2026-09-27T23:59:59Z",
+      "t": "2026-09-21T00:00:00Z",
+      "x": "2026-09-21",
+      "y": 6
+     },
+     {
+      "by_service_class": {
+       "standard": 3
+      },
+      "period_end": "2026-10-04T23:59:59Z",
+      "t": "2026-09-28T00:00:00Z",
+      "x": "2026-09-28",
+      "y": 3
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "intangible": 1,
+       "standard": 16
+      },
+      "period_end": "2026-10-11T23:59:59Z",
+      "t": "2026-10-05T00:00:00Z",
+      "x": "2026-10-05",
+      "y": 18
+     },
+     {
+      "by_service_class": {
+       "standard": 5
+      },
+      "period_end": "2026-10-18T23:59:59Z",
+      "t": "2026-10-12T00:00:00Z",
+      "x": "2026-10-12",
+      "y": 5
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "intangible": 1,
+       "standard": 2
+      },
+      "period_end": "2026-10-25T23:59:59Z",
+      "t": "2026-10-19T00:00:00Z",
+      "x": "2026-10-19",
+      "y": 4
+     },
+     {
+      "by_service_class": {
+       "fixed_date": 1,
+       "intangible": 1,
+       "standard": 6
+      },
+      "period_end": "2026-11-01T23:59:59Z",
+      "t": "2026-10-26T00:00:00Z",
+      "x": "2026-10-26",
+      "y": 8
+     },
+     {
+      "by_service_class": {
+       "fixed_date": 1,
+       "intangible": 2,
+       "standard": 3
+      },
+      "period_end": "2026-11-08T23:59:59Z",
+      "t": "2026-11-02T00:00:00Z",
+      "x": "2026-11-02",
+      "y": 6
+     },
+     {
+      "by_service_class": {
+       "expedite": 2,
+       "standard": 3
+      },
+      "period_end": "2026-11-15T23:59:59Z",
+      "t": "2026-11-09T00:00:00Z",
+      "x": "2026-11-09",
+      "y": 5
+     },
+     {
+      "by_service_class": {
+       "standard": 2
+      },
+      "period_end": "2026-11-22T23:59:59Z",
+      "t": "2026-11-16T00:00:00Z",
+      "x": "2026-11-16",
+      "y": 2
+     },
+     {
+      "by_service_class": {
+       "expedite": 1,
+       "intangible": 2,
+       "standard": 5
+      },
+      "period_end": "2026-11-29T23:59:59Z",
+      "t": "2026-11-23T00:00:00Z",
+      "x": "2026-11-23",
+      "y": 8
+     },
+     {
+      "by_service_class": {
+       "fixed_date": 1
+      },
+      "period_end": "2026-12-06T23:59:59Z",
+      "t": "2026-11-30T00:00:00Z",
+      "x": "2026-11-30",
+      "y": 1
+     }
+    ]
+   },
+   {
+    "color_role": "info",
+    "key": "rolling",
+    "label": "4-week rolling average",
+    "mark": "line",
+    "points": [
+     {
+      "t": "2026-06-01T00:00:00Z",
+      "x": "2026-06-01",
+      "y": 4.0
+     },
+     {
+      "t": "2026-06-08T00:00:00Z",
+      "x": "2026-06-08",
+      "y": 4.0
+     },
+     {
+      "t": "2026-06-15T00:00:00Z",
+      "x": "2026-06-15",
+      "y": 5.0
+     },
+     {
+      "t": "2026-06-22T00:00:00Z",
+      "x": "2026-06-22",
+      "y": 5.0
+     },
+     {
+      "t": "2026-06-29T00:00:00Z",
+      "x": "2026-06-29",
+      "y": 5.25
+     },
+     {
+      "t": "2026-07-06T00:00:00Z",
+      "x": "2026-07-06",
+      "y": 4.75
+     },
+     {
+      "t": "2026-07-13T00:00:00Z",
+      "x": "2026-07-13",
+      "y": 4.25
+     },
+     {
+      "t": "2026-07-20T00:00:00Z",
+      "x": "2026-07-20",
+      "y": 4.5
+     },
+     {
+      "t": "2026-07-27T00:00:00Z",
+      "x": "2026-07-27",
+      "y": 4.25
+     },
+     {
+      "t": "2026-08-03T00:00:00Z",
+      "x": "2026-08-03",
+      "y": 5.75
+     },
+     {
+      "t": "2026-08-10T00:00:00Z",
+      "x": "2026-08-10",
+      "y": 6.0
+     },
+     {
+      "t": "2026-08-17T00:00:00Z",
+      "x": "2026-08-17",
+      "y": 6.25
+     },
+     {
+      "t": "2026-08-24T00:00:00Z",
+      "x": "2026-08-24",
+      "y": 6.5
+     },
+     {
+      "t": "2026-08-31T00:00:00Z",
+      "x": "2026-08-31",
+      "y": 5.5
+     },
+     {
+      "t": "2026-09-07T00:00:00Z",
+      "x": "2026-09-07",
+      "y": 5.0
+     },
+     {
+      "t": "2026-09-14T00:00:00Z",
+      "x": "2026-09-14",
+      "y": 7.75
+     },
+     {
+      "t": "2026-09-21T00:00:00Z",
+      "x": "2026-09-21",
+      "y": 8.0
+     },
+     {
+      "t": "2026-09-28T00:00:00Z",
+      "x": "2026-09-28",
+      "y": 7.75
+     },
+     {
+      "t": "2026-10-05T00:00:00Z",
+      "x": "2026-10-05",
+      "y": 11.25
+     },
+     {
+      "t": "2026-10-12T00:00:00Z",
+      "x": "2026-10-12",
+      "y": 8.0
+     },
+     {
+      "t": "2026-10-19T00:00:00Z",
+      "x": "2026-10-19",
+      "y": 7.5
+     },
+     {
+      "t": "2026-10-26T00:00:00Z",
+      "x": "2026-10-26",
+      "y": 8.75
+     },
+     {
+      "t": "2026-11-02T00:00:00Z",
+      "x": "2026-11-02",
+      "y": 5.75
+     },
+     {
+      "t": "2026-11-09T00:00:00Z",
+      "x": "2026-11-09",
+      "y": 5.75
+     },
+     {
+      "t": "2026-11-16T00:00:00Z",
+      "x": "2026-11-16",
+      "y": 5.25
+     },
+     {
+      "t": "2026-11-23T00:00:00Z",
+      "x": "2026-11-23",
+      "y": 5.25
+     },
+     {
+      "t": "2026-11-30T00:00:00Z",
+      "x": "2026-11-30",
+      "y": 4.0
+     }
+    ]
+   }
+  ],
+  "unit": "count",
+  "x_label": "Week",
+  "y_label": "Delivered"
+ }
+}

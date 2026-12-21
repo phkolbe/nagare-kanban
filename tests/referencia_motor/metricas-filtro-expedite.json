@@ -1,0 +1,2406 @@
+{
+ "aging": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "categories": [
+   {
+    "count": 0,
+    "id": "00000000-0000-7000-8201-000000000002",
+    "kind": "queue",
+    "name": "Opções",
+    "segment": "upstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 0,
+    "id": "00000000-0000-7000-8201-000000000003",
+    "kind": "activity",
+    "name": "Refinando",
+    "segment": "upstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 0,
+    "id": "00000000-0000-7000-8201-000000000004",
+    "kind": "queue",
+    "name": "Pronto para começar",
+    "segment": "downstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 0,
+    "id": "00000000-0000-7000-8201-000000000005",
+    "kind": "activity",
+    "name": "Fazendo",
+    "segment": "downstream",
+    "wip_max": 3,
+    "wip_min": null
+   },
+   {
+    "count": 0,
+    "id": "00000000-0000-7000-8201-000000000006",
+    "kind": "queue",
+    "name": "Aguardando revisão",
+    "segment": "downstream",
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "count": 0,
+    "id": "00000000-0000-7000-8201-000000000007",
+    "kind": "activity",
+    "name": "Testando",
+    "segment": "downstream",
+    "wip_max": 3,
+    "wip_min": null
+   }
+  ],
+  "generated_at": "2026-12-01T15:00:00Z",
+  "kind": "aging",
+  "low_confidence": true,
+  "meta": {
+   "as_of": "2026-11-30T23:59:59Z",
+   "band_basis": "system lead time of items delivered in this window",
+   "bands": {
+    "p50": 5.2164,
+    "p70": 6.1513,
+    "p85": 6.3157,
+    "p95": 7.2575
+   },
+   "blocked": 0,
+   "customer_bands": {
+    "p50": 11.1614,
+    "p70": 13.522,
+    "p85": 14.5571,
+    "p95": 16.6871
+   },
+   "filters": {
+    "as_of": "2026-11-30T23:59:59Z",
+    "from": "2026-06-01T00:00:00Z",
+    "include_envelope": false,
+    "project_id": null,
+    "segment": "unified",
+    "service_class": "expedite",
+    "to": "2026-11-30T23:59:59Z",
+    "window_days": 183.0
+   },
+   "mean_age_days": null,
+   "median_age_days": null,
+   "oldest": null,
+   "over_p85": 0,
+   "sle_days": 21,
+   "sle_percentile": 85,
+   "wip": 0
+  },
+  "percentiles": {
+   "p50": 5.2164,
+   "p70": 6.1513,
+   "p85": 6.3157,
+   "p95": 7.2575
+  },
+  "sample_size": 0,
+  "series": [
+   {
+    "color_role": "accent",
+    "key": "cards",
+    "label": "In-flight cards",
+    "mark": "dot",
+    "points": []
+   },
+   {
+    "color_role": "info",
+    "key": "p50",
+    "label": "50th percentile — 5.2d",
+    "mark": "band",
+    "points": [
+     {
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 5.2164
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 5.2164
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 5.2164
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 5.2164
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 5.2164
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 5.2164
+     }
+    ]
+   },
+   {
+    "color_role": "success",
+    "key": "p70",
+    "label": "70th percentile — 6.2d",
+    "mark": "band",
+    "points": [
+     {
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 6.1513
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 6.1513
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 6.1513
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 6.1513
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 6.1513
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 6.1513
+     }
+    ]
+   },
+   {
+    "color_role": "warning",
+    "key": "p85",
+    "label": "85th percentile — 6.3d",
+    "mark": "band",
+    "points": [
+     {
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 6.3157
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 6.3157
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 6.3157
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 6.3157
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 6.3157
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 6.3157
+     }
+    ]
+   },
+   {
+    "color_role": "danger",
+    "key": "p95",
+    "label": "95th percentile — 7.3d",
+    "mark": "band",
+    "points": [
+     {
+      "x": "00000000-0000-7000-8201-000000000002",
+      "y": 7.2575
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000003",
+      "y": 7.2575
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000004",
+      "y": 7.2575
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000005",
+      "y": 7.2575
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000006",
+      "y": 7.2575
+     },
+     {
+      "x": "00000000-0000-7000-8201-000000000007",
+      "y": 7.2575
+     }
+    ]
+   }
+  ],
+  "unit": "days",
+  "x_label": "Column",
+  "y_label": "Age (days)"
+ },
+ "flow_efficiency": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "categories": [
+   "Opções",
+   "Refinando",
+   "Pronto para começar",
+   "Fazendo",
+   "Aguardando revisão",
+   "Testando",
+   "Entregue"
+  ],
+  "generated_at": "2026-12-01T15:00:00Z",
+  "kind": "flow-efficiency",
+  "low_confidence": false,
+  "meta": {
+   "by_column": [
+    {
+     "avg_days_per_card": 4.697,
+     "cards": 14,
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "days": 65.76,
+     "kind": "queue",
+     "position": 1,
+     "seconds": 5682045.0,
+     "segment": "upstream",
+     "share_of_lead_time_pct": 40.5,
+     "visits": 14
+    },
+    {
+     "avg_days_per_card": 1.716,
+     "cards": 14,
+     "column_id": "00000000-0000-7000-8201-000000000003",
+     "column_name": "Refinando",
+     "days": 24.02,
+     "kind": "activity",
+     "position": 2,
+     "seconds": 2075289.0,
+     "segment": "upstream",
+     "share_of_lead_time_pct": 14.8,
+     "visits": 14
+    },
+    {
+     "avg_days_per_card": 1.363,
+     "cards": 14,
+     "column_id": "00000000-0000-7000-8201-000000000004",
+     "column_name": "Pronto para começar",
+     "days": 19.09,
+     "kind": "queue",
+     "position": 3,
+     "seconds": 1648994.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 11.7,
+     "visits": 14
+    },
+    {
+     "avg_days_per_card": 1.989,
+     "cards": 14,
+     "column_id": "00000000-0000-7000-8201-000000000005",
+     "column_name": "Fazendo",
+     "days": 27.85,
+     "kind": "activity",
+     "position": 4,
+     "seconds": 2406434.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 17.1,
+     "visits": 15
+    },
+    {
+     "avg_days_per_card": 1.088,
+     "cards": 14,
+     "column_id": "00000000-0000-7000-8201-000000000006",
+     "column_name": "Aguardando revisão",
+     "days": 15.24,
+     "kind": "queue",
+     "position": 5,
+     "seconds": 1316419.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 9.4,
+     "visits": 14
+    },
+    {
+     "avg_days_per_card": 0.753,
+     "cards": 14,
+     "column_id": "00000000-0000-7000-8201-000000000007",
+     "column_name": "Testando",
+     "days": 10.54,
+     "kind": "activity",
+     "position": 6,
+     "seconds": 910963.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 6.5,
+     "visits": 15
+    },
+    {
+     "avg_days_per_card": 0.0,
+     "cards": 14,
+     "column_id": "00000000-0000-7000-8201-000000000008",
+     "column_name": "Entregue",
+     "days": 0.0,
+     "kind": "done",
+     "position": 7,
+     "seconds": 0.0,
+     "segment": "downstream",
+     "share_of_lead_time_pct": 0.0,
+     "visits": 14
+    }
+   ],
+   "envelope_days": 0.0,
+   "filters": {
+    "as_of": "2026-11-30T23:59:59Z",
+    "from": "2026-06-01T00:00:00Z",
+    "include_envelope": false,
+    "project_id": null,
+    "segment": "unified",
+    "service_class": "expedite",
+    "to": "2026-11-30T23:59:59Z",
+    "window_days": 183.0
+   },
+   "flow_efficiency": 38.41,
+   "include_envelope": false,
+   "interpretation": "Healthy for knowledge work; most teams sit below this.",
+   "median_card_efficiency": 34.99,
+   "per_card": [
+    {
+     "card_id": "00000000-0000-7000-8301-000000000019",
+     "delivered_at": "2026-06-19T01:32:24Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 34.88,
+     "key": "REF-25",
+     "lead_time_days": 16.6555,
+     "service_class": "expedite",
+     "title": "Cartão REF-25",
+     "touch_days": 5.809,
+     "wait_days": 10.846
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000027",
+     "delivered_at": "2026-07-01T06:29:49Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 29.7,
+     "key": "REF-39",
+     "lead_time_days": 13.4606,
+     "service_class": "expedite",
+     "title": "Cartão REF-39",
+     "touch_days": 3.998,
+     "wait_days": 9.463
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000044",
+     "delivered_at": "2026-07-24T15:04:37Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 42.1,
+     "key": "REF-68",
+     "lead_time_days": 8.4898,
+     "service_class": "expedite",
+     "title": "Cartão REF-68",
+     "touch_days": 3.574,
+     "wait_days": 4.916
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000053",
+     "delivered_at": "2026-08-09T23:40:59Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 34.88,
+     "key": "REF-83",
+     "lead_time_days": 11.1176,
+     "service_class": "expedite",
+     "title": "Cartão REF-83",
+     "touch_days": 3.878,
+     "wait_days": 7.24
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000052",
+     "delivered_at": "2026-08-14T05:58:19Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 33.76,
+     "key": "REF-82",
+     "lead_time_days": 12.1867,
+     "service_class": "expedite",
+     "title": "Cartão REF-82",
+     "touch_days": 4.115,
+     "wait_days": 8.072
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000005c",
+     "delivered_at": "2026-08-15T00:18:47Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 47.09,
+     "key": "REF-92",
+     "lead_time_days": 7.2784,
+     "service_class": "expedite",
+     "title": "Cartão REF-92",
+     "touch_days": 3.427,
+     "wait_days": 3.851
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000057",
+     "delivered_at": "2026-08-23T04:28:02Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 22.33,
+     "key": "REF-87",
+     "lead_time_days": 14.0747,
+     "service_class": "expedite",
+     "title": "Cartão REF-87",
+     "touch_days": 3.143,
+     "wait_days": 10.931
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000007a",
+     "delivered_at": "2026-09-19T23:32:12Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 56.26,
+     "key": "REF-122",
+     "lead_time_days": 7.1303,
+     "service_class": "expedite",
+     "title": "Cartão REF-122",
+     "touch_days": 4.011,
+     "wait_days": 3.119
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000079",
+     "delivered_at": "2026-09-24T18:46:20Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 35.1,
+     "key": "REF-121",
+     "lead_time_days": 11.2053,
+     "service_class": "expedite",
+     "title": "Cartão REF-121",
+     "touch_days": 3.933,
+     "wait_days": 7.272
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-00000000008d",
+     "delivered_at": "2026-10-08T22:08:11Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 67.17,
+     "key": "REF-141",
+     "lead_time_days": 8.8536,
+     "service_class": "expedite",
+     "title": "Cartão REF-141",
+     "touch_days": 5.947,
+     "wait_days": 2.906
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-000000000093",
+     "delivered_at": "2026-10-22T18:55:05Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 43.68,
+     "key": "REF-147",
+     "lead_time_days": 16.7459,
+     "service_class": "expedite",
+     "title": "Cartão REF-147",
+     "touch_days": 7.315,
+     "wait_days": 9.431
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000b2",
+     "delivered_at": "2026-11-12T10:17:39Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 31.31,
+     "key": "REF-178",
+     "lead_time_days": 14.4467,
+     "service_class": "expedite",
+     "title": "Cartão REF-178",
+     "touch_days": 4.523,
+     "wait_days": 9.924
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000a9",
+     "delivered_at": "2026-11-12T21:28:22Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 33.78,
+     "key": "REF-169",
+     "lead_time_days": 10.7181,
+     "service_class": "expedite",
+     "title": "Cartão REF-169",
+     "touch_days": 3.621,
+     "wait_days": 7.097
+    },
+    {
+     "card_id": "00000000-0000-7000-8301-0000000000ca",
+     "delivered_at": "2026-11-28T07:15:07Z",
+     "envelope_days": 0.0,
+     "flow_efficiency": 50.51,
+     "key": "REF-202",
+     "lead_time_days": 10.1383,
+     "service_class": "expedite",
+     "title": "Cartão REF-202",
+     "touch_days": 5.121,
+     "wait_days": 5.017
+    }
+   ],
+   "total_days": 162.5,
+   "touch_days": 62.42,
+   "wait_days": 100.09,
+   "wait_pareto": [
+    {
+     "column_id": "00000000-0000-7000-8201-000000000002",
+     "column_name": "Opções",
+     "cumulative_pct": 65.7,
+     "days": 65.76,
+     "kind": "queue",
+     "share_pct": 65.7
+    },
+    {
+     "column_id": "00000000-0000-7000-8201-000000000004",
+     "column_name": "Pronto para começar",
+     "cumulative_pct": 84.8,
+     "days": 19.09,
+     "kind": "queue",
+     "share_pct": 19.1
+    },
+    {
+     "column_id": "00000000-0000-7000-8201-000000000006",
+     "column_name": "Aguardando revisão",
+     "cumulative_pct": 100.0,
+     "days": 15.24,
+     "kind": "queue",
+     "share_pct": 15.2
+    }
+   ],
+   "worst_queue": {
+    "column_id": "00000000-0000-7000-8201-000000000002",
+    "column_name": "Opções",
+    "cumulative_pct": 65.7,
+    "days": 65.76,
+    "kind": "queue",
+    "share_pct": 65.7
+   }
+  },
+  "percentiles": {
+   "p50": 34.9906,
+   "p70": 44.0242,
+   "p85": 50.797,
+   "p95": 60.0786
+  },
+  "sample_size": 14,
+  "series": [
+   {
+    "color_role": "success",
+    "key": "touch",
+    "label": "Touch time",
+    "mark": "bar",
+    "points": [
+     {
+      "pct": 38.4,
+      "x": "flow",
+      "y": 62.42
+     }
+    ]
+   },
+   {
+    "color_role": "warning",
+    "key": "wait",
+    "label": "Wait time",
+    "mark": "bar",
+    "points": [
+     {
+      "pct": 61.6,
+      "x": "flow",
+      "y": 100.09
+     }
+    ]
+   },
+   {
+    "color_role": "neutral",
+    "key": "by_column",
+    "label": "Average days per card by column",
+    "mark": "bar",
+    "points": [
+     {
+      "cards": 14,
+      "color_role": "queue",
+      "column_id": "00000000-0000-7000-8201-000000000002",
+      "kind": "queue",
+      "segment": "upstream",
+      "share_of_lead_time_pct": 40.5,
+      "total_days": 65.76,
+      "visits": 14,
+      "x": "Opções",
+      "y": 4.697
+     },
+     {
+      "cards": 14,
+      "color_role": "activity",
+      "column_id": "00000000-0000-7000-8201-000000000003",
+      "kind": "activity",
+      "segment": "upstream",
+      "share_of_lead_time_pct": 14.8,
+      "total_days": 24.02,
+      "visits": 14,
+      "x": "Refinando",
+      "y": 1.716
+     },
+     {
+      "cards": 14,
+      "color_role": "queue",
+      "column_id": "00000000-0000-7000-8201-000000000004",
+      "kind": "queue",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 11.7,
+      "total_days": 19.09,
+      "visits": 14,
+      "x": "Pronto para começar",
+      "y": 1.363
+     },
+     {
+      "cards": 14,
+      "color_role": "activity",
+      "column_id": "00000000-0000-7000-8201-000000000005",
+      "kind": "activity",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 17.1,
+      "total_days": 27.85,
+      "visits": 15,
+      "x": "Fazendo",
+      "y": 1.989
+     },
+     {
+      "cards": 14,
+      "color_role": "queue",
+      "column_id": "00000000-0000-7000-8201-000000000006",
+      "kind": "queue",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 9.4,
+      "total_days": 15.24,
+      "visits": 14,
+      "x": "Aguardando revisão",
+      "y": 1.088
+     },
+     {
+      "cards": 14,
+      "color_role": "activity",
+      "column_id": "00000000-0000-7000-8201-000000000007",
+      "kind": "activity",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 6.5,
+      "total_days": 10.54,
+      "visits": 15,
+      "x": "Testando",
+      "y": 0.753
+     },
+     {
+      "cards": 14,
+      "color_role": "done",
+      "column_id": "00000000-0000-7000-8201-000000000008",
+      "kind": "done",
+      "segment": "downstream",
+      "share_of_lead_time_pct": 0.0,
+      "total_days": 0.0,
+      "visits": 14,
+      "x": "Entregue",
+      "y": 0.0
+     }
+    ],
+    "stacked": false
+   }
+  ],
+  "unit": "days",
+  "x_label": "Column",
+  "y_label": "Days"
+ },
+ "littles_law": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "categories": [],
+  "generated_at": "2026-12-01T15:00:00Z",
+  "kind": "littles-law",
+  "low_confidence": false,
+  "meta": {
+   "arrivals": 14,
+   "avg_customer_lead_time_days": 11.61,
+   "avg_system_lead_time_days": 5.19,
+   "avg_wip": 0.39,
+   "coherence_ratio": 0.985,
+   "conservation_gap": 0,
+   "departures": 14,
+   "filters": {
+    "as_of": "2026-11-30T23:59:59Z",
+    "from": "2026-06-01T00:00:00Z",
+    "include_envelope": false,
+    "project_id": null,
+    "segment": "unified",
+    "service_class": "expedite",
+    "to": "2026-11-30T23:59:59Z",
+    "window_days": 183.0
+   },
+   "implied_lead_time_days": 5.11,
+   "predicted_wip": 0.4,
+   "stable": true,
+   "throughput_per_day": 0.0765,
+   "throughput_per_week": 0.54,
+   "verdict": "The system is behaving as a stable queue: observed WIP matches throughput × cycle time. Arrivals and departures are balanced.",
+   "wip_now": 0
+  },
+  "percentiles": {
+   "p50": 5.2164,
+   "p70": 6.1513,
+   "p85": 6.3157,
+   "p95": 7.2575
+  },
+  "sample_size": 14,
+  "series": [
+   {
+    "color_role": "accent",
+    "key": "wip",
+    "label": "Work in progress",
+    "mark": "line",
+    "points": [
+     {
+      "t": "2026-06-01T00:00:00Z",
+      "x": "2026-06-01",
+      "y": 0
+     },
+     {
+      "t": "2026-06-02T00:00:00Z",
+      "x": "2026-06-02",
+      "y": 0
+     },
+     {
+      "t": "2026-06-03T00:00:00Z",
+      "x": "2026-06-03",
+      "y": 0
+     },
+     {
+      "t": "2026-06-04T00:00:00Z",
+      "x": "2026-06-04",
+      "y": 0
+     },
+     {
+      "t": "2026-06-05T00:00:00Z",
+      "x": "2026-06-05",
+      "y": 0
+     },
+     {
+      "t": "2026-06-06T00:00:00Z",
+      "x": "2026-06-06",
+      "y": 0
+     },
+     {
+      "t": "2026-06-07T00:00:00Z",
+      "x": "2026-06-07",
+      "y": 0
+     },
+     {
+      "t": "2026-06-08T00:00:00Z",
+      "x": "2026-06-08",
+      "y": 0
+     },
+     {
+      "t": "2026-06-09T00:00:00Z",
+      "x": "2026-06-09",
+      "y": 0
+     },
+     {
+      "t": "2026-06-10T00:00:00Z",
+      "x": "2026-06-10",
+      "y": 0
+     },
+     {
+      "t": "2026-06-11T00:00:00Z",
+      "x": "2026-06-11",
+      "y": 0
+     },
+     {
+      "t": "2026-06-12T00:00:00Z",
+      "x": "2026-06-12",
+      "y": 0
+     },
+     {
+      "t": "2026-06-13T00:00:00Z",
+      "x": "2026-06-13",
+      "y": 1
+     },
+     {
+      "t": "2026-06-14T00:00:00Z",
+      "x": "2026-06-14",
+      "y": 1
+     },
+     {
+      "t": "2026-06-15T00:00:00Z",
+      "x": "2026-06-15",
+      "y": 1
+     },
+     {
+      "t": "2026-06-16T00:00:00Z",
+      "x": "2026-06-16",
+      "y": 1
+     },
+     {
+      "t": "2026-06-17T00:00:00Z",
+      "x": "2026-06-17",
+      "y": 1
+     },
+     {
+      "t": "2026-06-18T00:00:00Z",
+      "x": "2026-06-18",
+      "y": 1
+     },
+     {
+      "t": "2026-06-19T00:00:00Z",
+      "x": "2026-06-19",
+      "y": 1
+     },
+     {
+      "t": "2026-06-20T00:00:00Z",
+      "x": "2026-06-20",
+      "y": 0
+     },
+     {
+      "t": "2026-06-21T00:00:00Z",
+      "x": "2026-06-21",
+      "y": 0
+     },
+     {
+      "t": "2026-06-22T00:00:00Z",
+      "x": "2026-06-22",
+      "y": 0
+     },
+     {
+      "t": "2026-06-23T00:00:00Z",
+      "x": "2026-06-23",
+      "y": 0
+     },
+     {
+      "t": "2026-06-24T00:00:00Z",
+      "x": "2026-06-24",
+      "y": 0
+     },
+     {
+      "t": "2026-06-25T00:00:00Z",
+      "x": "2026-06-25",
+      "y": 0
+     },
+     {
+      "t": "2026-06-26T00:00:00Z",
+      "x": "2026-06-26",
+      "y": 0
+     },
+     {
+      "t": "2026-06-27T00:00:00Z",
+      "x": "2026-06-27",
+      "y": 1
+     },
+     {
+      "t": "2026-06-28T00:00:00Z",
+      "x": "2026-06-28",
+      "y": 1
+     },
+     {
+      "t": "2026-06-29T00:00:00Z",
+      "x": "2026-06-29",
+      "y": 1
+     },
+     {
+      "t": "2026-06-30T00:00:00Z",
+      "x": "2026-06-30",
+      "y": 1
+     },
+     {
+      "t": "2026-07-01T00:00:00Z",
+      "x": "2026-07-01",
+      "y": 1
+     },
+     {
+      "t": "2026-07-02T00:00:00Z",
+      "x": "2026-07-02",
+      "y": 0
+     },
+     {
+      "t": "2026-07-03T00:00:00Z",
+      "x": "2026-07-03",
+      "y": 0
+     },
+     {
+      "t": "2026-07-04T00:00:00Z",
+      "x": "2026-07-04",
+      "y": 0
+     },
+     {
+      "t": "2026-07-05T00:00:00Z",
+      "x": "2026-07-05",
+      "y": 0
+     },
+     {
+      "t": "2026-07-06T00:00:00Z",
+      "x": "2026-07-06",
+      "y": 0
+     },
+     {
+      "t": "2026-07-07T00:00:00Z",
+      "x": "2026-07-07",
+      "y": 0
+     },
+     {
+      "t": "2026-07-08T00:00:00Z",
+      "x": "2026-07-08",
+      "y": 0
+     },
+     {
+      "t": "2026-07-09T00:00:00Z",
+      "x": "2026-07-09",
+      "y": 0
+     },
+     {
+      "t": "2026-07-10T00:00:00Z",
+      "x": "2026-07-10",
+      "y": 0
+     },
+     {
+      "t": "2026-07-11T00:00:00Z",
+      "x": "2026-07-11",
+      "y": 0
+     },
+     {
+      "t": "2026-07-12T00:00:00Z",
+      "x": "2026-07-12",
+      "y": 0
+     },
+     {
+      "t": "2026-07-13T00:00:00Z",
+      "x": "2026-07-13",
+      "y": 0
+     },
+     {
+      "t": "2026-07-14T00:00:00Z",
+      "x": "2026-07-14",
+      "y": 0
+     },
+     {
+      "t": "2026-07-15T00:00:00Z",
+      "x": "2026-07-15",
+      "y": 0
+     },
+     {
+      "t": "2026-07-16T00:00:00Z",
+      "x": "2026-07-16",
+      "y": 0
+     },
+     {
+      "t": "2026-07-17T00:00:00Z",
+      "x": "2026-07-17",
+      "y": 0
+     },
+     {
+      "t": "2026-07-18T00:00:00Z",
+      "x": "2026-07-18",
+      "y": 0
+     },
+     {
+      "t": "2026-07-19T00:00:00Z",
+      "x": "2026-07-19",
+      "y": 0
+     },
+     {
+      "t": "2026-07-20T00:00:00Z",
+      "x": "2026-07-20",
+      "y": 1
+     },
+     {
+      "t": "2026-07-21T00:00:00Z",
+      "x": "2026-07-21",
+      "y": 1
+     },
+     {
+      "t": "2026-07-22T00:00:00Z",
+      "x": "2026-07-22",
+      "y": 1
+     },
+     {
+      "t": "2026-07-23T00:00:00Z",
+      "x": "2026-07-23",
+      "y": 1
+     },
+     {
+      "t": "2026-07-24T00:00:00Z",
+      "x": "2026-07-24",
+      "y": 1
+     },
+     {
+      "t": "2026-07-25T00:00:00Z",
+      "x": "2026-07-25",
+      "y": 0
+     },
+     {
+      "t": "2026-07-26T00:00:00Z",
+      "x": "2026-07-26",
+      "y": 0
+     },
+     {
+      "t": "2026-07-27T00:00:00Z",
+      "x": "2026-07-27",
+      "y": 0
+     },
+     {
+      "t": "2026-07-28T00:00:00Z",
+      "x": "2026-07-28",
+      "y": 0
+     },
+     {
+      "t": "2026-07-29T00:00:00Z",
+      "x": "2026-07-29",
+      "y": 0
+     },
+     {
+      "t": "2026-07-30T00:00:00Z",
+      "x": "2026-07-30",
+      "y": 0
+     },
+     {
+      "t": "2026-07-31T00:00:00Z",
+      "x": "2026-07-31",
+      "y": 0
+     },
+     {
+      "t": "2026-08-01T00:00:00Z",
+      "x": "2026-08-01",
+      "y": 0
+     },
+     {
+      "t": "2026-08-02T00:00:00Z",
+      "x": "2026-08-02",
+      "y": 0
+     },
+     {
+      "t": "2026-08-03T00:00:00Z",
+      "x": "2026-08-03",
+      "y": 0
+     },
+     {
+      "t": "2026-08-04T00:00:00Z",
+      "x": "2026-08-04",
+      "y": 0
+     },
+     {
+      "t": "2026-08-05T00:00:00Z",
+      "x": "2026-08-05",
+      "y": 0
+     },
+     {
+      "t": "2026-08-06T00:00:00Z",
+      "x": "2026-08-06",
+      "y": 1
+     },
+     {
+      "t": "2026-08-07T00:00:00Z",
+      "x": "2026-08-07",
+      "y": 1
+     },
+     {
+      "t": "2026-08-08T00:00:00Z",
+      "x": "2026-08-08",
+      "y": 1
+     },
+     {
+      "t": "2026-08-09T00:00:00Z",
+      "x": "2026-08-09",
+      "y": 1
+     },
+     {
+      "t": "2026-08-10T00:00:00Z",
+      "x": "2026-08-10",
+      "y": 1
+     },
+     {
+      "t": "2026-08-11T00:00:00Z",
+      "x": "2026-08-11",
+      "y": 1
+     },
+     {
+      "t": "2026-08-12T00:00:00Z",
+      "x": "2026-08-12",
+      "y": 2
+     },
+     {
+      "t": "2026-08-13T00:00:00Z",
+      "x": "2026-08-13",
+      "y": 2
+     },
+     {
+      "t": "2026-08-14T00:00:00Z",
+      "x": "2026-08-14",
+      "y": 2
+     },
+     {
+      "t": "2026-08-15T00:00:00Z",
+      "x": "2026-08-15",
+      "y": 1
+     },
+     {
+      "t": "2026-08-16T00:00:00Z",
+      "x": "2026-08-16",
+      "y": 0
+     },
+     {
+      "t": "2026-08-17T00:00:00Z",
+      "x": "2026-08-17",
+      "y": 0
+     },
+     {
+      "t": "2026-08-18T00:00:00Z",
+      "x": "2026-08-18",
+      "y": 0
+     },
+     {
+      "t": "2026-08-19T00:00:00Z",
+      "x": "2026-08-19",
+      "y": 0
+     },
+     {
+      "t": "2026-08-20T00:00:00Z",
+      "x": "2026-08-20",
+      "y": 0
+     },
+     {
+      "t": "2026-08-21T00:00:00Z",
+      "x": "2026-08-21",
+      "y": 1
+     },
+     {
+      "t": "2026-08-22T00:00:00Z",
+      "x": "2026-08-22",
+      "y": 1
+     },
+     {
+      "t": "2026-08-23T00:00:00Z",
+      "x": "2026-08-23",
+      "y": 1
+     },
+     {
+      "t": "2026-08-24T00:00:00Z",
+      "x": "2026-08-24",
+      "y": 0
+     },
+     {
+      "t": "2026-08-25T00:00:00Z",
+      "x": "2026-08-25",
+      "y": 0
+     },
+     {
+      "t": "2026-08-26T00:00:00Z",
+      "x": "2026-08-26",
+      "y": 0
+     },
+     {
+      "t": "2026-08-27T00:00:00Z",
+      "x": "2026-08-27",
+      "y": 0
+     },
+     {
+      "t": "2026-08-28T00:00:00Z",
+      "x": "2026-08-28",
+      "y": 0
+     },
+     {
+      "t": "2026-08-29T00:00:00Z",
+      "x": "2026-08-29",
+      "y": 0
+     },
+     {
+      "t": "2026-08-30T00:00:00Z",
+      "x": "2026-08-30",
+      "y": 0
+     },
+     {
+      "t": "2026-08-31T00:00:00Z",
+      "x": "2026-08-31",
+      "y": 0
+     },
+     {
+      "t": "2026-09-01T00:00:00Z",
+      "x": "2026-09-01",
+      "y": 0
+     },
+     {
+      "t": "2026-09-02T00:00:00Z",
+      "x": "2026-09-02",
+      "y": 0
+     },
+     {
+      "t": "2026-09-03T00:00:00Z",
+      "x": "2026-09-03",
+      "y": 0
+     },
+     {
+      "t": "2026-09-04T00:00:00Z",
+      "x": "2026-09-04",
+      "y": 0
+     },
+     {
+      "t": "2026-09-05T00:00:00Z",
+      "x": "2026-09-05",
+      "y": 0
+     },
+     {
+      "t": "2026-09-06T00:00:00Z",
+      "x": "2026-09-06",
+      "y": 0
+     },
+     {
+      "t": "2026-09-07T00:00:00Z",
+      "x": "2026-09-07",
+      "y": 0
+     },
+     {
+      "t": "2026-09-08T00:00:00Z",
+      "x": "2026-09-08",
+      "y": 0
+     },
+     {
+      "t": "2026-09-09T00:00:00Z",
+      "x": "2026-09-09",
+      "y": 0
+     },
+     {
+      "t": "2026-09-10T00:00:00Z",
+      "x": "2026-09-10",
+      "y": 0
+     },
+     {
+      "t": "2026-09-11T00:00:00Z",
+      "x": "2026-09-11",
+      "y": 0
+     },
+     {
+      "t": "2026-09-12T00:00:00Z",
+      "x": "2026-09-12",
+      "y": 0
+     },
+     {
+      "t": "2026-09-13T00:00:00Z",
+      "x": "2026-09-13",
+      "y": 0
+     },
+     {
+      "t": "2026-09-14T00:00:00Z",
+      "x": "2026-09-14",
+      "y": 0
+     },
+     {
+      "t": "2026-09-15T00:00:00Z",
+      "x": "2026-09-15",
+      "y": 0
+     },
+     {
+      "t": "2026-09-16T00:00:00Z",
+      "x": "2026-09-16",
+      "y": 0
+     },
+     {
+      "t": "2026-09-17T00:00:00Z",
+      "x": "2026-09-17",
+      "y": 1
+     },
+     {
+      "t": "2026-09-18T00:00:00Z",
+      "x": "2026-09-18",
+      "y": 1
+     },
+     {
+      "t": "2026-09-19T00:00:00Z",
+      "x": "2026-09-19",
+      "y": 1
+     },
+     {
+      "t": "2026-09-20T00:00:00Z",
+      "x": "2026-09-20",
+      "y": 0
+     },
+     {
+      "t": "2026-09-21T00:00:00Z",
+      "x": "2026-09-21",
+      "y": 1
+     },
+     {
+      "t": "2026-09-22T00:00:00Z",
+      "x": "2026-09-22",
+      "y": 1
+     },
+     {
+      "t": "2026-09-23T00:00:00Z",
+      "x": "2026-09-23",
+      "y": 1
+     },
+     {
+      "t": "2026-09-24T00:00:00Z",
+      "x": "2026-09-24",
+      "y": 1
+     },
+     {
+      "t": "2026-09-25T00:00:00Z",
+      "x": "2026-09-25",
+      "y": 0
+     },
+     {
+      "t": "2026-09-26T00:00:00Z",
+      "x": "2026-09-26",
+      "y": 0
+     },
+     {
+      "t": "2026-09-27T00:00:00Z",
+      "x": "2026-09-27",
+      "y": 0
+     },
+     {
+      "t": "2026-09-28T00:00:00Z",
+      "x": "2026-09-28",
+      "y": 0
+     },
+     {
+      "t": "2026-09-29T00:00:00Z",
+      "x": "2026-09-29",
+      "y": 0
+     },
+     {
+      "t": "2026-09-30T00:00:00Z",
+      "x": "2026-09-30",
+      "y": 0
+     },
+     {
+      "t": "2026-10-01T00:00:00Z",
+      "x": "2026-10-01",
+      "y": 0
+     },
+     {
+      "t": "2026-10-02T00:00:00Z",
+      "x": "2026-10-02",
+      "y": 0
+     },
+     {
+      "t": "2026-10-03T00:00:00Z",
+      "x": "2026-10-03",
+      "y": 1
+     },
+     {
+      "t": "2026-10-04T00:00:00Z",
+      "x": "2026-10-04",
+      "y": 1
+     },
+     {
+      "t": "2026-10-05T00:00:00Z",
+      "x": "2026-10-05",
+      "y": 1
+     },
+     {
+      "t": "2026-10-06T00:00:00Z",
+      "x": "2026-10-06",
+      "y": 1
+     },
+     {
+      "t": "2026-10-07T00:00:00Z",
+      "x": "2026-10-07",
+      "y": 1
+     },
+     {
+      "t": "2026-10-08T00:00:00Z",
+      "x": "2026-10-08",
+      "y": 1
+     },
+     {
+      "t": "2026-10-09T00:00:00Z",
+      "x": "2026-10-09",
+      "y": 0
+     },
+     {
+      "t": "2026-10-10T00:00:00Z",
+      "x": "2026-10-10",
+      "y": 0
+     },
+     {
+      "t": "2026-10-11T00:00:00Z",
+      "x": "2026-10-11",
+      "y": 0
+     },
+     {
+      "t": "2026-10-12T00:00:00Z",
+      "x": "2026-10-12",
+      "y": 0
+     },
+     {
+      "t": "2026-10-13T00:00:00Z",
+      "x": "2026-10-13",
+      "y": 0
+     },
+     {
+      "t": "2026-10-14T00:00:00Z",
+      "x": "2026-10-14",
+      "y": 0
+     },
+     {
+      "t": "2026-10-15T00:00:00Z",
+      "x": "2026-10-15",
+      "y": 0
+     },
+     {
+      "t": "2026-10-16T00:00:00Z",
+      "x": "2026-10-16",
+      "y": 0
+     },
+     {
+      "t": "2026-10-17T00:00:00Z",
+      "x": "2026-10-17",
+      "y": 0
+     },
+     {
+      "t": "2026-10-18T00:00:00Z",
+      "x": "2026-10-18",
+      "y": 1
+     },
+     {
+      "t": "2026-10-19T00:00:00Z",
+      "x": "2026-10-19",
+      "y": 1
+     },
+     {
+      "t": "2026-10-20T00:00:00Z",
+      "x": "2026-10-20",
+      "y": 1
+     },
+     {
+      "t": "2026-10-21T00:00:00Z",
+      "x": "2026-10-21",
+      "y": 1
+     },
+     {
+      "t": "2026-10-22T00:00:00Z",
+      "x": "2026-10-22",
+      "y": 1
+     },
+     {
+      "t": "2026-10-23T00:00:00Z",
+      "x": "2026-10-23",
+      "y": 0
+     },
+     {
+      "t": "2026-10-24T00:00:00Z",
+      "x": "2026-10-24",
+      "y": 0
+     },
+     {
+      "t": "2026-10-25T00:00:00Z",
+      "x": "2026-10-25",
+      "y": 0
+     },
+     {
+      "t": "2026-10-26T00:00:00Z",
+      "x": "2026-10-26",
+      "y": 0
+     },
+     {
+      "t": "2026-10-27T00:00:00Z",
+      "x": "2026-10-27",
+      "y": 0
+     },
+     {
+      "t": "2026-10-28T00:00:00Z",
+      "x": "2026-10-28",
+      "y": 0
+     },
+     {
+      "t": "2026-10-29T00:00:00Z",
+      "x": "2026-10-29",
+      "y": 0
+     },
+     {
+      "t": "2026-10-30T00:00:00Z",
+      "x": "2026-10-30",
+      "y": 0
+     },
+     {
+      "t": "2026-10-31T00:00:00Z",
+      "x": "2026-10-31",
+      "y": 0
+     },
+     {
+      "t": "2026-11-01T00:00:00Z",
+      "x": "2026-11-01",
+      "y": 0
+     },
+     {
+      "t": "2026-11-02T00:00:00Z",
+      "x": "2026-11-02",
+      "y": 0
+     },
+     {
+      "t": "2026-11-03T00:00:00Z",
+      "x": "2026-11-03",
+      "y": 0
+     },
+     {
+      "t": "2026-11-04T00:00:00Z",
+      "x": "2026-11-04",
+      "y": 0
+     },
+     {
+      "t": "2026-11-05T00:00:00Z",
+      "x": "2026-11-05",
+      "y": 1
+     },
+     {
+      "t": "2026-11-06T00:00:00Z",
+      "x": "2026-11-06",
+      "y": 1
+     },
+     {
+      "t": "2026-11-07T00:00:00Z",
+      "x": "2026-11-07",
+      "y": 2
+     },
+     {
+      "t": "2026-11-08T00:00:00Z",
+      "x": "2026-11-08",
+      "y": 2
+     },
+     {
+      "t": "2026-11-09T00:00:00Z",
+      "x": "2026-11-09",
+      "y": 2
+     },
+     {
+      "t": "2026-11-10T00:00:00Z",
+      "x": "2026-11-10",
+      "y": 2
+     },
+     {
+      "t": "2026-11-11T00:00:00Z",
+      "x": "2026-11-11",
+      "y": 2
+     },
+     {
+      "t": "2026-11-12T00:00:00Z",
+      "x": "2026-11-12",
+      "y": 2
+     },
+     {
+      "t": "2026-11-13T00:00:00Z",
+      "x": "2026-11-13",
+      "y": 0
+     },
+     {
+      "t": "2026-11-14T00:00:00Z",
+      "x": "2026-11-14",
+      "y": 0
+     },
+     {
+      "t": "2026-11-15T00:00:00Z",
+      "x": "2026-11-15",
+      "y": 0
+     },
+     {
+      "t": "2026-11-16T00:00:00Z",
+      "x": "2026-11-16",
+      "y": 0
+     },
+     {
+      "t": "2026-11-17T00:00:00Z",
+      "x": "2026-11-17",
+      "y": 0
+     },
+     {
+      "t": "2026-11-18T00:00:00Z",
+      "x": "2026-11-18",
+      "y": 0
+     },
+     {
+      "t": "2026-11-19T00:00:00Z",
+      "x": "2026-11-19",
+      "y": 0
+     },
+     {
+      "t": "2026-11-20T00:00:00Z",
+      "x": "2026-11-20",
+      "y": 0
+     },
+     {
+      "t": "2026-11-21T00:00:00Z",
+      "x": "2026-11-21",
+      "y": 0
+     },
+     {
+      "t": "2026-11-22T00:00:00Z",
+      "x": "2026-11-22",
+      "y": 1
+     },
+     {
+      "t": "2026-11-23T00:00:00Z",
+      "x": "2026-11-23",
+      "y": 1
+     },
+     {
+      "t": "2026-11-24T00:00:00Z",
+      "x": "2026-11-24",
+      "y": 1
+     },
+     {
+      "t": "2026-11-25T00:00:00Z",
+      "x": "2026-11-25",
+      "y": 1
+     },
+     {
+      "t": "2026-11-26T00:00:00Z",
+      "x": "2026-11-26",
+      "y": 1
+     },
+     {
+      "t": "2026-11-27T00:00:00Z",
+      "x": "2026-11-27",
+      "y": 1
+     },
+     {
+      "t": "2026-11-28T00:00:00Z",
+      "x": "2026-11-28",
+      "y": 1
+     },
+     {
+      "t": "2026-11-29T00:00:00Z",
+      "x": "2026-11-29",
+      "y": 0
+     },
+     {
+      "t": "2026-11-30T00:00:00Z",
+      "x": "2026-11-30",
+      "y": 0
+     },
+     {
+      "t": "2026-11-30T23:59:59Z",
+      "x": "2026-11-30",
+      "y": 0
+     }
+    ]
+   }
+  ],
+  "unit": "count",
+  "x_label": "Date",
+  "y_label": "WIP"
+ },
+ "summary": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "filters": {
+   "as_of": "2026-11-30T23:59:59Z",
+   "from": "2026-06-01T00:00:00Z",
+   "include_envelope": false,
+   "project_id": null,
+   "segment": "unified",
+   "service_class": "expedite",
+   "to": "2026-11-30T23:59:59Z",
+   "window_days": 183.0
+  },
+  "from": "2026-06-01T00:00:00Z",
+  "generated_at": "2026-12-01T15:00:00Z",
+  "low_confidence": false,
+  "metrics": {
+   "arrival_rate": {
+    "description": "New demand entering the flow per week. Compare with throughput.",
+    "higher_is_better": null,
+    "label": "Arrival rate",
+    "low_confidence": false,
+    "previous_value": 0.04,
+    "sample_size": 14,
+    "trend_pct": 1250.0,
+    "unit": "cards/week",
+    "value": 0.54
+   },
+   "average_age": {
+    "description": "Mean age of items currently in flight, measured from commitment.",
+    "higher_is_better": false,
+    "label": "Average age",
+    "low_confidence": true,
+    "previous_value": null,
+    "sample_size": 0,
+    "trend_pct": null,
+    "unit": "days",
+    "value": null
+   },
+   "avg_wip": {
+    "description": "Mean daily work in progress across the window.",
+    "higher_is_better": false,
+    "label": "Average WIP",
+    "low_confidence": true,
+    "previous_value": 0.01,
+    "sample_size": 0,
+    "trend_pct": 3800.0,
+    "unit": "count",
+    "value": 0.39
+   },
+   "blocked_cards": {
+    "description": "Distinct cards that were blocked at some point in the window.",
+    "higher_is_better": false,
+    "label": "Cards blocked",
+    "low_confidence": true,
+    "previous_value": 0.0,
+    "sample_size": 0,
+    "trend_pct": null,
+    "unit": "count",
+    "value": 0.0
+   },
+   "blocked_time": {
+    "description": "Share of delivered items' lead time spent explicitly blocked.",
+    "higher_is_better": false,
+    "label": "Lead time blocked",
+    "low_confidence": false,
+    "previous_value": 0.0,
+    "sample_size": 14,
+    "trend_pct": null,
+    "unit": "percent",
+    "value": 0.0
+   },
+   "customer_lead_time": {
+    "description": "Mean elapsed time from the moment demand entered the flow to delivery.",
+    "higher_is_better": false,
+    "label": "Customer lead time",
+    "low_confidence": false,
+    "previous_value": 9.66,
+    "sample_size": 14,
+    "trend_pct": 20.2,
+    "unit": "days",
+    "value": 11.61
+   },
+   "customer_lead_time_p85": {
+    "description": "85% of delivered work finished within this many days.",
+    "higher_is_better": false,
+    "label": "Lead time (85th pct)",
+    "low_confidence": false,
+    "previous_value": 9.66,
+    "sample_size": 14,
+    "trend_pct": 50.7,
+    "unit": "days",
+    "value": 14.56
+   },
+   "delivered": {
+    "description": "Items that reached the delivery point inside the window.",
+    "higher_is_better": true,
+    "label": "Delivered",
+    "low_confidence": false,
+    "previous_value": 1.0,
+    "sample_size": 14,
+    "trend_pct": 1300.0,
+    "unit": "count",
+    "value": 14.0
+   },
+   "discovery_lead_time": {
+    "description": "Mean time demand spends upstream before the team commits to it.",
+    "higher_is_better": false,
+    "label": "Discovery lead time",
+    "low_confidence": false,
+    "previous_value": 7.5,
+    "sample_size": 14,
+    "trend_pct": -14.5,
+    "unit": "days",
+    "value": 6.41
+   },
+   "due_date_performance": {
+    "description": "Fixed-date items delivered on or before their due date.",
+    "higher_is_better": true,
+    "label": "Due-date performance",
+    "low_confidence": true,
+    "previous_value": null,
+    "sample_size": 0,
+    "trend_pct": null,
+    "unit": "percent",
+    "value": null
+   },
+   "failure_demand": {
+    "description": "Delivered items that existed only because something else failed.",
+    "higher_is_better": false,
+    "label": "Failure demand",
+    "low_confidence": false,
+    "previous_value": 0.0,
+    "sample_size": 14,
+    "trend_pct": null,
+    "unit": "percent",
+    "value": 14.29
+   },
+   "flow_efficiency": {
+    "description": "Touch time as a share of total lead time. Most teams start near 15%.",
+    "higher_is_better": true,
+    "label": "Flow efficiency",
+    "low_confidence": false,
+    "previous_value": 28.44,
+    "sample_size": 14,
+    "trend_pct": 35.1,
+    "unit": "percent",
+    "value": 38.41
+   },
+   "littles_law_coherence": {
+    "description": "Observed average WIP divided by throughput × cycle time. A value near 1.0 means the system is stable and the metrics can be trusted.",
+    "higher_is_better": null,
+    "label": "Little's Law coherence",
+    "low_confidence": false,
+    "previous_value": null,
+    "sample_size": 14,
+    "trend_pct": null,
+    "unit": "ratio",
+    "value": 0.98
+   },
+   "net_flow": {
+    "description": "Arrivals minus departures. Sustained positive net flow grows the queue.",
+    "higher_is_better": false,
+    "label": "Net flow",
+    "low_confidence": false,
+    "previous_value": 0.0,
+    "sample_size": 28,
+    "trend_pct": null,
+    "unit": "count",
+    "value": 0.0
+   },
+   "oldest_age": {
+    "description": "Age of the longest-running item in flight. The first thing to unblock.",
+    "higher_is_better": false,
+    "label": "Oldest item",
+    "low_confidence": true,
+    "previous_value": null,
+    "sample_size": 0,
+    "trend_pct": null,
+    "unit": "days",
+    "value": null
+   },
+   "rework_rate": {
+    "description": "Delivered items that were sent back at least once (a recorded rework) before delivery.",
+    "higher_is_better": false,
+    "label": "Rework rate",
+    "low_confidence": false,
+    "previous_value": 0.0,
+    "sample_size": 14,
+    "trend_pct": null,
+    "unit": "percent",
+    "value": 7.14
+   },
+   "sle_attainment": {
+    "description": "Share of delivered work inside the 21-day service level expectation (target 85%).",
+    "higher_is_better": true,
+    "label": "SLE attainment",
+    "low_confidence": false,
+    "previous_value": 100.0,
+    "sample_size": 14,
+    "trend_pct": 0.0,
+    "unit": "percent",
+    "value": 100.0
+   },
+   "system_lead_time": {
+    "description": "Mean cycle time from the commitment point to delivery.",
+    "higher_is_better": false,
+    "label": "System lead time",
+    "low_confidence": false,
+    "previous_value": 2.16,
+    "sample_size": 14,
+    "trend_pct": 140.3,
+    "unit": "days",
+    "value": 5.19
+   },
+   "throughput": {
+    "description": "Delivered items per week across the selected window.",
+    "higher_is_better": true,
+    "label": "Throughput",
+    "low_confidence": false,
+    "previous_value": 0.04,
+    "sample_size": 14,
+    "trend_pct": 1250.0,
+    "unit": "cards/week",
+    "value": 0.54
+   },
+   "throughput_variability": {
+    "description": "Coefficient of variation of weekly throughput. Below 0.5 the flow is predictable enough to forecast without heroics.",
+    "higher_is_better": false,
+    "label": "Throughput variability",
+    "low_confidence": false,
+    "previous_value": 5.29,
+    "sample_size": 27,
+    "trend_pct": -76.6,
+    "unit": "ratio",
+    "value": 1.24
+   },
+   "touch_time": {
+    "description": "Mean time per delivered item spent in activity columns.",
+    "higher_is_better": null,
+    "label": "Touch time",
+    "low_confidence": false,
+    "previous_value": 2.75,
+    "sample_size": 14,
+    "trend_pct": 62.2,
+    "unit": "days",
+    "value": 4.46
+   },
+   "wait_time": {
+    "description": "Mean time per delivered item spent parked in queue columns.",
+    "higher_is_better": false,
+    "label": "Wait time",
+    "low_confidence": false,
+    "previous_value": 6.91,
+    "sample_size": 14,
+    "trend_pct": 3.5,
+    "unit": "days",
+    "value": 7.15
+   },
+   "wip": {
+    "description": "Committed items not yet delivered, as of the end of the window.",
+    "higher_is_better": false,
+    "label": "Work in progress",
+    "low_confidence": true,
+    "previous_value": 0.0,
+    "sample_size": 0,
+    "trend_pct": null,
+    "unit": "count",
+    "value": 0.0
+   }
+  },
+  "percentiles": {
+   "p50": 11.1614,
+   "p70": 13.522,
+   "p85": 14.5571,
+   "p95": 16.6871
+  },
+  "sample_size": 14,
+  "system_percentiles": {
+   "p50": 5.2164,
+   "p70": 6.1513,
+   "p85": 6.3157,
+   "p95": 7.2575
+  },
+  "to": "2026-11-30T23:59:59Z"
+ },
+ "throughput_week": {
+  "board_id": "00000000-0000-7000-8100-000000000001",
+  "board_name": "Fluxo de referência",
+  "categories": [
+   "2026-06-01",
+   "2026-06-08",
+   "2026-06-15",
+   "2026-06-22",
+   "2026-06-29",
+   "2026-07-06",
+   "2026-07-13",
+   "2026-07-20",
+   "2026-07-27",
+   "2026-08-03",
+   "2026-08-10",
+   "2026-08-17",
+   "2026-08-24",
+   "2026-08-31",
+   "2026-09-07",
+   "2026-09-14",
+   "2026-09-21",
+   "2026-09-28",
+   "2026-10-05",
+   "2026-10-12",
+   "2026-10-19",
+   "2026-10-26",
+   "2026-11-02",
+   "2026-11-09",
+   "2026-11-16",
+   "2026-11-23",
+   "2026-11-30"
+  ],
+  "generated_at": "2026-12-01T15:00:00Z",
+  "kind": "throughput",
+  "low_confidence": false,
+  "meta": {
+   "cov": 1.24,
+   "filters": {
+    "as_of": "2026-11-30T23:59:59Z",
+    "from": "2026-06-01T00:00:00Z",
+    "include_envelope": false,
+    "project_id": null,
+    "segment": "unified",
+    "service_class": "expedite",
+    "to": "2026-11-30T23:59:59Z",
+    "window_days": 183.0
+   },
+   "max": 2,
+   "mean": 0.52,
+   "median": 0.0,
+   "min": 0,
+   "period": "week",
+   "periods": 27,
+   "rolling_window": 4,
+   "stdev": 0.643,
+   "total": 14,
+   "variability_label": "Erratic — investigate batching, blockers and unplanned work before forecasting.",
+   "zero_periods": 15
+  },
+  "percentiles": {
+   "p50": 0.0,
+   "p70": 1.0,
+   "p85": 1.0,
+   "p95": 1.7
+  },
+  "sample_size": 14,
+  "series": [
+   {
+    "color_role": "accent",
+    "key": "throughput",
+    "label": "Delivered per week",
+    "mark": "bar",
+    "points": [
+     {
+      "by_service_class": {},
+      "period_end": "2026-06-07T23:59:59Z",
+      "t": "2026-06-01T00:00:00Z",
+      "x": "2026-06-01",
+      "y": 0
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-06-14T23:59:59Z",
+      "t": "2026-06-08T00:00:00Z",
+      "x": "2026-06-08",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-06-21T23:59:59Z",
+      "t": "2026-06-15T00:00:00Z",
+      "x": "2026-06-15",
+      "y": 1
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-06-28T23:59:59Z",
+      "t": "2026-06-22T00:00:00Z",
+      "x": "2026-06-22",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-07-05T23:59:59Z",
+      "t": "2026-06-29T00:00:00Z",
+      "x": "2026-06-29",
+      "y": 1
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-07-12T23:59:59Z",
+      "t": "2026-07-06T00:00:00Z",
+      "x": "2026-07-06",
+      "y": 0
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-07-19T23:59:59Z",
+      "t": "2026-07-13T00:00:00Z",
+      "x": "2026-07-13",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-07-26T23:59:59Z",
+      "t": "2026-07-20T00:00:00Z",
+      "x": "2026-07-20",
+      "y": 1
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-08-02T23:59:59Z",
+      "t": "2026-07-27T00:00:00Z",
+      "x": "2026-07-27",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-08-09T23:59:59Z",
+      "t": "2026-08-03T00:00:00Z",
+      "x": "2026-08-03",
+      "y": 1
+     },
+     {
+      "by_service_class": {
+       "expedite": 2
+      },
+      "period_end": "2026-08-16T23:59:59Z",
+      "t": "2026-08-10T00:00:00Z",
+      "x": "2026-08-10",
+      "y": 2
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-08-23T23:59:59Z",
+      "t": "2026-08-17T00:00:00Z",
+      "x": "2026-08-17",
+      "y": 1
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-08-30T23:59:59Z",
+      "t": "2026-08-24T00:00:00Z",
+      "x": "2026-08-24",
+      "y": 0
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-09-06T23:59:59Z",
+      "t": "2026-08-31T00:00:00Z",
+      "x": "2026-08-31",
+      "y": 0
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-09-13T23:59:59Z",
+      "t": "2026-09-07T00:00:00Z",
+      "x": "2026-09-07",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-09-20T23:59:59Z",
+      "t": "2026-09-14T00:00:00Z",
+      "x": "2026-09-14",
+      "y": 1
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-09-27T23:59:59Z",
+      "t": "2026-09-21T00:00:00Z",
+      "x": "2026-09-21",
+      "y": 1
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-10-04T23:59:59Z",
+      "t": "2026-09-28T00:00:00Z",
+      "x": "2026-09-28",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-10-11T23:59:59Z",
+      "t": "2026-10-05T00:00:00Z",
+      "x": "2026-10-05",
+      "y": 1
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-10-18T23:59:59Z",
+      "t": "2026-10-12T00:00:00Z",
+      "x": "2026-10-12",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-10-25T23:59:59Z",
+      "t": "2026-10-19T00:00:00Z",
+      "x": "2026-10-19",
+      "y": 1
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-11-01T23:59:59Z",
+      "t": "2026-10-26T00:00:00Z",
+      "x": "2026-10-26",
+      "y": 0
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-11-08T23:59:59Z",
+      "t": "2026-11-02T00:00:00Z",
+      "x": "2026-11-02",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 2
+      },
+      "period_end": "2026-11-15T23:59:59Z",
+      "t": "2026-11-09T00:00:00Z",
+      "x": "2026-11-09",
+      "y": 2
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-11-22T23:59:59Z",
+      "t": "2026-11-16T00:00:00Z",
+      "x": "2026-11-16",
+      "y": 0
+     },
+     {
+      "by_service_class": {
+       "expedite": 1
+      },
+      "period_end": "2026-11-29T23:59:59Z",
+      "t": "2026-11-23T00:00:00Z",
+      "x": "2026-11-23",
+      "y": 1
+     },
+     {
+      "by_service_class": {},
+      "period_end": "2026-12-06T23:59:59Z",
+      "t": "2026-11-30T00:00:00Z",
+      "x": "2026-11-30",
+      "y": 0
+     }
+    ]
+   },
+   {
+    "color_role": "info",
+    "key": "rolling",
+    "label": "4-week rolling average",
+    "mark": "line",
+    "points": [
+     {
+      "t": "2026-06-01T00:00:00Z",
+      "x": "2026-06-01",
+      "y": 0.0
+     },
+     {
+      "t": "2026-06-08T00:00:00Z",
+      "x": "2026-06-08",
+      "y": 0.0
+     },
+     {
+      "t": "2026-06-15T00:00:00Z",
+      "x": "2026-06-15",
+      "y": 0.33
+     },
+     {
+      "t": "2026-06-22T00:00:00Z",
+      "x": "2026-06-22",
+      "y": 0.25
+     },
+     {
+      "t": "2026-06-29T00:00:00Z",
+      "x": "2026-06-29",
+      "y": 0.5
+     },
+     {
+      "t": "2026-07-06T00:00:00Z",
+      "x": "2026-07-06",
+      "y": 0.5
+     },
+     {
+      "t": "2026-07-13T00:00:00Z",
+      "x": "2026-07-13",
+      "y": 0.25
+     },
+     {
+      "t": "2026-07-20T00:00:00Z",
+      "x": "2026-07-20",
+      "y": 0.5
+     },
+     {
+      "t": "2026-07-27T00:00:00Z",
+      "x": "2026-07-27",
+      "y": 0.25
+     },
+     {
+      "t": "2026-08-03T00:00:00Z",
+      "x": "2026-08-03",
+      "y": 0.5
+     },
+     {
+      "t": "2026-08-10T00:00:00Z",
+      "x": "2026-08-10",
+      "y": 1.0
+     },
+     {
+      "t": "2026-08-17T00:00:00Z",
+      "x": "2026-08-17",
+      "y": 1.0
+     },
+     {
+      "t": "2026-08-24T00:00:00Z",
+      "x": "2026-08-24",
+      "y": 1.0
+     },
+     {
+      "t": "2026-08-31T00:00:00Z",
+      "x": "2026-08-31",
+      "y": 0.75
+     },
+     {
+      "t": "2026-09-07T00:00:00Z",
+      "x": "2026-09-07",
+      "y": 0.25
+     },
+     {
+      "t": "2026-09-14T00:00:00Z",
+      "x": "2026-09-14",
+      "y": 0.25
+     },
+     {
+      "t": "2026-09-21T00:00:00Z",
+      "x": "2026-09-21",
+      "y": 0.5
+     },
+     {
+      "t": "2026-09-28T00:00:00Z",
+      "x": "2026-09-28",
+      "y": 0.5
+     },
+     {
+      "t": "2026-10-05T00:00:00Z",
+      "x": "2026-10-05",
+      "y": 0.75
+     },
+     {
+      "t": "2026-10-12T00:00:00Z",
+      "x": "2026-10-12",
+      "y": 0.5
+     },
+     {
+      "t": "2026-10-19T00:00:00Z",
+      "x": "2026-10-19",
+      "y": 0.5
+     },
+     {
+      "t": "2026-10-26T00:00:00Z",
+      "x": "2026-10-26",
+      "y": 0.5
+     },
+     {
+      "t": "2026-11-02T00:00:00Z",
+      "x": "2026-11-02",
+      "y": 0.25
+     },
+     {
+      "t": "2026-11-09T00:00:00Z",
+      "x": "2026-11-09",
+      "y": 0.75
+     },
+     {
+      "t": "2026-11-16T00:00:00Z",
+      "x": "2026-11-16",
+      "y": 0.5
+     },
+     {
+      "t": "2026-11-23T00:00:00Z",
+      "x": "2026-11-23",
+      "y": 0.75
+     },
+     {
+      "t": "2026-11-30T00:00:00Z",
+      "x": "2026-11-30",
+      "y": 0.75
+     }
+    ]
+   }
+  ],
+  "unit": "count",
+  "x_label": "Week",
+  "y_label": "Delivered"
+ }
+}

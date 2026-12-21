@@ -1,0 +1,487 @@
+{
+ "curta": {
+  "limits": null,
+  "net_flow": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "throughput": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "wip_age": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  }
+ },
+ "estavel": {
+  "limits": {
+   "baseline": 8,
+   "centre": 5.625,
+   "lower": 2.585,
+   "mr_bar": 1.1428571428571428,
+   "mr_upper": 3.7348571428571424,
+   "provisional": true,
+   "upper": 8.665
+  },
+  "net_flow": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "throughput": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "wip_age": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  }
+ },
+ "linha_base": {
+  "limits": {
+   "baseline": 20,
+   "centre": 2.0,
+   "lower": -1.92,
+   "mr_bar": 1.4736842105263157,
+   "mr_upper": 4.816,
+   "provisional": false,
+   "upper": 5.92
+  },
+  "net_flow": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "throughput": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "wip_age": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  }
+ },
+ "pico": {
+  "limits": {
+   "baseline": 8,
+   "centre": 7.5,
+   "lower": -0.4800000000000004,
+   "mr_bar": 3.0,
+   "mr_upper": 9.803999999999998,
+   "provisional": true,
+   "upper": 15.48
+  },
+  "net_flow": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "beyond_limit",
+     "moving_range"
+    ]
+   ],
+   "signals": [
+    {
+     "episode_start": 7,
+     "index": 7,
+     "rule": "beyond_limit",
+     "series": "net_flow"
+    },
+    {
+     "episode_start": 7,
+     "index": 7,
+     "rule": "moving_range",
+     "series": "net_flow"
+    }
+   ]
+  },
+  "throughput": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "wip_age": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "beyond_limit",
+     "moving_range"
+    ]
+   ],
+   "signals": [
+    {
+     "episode_start": 7,
+     "index": 7,
+     "rule": "beyond_limit",
+     "series": "wip_age"
+    },
+    {
+     "episode_start": 7,
+     "index": 7,
+     "rule": "moving_range",
+     "series": "wip_age"
+    }
+   ]
+  }
+ },
+ "queda_longa": {
+  "limits": {
+   "baseline": 14,
+   "centre": 5.357142857142857,
+   "lower": 3.106373626373626,
+   "mr_bar": 0.8461538461538461,
+   "mr_upper": 2.765230769230769,
+   "provisional": true,
+   "upper": 7.607912087912087
+  },
+  "net_flow": {
+   "marks": [
+    [
+     "beyond_limit"
+    ],
+    [
+     "beyond_limit"
+    ],
+    [
+     "beyond_limit"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "three_of_four"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "throughput": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "beyond_limit",
+     "moving_range"
+    ],
+    [
+     "beyond_limit"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "run_of_eight",
+     "three_of_four"
+    ]
+   ],
+   "signals": [
+    {
+     "episode_start": 6,
+     "index": 13,
+     "rule": "beyond_limit",
+     "series": "throughput"
+    },
+    {
+     "episode_start": 13,
+     "index": 13,
+     "rule": "run_of_eight",
+     "series": "throughput"
+    },
+    {
+     "episode_start": 8,
+     "index": 13,
+     "rule": "three_of_four",
+     "series": "throughput"
+    }
+   ]
+  },
+  "wip_age": {
+   "marks": [
+    [
+     "beyond_limit"
+    ],
+    [
+     "beyond_limit"
+    ],
+    [
+     "beyond_limit"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "beyond_limit",
+     "three_of_four"
+    ],
+    [
+     "three_of_four"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  }
+ },
+ "tres_de_quatro": {
+  "limits": {
+   "baseline": 10,
+   "centre": 6.4,
+   "lower": 2.2622222222222224,
+   "mr_bar": 1.5555555555555556,
+   "mr_upper": 5.083555555555555,
+   "provisional": true,
+   "upper": 10.537777777777778
+  },
+  "net_flow": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "three_of_four"
+    ]
+   ],
+   "signals": [
+    {
+     "episode_start": 9,
+     "index": 9,
+     "rule": "three_of_four",
+     "series": "net_flow"
+    }
+   ]
+  },
+  "throughput": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "signals": []
+  },
+  "wip_age": {
+   "marks": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     "three_of_four"
+    ]
+   ],
+   "signals": [
+    {
+     "episode_start": 9,
+     "index": 9,
+     "rule": "three_of_four",
+     "series": "wip_age"
+    }
+   ]
+  }
+ }
+}

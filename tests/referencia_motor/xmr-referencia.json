@@ -1,0 +1,660 @@
+{
+ "alerts": [
+  {
+   "centre": 5.67,
+   "episode_week": "2026-11-23",
+   "limit": 10.52,
+   "provisional": false,
+   "rule": "beyond_limit",
+   "series": "wip_age",
+   "value": 10.76,
+   "week": "2026-11-23",
+   "why": {
+    "cards": [
+     {
+      "age_days": 17.4,
+      "assignee_id": null,
+      "column": "Fazendo",
+      "id": "00000000-0000-7000-8301-0000000000be",
+      "key": "REF-190",
+      "title": "Cartão REF-190"
+     },
+     {
+      "age_days": 17.4,
+      "assignee_id": null,
+      "column": "Fazendo",
+      "id": "00000000-0000-7000-8301-0000000000b9",
+      "key": "REF-185",
+      "title": "Cartão REF-185"
+     },
+     {
+      "age_days": 15.4,
+      "assignee_id": null,
+      "column": "Fazendo",
+      "id": "00000000-0000-7000-8301-0000000000b7",
+      "key": "REF-183",
+      "title": "Cartão REF-183"
+     },
+     {
+      "age_days": 15.1,
+      "assignee_id": null,
+      "column": "Fazendo",
+      "id": "00000000-0000-7000-8301-0000000000bd",
+      "key": "REF-189",
+      "title": "Cartão REF-189"
+     },
+     {
+      "age_days": 12.5,
+      "assignee_id": null,
+      "column": "Fazendo",
+      "id": "00000000-0000-7000-8301-0000000000c5",
+      "key": "REF-197",
+      "title": "Cartão REF-197"
+     }
+    ],
+    "column": "Fazendo",
+    "column_id": "00000000-0000-7000-8201-000000000005",
+    "count": 12
+   }
+  }
+ ],
+ "baseline_points": 20,
+ "board_id": "00000000-0000-7000-8100-000000000001",
+ "charts": [
+  {
+   "enough_sample": true,
+   "limits": {
+    "baseline": 20,
+    "centre": 5.4,
+    "lower": -2.3,
+    "mr_bar": 2.89,
+    "mr_upper": 9.46,
+    "provisional": false,
+    "upper": 13.1
+   },
+   "points": [
+    {
+     "moving_range": null,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-05-11"
+    },
+    {
+     "moving_range": 4.0,
+     "signals": [],
+     "value": 5.0,
+     "week": "2026-05-18"
+    },
+    {
+     "moving_range": 3.0,
+     "signals": [],
+     "value": 2.0,
+     "week": "2026-05-25"
+    },
+    {
+     "moving_range": 2.0,
+     "signals": [],
+     "value": 4.0,
+     "week": "2026-06-01"
+    },
+    {
+     "moving_range": 0.0,
+     "signals": [],
+     "value": 4.0,
+     "week": "2026-06-08"
+    },
+    {
+     "moving_range": 3.0,
+     "signals": [],
+     "value": 7.0,
+     "week": "2026-06-15"
+    },
+    {
+     "moving_range": 2.0,
+     "signals": [],
+     "value": 5.0,
+     "week": "2026-06-22"
+    },
+    {
+     "moving_range": 0.0,
+     "signals": [],
+     "value": 5.0,
+     "week": "2026-06-29"
+    },
+    {
+     "moving_range": 3.0,
+     "signals": [],
+     "value": 2.0,
+     "week": "2026-07-06"
+    },
+    {
+     "moving_range": 3.0,
+     "signals": [],
+     "value": 5.0,
+     "week": "2026-07-13"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 6.0,
+     "week": "2026-07-20"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 5.0,
+     "week": "2026-07-27"
+    },
+    {
+     "moving_range": 2.0,
+     "signals": [],
+     "value": 7.0,
+     "week": "2026-08-03"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 6.0,
+     "week": "2026-08-10"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 7.0,
+     "week": "2026-08-17"
+    },
+    {
+     "moving_range": 2.0,
+     "signals": [],
+     "value": 5.0,
+     "week": "2026-08-24"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 4.0,
+     "week": "2026-08-31"
+    },
+    {
+     "moving_range": 0.0,
+     "signals": [],
+     "value": 4.0,
+     "week": "2026-09-07"
+    },
+    {
+     "moving_range": 14.0,
+     "signals": [],
+     "value": 18.0,
+     "week": "2026-09-14"
+    },
+    {
+     "moving_range": 12.0,
+     "signals": [
+      "moving_range"
+     ],
+     "value": 6.0,
+     "week": "2026-09-21"
+    },
+    {
+     "moving_range": 3.0,
+     "signals": [],
+     "value": 3.0,
+     "week": "2026-09-28"
+    },
+    {
+     "moving_range": 15.0,
+     "signals": [],
+     "value": 18.0,
+     "week": "2026-10-05"
+    },
+    {
+     "moving_range": 13.0,
+     "signals": [
+      "moving_range"
+     ],
+     "value": 5.0,
+     "week": "2026-10-12"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 4.0,
+     "week": "2026-10-19"
+    },
+    {
+     "moving_range": 4.0,
+     "signals": [],
+     "value": 8.0,
+     "week": "2026-10-26"
+    },
+    {
+     "moving_range": 2.0,
+     "signals": [],
+     "value": 6.0,
+     "week": "2026-11-02"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 5.0,
+     "week": "2026-11-09"
+    },
+    {
+     "moving_range": 3.0,
+     "signals": [],
+     "value": 2.0,
+     "week": "2026-11-16"
+    },
+    {
+     "moving_range": 6.0,
+     "signals": [],
+     "value": 8.0,
+     "week": "2026-11-23"
+    }
+   ],
+   "series": "throughput",
+   "worse": "down"
+  },
+  {
+   "enough_sample": true,
+   "limits": {
+    "baseline": 20,
+    "centre": 5.67,
+    "lower": 0.82,
+    "mr_bar": 1.82,
+    "mr_upper": 5.96,
+    "provisional": false,
+    "upper": 10.52
+   },
+   "points": [
+    {
+     "moving_range": null,
+     "signals": [],
+     "value": 6.06,
+     "week": "2026-05-11"
+    },
+    {
+     "moving_range": 0.51,
+     "signals": [],
+     "value": 5.55,
+     "week": "2026-05-18"
+    },
+    {
+     "moving_range": 1.78,
+     "signals": [],
+     "value": 3.77,
+     "week": "2026-05-25"
+    },
+    {
+     "moving_range": 0.9,
+     "signals": [],
+     "value": 4.67,
+     "week": "2026-06-01"
+    },
+    {
+     "moving_range": 1.84,
+     "signals": [],
+     "value": 6.51,
+     "week": "2026-06-08"
+    },
+    {
+     "moving_range": 1.06,
+     "signals": [],
+     "value": 7.57,
+     "week": "2026-06-15"
+    },
+    {
+     "moving_range": 3.51,
+     "signals": [],
+     "value": 4.06,
+     "week": "2026-06-22"
+    },
+    {
+     "moving_range": 0.34,
+     "signals": [],
+     "value": 3.72,
+     "week": "2026-06-29"
+    },
+    {
+     "moving_range": 1.57,
+     "signals": [],
+     "value": 5.3,
+     "week": "2026-07-06"
+    },
+    {
+     "moving_range": 1.45,
+     "signals": [],
+     "value": 6.74,
+     "week": "2026-07-13"
+    },
+    {
+     "moving_range": 1.53,
+     "signals": [],
+     "value": 5.21,
+     "week": "2026-07-20"
+    },
+    {
+     "moving_range": 1.62,
+     "signals": [],
+     "value": 6.83,
+     "week": "2026-07-27"
+    },
+    {
+     "moving_range": 0.3,
+     "signals": [],
+     "value": 7.13,
+     "week": "2026-08-03"
+    },
+    {
+     "moving_range": 2.43,
+     "signals": [],
+     "value": 4.7,
+     "week": "2026-08-10"
+    },
+    {
+     "moving_range": 2.22,
+     "signals": [],
+     "value": 6.92,
+     "week": "2026-08-17"
+    },
+    {
+     "moving_range": 1.15,
+     "signals": [],
+     "value": 5.77,
+     "week": "2026-08-24"
+    },
+    {
+     "moving_range": 1.85,
+     "signals": [],
+     "value": 3.92,
+     "week": "2026-08-31"
+    },
+    {
+     "moving_range": 4.52,
+     "signals": [],
+     "value": 8.44,
+     "week": "2026-09-07"
+    },
+    {
+     "moving_range": 4.16,
+     "signals": [],
+     "value": 4.28,
+     "week": "2026-09-14"
+    },
+    {
+     "moving_range": 1.92,
+     "signals": [],
+     "value": 6.2,
+     "week": "2026-09-21"
+    },
+    {
+     "moving_range": 3.04,
+     "signals": [],
+     "value": 9.24,
+     "week": "2026-09-28"
+    },
+    {
+     "moving_range": 3.55,
+     "signals": [],
+     "value": 5.68,
+     "week": "2026-10-05"
+    },
+    {
+     "moving_range": 0.4,
+     "signals": [],
+     "value": 5.28,
+     "week": "2026-10-12"
+    },
+    {
+     "moving_range": 0.21,
+     "signals": [],
+     "value": 5.07,
+     "week": "2026-10-19"
+    },
+    {
+     "moving_range": 0.95,
+     "signals": [],
+     "value": 6.03,
+     "week": "2026-10-26"
+    },
+    {
+     "moving_range": 0.22,
+     "signals": [],
+     "value": 6.25,
+     "week": "2026-11-02"
+    },
+    {
+     "moving_range": 0.46,
+     "signals": [],
+     "value": 6.71,
+     "week": "2026-11-09"
+    },
+    {
+     "moving_range": 2.08,
+     "signals": [],
+     "value": 8.79,
+     "week": "2026-11-16"
+    },
+    {
+     "moving_range": 1.97,
+     "signals": [
+      "beyond_limit"
+     ],
+     "value": 10.76,
+     "week": "2026-11-23"
+    }
+   ],
+   "series": "wip_age",
+   "worse": "up"
+  },
+  {
+   "enough_sample": true,
+   "limits": {
+    "baseline": 20,
+    "centre": 0.85,
+    "lower": -8.95,
+    "mr_bar": 3.68,
+    "mr_upper": 12.04,
+    "provisional": false,
+    "upper": 10.65
+   },
+   "points": [
+    {
+     "moving_range": null,
+     "signals": [],
+     "value": 4.0,
+     "week": "2026-05-11"
+    },
+    {
+     "moving_range": 6.0,
+     "signals": [],
+     "value": -2.0,
+     "week": "2026-05-18"
+    },
+    {
+     "moving_range": 5.0,
+     "signals": [],
+     "value": 3.0,
+     "week": "2026-05-25"
+    },
+    {
+     "moving_range": 0.0,
+     "signals": [],
+     "value": 3.0,
+     "week": "2026-06-01"
+    },
+    {
+     "moving_range": 4.0,
+     "signals": [],
+     "value": -1.0,
+     "week": "2026-06-08"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": -2.0,
+     "week": "2026-06-15"
+    },
+    {
+     "moving_range": 2.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-06-22"
+    },
+    {
+     "moving_range": 0.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-06-29"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-07-06"
+    },
+    {
+     "moving_range": 0.0,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-07-13"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 2.0,
+     "week": "2026-07-20"
+    },
+    {
+     "moving_range": 2.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-07-27"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-08-03"
+    },
+    {
+     "moving_range": 4.0,
+     "signals": [],
+     "value": -3.0,
+     "week": "2026-08-10"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": -2.0,
+     "week": "2026-08-17"
+    },
+    {
+     "moving_range": 2.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-08-24"
+    },
+    {
+     "moving_range": 12.0,
+     "signals": [
+      "beyond_limit"
+     ],
+     "value": 12.0,
+     "week": "2026-08-31"
+    },
+    {
+     "moving_range": 10.0,
+     "signals": [],
+     "value": 2.0,
+     "week": "2026-09-07"
+    },
+    {
+     "moving_range": 8.0,
+     "signals": [],
+     "value": -6.0,
+     "week": "2026-09-14"
+    },
+    {
+     "moving_range": 10.0,
+     "signals": [],
+     "value": 4.0,
+     "week": "2026-09-21"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 3.0,
+     "week": "2026-09-28"
+    },
+    {
+     "moving_range": 15.0,
+     "signals": [],
+     "value": -12.0,
+     "week": "2026-10-05"
+    },
+    {
+     "moving_range": 13.0,
+     "signals": [
+      "moving_range"
+     ],
+     "value": 1.0,
+     "week": "2026-10-12"
+    },
+    {
+     "moving_range": 0.0,
+     "signals": [],
+     "value": 1.0,
+     "week": "2026-10-19"
+    },
+    {
+     "moving_range": 1.0,
+     "signals": [],
+     "value": 0.0,
+     "week": "2026-10-26"
+    },
+    {
+     "moving_range": 7.0,
+     "signals": [],
+     "value": 7.0,
+     "week": "2026-11-02"
+    },
+    {
+     "moving_range": 3.0,
+     "signals": [],
+     "value": 4.0,
+     "week": "2026-11-09"
+    },
+    {
+     "moving_range": 4.0,
+     "signals": [],
+     "value": 8.0,
+     "week": "2026-11-16"
+    },
+    {
+     "moving_range": 5.0,
+     "signals": [],
+     "value": 3.0,
+     "week": "2026-11-23"
+    }
+   ],
+   "series": "net_flow",
+   "worse": "up"
+  }
+ ],
+ "kind": "flow_degradation",
+ "meta": {
+  "filters": {
+   "as_of": "2026-11-30T23:59:59Z",
+   "from": "2026-06-01T00:00:00Z",
+   "include_envelope": false,
+   "project_id": null,
+   "segment": "unified",
+   "service_class": null,
+   "to": "2026-11-30T23:59:59Z",
+   "window_days": 183.0
+  }
+ },
+ "min_points": 6,
+ "weeks": 29
+}

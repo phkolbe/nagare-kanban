@@ -1,0 +1,7964 @@
+{
+ "class_of_service": {
+  "arrival_rate": 6.0,
+  "chart": {
+   "points": [
+    {
+     "expedite_lead_time_p85": null,
+     "expedite_share_pct": 0.0,
+     "standard_lead_time_p85": 10.4,
+     "throughput_per_week": 6.0
+    },
+    {
+     "expedite_lead_time_p85": 15.58,
+     "expedite_share_pct": 5.0,
+     "standard_lead_time_p85": 8.28,
+     "throughput_per_week": 6.0
+    },
+    {
+     "expedite_lead_time_p85": 14.6,
+     "expedite_share_pct": 10.0,
+     "standard_lead_time_p85": 9.4,
+     "throughput_per_week": 6.0
+    },
+    {
+     "expedite_lead_time_p85": 12.21,
+     "expedite_share_pct": 20.0,
+     "standard_lead_time_p85": 11.34,
+     "throughput_per_week": 5.5
+    },
+    {
+     "expedite_lead_time_p85": 10.15,
+     "expedite_share_pct": 35.0,
+     "standard_lead_time_p85": 10.67,
+     "throughput_per_week": 5.83
+    }
+   ],
+   "x": "expedite_share_pct",
+   "y": "standard_lead_time_p85"
+  },
+  "columns": [
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000002",
+    "kind": "queue",
+    "name": "Opções",
+    "position": 0,
+    "segment": "upstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 4,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000003",
+    "kind": "activity",
+    "name": "Refinando",
+    "position": 1,
+    "segment": "upstream",
+    "service_days": 2.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": true,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000004",
+    "kind": "queue",
+    "name": "Pronto para começar",
+    "position": 2,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 3,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000005",
+    "kind": "activity",
+    "name": "Fazendo",
+    "position": 3,
+    "segment": "downstream",
+    "service_days": 2.0,
+    "wip_max": 3,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000006",
+    "kind": "queue",
+    "name": "Aguardando revisão",
+    "position": 4,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 3,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000007",
+    "kind": "activity",
+    "name": "Testando",
+    "position": 5,
+    "segment": "downstream",
+    "service_days": 2.0,
+    "wip_max": 3,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": true,
+    "key": "00000000-0000-7000-8201-000000000008",
+    "kind": "done",
+    "name": "Entregue",
+    "position": 6,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   }
+  ],
+  "demand": {
+   "cards": 53,
+   "class_counts": {
+    "fixed_date": 7,
+    "intangible": 4,
+    "standard": 42
+   }
+  },
+  "expedite_preemption": true,
+  "kind": "class_of_service_mix",
+  "rows": [
+   {
+    "avg_wip": 9.23,
+    "by_class": {
+     "expedite": {
+      "customer_lead_time_avg": null,
+      "delivered": 0,
+      "lead_time_avg": null,
+      "lead_time_p50": null,
+      "lead_time_p85": null,
+      "share_pct": 0.0,
+      "throughput_per_week": 0.0
+     },
+     "fixed_date": {
+      "customer_lead_time_avg": 11.01,
+      "delivered": 3,
+      "lead_time_avg": 6.7,
+      "lead_time_p50": 7.09,
+      "lead_time_p85": 7.12,
+      "share_pct": 8.3,
+      "throughput_per_week": 0.5
+     },
+     "intangible": {
+      "customer_lead_time_avg": 25.87,
+      "delivered": 3,
+      "lead_time_avg": 22.59,
+      "lead_time_p50": 19.29,
+      "lead_time_p85": 27.87,
+      "share_pct": 8.3,
+      "throughput_per_week": 0.5
+     },
+     "standard": {
+      "customer_lead_time_avg": 11.1,
+      "delivered": 30,
+      "lead_time_avg": 7.66,
+      "lead_time_p50": 6.97,
+      "lead_time_p85": 10.4,
+      "share_pct": 83.3,
+      "throughput_per_week": 5.0
+     }
+    },
+    "due_date_performance_pct": 100.0,
+    "expedite_cards": 0,
+    "expedite_delivered": 0,
+    "expedite_lead_time_avg": null,
+    "expedite_lead_time_p85": null,
+    "expedite_share": 0.0,
+    "expedite_share_pct": 0.0,
+    "flow_efficiency_pct": 71.6,
+    "name": "0% expedite",
+    "overall_lead_time_avg": 8.83,
+    "overall_lead_time_p85": 11.77,
+    "preemptions": 0,
+    "standard_delivered": 30,
+    "standard_lead_time_avg": 7.66,
+    "standard_lead_time_delta_pct": 0.0,
+    "standard_lead_time_p85": 10.4,
+    "throughput_delta_pct": 0.0,
+    "throughput_per_week": 6.0
+   },
+   {
+    "avg_wip": 8.49,
+    "by_class": {
+     "expedite": {
+      "customer_lead_time_avg": 19.13,
+      "delivered": 2,
+      "lead_time_avg": 14.44,
+      "lead_time_p50": 14.44,
+      "lead_time_p85": 15.58,
+      "share_pct": 5.6,
+      "throughput_per_week": 0.33
+     },
+     "fixed_date": {
+      "customer_lead_time_avg": 11.68,
+      "delivered": 4,
+      "lead_time_avg": 7.82,
+      "lead_time_p50": 7.71,
+      "lead_time_p85": 9.22,
+      "share_pct": 11.1,
+      "throughput_per_week": 0.67
+     },
+     "intangible": {
+      "customer_lead_time_avg": 22.58,
+      "delivered": 3,
+      "lead_time_avg": 19.19,
+      "lead_time_p50": 18.32,
+      "lead_time_p85": 22.25,
+      "share_pct": 8.3,
+      "throughput_per_week": 0.5
+     },
+     "standard": {
+      "customer_lead_time_avg": 10.17,
+      "delivered": 27,
+      "lead_time_avg": 6.74,
+      "lead_time_p50": 6.5,
+      "lead_time_p85": 8.28,
+      "share_pct": 75.0,
+      "throughput_per_week": 4.5
+     }
+    },
+    "due_date_performance_pct": 100.0,
+    "expedite_cards": 3,
+    "expedite_delivered": 2,
+    "expedite_lead_time_avg": 14.44,
+    "expedite_lead_time_p85": 15.58,
+    "expedite_share": 0.05,
+    "expedite_share_pct": 5.0,
+    "flow_efficiency_pct": 74.5,
+    "name": "5% expedite",
+    "overall_lead_time_avg": 8.32,
+    "overall_lead_time_p85": 11.51,
+    "preemptions": 2,
+    "standard_delivered": 27,
+    "standard_lead_time_avg": 6.74,
+    "standard_lead_time_delta_pct": -20.4,
+    "standard_lead_time_p85": 8.28,
+    "throughput_delta_pct": 0.0,
+    "throughput_per_week": 6.0
+   },
+   {
+    "avg_wip": 8.68,
+    "by_class": {
+     "expedite": {
+      "customer_lead_time_avg": 11.45,
+      "delivered": 4,
+      "lead_time_avg": 8.34,
+      "lead_time_p50": 7.86,
+      "lead_time_p85": 14.6,
+      "share_pct": 11.1,
+      "throughput_per_week": 0.67
+     },
+     "fixed_date": {
+      "customer_lead_time_avg": 13.71,
+      "delivered": 1,
+      "lead_time_avg": 7.53,
+      "lead_time_p50": 7.53,
+      "lead_time_p85": 7.53,
+      "share_pct": 2.8,
+      "throughput_per_week": 0.17
+     },
+     "intangible": {
+      "customer_lead_time_avg": 20.5,
+      "delivered": 3,
+      "lead_time_avg": 16.7,
+      "lead_time_p50": 16.88,
+      "lead_time_p85": 17.77,
+      "share_pct": 8.3,
+      "throughput_per_week": 0.5
+     },
+     "standard": {
+      "customer_lead_time_avg": 10.64,
+      "delivered": 28,
+      "lead_time_avg": 7.27,
+      "lead_time_p50": 7.15,
+      "lead_time_p85": 9.4,
+      "share_pct": 77.8,
+      "throughput_per_week": 4.67
+     }
+    },
+    "due_date_performance_pct": 100.0,
+    "expedite_cards": 5,
+    "expedite_delivered": 4,
+    "expedite_lead_time_avg": 8.34,
+    "expedite_lead_time_p85": 14.6,
+    "expedite_share": 0.1,
+    "expedite_share_pct": 10.0,
+    "flow_efficiency_pct": 75.8,
+    "name": "10% expedite",
+    "overall_lead_time_avg": 8.18,
+    "overall_lead_time_p85": 11.79,
+    "preemptions": 7,
+    "standard_delivered": 28,
+    "standard_lead_time_avg": 7.27,
+    "standard_lead_time_delta_pct": -9.6,
+    "standard_lead_time_p85": 9.4,
+    "throughput_delta_pct": 0.0,
+    "throughput_per_week": 6.0
+   },
+   {
+    "avg_wip": 8.98,
+    "by_class": {
+     "expedite": {
+      "customer_lead_time_avg": 10.69,
+      "delivered": 9,
+      "lead_time_avg": 7.42,
+      "lead_time_p50": 5.78,
+      "lead_time_p85": 12.21,
+      "share_pct": 27.3,
+      "throughput_per_week": 1.5
+     },
+     "fixed_date": {
+      "customer_lead_time_avg": 13.71,
+      "delivered": 1,
+      "lead_time_avg": 7.53,
+      "lead_time_p50": 7.53,
+      "lead_time_p85": 7.53,
+      "share_pct": 3.0,
+      "throughput_per_week": 0.17
+     },
+     "intangible": {
+      "customer_lead_time_avg": 18.16,
+      "delivered": 3,
+      "lead_time_avg": 14.35,
+      "lead_time_p50": 16.23,
+      "lead_time_p85": 16.68,
+      "share_pct": 9.1,
+      "throughput_per_week": 0.5
+     },
+     "standard": {
+      "customer_lead_time_avg": 12.07,
+      "delivered": 20,
+      "lead_time_avg": 8.62,
+      "lead_time_p50": 8.39,
+      "lead_time_p85": 11.34,
+      "share_pct": 60.6,
+      "throughput_per_week": 3.33
+     }
+    },
+    "due_date_performance_pct": 100.0,
+    "expedite_cards": 11,
+    "expedite_delivered": 9,
+    "expedite_lead_time_avg": 7.42,
+    "expedite_lead_time_p85": 12.21,
+    "expedite_share": 0.2,
+    "expedite_share_pct": 20.0,
+    "flow_efficiency_pct": 74.4,
+    "name": "20% expedite",
+    "overall_lead_time_avg": 8.78,
+    "overall_lead_time_p85": 12.4,
+    "preemptions": 17,
+    "standard_delivered": 20,
+    "standard_lead_time_avg": 8.62,
+    "standard_lead_time_delta_pct": 9.0,
+    "standard_lead_time_p85": 11.34,
+    "throughput_delta_pct": -8.3,
+    "throughput_per_week": 5.5
+   },
+   {
+    "avg_wip": 9.57,
+    "by_class": {
+     "expedite": {
+      "customer_lead_time_avg": 10.91,
+      "delivered": 14,
+      "lead_time_avg": 7.44,
+      "lead_time_p50": 6.12,
+      "lead_time_p85": 10.15,
+      "share_pct": 40.0,
+      "throughput_per_week": 2.33
+     },
+     "fixed_date": {
+      "customer_lead_time_avg": 29.31,
+      "delivered": 1,
+      "lead_time_avg": 21.39,
+      "lead_time_p50": 21.39,
+      "lead_time_p85": 21.39,
+      "share_pct": 2.9,
+      "throughput_per_week": 0.17
+     },
+     "intangible": {
+      "customer_lead_time_avg": null,
+      "delivered": 0,
+      "lead_time_avg": null,
+      "lead_time_p50": null,
+      "lead_time_p85": null,
+      "share_pct": 0.0,
+      "throughput_per_week": 0.0
+     },
+     "standard": {
+      "customer_lead_time_avg": 11.79,
+      "delivered": 20,
+      "lead_time_avg": 8.48,
+      "lead_time_p50": 8.39,
+      "lead_time_p85": 10.67,
+      "share_pct": 57.1,
+      "throughput_per_week": 3.33
+     }
+    },
+    "due_date_performance_pct": 100.0,
+    "expedite_cards": 19,
+    "expedite_delivered": 14,
+    "expedite_lead_time_avg": 7.44,
+    "expedite_lead_time_p85": 10.15,
+    "expedite_share": 0.35,
+    "expedite_share_pct": 35.0,
+    "flow_efficiency_pct": 74.6,
+    "name": "35% expedite",
+    "overall_lead_time_avg": 8.44,
+    "overall_lead_time_p85": 10.87,
+    "preemptions": 28,
+    "standard_delivered": 20,
+    "standard_lead_time_avg": 8.48,
+    "standard_lead_time_delta_pct": 2.6,
+    "standard_lead_time_p85": 10.67,
+    "throughput_delta_pct": -2.8,
+    "throughput_per_week": 5.83
+   }
+  ],
+  "seed": 20260816,
+  "verdict": "Going from 0% to 20% expedite pushed the standard class's 85th-percentile lead time from 10.4 to 11.34 days (+9.0%). The expedited items themselves came through in 12.21 days at the 85th percentile — the queue did not get shorter, it got reordered. That is roughly 0.09 days of delay imposed on the standard class for every extra item somebody called urgent. Total throughput moved -8.3% — expediting does not create capacity, it only decides who waits.",
+  "weeks": 8
+ },
+ "columns": [
+  {
+   "capacity": null,
+   "is_commitment_point": false,
+   "is_delivery_point": false,
+   "key": "00000000-0000-7000-8201-000000000002",
+   "kind": "queue",
+   "name": "Opções",
+   "position": 0,
+   "segment": "upstream",
+   "service_days": 0.0,
+   "wip_max": null,
+   "wip_min": null
+  },
+  {
+   "capacity": 4,
+   "is_commitment_point": false,
+   "is_delivery_point": false,
+   "key": "00000000-0000-7000-8201-000000000003",
+   "kind": "activity",
+   "name": "Refinando",
+   "position": 1,
+   "segment": "upstream",
+   "service_days": 2.0,
+   "wip_max": null,
+   "wip_min": null
+  },
+  {
+   "capacity": null,
+   "is_commitment_point": true,
+   "is_delivery_point": false,
+   "key": "00000000-0000-7000-8201-000000000004",
+   "kind": "queue",
+   "name": "Pronto para começar",
+   "position": 2,
+   "segment": "downstream",
+   "service_days": 0.0,
+   "wip_max": null,
+   "wip_min": null
+  },
+  {
+   "capacity": 3,
+   "is_commitment_point": false,
+   "is_delivery_point": false,
+   "key": "00000000-0000-7000-8201-000000000005",
+   "kind": "activity",
+   "name": "Fazendo",
+   "position": 3,
+   "segment": "downstream",
+   "service_days": 2.0,
+   "wip_max": 3,
+   "wip_min": null
+  },
+  {
+   "capacity": null,
+   "is_commitment_point": false,
+   "is_delivery_point": false,
+   "key": "00000000-0000-7000-8201-000000000006",
+   "kind": "queue",
+   "name": "Aguardando revisão",
+   "position": 4,
+   "segment": "downstream",
+   "service_days": 0.0,
+   "wip_max": null,
+   "wip_min": null
+  },
+  {
+   "capacity": 3,
+   "is_commitment_point": false,
+   "is_delivery_point": false,
+   "key": "00000000-0000-7000-8201-000000000007",
+   "kind": "activity",
+   "name": "Testando",
+   "position": 5,
+   "segment": "downstream",
+   "service_days": 2.0,
+   "wip_max": 3,
+   "wip_min": null
+  },
+  {
+   "capacity": null,
+   "is_commitment_point": false,
+   "is_delivery_point": true,
+   "key": "00000000-0000-7000-8201-000000000008",
+   "kind": "done",
+   "name": "Entregue",
+   "position": 6,
+   "segment": "downstream",
+   "service_days": 0.0,
+   "wip_max": null,
+   "wip_min": null
+  }
+ ],
+ "flow": {
+  "cards": [
+   {
+    "arrival_day": 2.364647525446577,
+    "committed_day": 5.221660492530098,
+    "delivered_day": 8.119563933471426,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 0,
+    "path": [
+     [
+      0,
+      2.364647525446577
+     ],
+     [
+      1,
+      2.364647525446577
+     ],
+     [
+      2,
+      5.221660492530098
+     ],
+     [
+      3,
+      5.221660492530098
+     ],
+     [
+      4,
+      6.157485993980336
+     ],
+     [
+      5,
+      6.157485993980336
+     ],
+     [
+      6,
+      8.119563933471426
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 5.7549,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 3.1030708416772605,
+    "committed_day": 3.9662062228222106,
+    "delivered_day": 8.788307752858664,
+    "demand_type": "value",
+    "due_day": 42.317953152306885,
+    "final_index": 6,
+    "index": 1,
+    "path": [
+     [
+      0,
+      3.1030708416772605
+     ],
+     [
+      1,
+      3.1030708416772605
+     ],
+     [
+      2,
+      3.9662062228222106
+     ],
+     [
+      3,
+      3.9662062228222106
+     ],
+     [
+      4,
+      5.982643145021601
+     ],
+     [
+      5,
+      5.982643145021601
+     ],
+     [
+      6,
+      8.788307752858664
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "fixed_date",
+    "size": "s",
+    "touch_days": 5.6852,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 6.47041076336022,
+    "committed_day": 8.804744469459365,
+    "delivered_day": 12.495583685088183,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 2,
+    "path": [
+     [
+      0,
+      6.47041076336022
+     ],
+     [
+      1,
+      6.47041076336022
+     ],
+     [
+      2,
+      8.804744469459365
+     ],
+     [
+      3,
+      8.804744469459365
+     ],
+     [
+      4,
+      11.30305325661913
+     ],
+     [
+      5,
+      11.30305325661913
+     ],
+     [
+      6,
+      12.495583685088183
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 6.0252,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 8.741594256851947,
+    "committed_day": 10.163225124266674,
+    "delivered_day": 17.113141087157437,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 3,
+    "path": [
+     [
+      0,
+      8.741594256851947
+     ],
+     [
+      1,
+      8.741594256851947
+     ],
+     [
+      2,
+      10.163225124266674
+     ],
+     [
+      3,
+      10.163225124266674
+     ],
+     [
+      4,
+      14.602796388173008
+     ],
+     [
+      5,
+      14.602796388173008
+     ],
+     [
+      6,
+      17.113141087157437
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "expedite",
+    "size": "s",
+    "touch_days": 8.3715,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 9.136004195664752,
+    "committed_day": 14.647848252128387,
+    "delivered_day": 29.23040279423415,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 4,
+    "path": [
+     [
+      0,
+      9.136004195664752
+     ],
+     [
+      1,
+      9.136004195664752
+     ],
+     [
+      2,
+      14.647848252128387
+     ],
+     [
+      3,
+      14.647848252128387
+     ],
+     [
+      4,
+      21.450353492032527
+     ],
+     [
+      5,
+      21.450353492032527
+     ],
+     [
+      6,
+      29.23040279423415
+     ]
+    ],
+    "preempted": 1,
+    "service_class": "intangible",
+    "size": "l",
+    "touch_days": 19.4077,
+    "value_area": "feature",
+    "wait_days": 0.6867
+   },
+   {
+    "arrival_day": 10.72065300508756,
+    "committed_day": 11.625969368064519,
+    "delivered_day": 17.08835199465764,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 5,
+    "path": [
+     [
+      0,
+      10.72065300508756
+     ],
+     [
+      1,
+      10.72065300508756
+     ],
+     [
+      2,
+      11.625969368064519
+     ],
+     [
+      3,
+      11.625969368064519
+     ],
+     [
+      4,
+      15.16582087761207
+     ],
+     [
+      5,
+      15.16582087761207
+     ],
+     [
+      6,
+      17.08835199465764
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 6.3677,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 12.198443113991324,
+    "committed_day": 13.29216960014638,
+    "delivered_day": 15.987525388953678,
+    "demand_type": "value",
+    "due_day": 55.76851433040736,
+    "final_index": 6,
+    "index": 6,
+    "path": [
+     [
+      0,
+      12.198443113991324
+     ],
+     [
+      1,
+      12.198443113991324
+     ],
+     [
+      2,
+      13.29216960014638
+     ],
+     [
+      3,
+      13.29216960014638
+     ],
+     [
+      4,
+      14.497196894393218
+     ],
+     [
+      5,
+      14.497196894393218
+     ],
+     [
+      6,
+      15.987525388953678
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "fixed_date",
+    "size": "xs",
+    "touch_days": 3.7891,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 14.095909661324594,
+    "committed_day": 18.94289142598158,
+    "delivered_day": 30.03803030628339,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 7,
+    "path": [
+     [
+      0,
+      14.095909661324594
+     ],
+     [
+      1,
+      14.095909661324594
+     ],
+     [
+      2,
+      18.94289142598158
+     ],
+     [
+      3,
+      19.95963298486624
+     ],
+     [
+      4,
+      22.302909065203806
+     ],
+     [
+      5,
+      23.70490872464996
+     ],
+     [
+      6,
+      30.03803030628339
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 13.5234,
+    "value_area": "feature",
+    "wait_days": 2.4187
+   },
+   {
+    "arrival_day": 14.28172047776555,
+    "committed_day": 16.610795264477577,
+    "delivered_day": 23.70490872464996,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 8,
+    "path": [
+     [
+      0,
+      14.28172047776555
+     ],
+     [
+      1,
+      14.28172047776555
+     ],
+     [
+      2,
+      16.610795264477577
+     ],
+     [
+      3,
+      16.610795264477577
+     ],
+     [
+      4,
+      19.95963298486624
+     ],
+     [
+      5,
+      19.95963298486624
+     ],
+     [
+      6,
+      23.70490872464996
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 9.4232,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 16.3273526989874,
+    "committed_day": 18.44591206829967,
+    "delivered_day": 24.274662927479188,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 9,
+    "path": [
+     [
+      0,
+      16.3273526989874
+     ],
+     [
+      1,
+      16.3273526989874
+     ],
+     [
+      2,
+      18.44591206829967
+     ],
+     [
+      3,
+      18.44591206829967
+     ],
+     [
+      4,
+      22.20294512083729
+     ],
+     [
+      5,
+      22.20294512083729
+     ],
+     [
+      6,
+      24.274662927479188
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 7.9473,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 17.10194815470142,
+    "committed_day": 18.615839936213717,
+    "delivered_day": 26.713572152605096,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 10,
+    "path": [
+     [
+      0,
+      17.10194815470142
+     ],
+     [
+      1,
+      17.10194815470142
+     ],
+     [
+      2,
+      18.615839936213717
+     ],
+     [
+      3,
+      21.450353492032527
+     ],
+     [
+      4,
+      24.50710953757231
+     ],
+     [
+      5,
+      24.50710953757231
+     ],
+     [
+      6,
+      26.713572152605096
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 6.7771,
+    "value_area": "feature",
+    "wait_days": 2.8345
+   },
+   {
+    "arrival_day": 17.5655742947197,
+    "committed_day": 20.238177174886086,
+    "delivered_day": 34.016381116367505,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 11,
+    "path": [
+     [
+      0,
+      17.5655742947197
+     ],
+     [
+      1,
+      17.5655742947197
+     ],
+     [
+      2,
+      20.238177174886086
+     ],
+     [
+      3,
+      26.152650920407176
+     ],
+     [
+      4,
+      29.453813306249472
+     ],
+     [
+      5,
+      33.03348611890084
+     ],
+     [
+      6,
+      34.016381116367505
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "intangible",
+    "size": "m",
+    "touch_days": 6.9567,
+    "value_area": "feature",
+    "wait_days": 9.4941
+   },
+   {
+    "arrival_day": 19.399685545716864,
+    "committed_day": 20.455016210452058,
+    "delivered_day": 27.369216920361385,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 12,
+    "path": [
+     [
+      0,
+      19.399685545716864
+     ],
+     [
+      1,
+      19.399685545716864
+     ],
+     [
+      2,
+      20.455016210452058
+     ],
+     [
+      3,
+      22.20294512083729
+     ],
+     [
+      4,
+      26.152650920407176
+     ],
+     [
+      5,
+      26.713572152605096
+     ],
+     [
+      6,
+      27.369216920361385
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 5.6607,
+    "value_area": "feature",
+    "wait_days": 2.3089
+   },
+   {
+    "arrival_day": 19.994356343995126,
+    "committed_day": 31.57663918291706,
+    "delivered_day": 37.2993464109455,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 13,
+    "path": [
+     [
+      0,
+      19.994356343995126
+     ],
+     [
+      1,
+      19.994356343995126
+     ],
+     [
+      2,
+      31.57663918291706
+     ],
+     [
+      3,
+      31.57663918291706
+     ],
+     [
+      4,
+      33.89089568823194
+     ],
+     [
+      5,
+      33.89089568823194
+     ],
+     [
+      6,
+      37.2993464109455
+     ]
+    ],
+    "preempted": 1,
+    "service_class": "intangible",
+    "size": "l",
+    "touch_days": 17.2977,
+    "value_area": "feature",
+    "wait_days": 0.0073
+   },
+   {
+    "arrival_day": 20.06943697008831,
+    "committed_day": 21.533074393405617,
+    "delivered_day": 28.47316230181989,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 14,
+    "path": [
+     [
+      0,
+      20.06943697008831
+     ],
+     [
+      1,
+      20.06943697008831
+     ],
+     [
+      2,
+      21.533074393405617
+     ],
+     [
+      3,
+      22.302909065203806
+     ],
+     [
+      4,
+      25.334360355424423
+     ],
+     [
+      5,
+      27.369216920361385
+     ],
+     [
+      6,
+      28.47316230181989
+     ]
+    ],
+    "preempted": 1,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 4.5863,
+    "value_area": "feature",
+    "wait_days": 3.8174
+   },
+   {
+    "arrival_day": 20.23083769608207,
+    "committed_day": 23.49435470503387,
+    "delivered_day": 33.39939963049198,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 15,
+    "path": [
+     [
+      0,
+      20.23083769608207
+     ],
+     [
+      1,
+      20.23083769608207
+     ],
+     [
+      2,
+      23.49435470503387
+     ],
+     [
+      3,
+      23.49435470503387
+     ],
+     [
+      4,
+      27.786426332039113
+     ],
+     [
+      5,
+      27.786426332039113
+     ],
+     [
+      6,
+      33.39939963049198
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "expedite",
+    "size": "m",
+    "touch_days": 13.1686,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 20.459482942972315,
+    "committed_day": 23.180909783461107,
+    "delivered_day": 31.133829389239395,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 16,
+    "path": [
+     [
+      0,
+      20.459482942972315
+     ],
+     [
+      1,
+      20.459482942972315
+     ],
+     [
+      2,
+      23.180909783461107
+     ],
+     [
+      3,
+      25.334360355424423
+     ],
+     [
+      4,
+      27.330430828927064
+     ],
+     [
+      5,
+      29.23040279423415
+     ],
+     [
+      6,
+      31.133829389239395
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 6.6209,
+    "value_area": "feature",
+    "wait_days": 4.0534
+   },
+   {
+    "arrival_day": 23.22712135030069,
+    "committed_day": 28.855550550342638,
+    "delivered_day": 42.39929333766813,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 17,
+    "path": [
+     [
+      0,
+      23.22712135030069
+     ],
+     [
+      1,
+      23.22712135030069
+     ],
+     [
+      2,
+      28.855550550342638
+     ],
+     [
+      3,
+      29.053917678445554
+     ],
+     [
+      4,
+      35.443026644773894
+     ],
+     [
+      5,
+      35.443026644773894
+     ],
+     [
+      6,
+      42.39929333766813
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "xl",
+    "touch_days": 18.9738,
+    "value_area": "feature",
+    "wait_days": 0.1984
+   },
+   {
+    "arrival_day": 25.359584922117765,
+    "committed_day": 27.82122282166278,
+    "delivered_day": 34.03986163421593,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 18,
+    "path": [
+     [
+      0,
+      25.359584922117765
+     ],
+     [
+      1,
+      25.359584922117765
+     ],
+     [
+      2,
+      27.82122282166278
+     ],
+     [
+      3,
+      27.82122282166278
+     ],
+     [
+      4,
+      29.580561157828967
+     ],
+     [
+      5,
+      30.03803030628339
+     ],
+     [
+      6,
+      34.03986163421593
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "l",
+    "touch_days": 8.2228,
+    "value_area": "feature",
+    "wait_days": 0.4575
+   },
+   {
+    "arrival_day": 26.538925591087597,
+    "committed_day": 27.92750370128482,
+    "delivered_day": 33.03348611890084,
+    "demand_type": "value",
+    "due_day": 56.36175041390219,
+    "final_index": 6,
+    "index": 19,
+    "path": [
+     [
+      0,
+      26.538925591087597
+     ],
+     [
+      1,
+      26.538925591087597
+     ],
+     [
+      2,
+      27.92750370128482
+     ],
+     [
+      3,
+      27.92750370128482
+     ],
+     [
+      4,
+      29.053917678445554
+     ],
+     [
+      5,
+      31.133829389239395
+     ],
+     [
+      6,
+      33.03348611890084
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "fixed_date",
+    "size": "s",
+    "touch_days": 4.4146,
+    "value_area": "feature",
+    "wait_days": 2.0799
+   },
+   {
+    "arrival_day": 30.143219793219096,
+    "committed_day": 31.14813269191223,
+    "delivered_day": 35.63774174642639,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 20,
+    "path": [
+     [
+      0,
+      30.143219793219096
+     ],
+     [
+      1,
+      30.143219793219096
+     ],
+     [
+      2,
+      31.14813269191223
+     ],
+     [
+      3,
+      31.14813269191223
+     ],
+     [
+      4,
+      34.837548115025825
+     ],
+     [
+      5,
+      34.837548115025825
+     ],
+     [
+      6,
+      35.63774174642639
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 5.4945,
+    "value_area": "feature",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 31.17020866562582,
+    "committed_day": 33.243346576662944,
+    "delivered_day": 40.43693142369579,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 21,
+    "path": [
+     [
+      0,
+      31.17020866562582
+     ],
+     [
+      1,
+      31.17020866562582
+     ],
+     [
+      2,
+      33.243346576662944
+     ],
+     [
+      3,
+      33.89089568823194
+     ],
+     [
+      4,
+      38.14509471230056
+     ],
+     [
+      5,
+      38.62704527126161
+     ],
+     [
+      6,
+      40.43693142369579
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 8.1372,
+    "value_area": "feature",
+    "wait_days": 1.1295
+   },
+   {
+    "arrival_day": 31.787961135280135,
+    "committed_day": 34.468935216966564,
+    "delivered_day": 38.62704527126161,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 22,
+    "path": [
+     [
+      0,
+      31.787961135280135
+     ],
+     [
+      1,
+      31.787961135280135
+     ],
+     [
+      2,
+      34.468935216966564
+     ],
+     [
+      3,
+      34.837548115025825
+     ],
+     [
+      4,
+      36.856792236228074
+     ],
+     [
+      5,
+      36.856792236228074
+     ],
+     [
+      6,
+      38.62704527126161
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 6.4705,
+    "value_area": "feature",
+    "wait_days": 0.3686
+   },
+   {
+    "arrival_day": 31.970045909227395,
+    "committed_day": 37.522707999530724,
+    "delivered_day": 42.372650566160544,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 23,
+    "path": [
+     [
+      0,
+      31.970045909227395
+     ],
+     [
+      1,
+      31.970045909227395
+     ],
+     [
+      2,
+      37.522707999530724
+     ],
+     [
+      3,
+      37.932323243933446
+     ],
+     [
+      4,
+      38.70666454500261
+     ],
+     [
+      5,
+      40.43693142369579
+     ],
+     [
+      6,
+      42.372650566160544
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 8.2627,
+    "value_area": "feature",
+    "wait_days": 2.1399
+   },
+   {
+    "arrival_day": 32.3500449137243,
+    "committed_day": 34.13857597951772,
+    "delivered_day": 42.180093095605386,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 24,
+    "path": [
+     [
+      0,
+      32.3500449137243
+     ],
+     [
+      1,
+      32.3500449137243
+     ],
+     [
+      2,
+      34.13857597951772
+     ],
+     [
+      3,
+      35.443026644773894
+     ],
+     [
+      4,
+      37.932323243933446
+     ],
+     [
+      5,
+      37.932323243933446
+     ],
+     [
+      6,
+      42.180093095605386
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 8.5256,
+    "value_area": "feature",
+    "wait_days": 1.3045
+   },
+   {
+    "arrival_day": 33.242393841510086,
+    "committed_day": 35.76687590695975,
+    "delivered_day": 43.9424619710964,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 25,
+    "path": [
+     [
+      0,
+      33.242393841510086
+     ],
+     [
+      1,
+      33.243346576662944
+     ],
+     [
+      2,
+      35.76687590695975
+     ],
+     [
+      3,
+      36.856792236228074
+     ],
+     [
+      4,
+      40.378909396770915
+     ],
+     [
+      5,
+      42.180093095605386
+     ],
+     [
+      6,
+      43.9424619710964
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 7.808,
+    "value_area": "feature",
+    "wait_days": 2.8921
+   },
+   {
+    "arrival_day": 35.00491860733939,
+    "committed_day": 37.236287631271836,
+    "delivered_day": 55.89920427422688,
+    "demand_type": "failure",
+    "due_day": 68.12428044067426,
+    "final_index": 6,
+    "index": 26,
+    "path": [
+     [
+      0,
+      35.00491860733939
+     ],
+     [
+      1,
+      35.00491860733939
+     ],
+     [
+      2,
+      37.236287631271836
+     ],
+     [
+      3,
+      38.14509471230056
+     ],
+     [
+      4,
+      39.454805985894545
+     ],
+     [
+      5,
+      55.39876951263797
+     ],
+     [
+      6,
+      55.89920427422688
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "fixed_date",
+    "size": "xs",
+    "touch_days": 4.0415,
+    "value_area": "defect",
+    "wait_days": 16.8528
+   },
+   {
+    "arrival_day": 36.300007026119154,
+    "committed_day": 38.357709104014724,
+    "delivered_day": 42.93566055357171,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 27,
+    "path": [
+     [
+      0,
+      36.300007026119154
+     ],
+     [
+      1,
+      36.300007026119154
+     ],
+     [
+      2,
+      38.357709104014724
+     ],
+     [
+      3,
+      38.70666454500261
+     ],
+     [
+      4,
+      40.53466199280721
+     ],
+     [
+      5,
+      42.372650566160544
+     ],
+     [
+      6,
+      42.93566055357171
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 4.4487,
+    "value_area": "feature",
+    "wait_days": 2.1869
+   },
+   {
+    "arrival_day": 36.73845891421027,
+    "committed_day": 41.688639683751184,
+    "delivered_day": 48.26938427580082,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 28,
+    "path": [
+     [
+      0,
+      36.73845891421027
+     ],
+     [
+      1,
+      36.73845891421027
+     ],
+     [
+      2,
+      41.688639683751184
+     ],
+     [
+      3,
+      41.76407363452538
+     ],
+     [
+      4,
+      43.31677834035368
+     ],
+     [
+      5,
+      43.9424619710964
+     ],
+     [
+      6,
+      48.26938427580082
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 10.8298,
+    "value_area": "feature",
+    "wait_days": 0.7011
+   },
+   {
+    "arrival_day": 37.87702275621953,
+    "committed_day": 40.2175857022636,
+    "delivered_day": 45.77382836450987,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 29,
+    "path": [
+     [
+      0,
+      37.87702275621953
+     ],
+     [
+      1,
+      37.87702275621953
+     ],
+     [
+      2,
+      40.2175857022636
+     ],
+     [
+      3,
+      40.378909396770915
+     ],
+     [
+      4,
+      42.37619540985469
+     ],
+     [
+      5,
+      42.39929333766813
+     ],
+     [
+      6,
+      45.77382836450987
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 7.7124,
+    "value_area": "feature",
+    "wait_days": 0.1844
+   },
+   {
+    "arrival_day": 37.957201561291086,
+    "committed_day": 38.99528456462333,
+    "delivered_day": 45.270753584193855,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 30,
+    "path": [
+     [
+      0,
+      37.957201561291086
+     ],
+     [
+      1,
+      37.957201561291086
+     ],
+     [
+      2,
+      38.99528456462333
+     ],
+     [
+      3,
+      39.454805985894545
+     ],
+     [
+      4,
+      41.76407363452538
+     ],
+     [
+      5,
+      42.93566055357171
+     ],
+     [
+      6,
+      45.270753584193855
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 5.6824,
+    "value_area": "feature",
+    "wait_days": 1.6311
+   },
+   {
+    "arrival_day": 38.00069969624909,
+    "committed_day": 40.59244602793814,
+    "delivered_day": 46.737138186082575,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 31,
+    "path": [
+     [
+      0,
+      38.00069969624909
+     ],
+     [
+      1,
+      38.357709104014724
+     ],
+     [
+      2,
+      40.59244602793814
+     ],
+     [
+      3,
+      42.37619540985469
+     ],
+     [
+      4,
+      43.84880967846353
+     ],
+     [
+      5,
+      45.270753584193855
+     ],
+     [
+      6,
+      46.737138186082575
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 5.1737,
+    "value_area": "feature",
+    "wait_days": 3.5627
+   },
+   {
+    "arrival_day": 39.0556486520289,
+    "committed_day": 40.44446455673384,
+    "delivered_day": 48.21331072031503,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 32,
+    "path": [
+     [
+      0,
+      39.0556486520289
+     ],
+     [
+      1,
+      39.0556486520289
+     ],
+     [
+      2,
+      40.44446455673384
+     ],
+     [
+      3,
+      40.53466199280721
+     ],
+     [
+      4,
+      45.67900006586746
+     ],
+     [
+      5,
+      45.77382836450987
+     ],
+     [
+      6,
+      48.21331072031503
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 8.9726,
+    "value_area": "feature",
+    "wait_days": 0.185
+   },
+   {
+    "arrival_day": 39.65092784982474,
+    "committed_day": 44.04463293621288,
+    "delivered_day": 50.100985880569006,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 33,
+    "path": [
+     [
+      0,
+      39.65092784982474
+     ],
+     [
+      1,
+      40.2175857022636
+     ],
+     [
+      2,
+      44.04463293621288
+     ],
+     [
+      3,
+      44.04463293621288
+     ],
+     [
+      4,
+      47.43107094075353
+     ],
+     [
+      5,
+      48.21331072031503
+     ],
+     [
+      6,
+      50.100985880569006
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 9.1012,
+    "value_area": "feature",
+    "wait_days": 1.3489
+   },
+   {
+    "arrival_day": 40.52559552042502,
+    "committed_day": 44.05545533124034,
+    "delivered_day": 49.159854083215876,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 34,
+    "path": [
+     [
+      0,
+      40.52559552042502
+     ],
+     [
+      1,
+      40.52559552042502
+     ],
+     [
+      2,
+      44.05545533124034
+     ],
+     [
+      3,
+      45.67900006586746
+     ],
+     [
+      4,
+      46.25604599729222
+     ],
+     [
+      5,
+      46.737138186082575
+     ],
+     [
+      6,
+      49.159854083215876
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 6.5296,
+    "value_area": "feature",
+    "wait_days": 2.1046
+   },
+   {
+    "arrival_day": 41.159919798500056,
+    "committed_day": 45.07076452210423,
+    "delivered_day": 51.95087916037238,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 35,
+    "path": [
+     [
+      0,
+      41.159919798500056
+     ],
+     [
+      1,
+      41.159919798500056
+     ],
+     [
+      2,
+      45.07076452210423
+     ],
+     [
+      3,
+      46.25604599729222
+     ],
+     [
+      4,
+      48.34159987487024
+     ],
+     [
+      5,
+      49.159854083215876
+     ],
+     [
+      6,
+      51.95087916037238
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 8.7874,
+    "value_area": "feature",
+    "wait_days": 2.0035
+   },
+   {
+    "arrival_day": 42.122819848335986,
+    "committed_day": 43.9886755631794,
+    "delivered_day": 54.934827284716356,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 36,
+    "path": [
+     [
+      0,
+      42.122819848335986
+     ],
+     [
+      1,
+      42.122819848335986
+     ],
+     [
+      2,
+      43.9886755631794
+     ],
+     [
+      3,
+      43.9886755631794
+     ],
+     [
+      4,
+      46.87844293932939
+     ],
+     [
+      5,
+      48.26938427580082
+     ],
+     [
+      6,
+      54.934827284716356
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 11.4211,
+    "value_area": "feature",
+    "wait_days": 1.3909
+   },
+   {
+    "arrival_day": 42.64667260033653,
+    "committed_day": 45.88307420822598,
+    "delivered_day": 54.82833733702958,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 37,
+    "path": [
+     [
+      0,
+      42.64667260033653
+     ],
+     [
+      1,
+      43.9886755631794
+     ],
+     [
+      2,
+      45.88307420822598
+     ],
+     [
+      3,
+      46.87844293932939
+     ],
+     [
+      4,
+      48.17326897326296
+     ],
+     [
+      5,
+      50.100985880569006
+     ],
+     [
+      6,
+      54.82833733702958
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 7.9166,
+    "value_area": "feature",
+    "wait_days": 4.2651
+   },
+   {
+    "arrival_day": 42.68126627345056,
+    "committed_day": 47.00190614043697,
+    "delivered_day": 55.69843881342872,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 6,
+    "index": 38,
+    "path": [
+     [
+      0,
+      42.68126627345056
+     ],
+     [
+      1,
+      44.04463293621288
+     ],
+     [
+      2,
+      47.00190614043697
+     ],
+     [
+      3,
+      47.43107094075353
+     ],
+     [
+      4,
+      51.54506422226446
+     ],
+     [
+      5,
+      51.95087916037238
+     ],
+     [
+      6,
+      55.69843881342872
+     ]
+    ],
+    "preempted": 1,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 8.6732,
+    "value_area": "feature",
+    "wait_days": 4.3439
+   },
+   {
+    "arrival_day": 43.000363741319795,
+    "committed_day": 46.27745798007657,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 5,
+    "index": 39,
+    "path": [
+     [
+      0,
+      43.000363741319795
+     ],
+     [
+      1,
+      44.05545533124034
+     ],
+     [
+      2,
+      46.27745798007657
+     ],
+     [
+      3,
+      48.17326897326296
+     ],
+     [
+      4,
+      54.75762903128047
+     ],
+     [
+      5,
+      54.934827284716356
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 9.8715,
+    "value_area": "feature",
+    "wait_days": 3.1281
+   },
+   {
+    "arrival_day": 43.92847457370867,
+    "committed_day": 48.30362002599017,
+    "delivered_day": null,
+    "demand_type": "failure",
+    "due_day": null,
+    "final_index": 5,
+    "index": 40,
+    "path": [
+     [
+      0,
+      43.92847457370867
+     ],
+     [
+      1,
+      45.07076452210423
+     ],
+     [
+      2,
+      48.30362002599017
+     ],
+     [
+      3,
+      48.34159987487024
+     ],
+     [
+      4,
+      55.8451415677152
+     ],
+     [
+      5,
+      55.89920427422688
+     ]
+    ],
+    "preempted": 1,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 9.0572,
+    "value_area": "defect",
+    "wait_days": 3.0144
+   },
+   {
+    "arrival_day": 44.97472077649487,
+    "committed_day": 55.36907473407095,
+    "delivered_day": null,
+    "demand_type": "failure",
+    "due_day": null,
+    "final_index": 3,
+    "index": 41,
+    "path": [
+     [
+      0,
+      44.97472077649487
+     ],
+     [
+      1,
+      45.88307420822598
+     ],
+     [
+      2,
+      55.36907473407095
+     ],
+     [
+      3,
+      55.73861399986047
+     ]
+    ],
+    "preempted": 1,
+    "service_class": "standard",
+    "size": "l",
+    "touch_days": 9.6873,
+    "value_area": "defect",
+    "wait_days": 1.338
+   },
+   {
+    "arrival_day": 46.21735651236497,
+    "committed_day": 49.76502819583533,
+    "delivered_day": 55.39876951263797,
+    "demand_type": "failure",
+    "due_day": null,
+    "final_index": 6,
+    "index": 42,
+    "path": [
+     [
+      0,
+      46.21735651236497
+     ],
+     [
+      1,
+      46.21735651236497
+     ],
+     [
+      2,
+      49.76502819583533
+     ],
+     [
+      3,
+      49.76502819583533
+     ],
+     [
+      4,
+      52.68275040201608
+     ],
+     [
+      5,
+      52.68275040201608
+     ],
+     [
+      6,
+      55.39876951263797
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "expedite",
+    "size": "s",
+    "touch_days": 9.1814,
+    "value_area": "defect",
+    "wait_days": 0.0
+   },
+   {
+    "arrival_day": 46.32227674169325,
+    "committed_day": 52.58350205171925,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 3,
+    "index": 43,
+    "path": [
+     [
+      0,
+      46.32227674169325
+     ],
+     [
+      1,
+      47.00190614043697
+     ],
+     [
+      2,
+      52.58350205171925
+     ],
+     [
+      3,
+      52.68275040201608
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "l",
+    "touch_days": 8.8988,
+    "value_area": "feature",
+    "wait_days": 0.7789
+   },
+   {
+    "arrival_day": 49.37386603936222,
+    "committed_day": 52.595609241946065,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 5,
+    "index": 44,
+    "path": [
+     [
+      0,
+      49.37386603936222
+     ],
+     [
+      1,
+      49.37386603936222
+     ],
+     [
+      2,
+      52.595609241946065
+     ],
+     [
+      3,
+      54.75762903128047
+     ],
+     [
+      4,
+      55.73861399986047
+     ],
+     [
+      5,
+      55.73861399986047
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 4.4641,
+    "value_area": "feature",
+    "wait_days": 2.162
+   },
+   {
+    "arrival_day": 49.48215157430997,
+    "committed_day": 50.41421035812984,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 3,
+    "index": 45,
+    "path": [
+     [
+      0,
+      49.48215157430997
+     ],
+     [
+      1,
+      49.76502819583533
+     ],
+     [
+      2,
+      50.41421035812984
+     ],
+     [
+      3,
+      55.8451415677152
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 0.804,
+    "value_area": "feature",
+    "wait_days": 5.7138
+   },
+   {
+    "arrival_day": 49.65479652676222,
+    "committed_day": 51.37851409626878,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 2,
+    "index": 46,
+    "path": [
+     [
+      0,
+      49.65479652676222
+     ],
+     [
+      1,
+      50.41421035812984
+     ],
+     [
+      2,
+      51.37851409626878
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 0.9643,
+    "value_area": "feature",
+    "wait_days": 5.3809
+   },
+   {
+    "arrival_day": 51.51897075595437,
+    "committed_day": 54.10844617727001,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 2,
+    "index": 47,
+    "path": [
+     [
+      0,
+      51.51897075595437
+     ],
+     [
+      1,
+      51.51897075595437
+     ],
+     [
+      2,
+      54.10844617727001
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "l",
+    "touch_days": 2.5895,
+    "value_area": "feature",
+    "wait_days": 1.8916
+   },
+   {
+    "arrival_day": 51.71210377101243,
+    "committed_day": null,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": 91.11622718628554,
+    "final_index": 1,
+    "index": 48,
+    "path": [
+     [
+      0,
+      51.71210377101243
+     ],
+     [
+      1,
+      54.10844617727001
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "fixed_date",
+    "size": "xl",
+    "touch_days": 1.8916,
+    "value_area": "feature",
+    "wait_days": 2.3963
+   },
+   {
+    "arrival_day": 51.786549272659286,
+    "committed_day": null,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 1,
+    "index": 49,
+    "path": [
+     [
+      0,
+      51.786549272659286
+     ],
+     [
+      1,
+      52.58350205171925
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "m",
+    "touch_days": 3.4165,
+    "value_area": "feature",
+    "wait_days": 0.797
+   },
+   {
+    "arrival_day": 52.06833282063667,
+    "committed_day": 55.42467426372095,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 2,
+    "index": 50,
+    "path": [
+     [
+      0,
+      52.06833282063667
+     ],
+     [
+      1,
+      52.595609241946065
+     ],
+     [
+      2,
+      55.42467426372095
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "xs",
+    "touch_days": 2.8291,
+    "value_area": "feature",
+    "wait_days": 1.1026
+   },
+   {
+    "arrival_day": 54.30312797045116,
+    "committed_day": null,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 1,
+    "index": 51,
+    "path": [
+     [
+      0,
+      54.30312797045116
+     ],
+     [
+      1,
+      55.42467426372095
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "intangible",
+    "size": "l",
+    "touch_days": 0.5753,
+    "value_area": "feature",
+    "wait_days": 1.1215
+   },
+   {
+    "arrival_day": 54.60928065567221,
+    "committed_day": null,
+    "delivered_day": null,
+    "demand_type": "value",
+    "due_day": null,
+    "final_index": 1,
+    "index": 52,
+    "path": [
+     [
+      0,
+      54.60928065567221
+     ],
+     [
+      1,
+      55.36907473407095
+     ]
+    ],
+    "preempted": 0,
+    "service_class": "standard",
+    "size": "s",
+    "touch_days": 0.6309,
+    "value_area": "feature",
+    "wait_days": 0.7598
+   }
+  ],
+  "config": {
+   "arrival_rate": 6.0,
+   "columns": [
+    {
+     "calibrated_service_days": 0.0,
+     "capacity": null,
+     "effective_wip_max": null,
+     "is_commitment_point": false,
+     "is_delivery_point": false,
+     "key": "00000000-0000-7000-8201-000000000002",
+     "kind": "queue",
+     "name": "Opções",
+     "position": 0,
+     "segment": "upstream",
+     "service_days": 0.0,
+     "wip_max": null,
+     "wip_min": null
+    },
+    {
+     "calibrated_service_days": 3.23,
+     "capacity": 4,
+     "effective_wip_max": 4,
+     "is_commitment_point": false,
+     "is_delivery_point": false,
+     "key": "00000000-0000-7000-8201-000000000003",
+     "kind": "activity",
+     "name": "Refinando",
+     "position": 1,
+     "segment": "upstream",
+     "service_days": 2.0,
+     "wip_max": null,
+     "wip_min": null
+    },
+    {
+     "calibrated_service_days": 0.0,
+     "capacity": null,
+     "effective_wip_max": null,
+     "is_commitment_point": true,
+     "is_delivery_point": false,
+     "key": "00000000-0000-7000-8201-000000000004",
+     "kind": "queue",
+     "name": "Pronto para começar",
+     "position": 2,
+     "segment": "downstream",
+     "service_days": 0.0,
+     "wip_max": null,
+     "wip_min": null
+    },
+    {
+     "calibrated_service_days": 3.23,
+     "capacity": 3,
+     "effective_wip_max": 3,
+     "is_commitment_point": false,
+     "is_delivery_point": false,
+     "key": "00000000-0000-7000-8201-000000000005",
+     "kind": "activity",
+     "name": "Fazendo",
+     "position": 3,
+     "segment": "downstream",
+     "service_days": 2.0,
+     "wip_max": 3,
+     "wip_min": null
+    },
+    {
+     "calibrated_service_days": 0.0,
+     "capacity": null,
+     "effective_wip_max": null,
+     "is_commitment_point": false,
+     "is_delivery_point": false,
+     "key": "00000000-0000-7000-8201-000000000006",
+     "kind": "queue",
+     "name": "Aguardando revisão",
+     "position": 4,
+     "segment": "downstream",
+     "service_days": 0.0,
+     "wip_max": null,
+     "wip_min": null
+    },
+    {
+     "calibrated_service_days": 3.23,
+     "capacity": 3,
+     "effective_wip_max": 3,
+     "is_commitment_point": false,
+     "is_delivery_point": false,
+     "key": "00000000-0000-7000-8201-000000000007",
+     "kind": "activity",
+     "name": "Testando",
+     "position": 5,
+     "segment": "downstream",
+     "service_days": 2.0,
+     "wip_max": 3,
+     "wip_min": null
+    },
+    {
+     "calibrated_service_days": 0.0,
+     "capacity": null,
+     "effective_wip_max": null,
+     "is_commitment_point": false,
+     "is_delivery_point": true,
+     "key": "00000000-0000-7000-8201-000000000008",
+     "kind": "done",
+     "name": "Entregue",
+     "position": 6,
+     "segment": "downstream",
+     "service_days": 0.0,
+     "wip_max": null,
+     "wip_min": null
+    }
+   ],
+   "drain": false,
+   "elapsed_days": 56.0,
+   "expedite_preemption": true,
+   "flow_wip_max": null,
+   "horizon_days": 56.0,
+   "label": "scenario",
+   "seed": 20260816,
+   "service_scale": 1.6148,
+   "target_utilization": 0.85,
+   "unlimited_wip": false,
+   "warmup_days": 14.0,
+   "weeks": 8.0,
+   "window_days": 42.0
+  },
+  "metrics": {
+   "arrived": 53,
+   "avg_total_wip": 10.99,
+   "avg_wip": 7.46,
+   "bottleneck": {
+    "avg_days": 2.84,
+    "avg_wip": 2.81,
+    "capacity": 3,
+    "entries": 46,
+    "key": "00000000-0000-7000-8201-000000000005",
+    "kind": "activity",
+    "name": "Fazendo",
+    "segment": "downstream",
+    "service_days": 3.23,
+    "utilization_pct": 91.6,
+    "wip_max": 3
+   },
+   "bottleneck_utilization_pct": 91.6,
+   "by_class": {
+    "expedite": {
+     "customer_lead_time_avg": 10.24,
+     "delivered": 3,
+     "lead_time_avg": 7.5,
+     "lead_time_p50": 6.95,
+     "lead_time_p85": 9.02,
+     "share_pct": 8.1,
+     "throughput_per_week": 0.5
+    },
+    "fixed_date": {
+     "customer_lead_time_avg": 10.39,
+     "delivered": 3,
+     "lead_time_avg": 8.82,
+     "lead_time_p50": 5.11,
+     "lead_time_p85": 14.6,
+     "share_pct": 8.1,
+     "throughput_per_week": 0.5
+    },
+    "intangible": {
+     "customer_lead_time_avg": 17.95,
+     "delivered": 3,
+     "lead_time_avg": 11.36,
+     "lead_time_p50": 13.78,
+     "lead_time_p85": 14.34,
+     "share_pct": 8.1,
+     "throughput_per_week": 0.5
+    },
+    "standard": {
+     "customer_lead_time_avg": 9.85,
+     "delivered": 28,
+     "lead_time_avg": 7.13,
+     "lead_time_p50": 6.9,
+     "lead_time_p85": 8.67,
+     "share_pct": 75.7,
+     "throughput_per_week": 4.67
+    }
+   },
+   "columns": [
+    {
+     "avg_days": 0.27,
+     "avg_wip": 0.33,
+     "capacity": null,
+     "entries": 53,
+     "key": "00000000-0000-7000-8201-000000000002",
+     "kind": "queue",
+     "name": "Opções",
+     "segment": "upstream",
+     "service_days": 0.0,
+     "utilization_pct": null,
+     "wip_max": null
+    },
+    {
+     "avg_days": 2.81,
+     "avg_wip": 3.2,
+     "capacity": 4,
+     "entries": 53,
+     "key": "00000000-0000-7000-8201-000000000003",
+     "kind": "activity",
+     "name": "Refinando",
+     "segment": "upstream",
+     "service_days": 3.23,
+     "utilization_pct": 79.9,
+     "wip_max": 4
+    },
+    {
+     "avg_days": 0.89,
+     "avg_wip": 1.04,
+     "capacity": null,
+     "entries": 49,
+     "key": "00000000-0000-7000-8201-000000000004",
+     "kind": "queue",
+     "name": "Pronto para começar",
+     "segment": "downstream",
+     "service_days": 0.0,
+     "utilization_pct": null,
+     "wip_max": null
+    },
+    {
+     "avg_days": 2.84,
+     "avg_wip": 2.81,
+     "capacity": 3,
+     "entries": 46,
+     "key": "00000000-0000-7000-8201-000000000005",
+     "kind": "activity",
+     "name": "Fazendo",
+     "segment": "downstream",
+     "service_days": 3.23,
+     "utilization_pct": 91.6,
+     "wip_max": 3
+    },
+    {
+     "avg_days": 1.0,
+     "avg_wip": 1.03,
+     "capacity": null,
+     "entries": 43,
+     "key": "00000000-0000-7000-8201-000000000006",
+     "kind": "queue",
+     "name": "Aguardando revisão",
+     "segment": "downstream",
+     "service_days": 0.0,
+     "utilization_pct": null,
+     "wip_max": null
+    },
+    {
+     "avg_days": 2.66,
+     "avg_wip": 2.58,
+     "capacity": 3,
+     "entries": 43,
+     "key": "00000000-0000-7000-8201-000000000007",
+     "kind": "activity",
+     "name": "Testando",
+     "segment": "downstream",
+     "service_days": 3.23,
+     "utilization_pct": 83.7,
+     "wip_max": 3
+    }
+   ],
+   "customer_lead_time": {
+    "avg": 10.58,
+    "max": 20.89,
+    "min": 3.79,
+    "p50": 9.42,
+    "p70": 10.94,
+    "p85": 14.83,
+    "p95": 19.36,
+    "samples": 37,
+    "stdev": 4.07
+   },
+   "delivered": 37,
+   "delivered_total": 40,
+   "due_date_performance_pct": 100.0,
+   "flow_efficiency_pct": 80.4,
+   "flow_wip_max": null,
+   "in_flight_end": 13,
+   "lead_time": {
+    "avg": 7.64,
+    "max": 18.66,
+    "min": 2.7,
+    "p50": 6.91,
+    "p70": 8.05,
+    "p85": 10.53,
+    "p95": 13.94,
+    "samples": 37,
+    "stdev": 3.26
+   },
+   "littles_law": {
+    "avg_lead_time_days": 7.64,
+    "avg_wip": 7.46,
+    "coherence_ratio": 0.902,
+    "predicted_wip": 6.73,
+    "throughput_per_day": 0.881,
+    "throughput_per_week": 6.17
+   },
+   "low_confidence": false,
+   "peak_flow_wip": 12,
+   "preemptions": 6,
+   "sample_size": 37,
+   "throughput_per_week": 6.17,
+   "touch_days_total": 314.68,
+   "unfinished": 13,
+   "unfinished_avg_age_days": 6.56,
+   "wait_days_total": 76.95
+  },
+  "movements": [
+   {
+    "at_day": 2.364647525446577,
+    "card_index": 0,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 2.364647525446577,
+    "card_index": 0,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 3.1030708416772605,
+    "card_index": 1,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 3.1030708416772605,
+    "card_index": 1,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 3.9662062228222106,
+    "card_index": 1,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 74575,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 3.9662062228222106,
+    "card_index": 1,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 5.221660492530098,
+    "card_index": 0,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 246846,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 5.221660492530098,
+    "card_index": 0,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 5.982643145021601,
+    "card_index": 1,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 174220,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 5.982643145021601,
+    "card_index": 1,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 6.157485993980336,
+    "card_index": 0,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 80855,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 6.157485993980336,
+    "card_index": 0,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 6.47041076336022,
+    "card_index": 2,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 6.47041076336022,
+    "card_index": 2,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 8.119563933471426,
+    "card_index": 0,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 169524,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 8.741594256851947,
+    "card_index": 3,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 8.741594256851947,
+    "card_index": 3,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 8.788307752858664,
+    "card_index": 1,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 242409,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 8.804744469459365,
+    "card_index": 2,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 201686,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 8.804744469459365,
+    "card_index": 2,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 9.136004195664752,
+    "card_index": 4,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 9.136004195664752,
+    "card_index": 4,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 10.163225124266674,
+    "card_index": 3,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 122829,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 10.163225124266674,
+    "card_index": 3,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 10.72065300508756,
+    "card_index": 5,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 10.72065300508756,
+    "card_index": 5,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 11.30305325661913,
+    "card_index": 2,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 215854,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 11.30305325661913,
+    "card_index": 2,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 11.625969368064519,
+    "card_index": 5,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 78219,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 11.625969368064519,
+    "card_index": 5,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 12.198443113991324,
+    "card_index": 6,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 12.198443113991324,
+    "card_index": 6,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 12.495583685088183,
+    "card_index": 2,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 103035,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 13.29216960014638,
+    "card_index": 6,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 94498,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 13.29216960014638,
+    "card_index": 6,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 14.095909661324594,
+    "card_index": 7,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 14.095909661324594,
+    "card_index": 7,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 14.28172047776555,
+    "card_index": 8,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 14.28172047776555,
+    "card_index": 8,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 14.497196894393218,
+    "card_index": 6,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 104114,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 14.497196894393218,
+    "card_index": 6,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 14.602796388173008,
+    "card_index": 3,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 383579,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 14.602796388173008,
+    "card_index": 3,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 14.647848252128387,
+    "card_index": 4,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 476223,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 14.647848252128387,
+    "card_index": 4,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 15.16582087761207,
+    "card_index": 5,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 305843,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 15.16582087761207,
+    "card_index": 5,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 15.987525388953678,
+    "card_index": 6,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 128764,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 16.3273526989874,
+    "card_index": 9,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 16.3273526989874,
+    "card_index": 9,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 16.610795264477577,
+    "card_index": 8,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 201232,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 16.610795264477577,
+    "card_index": 8,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 17.08835199465764,
+    "card_index": 5,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 166107,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 17.10194815470142,
+    "card_index": 10,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 17.10194815470142,
+    "card_index": 10,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 17.113141087157437,
+    "card_index": 3,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 216894,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 17.5655742947197,
+    "card_index": 11,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 17.5655742947197,
+    "card_index": 11,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 18.44591206829967,
+    "card_index": 9,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 183044,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 18.44591206829967,
+    "card_index": 9,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 18.615839936213717,
+    "card_index": 10,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 130800,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 18.94289142598158,
+    "card_index": 7,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 418779,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 19.399685545716864,
+    "card_index": 12,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 19.399685545716864,
+    "card_index": 12,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 19.95963298486624,
+    "card_index": 8,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 289340,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 19.95963298486624,
+    "card_index": 7,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 87846,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 19.95963298486624,
+    "card_index": 8,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 19.994356343995126,
+    "card_index": 13,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 19.994356343995126,
+    "card_index": 13,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 20.06943697008831,
+    "card_index": 14,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 20.06943697008831,
+    "card_index": 14,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 20.23083769608207,
+    "card_index": 15,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 20.23083769608207,
+    "card_index": 15,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 20.238177174886086,
+    "card_index": 11,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 230913,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 20.455016210452058,
+    "card_index": 12,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 91181,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 20.459482942972315,
+    "card_index": 16,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 20.459482942972315,
+    "card_index": 16,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 21.450353492032527,
+    "card_index": 4,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 587736,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 21.450353492032527,
+    "card_index": 10,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 244902,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 21.450353492032527,
+    "card_index": 4,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 21.533074393405617,
+    "card_index": 14,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 126458,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 22.20294512083729,
+    "card_index": 9,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 324608,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 22.20294512083729,
+    "card_index": 12,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 151021,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 22.20294512083729,
+    "card_index": 9,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 22.302909065203806,
+    "card_index": 7,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 202459,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 22.302909065203806,
+    "card_index": 14,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 66514,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 23.180909783461107,
+    "card_index": 16,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 235131,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 23.22712135030069,
+    "card_index": 17,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 23.22712135030069,
+    "card_index": 17,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 23.49435470503387,
+    "card_index": 15,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 281968,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 23.49435470503387,
+    "card_index": 15,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 23.70490872464996,
+    "card_index": 8,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 323592,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 23.70490872464996,
+    "card_index": 7,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 121133,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 24.274662927479188,
+    "card_index": 9,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 178996,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 24.50710953757231,
+    "card_index": 10,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 264104,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 24.50710953757231,
+    "card_index": 10,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 25.334360355424423,
+    "card_index": 14,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 261917,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 25.334360355424423,
+    "card_index": 16,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 186058,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 25.359584922117765,
+    "card_index": 18,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 25.359584922117765,
+    "card_index": 18,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 26.152650920407176,
+    "card_index": 12,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 341255,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 26.152650920407176,
+    "card_index": 11,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 511011,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 26.538925591087597,
+    "card_index": 19,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 26.538925591087597,
+    "card_index": 19,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 26.713572152605096,
+    "card_index": 10,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 190638,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 26.713572152605096,
+    "card_index": 12,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 48464,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 27.330430828927064,
+    "card_index": 16,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 172460,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 27.369216920361385,
+    "card_index": 12,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 56648,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 27.369216920361385,
+    "card_index": 14,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 175812,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 27.786426332039113,
+    "card_index": 15,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 370835,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 27.786426332039113,
+    "card_index": 15,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 27.82122282166278,
+    "card_index": 18,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 212686,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 27.82122282166278,
+    "card_index": 18,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 27.92750370128482,
+    "card_index": 19,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 119973,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 27.92750370128482,
+    "card_index": 19,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 28.47316230181989,
+    "card_index": 14,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 95381,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 28.855550550342638,
+    "card_index": 17,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 486296,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 29.053917678445554,
+    "card_index": 19,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 97322,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 29.053917678445554,
+    "card_index": 17,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 17139,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 29.23040279423415,
+    "card_index": 4,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 672196,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 29.23040279423415,
+    "card_index": 16,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 164158,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 29.453813306249472,
+    "card_index": 11,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 285220,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 29.580561157828967,
+    "card_index": 18,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 152007,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 30.03803030628339,
+    "card_index": 7,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 547182,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 30.03803030628339,
+    "card_index": 18,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 39525,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 30.143219793219096,
+    "card_index": 20,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 30.143219793219096,
+    "card_index": 20,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 31.133829389239395,
+    "card_index": 16,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 164456,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 31.133829389239395,
+    "card_index": 19,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 179704,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 31.14813269191223,
+    "card_index": 20,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 86824,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 31.14813269191223,
+    "card_index": 20,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 31.17020866562582,
+    "card_index": 21,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 31.17020866562582,
+    "card_index": 21,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 31.57663918291706,
+    "card_index": 13,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 1000709,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 31.57663918291706,
+    "card_index": 13,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 31.787961135280135,
+    "card_index": 22,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 31.787961135280135,
+    "card_index": 22,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 31.970045909227395,
+    "card_index": 23,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 31.970045909227395,
+    "card_index": 23,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 32.3500449137243,
+    "card_index": 24,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 32.3500449137243,
+    "card_index": 24,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 33.03348611890084,
+    "card_index": 19,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 164130,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 33.03348611890084,
+    "card_index": 11,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 309284,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 33.242393841510086,
+    "card_index": 25,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 33.243346576662944,
+    "card_index": 21,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 179119,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 33.243346576662944,
+    "card_index": 25,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 82,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 33.39939963049198,
+    "card_index": 15,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 484961,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 33.89089568823194,
+    "card_index": 13,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 199952,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 33.89089568823194,
+    "card_index": 21,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 55948,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 33.89089568823194,
+    "card_index": 13,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 34.016381116367505,
+    "card_index": 11,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 84922,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 34.03986163421593,
+    "card_index": 18,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 345758,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 34.13857597951772,
+    "card_index": 24,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 154529,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 34.468935216966564,
+    "card_index": 22,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 231636,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 34.837548115025825,
+    "card_index": 20,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 318765,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 34.837548115025825,
+    "card_index": 22,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 31848,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 34.837548115025825,
+    "card_index": 20,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 35.00491860733939,
+    "card_index": 26,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 35.00491860733939,
+    "card_index": 26,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 35.443026644773894,
+    "card_index": 17,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 552019,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 35.443026644773894,
+    "card_index": 24,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 112705,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 35.443026644773894,
+    "card_index": 17,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 35.63774174642639,
+    "card_index": 20,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 69137,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 35.76687590695975,
+    "card_index": 25,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 218033,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 36.300007026119154,
+    "card_index": 27,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 36.300007026119154,
+    "card_index": 27,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 36.73845891421027,
+    "card_index": 28,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 36.73845891421027,
+    "card_index": 28,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 36.856792236228074,
+    "card_index": 22,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 174463,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 36.856792236228074,
+    "card_index": 25,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 94169,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 36.856792236228074,
+    "card_index": 22,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 37.236287631271836,
+    "card_index": 26,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 192790,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 37.2993464109455,
+    "card_index": 13,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 294490,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 37.522707999530724,
+    "card_index": 23,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 479750,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 37.87702275621953,
+    "card_index": 29,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 37.87702275621953,
+    "card_index": 29,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 37.932323243933446,
+    "card_index": 24,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 215075,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 37.932323243933446,
+    "card_index": 23,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 35391,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 37.932323243933446,
+    "card_index": 24,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 37.957201561291086,
+    "card_index": 30,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 37.957201561291086,
+    "card_index": 30,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 38.00069969624909,
+    "card_index": 31,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 38.14509471230056,
+    "card_index": 21,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 367563,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 38.14509471230056,
+    "card_index": 26,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 78521,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 38.357709104014724,
+    "card_index": 27,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 177785,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 38.357709104014724,
+    "card_index": 31,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 30846,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 38.62704527126161,
+    "card_index": 22,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 152950,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 38.62704527126161,
+    "card_index": 21,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 41641,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 38.70666454500261,
+    "card_index": 23,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 66903,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 38.70666454500261,
+    "card_index": 27,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 30150,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 38.99528456462333,
+    "card_index": 30,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 89690,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 39.0556486520289,
+    "card_index": 32,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 39.0556486520289,
+    "card_index": 32,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 39.454805985894545,
+    "card_index": 26,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 113159,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 39.454805985894545,
+    "card_index": 30,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 39703,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 39.65092784982474,
+    "card_index": 33,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 40.2175857022636,
+    "card_index": 29,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 202225,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 40.2175857022636,
+    "card_index": 33,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 48959,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 40.378909396770915,
+    "card_index": 25,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 304311,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 40.378909396770915,
+    "card_index": 29,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 13938,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 40.43693142369579,
+    "card_index": 21,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 156374,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 40.43693142369579,
+    "card_index": 23,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 149495,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 40.44446455673384,
+    "card_index": 32,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 119994,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 40.52559552042502,
+    "card_index": 34,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 40.52559552042502,
+    "card_index": 34,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 40.53466199280721,
+    "card_index": 27,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 157939,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 40.53466199280721,
+    "card_index": 32,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 7793,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 40.59244602793814,
+    "card_index": 31,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 193081,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 41.159919798500056,
+    "card_index": 35,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 41.159919798500056,
+    "card_index": 35,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 41.688639683751184,
+    "card_index": 28,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 427696,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 41.76407363452538,
+    "card_index": 30,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 199521,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 41.76407363452538,
+    "card_index": 28,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 6517,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 42.122819848335986,
+    "card_index": 36,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 42.122819848335986,
+    "card_index": 36,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 42.180093095605386,
+    "card_index": 24,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 367007,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 42.180093095605386,
+    "card_index": 25,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 155622,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 42.372650566160544,
+    "card_index": 23,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 167246,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 42.372650566160544,
+    "card_index": 27,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 158802,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 42.37619540985469,
+    "card_index": 29,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 172566,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 42.37619540985469,
+    "card_index": 31,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 154116,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 42.39929333766813,
+    "card_index": 17,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 601021,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 42.39929333766813,
+    "card_index": 29,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 1996,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 42.64667260033653,
+    "card_index": 37,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 42.68126627345056,
+    "card_index": 38,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 42.93566055357171,
+    "card_index": 27,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 48644,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 42.93566055357171,
+    "card_index": 30,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 101225,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 43.000363741319795,
+    "card_index": 39,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 43.31677834035368,
+    "card_index": 28,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 134154,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 43.84880967846353,
+    "card_index": 31,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 127234,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 43.92847457370867,
+    "card_index": 40,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 43.9424619710964,
+    "card_index": 25,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 152269,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 43.9424619710964,
+    "card_index": 28,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 54059,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 43.9886755631794,
+    "card_index": 36,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 161210,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 43.9886755631794,
+    "card_index": 37,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 115949,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 43.9886755631794,
+    "card_index": 36,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 44.04463293621288,
+    "card_index": 33,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 330657,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 44.04463293621288,
+    "card_index": 38,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 117795,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 44.04463293621288,
+    "card_index": 33,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 44.05545533124034,
+    "card_index": 34,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 304980,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 44.05545533124034,
+    "card_index": 39,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 91160,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 44.97472077649487,
+    "card_index": 41,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 45.07076452210423,
+    "card_index": 35,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 337897,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 45.07076452210423,
+    "card_index": 40,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 98694,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 45.270753584193855,
+    "card_index": 30,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 201752,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 45.270753584193855,
+    "card_index": 31,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 122856,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 45.67900006586746,
+    "card_index": 32,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 444471,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 45.67900006586746,
+    "card_index": 34,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 140274,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 45.77382836450987,
+    "card_index": 29,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 291560,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 45.77382836450987,
+    "card_index": 32,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 8193,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 45.88307420822598,
+    "card_index": 37,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 163676,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 45.88307420822598,
+    "card_index": 41,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 78482,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 46.21735651236497,
+    "card_index": 42,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 46.21735651236497,
+    "card_index": 42,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 46.25604599729222,
+    "card_index": 34,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 49857,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 46.25604599729222,
+    "card_index": 35,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 102408,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 46.27745798007657,
+    "card_index": 39,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 191981,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 46.32227674169325,
+    "card_index": 43,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 46.737138186082575,
+    "card_index": 31,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 126696,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 46.737138186082575,
+    "card_index": 34,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 41566,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 46.87844293932939,
+    "card_index": 36,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 249676,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 46.87844293932939,
+    "card_index": 37,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 86000,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 47.00190614043697,
+    "card_index": 38,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 255508,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 47.00190614043697,
+    "card_index": 43,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 58720,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 47.43107094075353,
+    "card_index": 33,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 292588,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 47.43107094075353,
+    "card_index": 38,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 37080,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 48.17326897326296,
+    "card_index": 37,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 111873,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 48.17326897326296,
+    "card_index": 39,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 163798,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 48.21331072031503,
+    "card_index": 32,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 210771,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 48.21331072031503,
+    "card_index": 33,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 67586,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 48.26938427580082,
+    "card_index": 28,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 373846,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 48.26938427580082,
+    "card_index": 36,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 120177,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 48.30362002599017,
+    "card_index": 40,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 279319,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 48.34159987487024,
+    "card_index": 35,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 180192,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 48.34159987487024,
+    "card_index": 40,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 3281,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 49.159854083215876,
+    "card_index": 34,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 209323,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 49.159854083215876,
+    "card_index": 35,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 70697,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 49.37386603936222,
+    "card_index": 44,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 49.37386603936222,
+    "card_index": 44,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 49.48215157430997,
+    "card_index": 45,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 49.65479652676222,
+    "card_index": 46,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 49.76502819583533,
+    "card_index": 42,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 306519,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 49.76502819583533,
+    "card_index": 45,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 24441,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 49.76502819583533,
+    "card_index": 42,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 0,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 50.100985880569006,
+    "card_index": 33,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 163095,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 50.100985880569006,
+    "card_index": 37,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 166555,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 50.41421035812984,
+    "card_index": 45,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 56089,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 50.41421035812984,
+    "card_index": 46,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 65613,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 51.37851409626878,
+    "card_index": 46,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 83316,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 51.51897075595437,
+    "card_index": 47,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 51.51897075595437,
+    "card_index": 47,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 0,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 51.54506422226446,
+    "card_index": 38,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 355449,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 51.71210377101243,
+    "card_index": 48,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 51.786549272659286,
+    "card_index": 49,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 51.95087916037238,
+    "card_index": 35,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 241145,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 51.95087916037238,
+    "card_index": 38,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 35062,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 52.06833282063667,
+    "card_index": 50,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 52.58350205171925,
+    "card_index": 43,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 482250,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 52.58350205171925,
+    "card_index": 49,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 68857,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 52.595609241946065,
+    "card_index": 44,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 278359,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 52.595609241946065,
+    "card_index": 50,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 45557,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 52.68275040201608,
+    "card_index": 42,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 252091,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 52.68275040201608,
+    "card_index": 43,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 8575,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 52.68275040201608,
+    "card_index": 42,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 54.10844617727001,
+    "card_index": 47,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 223731,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 54.10844617727001,
+    "card_index": 48,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 207044,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 54.30312797045116,
+    "card_index": 51,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 54.60928065567221,
+    "card_index": 52,
+    "from_index": null,
+    "from_key": null,
+    "seconds_in_from_column": null,
+    "to_index": 0,
+    "to_key": "00000000-0000-7000-8201-000000000002"
+   },
+   {
+    "at_day": 54.75762903128047,
+    "card_index": 39,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 568889,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 54.75762903128047,
+    "card_index": 44,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 186799,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 54.82833733702958,
+    "card_index": 37,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 408443,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 54.934827284716356,
+    "card_index": 36,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 575894,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 54.934827284716356,
+    "card_index": 39,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 15310,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 55.36907473407095,
+    "card_index": 41,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 819590,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 55.36907473407095,
+    "card_index": 52,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 65646,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 55.39876951263797,
+    "card_index": 42,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 234664,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 55.39876951263797,
+    "card_index": 26,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 1377558,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 55.42467426372095,
+    "card_index": 50,
+    "from_index": 1,
+    "from_key": "00000000-0000-7000-8201-000000000003",
+    "seconds_in_from_column": 244431,
+    "to_index": 2,
+    "to_key": "00000000-0000-7000-8201-000000000004"
+   },
+   {
+    "at_day": 55.42467426372095,
+    "card_index": 51,
+    "from_index": 0,
+    "from_key": "00000000-0000-7000-8201-000000000002",
+    "seconds_in_from_column": 96902,
+    "to_index": 1,
+    "to_key": "00000000-0000-7000-8201-000000000003"
+   },
+   {
+    "at_day": 55.69843881342872,
+    "card_index": 38,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 323789,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 55.73861399986047,
+    "card_index": 44,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 84757,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 55.73861399986047,
+    "card_index": 41,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 31928,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 55.73861399986047,
+    "card_index": 44,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 0,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   },
+   {
+    "at_day": 55.8451415677152,
+    "card_index": 40,
+    "from_index": 3,
+    "from_key": "00000000-0000-7000-8201-000000000005",
+    "seconds_in_from_column": 648306,
+    "to_index": 4,
+    "to_key": "00000000-0000-7000-8201-000000000006"
+   },
+   {
+    "at_day": 55.8451415677152,
+    "card_index": 45,
+    "from_index": 2,
+    "from_key": "00000000-0000-7000-8201-000000000004",
+    "seconds_in_from_column": 469232,
+    "to_index": 3,
+    "to_key": "00000000-0000-7000-8201-000000000005"
+   },
+   {
+    "at_day": 55.89920427422688,
+    "card_index": 26,
+    "from_index": 5,
+    "from_key": "00000000-0000-7000-8201-000000000007",
+    "seconds_in_from_column": 43238,
+    "to_index": 6,
+    "to_key": "00000000-0000-7000-8201-000000000008"
+   },
+   {
+    "at_day": 55.89920427422688,
+    "card_index": 40,
+    "from_index": 4,
+    "from_key": "00000000-0000-7000-8201-000000000006",
+    "seconds_in_from_column": 4671,
+    "to_index": 5,
+    "to_key": "00000000-0000-7000-8201-000000000007"
+   }
+  ],
+  "series": {
+   "column_wip": [
+    {
+     "avg_wip": 0.33,
+     "key": "00000000-0000-7000-8201-000000000002",
+     "kind": "queue",
+     "name": "Opções"
+    },
+    {
+     "avg_wip": 3.2,
+     "key": "00000000-0000-7000-8201-000000000003",
+     "kind": "activity",
+     "name": "Refinando"
+    },
+    {
+     "avg_wip": 1.04,
+     "key": "00000000-0000-7000-8201-000000000004",
+     "kind": "queue",
+     "name": "Pronto para começar"
+    },
+    {
+     "avg_wip": 2.81,
+     "key": "00000000-0000-7000-8201-000000000005",
+     "kind": "activity",
+     "name": "Fazendo"
+    },
+    {
+     "avg_wip": 1.03,
+     "key": "00000000-0000-7000-8201-000000000006",
+     "kind": "queue",
+     "name": "Aguardando revisão"
+    },
+    {
+     "avg_wip": 2.58,
+     "key": "00000000-0000-7000-8201-000000000007",
+     "kind": "activity",
+     "name": "Testando"
+    }
+   ],
+   "lead_time_histogram": [
+    {
+     "count": 4,
+     "cumulative_pct": 10.811,
+     "label": "2.7–4.7",
+     "pct": 10.811,
+     "x": 3.7,
+     "x0": 2.7,
+     "x1": 4.7
+    },
+    {
+     "count": 13,
+     "cumulative_pct": 45.946,
+     "label": "4.7–6.7",
+     "pct": 35.135,
+     "x": 5.7,
+     "x0": 4.7,
+     "x1": 6.7
+    },
+    {
+     "count": 12,
+     "cumulative_pct": 78.378,
+     "label": "6.7–8.7",
+     "pct": 32.432,
+     "x": 7.7,
+     "x0": 6.7,
+     "x1": 8.7
+    },
+    {
+     "count": 2,
+     "cumulative_pct": 83.784,
+     "label": "8.7–10.7",
+     "pct": 5.405,
+     "x": 9.7,
+     "x0": 8.7,
+     "x1": 10.7
+    },
+    {
+     "count": 2,
+     "cumulative_pct": 89.189,
+     "label": "10.7–12.7",
+     "pct": 5.405,
+     "x": 11.7,
+     "x0": 10.7,
+     "x1": 12.7
+    },
+    {
+     "count": 3,
+     "cumulative_pct": 97.297,
+     "label": "12.7–14.7",
+     "pct": 8.108,
+     "x": 13.7,
+     "x0": 12.7,
+     "x1": 14.7
+    },
+    {
+     "count": 0,
+     "cumulative_pct": 97.297,
+     "label": "14.7–16.7",
+     "pct": 0.0,
+     "x": 15.7,
+     "x0": 14.7,
+     "x1": 16.7
+    },
+    {
+     "count": 1,
+     "cumulative_pct": 100.0,
+     "label": "16.7–18.7",
+     "pct": 2.703,
+     "x": 17.7,
+     "x0": 16.7,
+     "x1": 18.7
+    }
+   ],
+   "lead_time_scatter": [
+    {
+     "service_class": "fixed_date",
+     "x": 15.99,
+     "y": 2.7
+    },
+    {
+     "service_class": "standard",
+     "x": 17.09,
+     "y": 5.46
+    },
+    {
+     "service_class": "expedite",
+     "x": 17.11,
+     "y": 6.95
+    },
+    {
+     "service_class": "standard",
+     "x": 23.7,
+     "y": 7.09
+    },
+    {
+     "service_class": "standard",
+     "x": 24.27,
+     "y": 5.83
+    },
+    {
+     "service_class": "standard",
+     "x": 26.71,
+     "y": 8.1
+    },
+    {
+     "service_class": "standard",
+     "x": 27.37,
+     "y": 6.91
+    },
+    {
+     "service_class": "standard",
+     "x": 28.47,
+     "y": 6.94
+    },
+    {
+     "service_class": "intangible",
+     "x": 29.23,
+     "y": 14.58
+    },
+    {
+     "service_class": "standard",
+     "x": 30.04,
+     "y": 11.1
+    },
+    {
+     "service_class": "standard",
+     "x": 31.13,
+     "y": 7.95
+    },
+    {
+     "service_class": "fixed_date",
+     "x": 33.03,
+     "y": 5.11
+    },
+    {
+     "service_class": "expedite",
+     "x": 33.4,
+     "y": 9.91
+    },
+    {
+     "service_class": "intangible",
+     "x": 34.02,
+     "y": 13.78
+    },
+    {
+     "service_class": "standard",
+     "x": 34.04,
+     "y": 6.22
+    },
+    {
+     "service_class": "standard",
+     "x": 35.64,
+     "y": 4.49
+    },
+    {
+     "service_class": "intangible",
+     "x": 37.3,
+     "y": 5.72
+    },
+    {
+     "service_class": "standard",
+     "x": 38.63,
+     "y": 4.16
+    },
+    {
+     "service_class": "standard",
+     "x": 40.44,
+     "y": 7.19
+    },
+    {
+     "service_class": "standard",
+     "x": 42.18,
+     "y": 8.04
+    },
+    {
+     "service_class": "standard",
+     "x": 42.37,
+     "y": 4.85
+    },
+    {
+     "service_class": "standard",
+     "x": 42.4,
+     "y": 13.54
+    },
+    {
+     "service_class": "standard",
+     "x": 42.94,
+     "y": 4.58
+    },
+    {
+     "service_class": "standard",
+     "x": 43.94,
+     "y": 8.18
+    },
+    {
+     "service_class": "standard",
+     "x": 45.27,
+     "y": 6.28
+    },
+    {
+     "service_class": "standard",
+     "x": 45.77,
+     "y": 5.56
+    },
+    {
+     "service_class": "standard",
+     "x": 46.74,
+     "y": 6.14
+    },
+    {
+     "service_class": "standard",
+     "x": 48.21,
+     "y": 7.77
+    },
+    {
+     "service_class": "standard",
+     "x": 48.27,
+     "y": 6.58
+    },
+    {
+     "service_class": "standard",
+     "x": 49.16,
+     "y": 5.1
+    },
+    {
+     "service_class": "standard",
+     "x": 50.1,
+     "y": 6.06
+    },
+    {
+     "service_class": "standard",
+     "x": 51.95,
+     "y": 6.88
+    },
+    {
+     "service_class": "standard",
+     "x": 54.83,
+     "y": 8.95
+    },
+    {
+     "service_class": "standard",
+     "x": 54.93,
+     "y": 10.95
+    },
+    {
+     "service_class": "expedite",
+     "x": 55.4,
+     "y": 5.63
+    },
+    {
+     "service_class": "standard",
+     "x": 55.7,
+     "y": 8.7
+    },
+    {
+     "service_class": "fixed_date",
+     "x": 55.9,
+     "y": 18.66
+    }
+   ],
+   "weekly_throughput": [
+    {
+     "delivered": 0,
+     "week": 1
+    },
+    {
+     "delivered": 3,
+     "week": 2
+    },
+    {
+     "delivered": 3,
+     "week": 3
+    },
+    {
+     "delivered": 4,
+     "week": 4
+    },
+    {
+     "delivered": 8,
+     "week": 5
+    },
+    {
+     "delivered": 4,
+     "week": 6
+    },
+    {
+     "delivered": 10,
+     "week": 7
+    },
+    {
+     "delivered": 8,
+     "week": 8
+    }
+   ]
+  },
+  "specs": [
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000002",
+    "kind": "queue",
+    "name": "Opções",
+    "position": 0,
+    "segment": "upstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 4,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000003",
+    "kind": "activity",
+    "name": "Refinando",
+    "position": 1,
+    "segment": "upstream",
+    "service_days": 2.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": true,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000004",
+    "kind": "queue",
+    "name": "Pronto para começar",
+    "position": 2,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 3,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000005",
+    "kind": "activity",
+    "name": "Fazendo",
+    "position": 3,
+    "segment": "downstream",
+    "service_days": 2.0,
+    "wip_max": 3,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000006",
+    "kind": "queue",
+    "name": "Aguardando revisão",
+    "position": 4,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 3,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000007",
+    "kind": "activity",
+    "name": "Testando",
+    "position": 5,
+    "segment": "downstream",
+    "service_days": 2.0,
+    "wip_max": 3,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": true,
+    "key": "00000000-0000-7000-8201-000000000008",
+    "kind": "done",
+    "name": "Entregue",
+    "position": 6,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   }
+  ]
+ },
+ "wip": {
+  "arrival_rate": 6.0,
+  "chart": {
+   "points": [
+    {
+     "avg_wip": 7.46,
+     "lead_time_p85": 10.53,
+     "name": "No WIP limits",
+     "throughput_per_week": 6.17
+    },
+    {
+     "avg_wip": 7.46,
+     "lead_time_p85": 10.53,
+     "name": "Loose buffers (x2)",
+     "throughput_per_week": 6.17
+    },
+    {
+     "avg_wip": 7.46,
+     "lead_time_p85": 10.53,
+     "name": "Board policy",
+     "throughput_per_week": 6.17
+    },
+    {
+     "avg_wip": 7.46,
+     "lead_time_p85": 10.53,
+     "name": "Tight buffers (x0.6)",
+     "throughput_per_week": 6.17
+    },
+    {
+     "avg_wip": 7.46,
+     "lead_time_p85": 10.53,
+     "name": "Very tight buffers (x0.35)",
+     "throughput_per_week": 6.17
+    },
+    {
+     "avg_wip": 17.07,
+     "lead_time_p85": 20.54,
+     "name": "Starved (x0.35 everywhere)",
+     "throughput_per_week": 2.0
+    }
+   ],
+   "x": "avg_wip",
+   "y": "lead_time_p85"
+  },
+  "columns": [
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000002",
+    "kind": "queue",
+    "name": "Opções",
+    "position": 0,
+    "segment": "upstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 4,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000003",
+    "kind": "activity",
+    "name": "Refinando",
+    "position": 1,
+    "segment": "upstream",
+    "service_days": 2.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": true,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000004",
+    "kind": "queue",
+    "name": "Pronto para começar",
+    "position": 2,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 3,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000005",
+    "kind": "activity",
+    "name": "Fazendo",
+    "position": 3,
+    "segment": "downstream",
+    "service_days": 2.0,
+    "wip_max": 3,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000006",
+    "kind": "queue",
+    "name": "Aguardando revisão",
+    "position": 4,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   },
+   {
+    "capacity": 3,
+    "is_commitment_point": false,
+    "is_delivery_point": false,
+    "key": "00000000-0000-7000-8201-000000000007",
+    "kind": "activity",
+    "name": "Testando",
+    "position": 5,
+    "segment": "downstream",
+    "service_days": 2.0,
+    "wip_max": 3,
+    "wip_min": null
+   },
+   {
+    "capacity": null,
+    "is_commitment_point": false,
+    "is_delivery_point": true,
+    "key": "00000000-0000-7000-8201-000000000008",
+    "kind": "done",
+    "name": "Entregue",
+    "position": 6,
+    "segment": "downstream",
+    "service_days": 0.0,
+    "wip_max": null,
+    "wip_min": null
+   }
+  ],
+  "demand": {
+   "arrivals_per_week": 6.62,
+   "cards": 53,
+   "class_counts": {
+    "expedite": 3,
+    "fixed_date": 5,
+    "intangible": 4,
+    "standard": 41
+   }
+  },
+  "kind": "wip_experiment",
+  "littles_law": [
+   {
+    "avg_lead_time_days": 7.64,
+    "avg_wip": 7.46,
+    "coherence_ratio": 0.902,
+    "name": "No WIP limits",
+    "predicted_wip": 6.73,
+    "throughput_per_week": 6.17
+   },
+   {
+    "avg_lead_time_days": 7.64,
+    "avg_wip": 7.46,
+    "coherence_ratio": 0.902,
+    "name": "Loose buffers (x2)",
+    "predicted_wip": 6.73,
+    "throughput_per_week": 6.17
+   },
+   {
+    "avg_lead_time_days": 7.64,
+    "avg_wip": 7.46,
+    "coherence_ratio": 0.902,
+    "name": "Board policy",
+    "predicted_wip": 6.73,
+    "throughput_per_week": 6.17
+   },
+   {
+    "avg_lead_time_days": 7.64,
+    "avg_wip": 7.46,
+    "coherence_ratio": 0.902,
+    "name": "Tight buffers (x0.6)",
+    "predicted_wip": 6.73,
+    "throughput_per_week": 6.17
+   },
+   {
+    "avg_lead_time_days": 7.64,
+    "avg_wip": 7.46,
+    "coherence_ratio": 0.902,
+    "name": "Very tight buffers (x0.35)",
+    "predicted_wip": 6.73,
+    "throughput_per_week": 6.17
+   },
+   {
+    "avg_lead_time_days": 14.62,
+    "avg_wip": 17.07,
+    "coherence_ratio": 0.245,
+    "name": "Starved (x0.35 everywhere)",
+    "predicted_wip": 4.18,
+    "throughput_per_week": 2.0
+   }
+  ],
+  "rows": [
+   {
+    "avg_total_wip": 10.99,
+    "avg_wip": 7.46,
+    "bottleneck": "Fazendo",
+    "bottleneck_utilization_pct": 91.6,
+    "columns": [
+     {
+      "avg_days": 0.27,
+      "avg_wip": 0.33,
+      "capacity": null,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000002",
+      "kind": "queue",
+      "name": "Opções",
+      "segment": "upstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.81,
+      "avg_wip": 3.2,
+      "capacity": 4,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000003",
+      "kind": "activity",
+      "name": "Refinando",
+      "segment": "upstream",
+      "service_days": 3.23,
+      "utilization_pct": 79.9,
+      "wip_max": 4
+     },
+     {
+      "avg_days": 0.89,
+      "avg_wip": 1.04,
+      "capacity": null,
+      "entries": 49,
+      "key": "00000000-0000-7000-8201-000000000004",
+      "kind": "queue",
+      "name": "Pronto para começar",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.84,
+      "avg_wip": 2.81,
+      "capacity": 3,
+      "entries": 46,
+      "key": "00000000-0000-7000-8201-000000000005",
+      "kind": "activity",
+      "name": "Fazendo",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 91.6,
+      "wip_max": 3
+     },
+     {
+      "avg_days": 1.0,
+      "avg_wip": 1.03,
+      "capacity": null,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000006",
+      "kind": "queue",
+      "name": "Aguardando revisão",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.66,
+      "avg_wip": 2.58,
+      "capacity": 3,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000007",
+      "kind": "activity",
+      "name": "Testando",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 83.7,
+      "wip_max": 3
+     }
+    ],
+    "customer_lead_time_avg": 10.58,
+    "customer_lead_time_p85": 14.83,
+    "delivered": 37,
+    "due_date_performance_pct": 100.0,
+    "flow_efficiency_pct": 80.4,
+    "flow_wip_max": null,
+    "lead_time_avg": 7.64,
+    "lead_time_histogram": [
+     {
+      "count": 4,
+      "cumulative_pct": 10.811,
+      "label": "2.7–4.7",
+      "pct": 10.811,
+      "x": 3.7,
+      "x0": 2.7,
+      "x1": 4.7
+     },
+     {
+      "count": 13,
+      "cumulative_pct": 45.946,
+      "label": "4.7–6.7",
+      "pct": 35.135,
+      "x": 5.7,
+      "x0": 4.7,
+      "x1": 6.7
+     },
+     {
+      "count": 12,
+      "cumulative_pct": 78.378,
+      "label": "6.7–8.7",
+      "pct": 32.432,
+      "x": 7.7,
+      "x0": 6.7,
+      "x1": 8.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 83.784,
+      "label": "8.7–10.7",
+      "pct": 5.405,
+      "x": 9.7,
+      "x0": 8.7,
+      "x1": 10.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 89.189,
+      "label": "10.7–12.7",
+      "pct": 5.405,
+      "x": 11.7,
+      "x0": 10.7,
+      "x1": 12.7
+     },
+     {
+      "count": 3,
+      "cumulative_pct": 97.297,
+      "label": "12.7–14.7",
+      "pct": 8.108,
+      "x": 13.7,
+      "x0": 12.7,
+      "x1": 14.7
+     },
+     {
+      "count": 0,
+      "cumulative_pct": 97.297,
+      "label": "14.7–16.7",
+      "pct": 0.0,
+      "x": 15.7,
+      "x0": 14.7,
+      "x1": 16.7
+     },
+     {
+      "count": 1,
+      "cumulative_pct": 100.0,
+      "label": "16.7–18.7",
+      "pct": 2.703,
+      "x": 17.7,
+      "x0": 16.7,
+      "x1": 18.7
+     }
+    ],
+    "lead_time_p50": 6.91,
+    "lead_time_p85": 10.53,
+    "lead_time_p95": 13.94,
+    "littles_law": {
+     "avg_lead_time_days": 7.64,
+     "avg_wip": 7.46,
+     "coherence_ratio": 0.902,
+     "predicted_wip": 6.73,
+     "throughput_per_day": 0.881,
+     "throughput_per_week": 6.17
+    },
+    "name": "No WIP limits",
+    "policy": {
+     "activity_scale": null,
+     "flow_wip_max": null,
+     "queue_scale": null,
+     "scale": null,
+     "unlimited": true
+    },
+    "throughput_per_week": 6.17,
+    "unfinished": 13,
+    "weekly_throughput": [
+     {
+      "delivered": 0,
+      "week": 1
+     },
+     {
+      "delivered": 3,
+      "week": 2
+     },
+     {
+      "delivered": 3,
+      "week": 3
+     },
+     {
+      "delivered": 4,
+      "week": 4
+     },
+     {
+      "delivered": 8,
+      "week": 5
+     },
+     {
+      "delivered": 4,
+      "week": 6
+     },
+     {
+      "delivered": 10,
+      "week": 7
+     },
+     {
+      "delivered": 8,
+      "week": 8
+     }
+    ]
+   },
+   {
+    "avg_total_wip": 10.99,
+    "avg_wip": 7.46,
+    "bottleneck": "Fazendo",
+    "bottleneck_utilization_pct": 91.6,
+    "columns": [
+     {
+      "avg_days": 0.27,
+      "avg_wip": 0.33,
+      "capacity": null,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000002",
+      "kind": "queue",
+      "name": "Opções",
+      "segment": "upstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.81,
+      "avg_wip": 3.2,
+      "capacity": 4,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000003",
+      "kind": "activity",
+      "name": "Refinando",
+      "segment": "upstream",
+      "service_days": 3.23,
+      "utilization_pct": 79.9,
+      "wip_max": 4
+     },
+     {
+      "avg_days": 0.89,
+      "avg_wip": 1.04,
+      "capacity": null,
+      "entries": 49,
+      "key": "00000000-0000-7000-8201-000000000004",
+      "kind": "queue",
+      "name": "Pronto para começar",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.84,
+      "avg_wip": 2.81,
+      "capacity": 3,
+      "entries": 46,
+      "key": "00000000-0000-7000-8201-000000000005",
+      "kind": "activity",
+      "name": "Fazendo",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 91.6,
+      "wip_max": 3
+     },
+     {
+      "avg_days": 1.0,
+      "avg_wip": 1.03,
+      "capacity": null,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000006",
+      "kind": "queue",
+      "name": "Aguardando revisão",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.66,
+      "avg_wip": 2.58,
+      "capacity": 3,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000007",
+      "kind": "activity",
+      "name": "Testando",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 83.7,
+      "wip_max": 3
+     }
+    ],
+    "customer_lead_time_avg": 10.58,
+    "customer_lead_time_p85": 14.83,
+    "delivered": 37,
+    "due_date_performance_pct": 100.0,
+    "flow_efficiency_pct": 80.4,
+    "flow_wip_max": null,
+    "lead_time_avg": 7.64,
+    "lead_time_histogram": [
+     {
+      "count": 4,
+      "cumulative_pct": 10.811,
+      "label": "2.7–4.7",
+      "pct": 10.811,
+      "x": 3.7,
+      "x0": 2.7,
+      "x1": 4.7
+     },
+     {
+      "count": 13,
+      "cumulative_pct": 45.946,
+      "label": "4.7–6.7",
+      "pct": 35.135,
+      "x": 5.7,
+      "x0": 4.7,
+      "x1": 6.7
+     },
+     {
+      "count": 12,
+      "cumulative_pct": 78.378,
+      "label": "6.7–8.7",
+      "pct": 32.432,
+      "x": 7.7,
+      "x0": 6.7,
+      "x1": 8.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 83.784,
+      "label": "8.7–10.7",
+      "pct": 5.405,
+      "x": 9.7,
+      "x0": 8.7,
+      "x1": 10.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 89.189,
+      "label": "10.7–12.7",
+      "pct": 5.405,
+      "x": 11.7,
+      "x0": 10.7,
+      "x1": 12.7
+     },
+     {
+      "count": 3,
+      "cumulative_pct": 97.297,
+      "label": "12.7–14.7",
+      "pct": 8.108,
+      "x": 13.7,
+      "x0": 12.7,
+      "x1": 14.7
+     },
+     {
+      "count": 0,
+      "cumulative_pct": 97.297,
+      "label": "14.7–16.7",
+      "pct": 0.0,
+      "x": 15.7,
+      "x0": 14.7,
+      "x1": 16.7
+     },
+     {
+      "count": 1,
+      "cumulative_pct": 100.0,
+      "label": "16.7–18.7",
+      "pct": 2.703,
+      "x": 17.7,
+      "x0": 16.7,
+      "x1": 18.7
+     }
+    ],
+    "lead_time_p50": 6.91,
+    "lead_time_p85": 10.53,
+    "lead_time_p95": 13.94,
+    "littles_law": {
+     "avg_lead_time_days": 7.64,
+     "avg_wip": 7.46,
+     "coherence_ratio": 0.902,
+     "predicted_wip": 6.73,
+     "throughput_per_day": 0.881,
+     "throughput_per_week": 6.17
+    },
+    "name": "Loose buffers (x2)",
+    "policy": {
+     "activity_scale": null,
+     "flow_wip_max": null,
+     "queue_scale": 2.0,
+     "scale": null,
+     "unlimited": false
+    },
+    "throughput_per_week": 6.17,
+    "unfinished": 13,
+    "weekly_throughput": [
+     {
+      "delivered": 0,
+      "week": 1
+     },
+     {
+      "delivered": 3,
+      "week": 2
+     },
+     {
+      "delivered": 3,
+      "week": 3
+     },
+     {
+      "delivered": 4,
+      "week": 4
+     },
+     {
+      "delivered": 8,
+      "week": 5
+     },
+     {
+      "delivered": 4,
+      "week": 6
+     },
+     {
+      "delivered": 10,
+      "week": 7
+     },
+     {
+      "delivered": 8,
+      "week": 8
+     }
+    ]
+   },
+   {
+    "avg_total_wip": 10.99,
+    "avg_wip": 7.46,
+    "bottleneck": "Fazendo",
+    "bottleneck_utilization_pct": 91.6,
+    "columns": [
+     {
+      "avg_days": 0.27,
+      "avg_wip": 0.33,
+      "capacity": null,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000002",
+      "kind": "queue",
+      "name": "Opções",
+      "segment": "upstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.81,
+      "avg_wip": 3.2,
+      "capacity": 4,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000003",
+      "kind": "activity",
+      "name": "Refinando",
+      "segment": "upstream",
+      "service_days": 3.23,
+      "utilization_pct": 79.9,
+      "wip_max": 4
+     },
+     {
+      "avg_days": 0.89,
+      "avg_wip": 1.04,
+      "capacity": null,
+      "entries": 49,
+      "key": "00000000-0000-7000-8201-000000000004",
+      "kind": "queue",
+      "name": "Pronto para começar",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.84,
+      "avg_wip": 2.81,
+      "capacity": 3,
+      "entries": 46,
+      "key": "00000000-0000-7000-8201-000000000005",
+      "kind": "activity",
+      "name": "Fazendo",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 91.6,
+      "wip_max": 3
+     },
+     {
+      "avg_days": 1.0,
+      "avg_wip": 1.03,
+      "capacity": null,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000006",
+      "kind": "queue",
+      "name": "Aguardando revisão",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.66,
+      "avg_wip": 2.58,
+      "capacity": 3,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000007",
+      "kind": "activity",
+      "name": "Testando",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 83.7,
+      "wip_max": 3
+     }
+    ],
+    "customer_lead_time_avg": 10.58,
+    "customer_lead_time_p85": 14.83,
+    "delivered": 37,
+    "due_date_performance_pct": 100.0,
+    "flow_efficiency_pct": 80.4,
+    "flow_wip_max": null,
+    "lead_time_avg": 7.64,
+    "lead_time_histogram": [
+     {
+      "count": 4,
+      "cumulative_pct": 10.811,
+      "label": "2.7–4.7",
+      "pct": 10.811,
+      "x": 3.7,
+      "x0": 2.7,
+      "x1": 4.7
+     },
+     {
+      "count": 13,
+      "cumulative_pct": 45.946,
+      "label": "4.7–6.7",
+      "pct": 35.135,
+      "x": 5.7,
+      "x0": 4.7,
+      "x1": 6.7
+     },
+     {
+      "count": 12,
+      "cumulative_pct": 78.378,
+      "label": "6.7–8.7",
+      "pct": 32.432,
+      "x": 7.7,
+      "x0": 6.7,
+      "x1": 8.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 83.784,
+      "label": "8.7–10.7",
+      "pct": 5.405,
+      "x": 9.7,
+      "x0": 8.7,
+      "x1": 10.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 89.189,
+      "label": "10.7–12.7",
+      "pct": 5.405,
+      "x": 11.7,
+      "x0": 10.7,
+      "x1": 12.7
+     },
+     {
+      "count": 3,
+      "cumulative_pct": 97.297,
+      "label": "12.7–14.7",
+      "pct": 8.108,
+      "x": 13.7,
+      "x0": 12.7,
+      "x1": 14.7
+     },
+     {
+      "count": 0,
+      "cumulative_pct": 97.297,
+      "label": "14.7–16.7",
+      "pct": 0.0,
+      "x": 15.7,
+      "x0": 14.7,
+      "x1": 16.7
+     },
+     {
+      "count": 1,
+      "cumulative_pct": 100.0,
+      "label": "16.7–18.7",
+      "pct": 2.703,
+      "x": 17.7,
+      "x0": 16.7,
+      "x1": 18.7
+     }
+    ],
+    "lead_time_p50": 6.91,
+    "lead_time_p85": 10.53,
+    "lead_time_p95": 13.94,
+    "littles_law": {
+     "avg_lead_time_days": 7.64,
+     "avg_wip": 7.46,
+     "coherence_ratio": 0.902,
+     "predicted_wip": 6.73,
+     "throughput_per_day": 0.881,
+     "throughput_per_week": 6.17
+    },
+    "name": "Board policy",
+    "policy": {
+     "activity_scale": null,
+     "flow_wip_max": null,
+     "queue_scale": null,
+     "scale": 1.0,
+     "unlimited": false
+    },
+    "throughput_per_week": 6.17,
+    "unfinished": 13,
+    "weekly_throughput": [
+     {
+      "delivered": 0,
+      "week": 1
+     },
+     {
+      "delivered": 3,
+      "week": 2
+     },
+     {
+      "delivered": 3,
+      "week": 3
+     },
+     {
+      "delivered": 4,
+      "week": 4
+     },
+     {
+      "delivered": 8,
+      "week": 5
+     },
+     {
+      "delivered": 4,
+      "week": 6
+     },
+     {
+      "delivered": 10,
+      "week": 7
+     },
+     {
+      "delivered": 8,
+      "week": 8
+     }
+    ]
+   },
+   {
+    "avg_total_wip": 10.99,
+    "avg_wip": 7.46,
+    "bottleneck": "Fazendo",
+    "bottleneck_utilization_pct": 91.6,
+    "columns": [
+     {
+      "avg_days": 0.27,
+      "avg_wip": 0.33,
+      "capacity": null,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000002",
+      "kind": "queue",
+      "name": "Opções",
+      "segment": "upstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.81,
+      "avg_wip": 3.2,
+      "capacity": 4,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000003",
+      "kind": "activity",
+      "name": "Refinando",
+      "segment": "upstream",
+      "service_days": 3.23,
+      "utilization_pct": 79.9,
+      "wip_max": 4
+     },
+     {
+      "avg_days": 0.89,
+      "avg_wip": 1.04,
+      "capacity": null,
+      "entries": 49,
+      "key": "00000000-0000-7000-8201-000000000004",
+      "kind": "queue",
+      "name": "Pronto para começar",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.84,
+      "avg_wip": 2.81,
+      "capacity": 3,
+      "entries": 46,
+      "key": "00000000-0000-7000-8201-000000000005",
+      "kind": "activity",
+      "name": "Fazendo",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 91.6,
+      "wip_max": 3
+     },
+     {
+      "avg_days": 1.0,
+      "avg_wip": 1.03,
+      "capacity": null,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000006",
+      "kind": "queue",
+      "name": "Aguardando revisão",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.66,
+      "avg_wip": 2.58,
+      "capacity": 3,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000007",
+      "kind": "activity",
+      "name": "Testando",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 83.7,
+      "wip_max": 3
+     }
+    ],
+    "customer_lead_time_avg": 10.58,
+    "customer_lead_time_p85": 14.83,
+    "delivered": 37,
+    "due_date_performance_pct": 100.0,
+    "flow_efficiency_pct": 80.4,
+    "flow_wip_max": null,
+    "lead_time_avg": 7.64,
+    "lead_time_histogram": [
+     {
+      "count": 4,
+      "cumulative_pct": 10.811,
+      "label": "2.7–4.7",
+      "pct": 10.811,
+      "x": 3.7,
+      "x0": 2.7,
+      "x1": 4.7
+     },
+     {
+      "count": 13,
+      "cumulative_pct": 45.946,
+      "label": "4.7–6.7",
+      "pct": 35.135,
+      "x": 5.7,
+      "x0": 4.7,
+      "x1": 6.7
+     },
+     {
+      "count": 12,
+      "cumulative_pct": 78.378,
+      "label": "6.7–8.7",
+      "pct": 32.432,
+      "x": 7.7,
+      "x0": 6.7,
+      "x1": 8.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 83.784,
+      "label": "8.7–10.7",
+      "pct": 5.405,
+      "x": 9.7,
+      "x0": 8.7,
+      "x1": 10.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 89.189,
+      "label": "10.7–12.7",
+      "pct": 5.405,
+      "x": 11.7,
+      "x0": 10.7,
+      "x1": 12.7
+     },
+     {
+      "count": 3,
+      "cumulative_pct": 97.297,
+      "label": "12.7–14.7",
+      "pct": 8.108,
+      "x": 13.7,
+      "x0": 12.7,
+      "x1": 14.7
+     },
+     {
+      "count": 0,
+      "cumulative_pct": 97.297,
+      "label": "14.7–16.7",
+      "pct": 0.0,
+      "x": 15.7,
+      "x0": 14.7,
+      "x1": 16.7
+     },
+     {
+      "count": 1,
+      "cumulative_pct": 100.0,
+      "label": "16.7–18.7",
+      "pct": 2.703,
+      "x": 17.7,
+      "x0": 16.7,
+      "x1": 18.7
+     }
+    ],
+    "lead_time_p50": 6.91,
+    "lead_time_p85": 10.53,
+    "lead_time_p95": 13.94,
+    "littles_law": {
+     "avg_lead_time_days": 7.64,
+     "avg_wip": 7.46,
+     "coherence_ratio": 0.902,
+     "predicted_wip": 6.73,
+     "throughput_per_day": 0.881,
+     "throughput_per_week": 6.17
+    },
+    "name": "Tight buffers (x0.6)",
+    "policy": {
+     "activity_scale": null,
+     "flow_wip_max": null,
+     "queue_scale": 0.6,
+     "scale": null,
+     "unlimited": false
+    },
+    "throughput_per_week": 6.17,
+    "unfinished": 13,
+    "weekly_throughput": [
+     {
+      "delivered": 0,
+      "week": 1
+     },
+     {
+      "delivered": 3,
+      "week": 2
+     },
+     {
+      "delivered": 3,
+      "week": 3
+     },
+     {
+      "delivered": 4,
+      "week": 4
+     },
+     {
+      "delivered": 8,
+      "week": 5
+     },
+     {
+      "delivered": 4,
+      "week": 6
+     },
+     {
+      "delivered": 10,
+      "week": 7
+     },
+     {
+      "delivered": 8,
+      "week": 8
+     }
+    ]
+   },
+   {
+    "avg_total_wip": 10.99,
+    "avg_wip": 7.46,
+    "bottleneck": "Fazendo",
+    "bottleneck_utilization_pct": 91.6,
+    "columns": [
+     {
+      "avg_days": 0.27,
+      "avg_wip": 0.33,
+      "capacity": null,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000002",
+      "kind": "queue",
+      "name": "Opções",
+      "segment": "upstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.81,
+      "avg_wip": 3.2,
+      "capacity": 4,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000003",
+      "kind": "activity",
+      "name": "Refinando",
+      "segment": "upstream",
+      "service_days": 3.23,
+      "utilization_pct": 79.9,
+      "wip_max": 4
+     },
+     {
+      "avg_days": 0.89,
+      "avg_wip": 1.04,
+      "capacity": null,
+      "entries": 49,
+      "key": "00000000-0000-7000-8201-000000000004",
+      "kind": "queue",
+      "name": "Pronto para começar",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.84,
+      "avg_wip": 2.81,
+      "capacity": 3,
+      "entries": 46,
+      "key": "00000000-0000-7000-8201-000000000005",
+      "kind": "activity",
+      "name": "Fazendo",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 91.6,
+      "wip_max": 3
+     },
+     {
+      "avg_days": 1.0,
+      "avg_wip": 1.03,
+      "capacity": null,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000006",
+      "kind": "queue",
+      "name": "Aguardando revisão",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.66,
+      "avg_wip": 2.58,
+      "capacity": 3,
+      "entries": 43,
+      "key": "00000000-0000-7000-8201-000000000007",
+      "kind": "activity",
+      "name": "Testando",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 83.7,
+      "wip_max": 3
+     }
+    ],
+    "customer_lead_time_avg": 10.58,
+    "customer_lead_time_p85": 14.83,
+    "delivered": 37,
+    "due_date_performance_pct": 100.0,
+    "flow_efficiency_pct": 80.4,
+    "flow_wip_max": null,
+    "lead_time_avg": 7.64,
+    "lead_time_histogram": [
+     {
+      "count": 4,
+      "cumulative_pct": 10.811,
+      "label": "2.7–4.7",
+      "pct": 10.811,
+      "x": 3.7,
+      "x0": 2.7,
+      "x1": 4.7
+     },
+     {
+      "count": 13,
+      "cumulative_pct": 45.946,
+      "label": "4.7–6.7",
+      "pct": 35.135,
+      "x": 5.7,
+      "x0": 4.7,
+      "x1": 6.7
+     },
+     {
+      "count": 12,
+      "cumulative_pct": 78.378,
+      "label": "6.7–8.7",
+      "pct": 32.432,
+      "x": 7.7,
+      "x0": 6.7,
+      "x1": 8.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 83.784,
+      "label": "8.7–10.7",
+      "pct": 5.405,
+      "x": 9.7,
+      "x0": 8.7,
+      "x1": 10.7
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 89.189,
+      "label": "10.7–12.7",
+      "pct": 5.405,
+      "x": 11.7,
+      "x0": 10.7,
+      "x1": 12.7
+     },
+     {
+      "count": 3,
+      "cumulative_pct": 97.297,
+      "label": "12.7–14.7",
+      "pct": 8.108,
+      "x": 13.7,
+      "x0": 12.7,
+      "x1": 14.7
+     },
+     {
+      "count": 0,
+      "cumulative_pct": 97.297,
+      "label": "14.7–16.7",
+      "pct": 0.0,
+      "x": 15.7,
+      "x0": 14.7,
+      "x1": 16.7
+     },
+     {
+      "count": 1,
+      "cumulative_pct": 100.0,
+      "label": "16.7–18.7",
+      "pct": 2.703,
+      "x": 17.7,
+      "x0": 16.7,
+      "x1": 18.7
+     }
+    ],
+    "lead_time_p50": 6.91,
+    "lead_time_p85": 10.53,
+    "lead_time_p95": 13.94,
+    "littles_law": {
+     "avg_lead_time_days": 7.64,
+     "avg_wip": 7.46,
+     "coherence_ratio": 0.902,
+     "predicted_wip": 6.73,
+     "throughput_per_day": 0.881,
+     "throughput_per_week": 6.17
+    },
+    "name": "Very tight buffers (x0.35)",
+    "policy": {
+     "activity_scale": null,
+     "flow_wip_max": null,
+     "queue_scale": 0.35,
+     "scale": null,
+     "unlimited": false
+    },
+    "throughput_per_week": 6.17,
+    "unfinished": 13,
+    "weekly_throughput": [
+     {
+      "delivered": 0,
+      "week": 1
+     },
+     {
+      "delivered": 3,
+      "week": 2
+     },
+     {
+      "delivered": 3,
+      "week": 3
+     },
+     {
+      "delivered": 4,
+      "week": 4
+     },
+     {
+      "delivered": 8,
+      "week": 5
+     },
+     {
+      "delivered": 4,
+      "week": 6
+     },
+     {
+      "delivered": 10,
+      "week": 7
+     },
+     {
+      "delivered": 8,
+      "week": 8
+     }
+    ]
+   },
+   {
+    "avg_total_wip": 20.6,
+    "avg_wip": 17.07,
+    "bottleneck": "Refinando",
+    "bottleneck_utilization_pct": 79.9,
+    "columns": [
+     {
+      "avg_days": 0.27,
+      "avg_wip": 0.33,
+      "capacity": null,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000002",
+      "kind": "queue",
+      "name": "Opções",
+      "segment": "upstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.81,
+      "avg_wip": 3.2,
+      "capacity": 4,
+      "entries": 53,
+      "key": "00000000-0000-7000-8201-000000000003",
+      "kind": "activity",
+      "name": "Refinando",
+      "segment": "upstream",
+      "service_days": 3.23,
+      "utilization_pct": 79.9,
+      "wip_max": 4
+     },
+     {
+      "avg_days": 12.8,
+      "avg_wip": 14.84,
+      "capacity": null,
+      "entries": 49,
+      "key": "00000000-0000-7000-8201-000000000004",
+      "kind": "queue",
+      "name": "Pronto para começar",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.77,
+      "avg_wip": 1.03,
+      "capacity": 3,
+      "entries": 19,
+      "key": "00000000-0000-7000-8201-000000000005",
+      "kind": "activity",
+      "name": "Fazendo",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 34.4,
+      "wip_max": 1
+     },
+     {
+      "avg_days": 0.79,
+      "avg_wip": 0.3,
+      "capacity": null,
+      "entries": 18,
+      "key": "00000000-0000-7000-8201-000000000006",
+      "kind": "queue",
+      "name": "Aguardando revisão",
+      "segment": "downstream",
+      "service_days": 0.0,
+      "utilization_pct": null,
+      "wip_max": null
+     },
+     {
+      "avg_days": 2.74,
+      "avg_wip": 0.9,
+      "capacity": 3,
+      "entries": 16,
+      "key": "00000000-0000-7000-8201-000000000007",
+      "kind": "activity",
+      "name": "Testando",
+      "segment": "downstream",
+      "service_days": 3.23,
+      "utilization_pct": 30.0,
+      "wip_max": 1
+     }
+    ],
+    "customer_lead_time_avg": 17.19,
+    "customer_lead_time_p85": 22.45,
+    "delivered": 12,
+    "due_date_performance_pct": null,
+    "flow_efficiency_pct": 53.6,
+    "flow_wip_max": null,
+    "lead_time_avg": 14.62,
+    "lead_time_histogram": [
+     {
+      "count": 2,
+      "cumulative_pct": 16.667,
+      "label": "5.6–8.3",
+      "pct": 16.667,
+      "x": 6.944,
+      "x0": 5.6,
+      "x1": 8.287
+     },
+     {
+      "count": 3,
+      "cumulative_pct": 41.667,
+      "label": "8.3–11.0",
+      "pct": 25.0,
+      "x": 9.631,
+      "x0": 8.287,
+      "x1": 10.975
+     },
+     {
+      "count": 1,
+      "cumulative_pct": 50.0,
+      "label": "11.0–13.7",
+      "pct": 8.333,
+      "x": 12.319,
+      "x0": 10.975,
+      "x1": 13.662
+     },
+     {
+      "count": 0,
+      "cumulative_pct": 50.0,
+      "label": "13.7–16.4",
+      "pct": 0.0,
+      "x": 15.006,
+      "x0": 13.662,
+      "x1": 16.35
+     },
+     {
+      "count": 2,
+      "cumulative_pct": 66.667,
+      "label": "16.4–19.0",
+      "pct": 16.667,
+      "x": 17.694,
+      "x0": 16.35,
+      "x1": 19.038
+     },
+     {
+      "count": 3,
+      "cumulative_pct": 91.667,
+      "label": "19.0–21.7",
+      "pct": 25.0,
+      "x": 20.381,
+      "x0": 19.038,
+      "x1": 21.725
+     },
+     {
+      "count": 0,
+      "cumulative_pct": 91.667,
+      "label": "21.7–24.4",
+      "pct": 0.0,
+      "x": 23.069,
+      "x0": 21.725,
+      "x1": 24.413
+     },
+     {
+      "count": 1,
+      "cumulative_pct": 100.0,
+      "label": "24.4–27.1",
+      "pct": 8.333,
+      "x": 25.756,
+      "x0": 24.413,
+      "x1": 27.1
+     }
+    ],
+    "lead_time_p50": 14.83,
+    "lead_time_p85": 20.54,
+    "lead_time_p95": 23.88,
+    "littles_law": {
+     "avg_lead_time_days": 14.62,
+     "avg_wip": 17.07,
+     "coherence_ratio": 0.245,
+     "predicted_wip": 4.18,
+     "throughput_per_day": 0.286,
+     "throughput_per_week": 2.0
+    },
+    "name": "Starved (x0.35 everywhere)",
+    "policy": {
+     "activity_scale": null,
+     "flow_wip_max": null,
+     "queue_scale": null,
+     "scale": 0.35,
+     "unlimited": false
+    },
+    "throughput_per_week": 2.0,
+    "unfinished": 38,
+    "weekly_throughput": [
+     {
+      "delivered": 0,
+      "week": 1
+     },
+     {
+      "delivered": 3,
+      "week": 2
+     },
+     {
+      "delivered": 2,
+      "week": 3
+     },
+     {
+      "delivered": 1,
+      "week": 4
+     },
+     {
+      "delivered": 2,
+      "week": 5
+     },
+     {
+      "delivered": 4,
+      "week": 6
+     },
+     {
+      "delivered": 1,
+      "week": 7
+     },
+     {
+      "delivered": 2,
+      "week": 8
+     }
+    ]
+   }
+  ],
+  "seed": 20260816,
+  "verdict": "With this demand no WIP limit shortened the 85th-percentile system lead time without costing throughput: “No WIP limits” already finishes in 10.53 days at 6.17 items/week. The board has slack, so the limits make no difference here. Tighter limits only starve it: “Starved (x0.35 everywhere)” cut throughput to 2.0 items/week. Keep the current policy and test again with more arrivals per week.",
+  "weeks": 8
+ }
+}
