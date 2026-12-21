@@ -9,7 +9,10 @@ Kawa (KAWA-D6). Usa o mesmo gerador determinístico do teste de referência
 * ``grande``: 104 semanas com seis vezes as chegadas (cerca de 4,4 mil cartões).
 
 Cada painel é medido como o router o serve: o ``MetricsContext`` lido do banco e o cálculo.
-O tempo é a mediana de ``--repeticoes`` rodadas sem o ``tracemalloc`` (que atrasa tudo);
+Também mede ``só o cálculo`` de cada painel, sobre um contexto já lido: é a parte que sai
+para o Kawa. O tempo é a mediana de ``--repeticoes`` rodadas intercaladas (cada rodada passa
+por todos os painéis, para a deriva da máquina não pesar em quem vem primeiro), sem o
+``tracemalloc`` (que atrasa tudo);
 o pico de memória do Python vem de uma rodada à parte com ``tracemalloc``. No fim sai o pico
 de memória do processo (o que o limite do contêiner enxerga: 256 MB na hml, 384 MB em
 produção).
@@ -226,25 +229,63 @@ def paineis(url: str, quadro: Quadro) -> dict[str, Callable[[], Any]]:
     }
 
 
-def medir(funcao: Callable[[], Any], repeticoes: int) -> dict[str, float]:
-    funcao()  # aquece (imports tardios, caches do SQLAlchemy)
-    tempos = []
-    for _ in range(repeticoes):
-        gc.collect()
-        inicio = time.perf_counter()
-        funcao()
-        tempos.append((time.perf_counter() - inicio) * 1000.0)
-    gc.collect()
-    tracemalloc.start()
-    funcao()
-    _, pico = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-    return {
-        "mediana_ms": statistics.median(tempos),
-        "min_ms": min(tempos),
-        "max_ms": max(tempos),
-        "pico_python_mb": pico / 1024 / 1024,
+def calculos(ctx: MetricsContext) -> dict[str, Callable[[], Any]]:
+    """Só o cálculo, sobre um contexto já lido: a parte que sai para o Kawa."""
+    entregas = [iso(r.delivered_at) for r in ctx.records if r.delivered_at is not None]
+    amostras = forecast.weekly_throughput_from_deliveries(entregas, weeks=12, end=AGORA)
+    funcoes: dict[str, Callable[[MetricsContext], Any]] = {
+        "summary": metrics.summary,
+        "aging": metrics.aging,
+        "throughput": metrics.throughput,
+        "cfd": metrics.cfd,
+        "flow_efficiency": metrics.flow_efficiency,
+        "distribution": metrics.distribution,
+        "scatter": metrics.scatter,
+        "blockers": metrics.blockers,
+        "demand": metrics.demand,
+        "littles_law": metrics.littles_law,
+        "rework": metrics.rework,
+        "kmm": compute_kmm,
+        "xmr": xmr.xmr,
     }
+    out: dict[str, Callable[[], Any]] = {
+        f"só o cálculo: {nome}": (lambda f=f: f(ctx)) for nome, f in funcoes.items()
+    }
+    out["só o cálculo: monte carlo quando (10 mil)"] = lambda: forecast.monte_carlo_when(
+        amostras, 60, seed=SEMENTE, start_date="2026-12-01"
+    )
+    out["só o cálculo: monte carlo quantos (10 mil)"] = lambda: forecast.monte_carlo_how_many(
+        amostras, 42, seed=SEMENTE, start_date="2026-12-01"
+    )
+    return out
+
+
+def medir_todos(funcoes: dict[str, Callable[[], Any]], repeticoes: int) -> dict[str, Any]:
+    """Tempos intercalados (uma rodada passa por todos os painéis), para que a deriva da
+    máquina não pese mais em quem vem primeiro; depois o pico do Python, um a um."""
+    for funcao in funcoes.values():
+        funcao()  # aquece (imports tardios, caches do SQLAlchemy)
+    tempos: dict[str, list[float]] = {nome: [] for nome in funcoes}
+    for _ in range(repeticoes):
+        for nome, funcao in funcoes.items():
+            gc.collect()
+            inicio = time.perf_counter()
+            funcao()
+            tempos[nome].append((time.perf_counter() - inicio) * 1000.0)
+    saida: dict[str, Any] = {}
+    for nome, funcao in funcoes.items():
+        gc.collect()
+        tracemalloc.start()
+        funcao()
+        _, pico = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        saida[nome] = {
+            "mediana_ms": statistics.median(tempos[nome]),
+            "min_ms": min(tempos[nome]),
+            "max_ms": max(tempos[nome]),
+            "pico_python_mb": pico / 1024 / 1024,
+        }
+    return saida
 
 
 def main() -> int:
@@ -276,16 +317,16 @@ def main() -> int:
                 "movimentos": sum(len(c.passos) for c in quadro.cartoes),
                 "paineis": {},
             }
-            del ctx
             print(
                 f"\n== {nome}: {volume['cartoes']} cartões, {volume['movimentos']} movimentos",
                 flush=True,
             )
-            for painel, funcao in paineis(url, quadro).items():
-                medida = medir(funcao, args.repeticoes)
-                volume["paineis"][painel] = medida
+            funcoes = {**paineis(url, quadro), **calculos(ctx)}
+            volume["paineis"] = medir_todos(funcoes, args.repeticoes)
+            del ctx, funcoes
+            for painel, medida in volume["paineis"].items():
                 print(
-                    f"{painel:32} {medida['mediana_ms']:9.1f} ms"
+                    f"{painel:46} {medida['mediana_ms']:9.1f} ms (mín. {medida['min_ms']:8.1f})"
                     f"   pico Python {medida['pico_python_mb']:7.1f} MB",
                     flush=True,
                 )

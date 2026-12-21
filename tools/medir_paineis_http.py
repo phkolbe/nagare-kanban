@@ -21,7 +21,8 @@ import os
 import ssl
 import statistics
 import time
-import urllib.request
+import urllib.parse
+from http.client import HTTPSConnection
 from typing import Any
 
 API = os.environ.get("NAGARE_API", "https://sr03:8443/nagare/api/v1")
@@ -46,16 +47,25 @@ PAINEIS = (
 )
 
 
+_URL = urllib.parse.urlsplit(API)
+#: Uma conexão só, mantida aberta: sem ela cada pedido paga o DNS e o TLS de novo (no
+#: Windows, o nome ``sr03`` leva uns 2 s para resolver), e o tempo deixa de ser o do painel.
+_CONEXAO = HTTPSConnection(_URL.hostname or "", _URL.port or 443, context=CTX, timeout=120)
+
+
 def pedir(metodo: str, caminho: str, token: str | None, corpo: Any = None) -> Any:
     dados = json.dumps(corpo).encode() if corpo is not None else None
-    req = urllib.request.Request(API + caminho, data=dados, method=metodo)
-    req.add_header("Accept", "application/json")
+    cabecalhos = {"Accept": "application/json"}
     if dados:
-        req.add_header("Content-Type", "application/json")
+        cabecalhos["Content-Type"] = "application/json"
     if token:
-        req.add_header("Authorization", "Bearer " + token)
-    with urllib.request.urlopen(req, context=CTX, timeout=120) as resposta:
-        return json.loads(resposta.read() or b"{}")
+        cabecalhos["Authorization"] = "Bearer " + token
+    _CONEXAO.request(metodo, _URL.path + caminho, body=dados, headers=cabecalhos)
+    resposta = _CONEXAO.getresponse()
+    corpo_resposta = resposta.read()
+    if resposta.status >= 400:
+        raise RuntimeError(f"{metodo} {caminho}: HTTP {resposta.status}")
+    return json.loads(corpo_resposta or b"{}")
 
 
 def main() -> int:
