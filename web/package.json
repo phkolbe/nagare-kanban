@@ -1,13 +1,13 @@
 {
   "name": "nagare-web",
   "private": true,
-  "version": "2.0.0-rc.23",
+  "version": "2.0.0-rc.24",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
-    "check": "esbuild src/checks/telas.check.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/telas.check.cjs --log-level=warning && node node_modules/.cache/telas.check.cjs"
+    "check": "esbuild src/checks/telas.check.ts --bundle --platform=node --format=cjs --loader:.css=text --outfile=node_modules/.cache/telas.check.cjs --log-level=warning && node node_modules/.cache/telas.check.cjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
