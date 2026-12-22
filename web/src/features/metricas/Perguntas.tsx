@@ -12,7 +12,7 @@ import { useNagare } from '../../app/contexto'
 import { consulta, nagare } from '../../api/nagare'
 import { useT, type Chave } from '../../i18n'
 import type { ResultadoMonteCarlo } from '../simulador/tipos'
-import type { Kmm, Resumo, Series, ValorMetrica } from './consultas'
+import { semSemanaFechada, type Kmm, type Resumo, type Series, type ValorMetrica } from './consultas'
 import type { PainelEntregaDora } from './entrega'
 import {
   nomeDoAssunto,
@@ -144,8 +144,9 @@ export function Perguntas({
       }
       case 'termina':
         return {
-          valor: wip === 0 ? '—' : (nivel85?.date_label ?? '…'),
+          valor: wip === 0 || previsao.isError ? '—' : (nivel85?.date_label ?? '…'),
           pe: wip === 0 ? t('mt.p.termina.vazio') : t('mt.p.termina.pe', { n: wip }),
+          extra: wip > 0 && semSemanaFechada(previsao.error) ? t('mt.p.termina.sem_semana') : undefined,
           tendencia: m.wip,
           fechado: !monteCarlo,
         }

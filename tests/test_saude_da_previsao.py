@@ -312,6 +312,31 @@ def test_empty_weeks_at_the_start_of_the_window_are_samples(
     assert _atualizar(client, master, projeto)["samples"] == [0, 0] + [1] * 10
 
 
+def test_board_forecast_needs_a_finished_week(client, master, quadro, db: Database) -> None:
+    # KAWA-D10: the current week is not a sample yet. The screens read the code
+    # ``forecast_failed`` to say it in the person's language (KAWA-103)
+    def previsao():
+        return client.get(f"{API}/boards/{quadro['id']}/metrics/forecast", headers=master)
+
+    sem_entrega = previsao()
+    assert sem_entrega.status_code == 400 and sem_entrega.json()["codigo"] == "forecast_failed"
+
+    card = _cartao(client, master, quadro)
+    moved = client.post(
+        f"{API}/cards/{card['id']}/move",
+        json={"to_column_id": _col(quadro, "Concluído")},
+        headers=master,
+    )
+    assert moved.status_code == 200, moved.text
+    na_semana = previsao()
+    assert na_semana.status_code == 400 and na_semana.json()["codigo"] == "forecast_failed"
+
+    _historico(client, master, db, quadro, por_semana=[1])
+    com_semana_fechada = previsao()
+    assert com_semana_fechada.status_code == 200, com_semana_fechada.text
+    assert com_semana_fechada.json()["samples"]["values"] == [1]
+
+
 def test_no_throughput_is_no_data_and_never_red(
     client, master, users, quadro, db: Database, limpar
 ) -> None:

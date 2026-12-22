@@ -183,7 +183,7 @@ import {
 import { CATEGORIAS_BLOQUEIO, FONTES_INTEGRACAO, TIPOS_DE_DEPENDENCIA, TIPOS_DE_ESPERA, type Dependencia } from '../api/tipos'
 import { GATILHOS_DE_REGRA } from '../api/tipos'
 import { chaveDoMotivo, corDoNivel, fatiasDasFases, FASES, melhorou, valorDora } from '../features/metricas/entrega'
-import { flagDoPainel, painelLigado } from '../features/metricas/consultas'
+import { flagDoPainel, painelLigado, semSemanaFechada } from '../features/metricas/consultas'
 import {
   API_DOS_PAINEIS_F5,
   arcosDoFluxo,
@@ -705,6 +705,15 @@ confere(
   ['17/10/2026', '10/17/2026'],
 )
 confere('erro pelo codigo da API', chaveDoErro('flow_locked', 409), 'erro.flow_locked')
+{
+  const erro = (codigo: string) => new ErroApi({ title: 'x', status: 400, codigo } as ConstructorParameters<typeof ErroApi>[0])
+  confere('previsao sem semana fechada tem texto proprio (KAWA-103)', chaveDoErro('forecast_failed', 400), 'erro.forecast_failed')
+  confere(
+    'so o forecast_failed vira aviso; outra falha continua erro (KAWA-103)',
+    [semSemanaFechada(erro('forecast_failed')), semSemanaFechada(erro('outro')), semSemanaFechada(new TypeError('x')), semSemanaFechada(null)],
+    [true, false, false, false],
+  )
+}
 confere('erro do pampufa pelo codigo', chaveDoErro('nagare.responsavel_sem_papel', 422), 'erro.nagare.responsavel_sem_papel')
 confere('403 sem traducao', chaveDoErro('algo_novo', 403), 'erro.forbidden')
 confere('codigo desconhecido usa a mensagem do servidor', chaveDoErro('algo_novo', 409), null)
