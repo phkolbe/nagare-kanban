@@ -16,6 +16,15 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.26] — 2026-12-22
+
+- Correção (KAWA-103): num quadro ainda sem semana fechada com entrega, a Previsão explica que usa só
+  semanas inteiras, de segunda a domingo, em vez de mostrar uma mensagem de erro em inglês; e a
+  pergunta "Quando termina?" mostra "—" com o motivo, em vez de ficar em "…". Desde a rc.25, um quadro
+  novo só ganha previsão quando fecha a primeira semana com entrega.
+- Complemento da nota da rc.25: as semanas sem entrega no começo da janela agora contam na previsão.
+  Um quadro que ficou parado há umas 12 semanas vê um "quantos" menor.
+
 ## [2.0.0-rc.25] — 2026-12-22
 
 - **Alguns números mudam de propósito** (KAWA-103): o motor de fluxo passa a calcular com o pacote
