@@ -40,9 +40,9 @@ from backend.app import upstream
 from backend.app.db import Database as AppDatabase
 from backend.app.db import iso, migrate_sync
 from backend.app.flow import forecast, xmr
+from backend.app.flow.adapter import board_flows
 from backend.app.flow.impact import anonymise, impact_report
 from backend.app.flow.intervals import (
-    board_flows,
     card_intervals,
     first_reach_times,
     lead_times,

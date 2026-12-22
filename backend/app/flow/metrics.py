@@ -13,8 +13,8 @@ than no dashboard:
    ``sample_size`` and sets ``low_confidence`` below eight observations
    (SPEC §7.1) instead of quietly rendering a confident-looking number.
 4. **One load, many metrics.** :class:`MetricsContext` reads columns, cards,
-   movements and blockers once; every function below is pure arithmetic over
-   that snapshot.
+   movements and blockers once (through :mod:`.adapter`, the only place with SQL);
+   every function below is pure arithmetic over that snapshot.
 5. **Filters are honoured everywhere.** ``from``/``to``/``project_id``/
    ``service_class``/``segment`` and the board's ``count_envelope_in_metrics``
    toggle change the numbers, never the response shape.
@@ -34,17 +34,13 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from kawa import stats as _stats
 from kawa.time import Calendar
-from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
 
-from ..db import parse_iso
-from ..models import Blocker, Board, Card, CardMovement, Project, SimulationRun
-from ..settings import zone as settings_zone
+from ..instants import parse_iso
 from ..texts import N_, _, num
 from .intervals import (
     ACTIVITY,
@@ -56,12 +52,15 @@ from .intervals import (
     Interval,
     LeadTimes,
     TouchWait,
-    board_flows,
+    column_at,
     first_reach_times,
     lead_times,
     overlap_seconds,
     touch_wait,
 )
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 __all__ = [
     "LOW_CONFIDENCE_SAMPLE",
@@ -248,11 +247,6 @@ def _parse_bound(
     return parsed
 
 
-def workspace_zone(db: Session) -> ZoneInfo:
-    """The product's time zone, else the workspace's (``UTC`` when unset or unknown; D46)."""
-    return settings_zone(db)
-
-
 def end_of_day(day: str | datetime | None, zone: ZoneInfo) -> datetime | None:
     """When a due day is over: the midnight that ends it in the workspace time zone. A card
     delivered on its due day is on time (04/11/2026; it used to be the midnight UTC that
@@ -366,6 +360,9 @@ class MetricsContext:
         include_envelope: bool | None = None,
         now: str | datetime | None = None,
     ) -> None:
+        # The readers need the database layer; whoever only computes must not import it.
+        from . import adapter
+
         self.board = dict(board)
         self.board_id = str(board["id"])
 
@@ -380,7 +377,7 @@ class MetricsContext:
         )
 
         #: The workspace's calendar: days, weeks (from Monday) and months are local (KAWA-D10).
-        self.zone = workspace_zone(db)
+        self.zone = adapter.workspace_zone(db)
         self.calendar = Calendar(self.zone)
         window_end = _parse_bound(to, end_of_day=True, calendar=self.calendar) or self.now
         window_start = _parse_bound(frm, end_of_day=False, calendar=self.calendar) or (
@@ -399,7 +396,7 @@ class MetricsContext:
         self.previous_start = window_start - span
 
         # -- board structure ------------------------------------------------
-        flows, columns = board_flows(
+        flows, columns = adapter.board_flows(
             db,
             self.board_id,
             now=self.as_of,
@@ -425,39 +422,17 @@ class MetricsContext:
         # -- per-card snapshot ----------------------------------------------
         self.records: list[CardRecord] = [self._record(flow) for flow in flows]
         self.records_by_id: dict[str, CardRecord] = {r.id: r for r in self.records}
-        self._blockers: list[dict[str, Any]] = self._load_blockers(db)
-        self._reworks: list[dict[str, Any]] = self._load_reworks(db)
-        self._projects: dict[str, dict[str, Any]] = {
-            project.id: {
-                "id": project.id,
-                "name": project.name,
-                "key": project.key,
-                "color": project.color,
-                "status": project.status,
-                "target_date": project.target_date,
-            }
-            for project in db.scalars(select(Project))
-        }
+        self._blockers: list[dict[str, Any]] = adapter.load_blockers(
+            db, self.board_id, project_id=self.project_id, service_class=self.service_class
+        )
+        self._reworks: list[dict[str, Any]] = adapter.load_reworks(
+            db, self.board_id, self.records_by_id.keys()
+        )
+        self._projects: dict[str, dict[str, Any]] = adapter.load_projects(db)
         #: Read by the maturity model (KMM): operational boards in the workspace, and
         #: WIP experiments run against this board or a clone of it.
-        self.operational_board_count = int(
-            db.scalar(
-                select(func.count()).where(Board.kind == "operational", Board.archived.is_(False))
-            )
-            or 0
-        )
-        self.wip_experiment_count = int(
-            db.scalar(
-                select(func.count())
-                .select_from(SimulationRun)
-                .join(Board, Board.id == SimulationRun.board_id)
-                .where(
-                    SimulationRun.kind == "wip_experiment",
-                    or_(Board.id == self.board_id, Board.source_board_id == self.board_id),
-                )
-            )
-            or 0
-        )
+        self.operational_board_count = adapter.load_operational_board_count(db)
+        self.wip_experiment_count = adapter.load_wip_experiment_count(db, self.board_id)
 
     # -- construction helpers ------------------------------------------------
 
@@ -497,53 +472,6 @@ class MetricsContext:
         )
 
     # -- loaded data ---------------------------------------------------------
-
-    def _load_blockers(self, db: Session) -> list[dict[str, Any]]:
-        """Blockers on this board's (filtered) cards, one query."""
-        query = (
-            select(
-                Blocker.id,
-                Blocker.card_id,
-                Blocker.reason,
-                Blocker.category,
-                Blocker.started_at,
-                Blocker.ended_at,
-                Card.key.label("card_key"),
-                Card.title.label("card_title"),
-                Card.service_class,
-                Card.project_id,
-            )
-            .join(Card, Card.id == Blocker.card_id)
-            .where(Card.board_id == self.board_id, Card.archived.is_(False))
-        )
-        if self.project_id:
-            query = query.where(Card.project_id == self.project_id)
-        if self.service_class:
-            query = query.where(Card.service_class == self.service_class)
-        rows = db.execute(query.order_by(Blocker.started_at, Blocker.id))
-        return [dict(row._mapping) for row in rows]
-
-    def _load_reworks(self, db: Session) -> list[dict[str, Any]]:
-        """Moves back recorded as rework (DV6, NGK-132) on the filtered cards, one query."""
-        ids = set(self.records_by_id)
-        if not ids:
-            return []
-        rows = db.execute(
-            select(
-                CardMovement.card_id,
-                CardMovement.from_column_id,
-                CardMovement.to_column_id,
-                CardMovement.moved_at,
-                CardMovement.rework_category,
-                CardMovement.rework_reason,
-            )
-            .where(
-                CardMovement.board_id == self.board_id,
-                CardMovement.rework_category.is_not(None),
-            )
-            .order_by(CardMovement.moved_at, CardMovement.id)
-        )
-        return [dict(row._mapping) for row in rows if str(row.card_id) in ids]
 
     @property
     def rework_rows(self) -> list[dict[str, Any]]:
@@ -1646,7 +1574,7 @@ def aging(ctx: MetricsContext) -> dict[str, Any]:
     columns = {column["id"]: column for column in ctx.flow_columns}
     points: list[dict[str, Any]] = []
     for record in ctx.active_at(moment):
-        interval = _interval_at(record.intervals, moment)
+        interval = column_at(record.intervals, moment)
         column_id = interval.column_id if interval else str(record.card.get("column_id"))
         column = columns.get(column_id)
         if column is None:
@@ -1660,9 +1588,7 @@ def aging(ctx: MetricsContext) -> dict[str, Any]:
         bands = system_bands if committed else customer_bands
         project = ctx.projects.get(str(record.card.get("project_id") or ""))
         days_in_column = (
-            max(0.0, (moment - (parse_iso(interval.entered_at) or moment)).total_seconds()) / DAY
-            if interval
-            else None
+            max(0.0, (moment - interval.entered).total_seconds()) / DAY if interval else None
         )
         points.append(
             {
@@ -1736,18 +1662,6 @@ def aging(ctx: MetricsContext) -> dict[str, Any]:
         unit="days",
         sample_size=len(points),
     )
-
-
-def _interval_at(intervals: Sequence[Interval], moment: datetime) -> Interval | None:
-    found: Interval | None = None
-    for interval in intervals:
-        entered = parse_iso(interval.entered_at)
-        if entered is None or entered > moment:
-            continue
-        exited = parse_iso(interval.exited_at) if interval.exited_at else None
-        if exited is None or exited > moment or interval.is_terminal:
-            found = interval
-    return found
 
 
 def _band_for(age: float, bands: Mapping[str, float]) -> str | None:

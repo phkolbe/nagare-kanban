@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, status
+from kawa.model import exit_kind
 from kawa.time import Calendar
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
@@ -142,7 +143,7 @@ async def discard_card(
     note = " ".join((body.note or "").split()) or None
     if body.reason == "other" and not note:
         raise BadRequest("Say why in a few words.", code="discard_note_required")
-    kind = "aborted" if row.get("committed_at") else "discarded"
+    kind = exit_kind(committed=bool(row.get("committed_at")))
     now = utcnow()
     await s.execute(
         update(Card)

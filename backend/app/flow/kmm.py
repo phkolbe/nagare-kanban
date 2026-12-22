@@ -27,7 +27,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ..db import iso
+from ..instants import to_iso
 from ..texts import N_, _, on_platform
 from .metrics import (
     LOW_CONFIDENCE_SAMPLE,
@@ -805,5 +805,5 @@ def compute_kmm(ctx: MetricsContext, upstream: dict[str, Any] | None = None) -> 
         "overall_readiness_pct": overall,
         "next_actions": _next_actions(levels, specs_by_level, current_index),
         "filters": ctx.filters(),
-        "generated_at": iso(ctx.now),
+        "generated_at": to_iso(ctx.now),
     }

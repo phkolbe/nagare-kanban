@@ -34,9 +34,9 @@ from ..deps import (
 from ..devops import core
 from ..errors import NotFound
 from ..flow import delivery as engine
-from ..flow.metrics import workspace_zone
 from ..models import Card, CardType, Deployment, Environment, Project
 from ..paging import Page
+from ..settings import zone as workspace_zone
 from ..tenancy import current_product, set_current_product
 from .devops import EVENTS, _bearer, _integration_by_token
 from .metrics import _ctx, common_filters

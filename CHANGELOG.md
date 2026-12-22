@@ -16,6 +16,22 @@ Como manter:
 
 ## [Não publicado]
 
+- **A gaveta do cartão passa a contar o tempo como as Métricas** (KAWA-104): o tempo por coluna e a
+  eficiência do cartão vêm da mesma conta dos painéis, feita pelo pacote Kawa. Em alguns cartões o
+  número muda, de propósito:
+  - **O tempo sai das datas dos movimentos.** Antes, dos segundos guardados em cada movimento, que
+    podiam não bater com as datas.
+  - **O relógio para quando o cartão sai:** na entrega, no descarte e no aborto. Antes, o cartão
+    descartado seguia contando tempo na coluna em que parou.
+  - **O envelope só entra na eficiência quando o quadro o conta** nas métricas. Antes, a tela sempre
+    o somava, e a eficiência na gaveta podia ser menor que a do painel.
+  - Na API do cartão, o lead time da descoberta parte da abertura do envelope, salvo quando o quadro o
+    conta. Antes, partia sempre da criação.
+- Nenhum número das Métricas, da Previsão, do Impacto ou dos relatórios muda (KAWA-104).
+- Interno (KAWA-104, M2 do Kawa): permanências, lead times e a contagem de descartes e abortos vêm do
+  pacote Kawa 0.2.0; a leitura do banco fica no `flow/adapter.py`, e importar o cálculo do fluxo não
+  carrega mais o banco.
+
 ## [2.0.0-rc.26] — 2026-12-22
 
 - Correção (KAWA-103): num quadro ainda sem semana fechada com entrega, a Previsão explica que usa só

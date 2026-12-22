@@ -437,9 +437,8 @@ def _first_entry(
     for interval in record.intervals:
         if interval.column_id != column_id:
             continue
-        entered = parse_iso(interval.entered_at)
-        if entered is not None and (after is None or entered >= after):
-            return entered
+        if after is None or interval.entered >= after:
+            return interval.entered
     return None
 
 

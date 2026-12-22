@@ -1481,9 +1481,8 @@ def _acceptance(
         for index, interval in enumerate(record.intervals):
             if interval.column_id != column["id"]:
                 continue
-            entered = _instant(interval.entered_at)
-            exited = _instant(interval.exited_at) if not interval.is_open else None
-            if entered is None or entered > as_of:
+            entered, exited = interval.entered, interval.exited
+            if entered > as_of:
                 continue
             if exited is not None and exited > as_of:
                 exited = None  # still there at the end of the period

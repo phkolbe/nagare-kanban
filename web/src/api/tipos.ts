@@ -315,10 +315,19 @@ export interface CartaoDetalhe extends Cartao {
   column_kind: TipoColuna | null
 }
 
+/** O tempo do cartao no fluxo, pelas regras das Metricas (o Kawa, KAWA-104). */
+export interface TotaisDoFluxo {
+  touch_seconds: number
+  wait_seconds: number
+  envelope_seconds: number
+  flow_efficiency_pct: number | null
+}
+
 export interface Historico {
   card_id: string
   movements: Movimento[]
   events: Evento[]
+  totals: TotaisDoFluxo
 }
 
 export interface ResultadoMovimento {

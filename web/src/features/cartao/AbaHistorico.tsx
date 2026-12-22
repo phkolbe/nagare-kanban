@@ -8,8 +8,8 @@ import { Carregando, ErroDeApi } from '@pampufa/ui'
 
 import { useNagare } from '../../app/contexto'
 import { chaves, nagare } from '../../api/nagare'
-import type { CartaoDetalhe, Coluna, Historico } from '../../api/tipos'
-import { comEsteira, eficienciaDoCartao } from './eficiencia'
+import type { CartaoDetalhe, Historico } from '../../api/tipos'
+import { comEsteira, eficienciaDosTotais } from './eficiencia'
 import { useEsteira } from '../devops/consultas'
 import { useT, type Chave } from '../../i18n'
 import { nomeDoMotivo, useMotivos } from '../upstream/consultas'
@@ -44,7 +44,7 @@ function datasPedidas(correcao: Correcao) {
   return correcao.changes.filter((c) => c.what === 'created_at' || c.what === 'movement')
 }
 
-export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colunas: Coluna[] }) {
+export function AbaHistorico({ cartao }: { cartao: CartaoDetalhe }) {
   const { t, dataHora, numero, eu } = useT()
   const produto = useNagare().produto
   const motivos = useMotivos()
@@ -139,10 +139,7 @@ export function AbaHistorico({ cartao, colunas }: { cartao: CartaoDetalhe; colun
 
   if (linhas.length === 0) return <p className="mini">{t('historico.vazio')}</p>
   // A esteira conta como trabalho (o % nao muda): so separa a fatia dentro do trabalho.
-  const ef = comEsteira(
-    eficienciaDoCartao(historico.data.movements, colunas, cartao.column_id, Boolean(cartao.delivered_at), Date.now()),
-    esteira.data?.pipeline_seconds,
-  )
+  const ef = comEsteira(eficienciaDosTotais(historico.data.totals), esteira.data?.pipeline_seconds)
   const dias = (s: number) => numero(s / 86_400, 1)
   const total = ef.trabalhoS + ef.esteiraS + ef.esperaS + ef.envelopeS || 1
   return (

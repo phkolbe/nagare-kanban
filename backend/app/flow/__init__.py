@@ -1,105 +1,14 @@
+"""The flow engine: dwell intervals, flow metrics, impact, XmR, forecast and simulation.
+
+The numbers come from the ``kawa`` package (its core since KAWA-103, its flow model since
+KAWA-104). What lives here is the Nagare's side: sentences, chart shapes and rounding, plus
+the readers of the database.
+
+**Importing the calculation does not import the database** (KAWA-104). ``intervals``,
+``metrics``, ``forecast``, ``xmr``, ``impact`` and ``kmm`` are plain arithmetic over what they
+are given; the SQL is in :mod:`.adapter`, which they only reach when someone hands them a
+session. ``tests/test_flow_importacao.py`` keeps it so. This file imports nothing: name the
+module you need (``from .flow.metrics import MetricsContext``).
+
+``delivery``, ``process`` and ``agents`` are the DevOps side and read their own tables.
 """
-Flow metrics package for analyzing and forecasting work flow through kanban boards.
-
-Provides interval calculation, flow metrics computation, and Monte Carlo simulation
-for forecasting and experimentation.
-"""
-
-from .forecast import (
-    ColumnSpec,
-    DemandCard,
-    DemandStream,
-    SimulationResult,
-    board_history,
-    build_demand_stream,
-    class_of_service_experiment,
-    column_specs_from_rows,
-    compare_runs,
-    histogram,
-    monte_carlo_how_many,
-    monte_carlo_when,
-    percentiles,
-    replay,
-    simulate_flow,
-    weekly_throughput_from_deliveries,
-    wip_experiment,
-)
-from .intervals import (
-    CardFlow,
-    Interval,
-    LeadTimes,
-    TouchWait,
-    board_flows,
-    bulk_card_intervals,
-    card_intervals,
-    first_reach_times,
-    flow_start,
-    lead_times,
-    reached_by,
-    touch_wait,
-)
-from .metrics import (
-    CardRecord,
-    MetricsContext,
-    aging,
-    blockers,
-    cfd,
-    demand,
-    distribution,
-    flow_efficiency,
-    littles_law,
-    percentile,
-    percentile_set,
-    scatter,
-    summary,
-    throughput,
-)
-
-__all__ = [
-    "CardFlow",
-    "CardRecord",
-    "ColumnSpec",
-    "DemandCard",
-    "DemandStream",
-    # intervals.py
-    "Interval",
-    "LeadTimes",
-    # metrics.py
-    "MetricsContext",
-    # forecast.py
-    "SimulationResult",
-    "TouchWait",
-    "aging",
-    "blockers",
-    "board_flows",
-    "board_history",
-    "build_demand_stream",
-    "bulk_card_intervals",
-    "card_intervals",
-    "cfd",
-    "class_of_service_experiment",
-    "column_specs_from_rows",
-    "compare_runs",
-    "demand",
-    "distribution",
-    "first_reach_times",
-    "flow_efficiency",
-    "flow_start",
-    "histogram",
-    "lead_times",
-    "littles_law",
-    "monte_carlo_how_many",
-    "monte_carlo_when",
-    "percentile",
-    "percentile_set",
-    "percentiles",
-    "reached_by",
-    "replay",
-    "scatter",
-    "simulate_flow",
-    "summary",
-    "throughput",
-    "touch_wait",
-    "weekly_throughput_from_deliveries",
-    "wip_experiment",
-]

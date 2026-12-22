@@ -603,20 +603,15 @@ def test_history_orders_entries_and_reports_touch_and_wait_totals(
     # Four moves executed back-to-back can legitimately land in the same
     # wall-clock second (moved_at has one-second resolution); the merged
     # timeline only orders by `(at, rank, id)`, and ties among same-kind
-    # entries fall back to comparing ids, which is not chronological. Spacing
-    # the recorded timestamps a second apart removes that ambiguity so this
-    # test pins ordering rather than id-shuffle luck.
+    # entries fall back to comparing ids, which is not chronological. Pinning
+    # the instants removes that ambiguity and fixes the dwell, which comes from
+    # them (the Kawa's rule, the same as the Metrics, KAWA-104): 100s waiting in
+    # Backlog (queue), 300s working In Progress (activity), 50s waiting in
+    # Review (queue). Done is terminal: the clock stops there.
     base = datetime.now(UTC) - timedelta(hours=2)
-    for index, row in enumerate(moves):
-        stamp = (base + timedelta(seconds=index)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for row, elapsed in zip(moves, (0, 100, 400, 450), strict=True):
+        stamp = (base + timedelta(seconds=elapsed)).strftime("%Y-%m-%dT%H:%M:%SZ")
         db.ex("UPDATE card_movements SET moved_at = ? WHERE id = ?", stamp, row["id"])
-    # Pin the dwell each move closes so touch/wait totals are deterministic:
-    # 100s waiting in Backlog (queue), 300s working In Progress (activity),
-    # 50s waiting in Review (queue). Done is terminal — its open interval
-    # never counts towards touch or wait.
-    db.ex("UPDATE card_movements SET seconds_in_from_column = 100 WHERE id = ?", moves[1]["id"])
-    db.ex("UPDATE card_movements SET seconds_in_from_column = 300 WHERE id = ?", moves[2]["id"])
-    db.ex("UPDATE card_movements SET seconds_in_from_column = 50 WHERE id = ?", moves[3]["id"])
 
     history = client.get(f"{API}/cards/{card['id']}/history", headers=master)
     assert history.status_code == 200, history.text
@@ -639,6 +634,8 @@ def test_history_orders_entries_and_reports_touch_and_wait_totals(
     assert dwell_by_column[in_progress]["seconds"] == 300
     assert dwell_by_column[review]["seconds"] == 50
     assert dwell_by_column[done]["is_current"] is True
+    assert dwell_by_column[done]["seconds"] == 0, "the clock stops at the delivery"
+    assert totals["total_seconds"] == 450
 
     descending = client.get(
         f"{API}/cards/{card['id']}/history", params={"order": "desc"}, headers=master
