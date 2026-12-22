@@ -43,7 +43,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from ..db import parse_iso
 from .delivery import DeliveryData, _deploys_by_card, _milestones
 from .intervals import DONE, ENVELOPE
 from .metrics import CardRecord, MetricsContext, percentile
@@ -98,18 +97,15 @@ def _r(value: float | None, digits: int = 2) -> float | None:
 
 def _visits(record: CardRecord, order: Mapping[str, int]) -> list[_Visit]:
     out: list[_Visit] = []
-    for interval in sorted(record.intervals, key=lambda i: (i.entered_at, i.visit)):
+    for interval in sorted(record.intervals, key=lambda i: (i.entered, i.visit)):
         if interval.column_id not in order:
-            continue
-        entered = parse_iso(interval.entered_at)
-        if entered is None:
             continue
         out.append(
             _Visit(
                 column_id=interval.column_id,
                 index=order[interval.column_id],
-                entered=entered,
-                exited=parse_iso(interval.exited_at),
+                entered=interval.entered,
+                exited=interval.exited,
             )
         )
     # two visits in a row to the same column (a move inside it) are one

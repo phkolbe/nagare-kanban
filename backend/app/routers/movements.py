@@ -43,6 +43,7 @@ from ..deps import CurrentUser, get_current_user, get_session, require_flag
 from ..devops import outbound
 from ..devops import rules as devops_rules
 from ..errors import BadRequest, Conflict, NotFound
+from ..flow.intervals import Interval, TouchWait, touch_wait
 from ..integration import close_card
 from ..models import (
     BoardColumn,
@@ -73,6 +74,7 @@ from .cards import (
     dwell_intervals,
     fetch_card,
     flow_totals,
+    interval_out,
     load_board,
     lock_board,
     movement_row,
@@ -854,20 +856,20 @@ async def card_history(
     dwell: dict[str, dict[str, Any]] = {}
     for interval in intervals:
         entry = dwell.setdefault(
-            interval["column_id"],
+            interval.column_id,
             {
-                "column_id": interval["column_id"],
-                "column_name": interval["column_name"],
-                "column_kind": interval["column_kind"],
-                "segment": interval["segment"],
+                "column_id": interval.column_id,
+                "column_name": interval.column_name,
+                "column_kind": interval.kind,
+                "segment": interval.segment,
                 "seconds": 0.0,
                 "entries": 0,
                 "is_current": False,
             },
         )
-        entry["seconds"] += float(interval["seconds"])
+        entry["seconds"] += interval.seconds
         entry["entries"] += 1
-        entry["is_current"] = entry["is_current"] or interval["is_open"]
+        entry["is_current"] = entry["is_current"] or interval_out(interval)["is_open"]
     dwell_rows = sorted(
         dwell.values(),
         key=lambda row: by_id.get(row["column_id"], {}).get("position", 0),
@@ -891,8 +893,8 @@ async def card_history(
                 "actor_name": movement.get("moved_by_name"),
                 "label": _movement_label(
                     movement,
-                    None if closing is None else closing["seconds"],
-                    None if closing is None else closing["column_name"],
+                    None if closing is None else closing.seconds,
+                    None if closing is None else closing.column_name,
                 ),
                 "note": movement.get("note"),
                 "from_column_id": movement.get("from_column_id"),
@@ -926,29 +928,24 @@ async def card_history(
         )
     entries.sort(key=lambda entry: (entry["at"], entry["_rank"], str(entry["id"])))
 
-    touch = wait = envelope = 0.0
+    include_envelope = bool(board.get("count_envelope_in_metrics"))
+    running = TouchWait(include_envelope=include_envelope)
+    closed: list[Interval] = []
     for entry in entries:
         closing = entry.pop("_closes", None)
         entry.pop("_rank", None)
         if closing is not None:
-            kind = closing.get("column_kind")
-            seconds = float(closing.get("seconds") or 0.0)
-            if kind == "activity":
-                touch += seconds
-            elif kind == "queue":
-                wait += seconds
-            elif kind == "envelope":
-                envelope += seconds
-        entry["touch_seconds_total"] = round(touch, 3)
-        entry["wait_seconds_total"] = round(wait, 3)
-        entry["envelope_seconds_total"] = round(envelope, 3)
-        entry["flow_efficiency_pct"] = (
-            round(touch / (touch + wait) * 100.0, 2) if (touch + wait) > 0 else None
-        )
+            closed.append(closing)
+            running = touch_wait(card, closed, include_envelope)
+        efficiency = running.flow_efficiency
+        entry["touch_seconds_total"] = round(running.touch_seconds, 3)
+        entry["wait_seconds_total"] = round(running.wait_seconds, 3)
+        entry["envelope_seconds_total"] = round(running.envelope_seconds, 3)
+        entry["flow_efficiency_pct"] = None if efficiency is None else round(efficiency, 2)
     if order == "desc":
         entries.reverse()
 
-    totals = flow_totals(card, intervals)
+    totals = flow_totals(card, intervals, include_envelope)
     totals.update(
         {
             "moves": len([m for m in movements if m["from_column_id"] is not None]),

@@ -33,15 +33,13 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
-from ..db import parse_iso
-from ..models import CardEvent, CardMovement
 from .intervals import DAY, DONE
 from .metrics import LOW_CONFIDENCE_SAMPLE, CardRecord, MetricsContext, percentile
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 __all__ = [
     "DEFAULT_BULK_THRESHOLD",
@@ -111,26 +109,15 @@ class BulkMinutes:
         return None
 
 
-def bulk_minutes(db: Session, board_id: str, threshold: int) -> BulkMinutes:
-    """Every movement of the board (archived cards too) counted per minute, one query."""
-    corrected = frozenset(
-        str(card_id)
-        for card_id in db.scalars(
-            select(CardEvent.card_id).where(
-                CardEvent.board_id == board_id,
-                CardEvent.event_type == "updated",
-                CardEvent.field == "timeline",
-            )
-        )
-    )
+def bulk_minutes(
+    moments: Iterable[datetime], corrected: frozenset[str], threshold: int
+) -> BulkMinutes:
+    """Every movement of the board (archived cards too) counted per minute."""
     if threshold <= 0:
         return BulkMinutes({}, {}, corrected)
     per_minute: Counter[str] = Counter()
     not_round: set[str] = set()
-    for raw in db.scalars(select(CardMovement.moved_at).where(CardMovement.board_id == board_id)):
-        moment = parse_iso(raw)
-        if moment is None:
-            continue
+    for moment in moments:
         key = _minute(moment)
         per_minute[key] += 1
         if moment.second or moment.microsecond:
@@ -258,9 +245,15 @@ def board_impact(
 
     ``start``/``end`` bound the delivery dates; the WIP is read at ``min(end, now)``.
     """
+    from . import adapter  # only whoever has a session needs the database layer
+
     now = now or datetime.now(UTC)
     ctx = MetricsContext(db, board, frm=start, to=end, now=now)
-    bulk = bulk_minutes(db, ctx.board_id, bulk_threshold)
+    bulk = bulk_minutes(
+        adapter.load_move_instants(db, ctx.board_id) if bulk_threshold > 0 else (),
+        adapter.load_corrected_cards(db, ctx.board_id),
+        bulk_threshold,
+    )
     delivered = [r for r in ctx.delivered_between(start, end) if r.committed_at is not None]
     counted = [r for r in delivered if bulk.trusted(r)]
     left_out: Counter[str] = Counter()

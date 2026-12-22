@@ -1,26 +1,14 @@
-"""Turn ``card_movements`` rows into per-column intervals.
+"""How long each card sat in each column: the Nagare's view of the Kawa's flow model.
 
-Every flow metric in this product is ultimately a question about *how long a card
-sat where*. The movement table only records transitions, so the first job is to
-reconstruct the dwell intervals::
+The reconstruction itself — dwell intervals, touch and wait, lead times, first reach — is
+:mod:`kawa.flow` (KAWA-104). This module speaks both languages:
 
-    movements:  NULL -> Ideas @T0, Ideas -> Build @T1, Build -> Done @T2
-    intervals:  Ideas [T0, T1)  Build [T1, T2)  Done [T2, terminal]
+* **in:** :func:`to_stages`, :func:`to_item`, :func:`to_moves` and :func:`to_exit` turn the
+  rows the app works with (dicts with ISO strings) into the package's objects;
+* **out:** :class:`Interval`, :class:`TouchWait` and :class:`LeadTimes` give the numbers back
+  with the column's name, the rounding and the ISO text the screens and the API read.
 
-The reconstruction has to survive real data, not just the happy path:
-
-* **in-flight cards** — the last interval has no exit; it is measured against a
-  reference instant (``now``) and flagged ``is_open``.
-* **backward moves** — a card may re-enter a column it already left. Each visit
-  is its own interval; per-column totals sum the visits.
-* **same-day churn** — two movements at the same instant produce a zero-length
-  interval rather than a negative one.
-* **clock skew / out-of-order rows** — durations are clamped at zero.
-* **deleted columns** — a movement into a column that no longer exists still
-  advances the clock for its neighbours; only the interval itself is dropped.
-* **no movements at all** — the card's current column is used with
-  ``created_at`` as the entry, so a board imported without history still
-  produces something honest.
+There is no SQL here and nothing imports it: the readers are in :mod:`.adapter`.
 
 Column ``kind`` decides what a dwell *means* (SPEC §2.4):
 
@@ -31,24 +19,24 @@ Column ``kind`` decides what a dwell *means* (SPEC §2.4):
 ``done``     terminal; the card has left the system, the clock stops
 ===========  ==========================================================
 
-Bulk helpers load a whole board's movements in **one** query and bucket them by
-card, because the metrics endpoints touch every card on the board and an N+1
-would make the dashboard unusable at a few thousand cards.
+The envelope is the Nagare's own idea. To the Kawa it is a queue (nobody is working the
+item); keeping it apart, or out, is done here.
 """
 
 from __future__ import annotations
 
 from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from kawa import flow as _flow
+from kawa.model import Exit, Item, Move, Stage
+from kawa.model import Interval as Visit
+from kawa.time import DAY
 
-from ..db import parse_iso
-from ..models import BoardColumn, Card, CardMovement, as_dict
+from ..instants import parse_iso, to_iso
 
 __all__ = [
     "ACTIVITY",
@@ -60,17 +48,18 @@ __all__ = [
     "Interval",
     "LeadTimes",
     "TouchWait",
-    "board_flows",
-    "bulk_card_intervals",
     "card_intervals",
     "column_at",
+    "first_reach_times",
     "flow_start",
     "lead_times",
-    "load_cards",
-    "load_columns",
-    "load_movements",
     "overlap_seconds",
-    "seconds_in_window",
+    "reached_by",
+    "reference_instant",
+    "to_exit",
+    "to_item",
+    "to_moves",
+    "to_stages",
     "touch_wait",
 ]
 
@@ -79,53 +68,151 @@ QUEUE = "queue"
 ACTIVITY = "activity"
 DONE = "done"
 
-#: seconds in a day — every public duration is reported in seconds *and* days,
-#: and dividing by a named constant beats a bare 86400 sprinkled through the file.
-DAY = 86_400.0
 
-_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+# ---------------------------------------------------------------------------
+# rows -> the Kawa's objects
+# ---------------------------------------------------------------------------
+
+
+def to_stages(columns: Mapping[str, Mapping[str, Any]]) -> dict[str, Stage]:
+    """The board's columns as stages, by id. An envelope is a queue to the package."""
+    out: dict[str, Stage] = {}
+    for column_id, column in columns.items():
+        kind = str(column.get("kind") or QUEUE)
+        out[column_id] = Stage(
+            id=column_id,
+            kind=QUEUE if kind == ENVELOPE else kind,  # type: ignore[arg-type]
+            segment=column.get("segment") or "downstream",  # type: ignore[arg-type]
+            position=int(column.get("position") or 0),
+            is_commitment=bool(column.get("is_commitment_point")),
+            is_delivery=bool(column.get("is_delivery_point")),
+        )
+    return out
+
+
+def to_item(card: Mapping[str, Any], include_envelope: bool = False) -> Item:
+    """The card without its title: ids, instants and categories.
+
+    The customer's clock starts at :func:`flow_start`; the commitment is the one stamped on
+    the card (people may correct it), never one guessed from the movements.
+    """
+    created = parse_iso(card.get("created_at")) or parse_iso(card.get("opened_at"))
+    if created is None:
+        raise ValueError(f"card {card.get('id')!r} has no creation date")
+    return Item(
+        id=str(card.get("id")),
+        created_at=created,
+        started_at=parse_iso(flow_start(card, include_envelope)),
+        committed_at=parse_iso(card.get("committed_at")),
+        class_of_service=card.get("service_class"),
+        demand_type=card.get("demand_type"),
+        size=card.get("size"),
+    )
+
+
+def to_exit(card: Mapping[str, Any]) -> Exit | None:
+    """How the card left the flow: delivered, or discarded/aborted with a reason (UP5)."""
+    delivered = parse_iso(card.get("delivered_at"))
+    if delivered is not None:
+        return Exit(str(card.get("id")), "delivered", delivered)
+    left = parse_iso(card.get("exited_at"))
+    if left is not None and card.get("exit_kind"):
+        return Exit(str(card.get("id")), card["exit_kind"], left)
+    return None
+
+
+def to_moves(card: Mapping[str, Any], rows: Iterable[Mapping[str, Any]]) -> list[Move]:
+    """The card's ``card_movements`` rows as moves, in the order given.
+
+    A card with no history is taken to be in its current column since it was created: better
+    an honest single interval than a silent empty result (boards imported without history).
+    """
+    card_id = str(card.get("id"))
+    moves = [
+        Move(card_id, str(row["to_column_id"]), at)
+        for row in rows
+        if row.get("to_column_id") and (at := parse_iso(row.get("moved_at"))) is not None
+    ]
+    if moves:
+        return moves
+    created = parse_iso(card.get("created_at"))
+    if not card.get("column_id") or created is None:
+        return []
+    return [Move(card_id, str(card["column_id"]), created)]
 
 
 # ---------------------------------------------------------------------------
-# value objects
+# the Kawa's numbers -> what the screens read
 # ---------------------------------------------------------------------------
 
 
 @dataclass(slots=True)
 class Interval:
-    """One continuous visit of one card to one column."""
+    """One continuous visit of one card to one column: the Kawa's visit plus the column."""
 
-    card_id: str
-    column_id: str
-    column_name: str
-    kind: str
-    segment: str
-    position: int
-    entered_at: str
-    exited_at: str | None
-    seconds: float
-    is_open: bool
-    is_terminal: bool
-    visit: int
+    kawa: Visit
+    column: Mapping[str, Any]
 
     @property
-    def days(self) -> float:
-        return self.seconds / DAY
+    def card_id(self) -> str:
+        return self.kawa.item_id
 
     @property
-    def is_touch(self) -> bool:
-        return self.kind == ACTIVITY
+    def column_id(self) -> str:
+        return self.kawa.stage_id
 
     @property
-    def is_wait(self) -> bool:
-        return self.kind == QUEUE
+    def column_name(self) -> str:
+        return str(self.column.get("name") or "")
 
     @property
-    def is_envelope(self) -> bool:
-        return self.kind == ENVELOPE
+    def kind(self) -> str:
+        """The column's kind, ``envelope`` included (a queue to the Kawa)."""
+        return str(self.column.get("kind") or QUEUE)
+
+    @property
+    def segment(self) -> str:
+        return str(self.column.get("segment") or "downstream")
+
+    @property
+    def position(self) -> int:
+        return int(self.column.get("position") or 0)
+
+    @property
+    def entered(self) -> datetime:
+        return self.kawa.entered_at
+
+    @property
+    def exited(self) -> datetime | None:
+        return self.kawa.exited_at
+
+    @property
+    def entered_at(self) -> str:
+        return to_iso(self.kawa.entered_at)
+
+    @property
+    def exited_at(self) -> str | None:
+        exited = self.kawa.exited_at
+        return None if exited is None else to_iso(exited)
+
+    @property
+    def seconds(self) -> float:
+        return self.kawa.seconds
+
+    @property
+    def is_open(self) -> bool:
+        return self.kawa.is_open
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.kawa.is_terminal
+
+    @property
+    def visit(self) -> int:
+        return self.kawa.visit
 
     def as_dict(self) -> dict[str, Any]:
-        """JSON-friendly projection (used by the card drawer and the tests)."""
+        """JSON-friendly projection (used by the tests)."""
         return {
             "card_id": self.card_id,
             "column_id": self.column_id,
@@ -150,7 +237,6 @@ class TouchWait:
     touch_seconds: float = 0.0
     wait_seconds: float = 0.0
     envelope_seconds: float = 0.0
-    done_seconds: float = 0.0
     include_envelope: bool = False
     by_column: dict[str, dict[str, Any]] = field(default_factory=dict)
 
@@ -245,157 +331,53 @@ class CardFlow:
     def id(self) -> str:
         return str(self.card.get("id"))
 
-    def touch_wait(self, include_envelope: bool = False) -> TouchWait:
-        return touch_wait(self.card, self.intervals, include_envelope)
-
-    def lead_times(self, include_envelope: bool = False) -> LeadTimes:
-        return lead_times(self.card, include_envelope)
-
-    def column_at(self, moment: datetime) -> Interval | None:
-        return column_at(self.intervals, moment)
-
 
 # ---------------------------------------------------------------------------
-# reconstruction
+# the calculation, card by card
 # ---------------------------------------------------------------------------
 
 
-def _reference(now: str | datetime | None) -> datetime:
-    """Normalise the 'as of' instant used to close in-flight intervals."""
-    if now is None:
-        return datetime.now(UTC)
-    parsed = parse_iso(now) if not isinstance(now, datetime) else now
-    if parsed is None:
-        return datetime.now(UTC)
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+def reference_instant(now: str | datetime | None) -> datetime:
+    """The 'as of' instant used to measure in-flight intervals (the clock when ``None``)."""
+    return parse_iso(now) or datetime.now(UTC)
 
 
-def _moment(value: Any) -> datetime | None:
-    return parse_iso(value)
-
-
-def _sorted_movements(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """Chronological order, tolerating unsorted input and unparseable stamps.
-
-    The sort is stable, so rows sharing an instant keep the order the caller
-    supplied — which is the insertion order when the query ends in ``rowid``.
-    """
-    return sorted(rows, key=lambda row: _moment(row.get("moved_at")) or _EPOCH)
+def visits_of(
+    item: Item,
+    moves: Iterable[Move],
+    stages: Mapping[str, Stage],
+    columns: Mapping[str, Mapping[str, Any]],
+    *,
+    now: datetime,
+    exit: Exit | None,
+) -> list[Interval]:
+    """:func:`kawa.flow.intervals` with each visit next to its column."""
+    return [
+        Interval(visit, columns[visit.stage_id])
+        for visit in _flow.intervals(item, moves, stages, now=now, exit=exit)
+    ]
 
 
 def card_intervals(
     card: Mapping[str, Any],
-    movements: Sequence[Mapping[str, Any]],
+    movements: Iterable[Mapping[str, Any]],
     columns: Mapping[str, Mapping[str, Any]],
     now: str | datetime | None = None,
 ) -> list[Interval]:
-    """Reconstruct one card's per-column intervals.
+    """One card's per-column intervals, from rows.
 
-    ``columns`` maps ``column_id`` to a column row (``name``, ``kind``,
-    ``segment``, ``position``). ``now`` is the instant an unfinished interval is
-    measured against; pass it explicitly for reproducible analysis.
+    ``columns`` maps ``column_id`` to a column row (``name``, ``kind``, ``segment``,
+    ``position``). ``now`` is the instant an unfinished interval is measured against; pass it
+    explicitly for reproducible analysis.
     """
-    card_id = str(card.get("id"))
-    reference = _reference(now)
-    rows = _sorted_movements(movements or ())
-
-    if not rows:
-        # No history: assume the card has been in its current column since it was
-        # created. Better an honest single interval than a silent empty result.
-        column_id = card.get("column_id")
-        if not column_id or column_id not in columns:
-            return []
-        rows = [{"to_column_id": column_id, "moved_at": card.get("created_at")}]
-
-    entries: list[tuple[str, datetime | None]] = []
-    for row in rows:
-        column_id = row.get("to_column_id")
-        if not column_id:
-            continue
-        entries.append((str(column_id), _moment(row.get("moved_at"))))
-    if not entries:
-        return []
-
-    delivered_at = _moment(card.get("delivered_at"))
-    out: list[Interval] = []
-    visits: dict[str, int] = {}
-
-    for index, (column_id, entered) in enumerate(entries):
-        column = columns.get(column_id)
-        # The exit is the *next* movement's instant even when the next column is
-        # unknown, so deleting a column never inflates its predecessor's dwell.
-        exited = entries[index + 1][1] if index + 1 < len(entries) else None
-        if column is None or entered is None:
-            continue
-
-        kind = str(column.get("kind") or QUEUE)
-        is_last = index + 1 == len(entries)
-        is_terminal = is_last and kind == DONE
-
-        if is_terminal:
-            # The delivery column is a resting place, not a stage: the clock stops.
-            close_at: datetime | None = entered
-        elif exited is not None:
-            close_at = exited
-        elif is_last and delivered_at is not None and delivered_at >= entered:
-            # Delivered but the final movement was never written (imported data):
-            # trust the card's own timestamp rather than aging it forever.
-            close_at = delivered_at
-        else:
-            close_at = None
-
-        if close_at is None:
-            seconds = max(0.0, (reference - entered).total_seconds())
-            is_open = True
-        else:
-            seconds = max(0.0, (close_at - entered).total_seconds())
-            is_open = False
-
-        visit = visits.get(column_id, 0) + 1
-        visits[column_id] = visit
-        out.append(
-            Interval(
-                card_id=card_id,
-                column_id=column_id,
-                column_name=str(column.get("name") or ""),
-                kind=kind,
-                segment=str(column.get("segment") or "downstream"),
-                position=int(column.get("position") or 0),
-                entered_at=_iso(entered),
-                exited_at=None if close_at is None else _iso(close_at),
-                seconds=seconds,
-                is_open=is_open,
-                is_terminal=is_terminal,
-                visit=visit,
-            )
-        )
-    return out
-
-
-def _iso(moment: datetime) -> str:
-    """Render an aware datetime the way the rest of the app writes timestamps."""
-    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def bulk_card_intervals(
-    cards: Iterable[Mapping[str, Any]],
-    movements_by_card: Mapping[str, Sequence[Mapping[str, Any]]],
-    columns: Mapping[str, Mapping[str, Any]],
-    now: str | datetime | None = None,
-) -> dict[str, list[Interval]]:
-    """Reconstruct intervals for many cards from one pre-bucketed movement map."""
-    reference = _reference(now)
-    return {
-        str(card["id"]): card_intervals(
-            card, movements_by_card.get(str(card["id"]), ()), columns, reference
-        )
-        for card in cards
-    }
-
-
-# ---------------------------------------------------------------------------
-# derived measures
-# ---------------------------------------------------------------------------
+    return visits_of(
+        to_item(card),
+        to_moves(card, movements),
+        to_stages(columns),
+        columns,
+        now=reference_instant(now),
+        exit=to_exit(card),
+    )
 
 
 def touch_wait(
@@ -405,43 +387,38 @@ def touch_wait(
 ) -> TouchWait:
     """Split a card's intervals into touch, wait and envelope time.
 
-    ``include_envelope`` mirrors ``boards.count_envelope_in_metrics``: when the
-    board counts sealed-envelope time, that time behaves as queue time (nobody is
-    working the item) and therefore enters the flow-efficiency denominator.
+    ``include_envelope`` mirrors ``boards.count_envelope_in_metrics``: when the board counts
+    sealed-envelope time, that time behaves as queue time (nobody is working the item) and
+    therefore enters the flow-efficiency denominator. Either way it is reported apart.
 
-    The ``card`` argument is part of the signature because per-card results are
-    keyed by card id and callers routinely pass intervals from a bulk load; it is
-    never trusted for durations, which come only from the movement history.
+    Intervals of another card are ignored; the ``card`` is never trusted for durations, which
+    come only from the movement history.
     """
-    result = TouchWait(include_envelope=include_envelope)
-    card_id = str(card.get("id")) if card else None
-    for interval in intervals:
-        if card_id and interval.card_id and interval.card_id != card_id:
-            continue
-        bucket = result.by_column.setdefault(
-            interval.column_id,
-            {
-                "column_id": interval.column_id,
-                "column_name": interval.column_name,
-                "kind": interval.kind,
-                "segment": interval.segment,
-                "position": interval.position,
-                "seconds": 0.0,
-                "visits": 0,
-            },
-        )
-        bucket["seconds"] += interval.seconds
-        bucket["visits"] += 1
-
-        if interval.kind == ACTIVITY:
-            result.touch_seconds += interval.seconds
-        elif interval.kind == QUEUE:
-            result.wait_seconds += interval.seconds
-        elif interval.kind == ENVELOPE:
-            result.envelope_seconds += interval.seconds
-        else:  # done — terminal, deliberately outside the split
-            result.done_seconds += interval.seconds
-    return result
+    own = [i for i in intervals if i.card_id == str(card.get("id"))]
+    whole = _flow.touch_wait(i.kawa for i in own)
+    sealed = [i.kawa for i in own if i.kind == ENVELOPE]
+    wait = whole.wait
+    if sealed:
+        wait = _flow.touch_wait(i.kawa for i in own if i.kind != ENVELOPE).wait
+    columns = {i.column_id: i for i in own}
+    return TouchWait(
+        touch_seconds=whole.touch,
+        wait_seconds=wait,
+        envelope_seconds=_flow.touch_wait(sealed).wait,
+        include_envelope=include_envelope,
+        by_column={
+            column_id: {
+                "column_id": column_id,
+                "column_name": columns[column_id].column_name,
+                "kind": columns[column_id].kind,
+                "segment": columns[column_id].segment,
+                "position": columns[column_id].position,
+                "seconds": spent.seconds,
+                "visits": spent.visits,
+            }
+            for column_id, spent in whole.by_stage.items()
+        },
+    )
 
 
 def flow_start(card: Mapping[str, Any], include_envelope: bool = False) -> str | None:
@@ -470,23 +447,17 @@ def lead_times(card: Mapping[str, Any], include_envelope: bool = False) -> LeadT
     * **system** — ``delivered_at − committed_at``: cycle time, the part of the
       flow the delivery team actually controls.
     """
-    start = flow_start(card, include_envelope)
-    start_dt = _moment(start)
-    created_dt = _moment(card.get("created_at"))
-    committed_dt = _moment(card.get("committed_at"))
-    delivered_dt = _moment(card.get("delivered_at"))
-
-    def span(a: datetime | None, b: datetime | None) -> float | None:
-        if a is None or b is None:
-            return None
-        return max(0.0, (b - a).total_seconds())
-
+    item = to_item(card, include_envelope)
+    lead = _flow.lead_times(item, to_exit(card))
+    full = lead
+    if item.started_at != item.created_at:
+        full = _flow.lead_times(replace(item, started_at=None))
     return LeadTimes(
-        customer=span(start_dt, delivered_dt),
-        discovery=span(start_dt, committed_dt),
-        system=span(committed_dt, delivered_dt),
-        discovery_full=span(created_dt, committed_dt),
-        start_at=start,
+        customer=lead.customer,
+        discovery=lead.discovery,
+        system=lead.system,
+        discovery_full=full.discovery,
+        start_at=flow_start(card, include_envelope),
         committed_at=card.get("committed_at"),
         delivered_at=card.get("delivered_at"),
     )
@@ -496,24 +467,12 @@ def column_at(intervals: Sequence[Interval], moment: datetime) -> Interval | Non
     """Which interval covers ``moment`` (the card's column at that instant)."""
     found: Interval | None = None
     for interval in intervals:
-        entered = _moment(interval.entered_at)
-        if entered is None or entered > moment:
+        visit = interval.kawa
+        if visit.entered_at > moment:
             continue
-        exited = _moment(interval.exited_at) if interval.exited_at else None
-        if exited is None or exited > moment or interval.is_terminal:
+        if visit.exited_at is None or visit.exited_at > moment or visit.is_terminal:
             found = interval
     return found
-
-
-def seconds_in_window(interval: Interval, start: datetime | None, end: datetime | None) -> float:
-    """How much of an interval falls inside ``[start, end]``."""
-    entered = _moment(interval.entered_at)
-    if entered is None:
-        return 0.0
-    exited = _moment(interval.exited_at) if interval.exited_at else None
-    if exited is None:
-        exited = entered if interval.is_terminal else (end or entered)
-    return overlap_seconds(entered, exited, start, end)
 
 
 def overlap_seconds(
@@ -530,134 +489,14 @@ def overlap_seconds(
     return max(0.0, (hi - lo).total_seconds())
 
 
-# ---------------------------------------------------------------------------
-# bulk loading — one query per table, never per card
-# ---------------------------------------------------------------------------
-
-
-def load_columns(db: Session, board_id: str) -> dict[str, dict[str, Any]]:
-    """Every column on a board, keyed by id, ordered fields intact."""
-    rows = [
-        as_dict(column) or {}
-        for column in db.scalars(
-            select(BoardColumn)
-            .where(BoardColumn.board_id == board_id)
-            .order_by(BoardColumn.position, BoardColumn.name)
-        )
-    ]
-    for row in rows:
-        row["is_commitment_point"] = bool(row["is_commitment_point"])
-        row["is_delivery_point"] = bool(row["is_delivery_point"])
-        row["position"] = int(row["position"] or 0)
-    return {row["id"]: row for row in rows}
-
-
-def load_movements(
-    db: Session, board_id: str, card_ids: Sequence[str] | None = None
-) -> dict[str, list[dict[str, Any]]]:
-    """All movements for a board in **one** query, bucketed by card id.
-
-    ``card_ids`` narrows the scan when only part of the board is in play; it is
-    chunked to stay well inside every driver's bound-parameter limit. Ties on
-    ``moved_at`` fall back to the id (UUID v7 is ordered by creation).
-    """
-    base = select(CardMovement).where(CardMovement.board_id == board_id)
-    ordering = (CardMovement.card_id, CardMovement.moved_at, CardMovement.id)
-    rows: list[dict[str, Any]] = []
-    if card_ids is None:
-        rows = [as_dict(m) or {} for m in db.scalars(base.order_by(*ordering))]
-    else:
-        unique = list(dict.fromkeys(str(cid) for cid in card_ids))
-        for offset in range(0, len(unique), 400):
-            chunk = unique[offset : offset + 400]
-            rows.extend(
-                as_dict(m) or {}
-                for m in db.scalars(base.where(CardMovement.card_id.in_(chunk)).order_by(*ordering))
-            )
-
-    bucketed: dict[str, list[dict[str, Any]]] = {}
-    for row in rows:
-        bucketed.setdefault(str(row["card_id"]), []).append(row)
-    return bucketed
-
-
-def load_cards(
-    db: Session,
-    board_id: str,
-    *,
-    include_archived: bool = False,
-    project_id: str | None = None,
-    service_class: str | None = None,
-) -> list[dict[str, Any]]:
-    """Board cards with the SPEC §5 metric filters applied in SQL."""
-    query = select(Card).where(Card.board_id == board_id)
-    if not include_archived:
-        query = query.where(Card.archived.is_(False))
-    if project_id:
-        query = query.where(Card.project_id == project_id)
-    if service_class:
-        query = query.where(Card.service_class == service_class)
-    return [as_dict(card) or {} for card in db.scalars(query.order_by(Card.created_at, Card.id))]
-
-
-def board_flows(
-    db: Session,
-    board_id: str,
-    *,
-    cards: Sequence[Mapping[str, Any]] | None = None,
-    columns: Mapping[str, Mapping[str, Any]] | None = None,
-    now: str | datetime | None = None,
-    **card_filters: Any,
-) -> tuple[list[CardFlow], dict[str, dict[str, Any]]]:
-    """Load a whole board and return ``(card flows, columns by id)``.
-
-    Three queries total — columns, cards, movements — regardless of how many
-    cards the board holds.
-    """
-    resolved_columns = dict(columns) if columns is not None else load_columns(db, board_id)
-    resolved_cards = list(cards) if cards is not None else load_cards(db, board_id, **card_filters)
-    movements = load_movements(db, board_id, [str(c["id"]) for c in resolved_cards])
-    reference = _reference(now)
-    flows = [
-        CardFlow(
-            card=dict(card),
-            intervals=card_intervals(
-                card, movements.get(str(card["id"]), ()), resolved_columns, reference
-            ),
-        )
-        for card in resolved_cards
-    ]
-    return flows, resolved_columns
-
-
 def first_reach_times(
     flows: Iterable[CardFlow], ordered_column_ids: Sequence[str]
 ) -> list[list[datetime]]:
-    """For each column index, the sorted instants cards first reached it *or beyond*.
-
-    This is the primitive behind the cumulative flow diagram: with these lists a
-    CFD point is a binary search rather than a rescan of the movement history.
-    Forward progress is monotone by construction — a backward move never rewinds
-    the furthest column already reached, which is what keeps the CFD's cumulative
-    curves non-decreasing.
-    """
-    index_of = {column_id: index for index, column_id in enumerate(ordered_column_ids)}
-    reach: list[list[datetime]] = [[] for _ in ordered_column_ids]
-    for flow in flows:
-        furthest = -1
-        for interval in flow.intervals:
-            index = index_of.get(interval.column_id)
-            if index is None or index <= furthest:
-                continue
-            entered = _moment(interval.entered_at)
-            if entered is None:
-                continue
-            for step in range(furthest + 1, index + 1):
-                reach[step].append(entered)
-            furthest = index
-    for series in reach:
-        series.sort()
-    return reach
+    """For each column index, the sorted instants cards first reached it *or beyond* (the
+    primitive behind the cumulative flow diagram, :func:`kawa.flow.first_reach_times`)."""
+    return _flow.first_reach_times(
+        ([interval.kawa for interval in flow.intervals] for flow in flows), ordered_column_ids
+    )
 
 
 def reached_by(reach: Sequence[datetime], moment: datetime) -> int:

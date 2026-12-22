@@ -11,7 +11,7 @@ import { baseDoSozinho, exemploDeChave, modoDoCaminho, montarRota, rotaDoCartao 
 import { ehSoDoNagare } from '../componentes/Atalhos'
 import type { Cartao, Coluna, SituacaoWip } from '../api/tipos'
 import { travaDoUsuario } from '../features/admin/travas'
-import { eficienciaDoCartao } from '../features/cartao/eficiencia'
+import { eficienciaDosTotais } from '../features/cartao/eficiencia'
 import { soAlterados } from '../features/cartao/edicao'
 import { CAMINHOS_DO_CARTAO } from '../features/cartao/IconeDoCartao'
 import CSS_DO_NAGARE from '../nagare.css'
@@ -792,17 +792,15 @@ confere('mix rebalanceado soma 100', Object.values(rebalancear({ expedite: 8, st
 confere('mix rebalanceado guarda a escolha', rebalancear({ expedite: 8, standard: 70, fixed_date: 12, intangible: 10 }, 'expedite', 30).expedite, 30)
 
 // ----------------------------------------------------------------- N3: eficiencia do cartao (aba Historico)
-const mov = (de: string | null, segundos: number | null, quando: string) =>
-  ({ id: quando, from_column_id: de, seconds_in_from_column: segundos, from_column_name: null, to_column_name: null, moved_at: quando, moved_by_name: null, note: null, is_backward: false })
-const ef = eficienciaDoCartao(
-  [mov(null, null, '2026-10-01T00:00:00Z'), mov('a-fazer', 86_400, '2026-10-02T00:00:00Z'), mov('fazendo', 3 * 86_400, '2026-10-05T00:00:00Z')],
-  colunas,
-  'aguardando',
-  false,
-  Date.parse('2026-10-06T00:00:00Z'),
-)
-confere('eficiencia: trabalho, espera (inclusive a coluna atual) e %', [ef.trabalhoS / 86_400, ef.esperaS / 86_400, Math.round(ef.pct ?? 0)], [3, 2, 60])
-confere('eficiencia sem movimentos', eficienciaDoCartao([], colunas, 'entrada', false, 0).pct, null)
+// A conta e da API (o Kawa, KAWA-104): a tela so passa os totais adiante.
+const totaisDoFluxo = { touch_seconds: 3 * 86_400, wait_seconds: 2 * 86_400, envelope_seconds: 86_400, flow_efficiency_pct: 60 }
+confere('eficiencia: os totais da API, com o envelope a parte', eficienciaDosTotais(totaisDoFluxo), {
+  trabalhoS: 3 * 86_400,
+  esperaS: 2 * 86_400,
+  envelopeS: 86_400,
+  pct: 60,
+})
+confere('eficiencia sem tempo medido', eficienciaDosTotais({ touch_seconds: 0, wait_seconds: 0, envelope_seconds: 0, flow_efficiency_pct: null }).pct, null)
 
 // ----------------------------------------------------------------- N3: administracao (travas da tela antiga)
 const master = { id: 'm1', role: 'master' }

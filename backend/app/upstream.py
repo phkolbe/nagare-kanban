@@ -12,7 +12,8 @@ Decisions UP1–UP9 (decisoes-nagare §26):
   the product's table (:data:`DEFAULT_SIZE_DAYS` until the administrator changes it). A card
   without a size or without a cost has no CD3, and says which one is missing.
 * **Exit with a reason** (UP5): before the commitment point a card is *discarded* — a good,
-  cheap decision —, after it *aborted*. Both archive the card; restoring it clears the exit.
+  cheap decision —, after it *aborted* (the Kawa's rule, ``kawa.model.exit_kind``). Both
+  archive the card; restoring it clears the exit.
 * **Rates** (UP7): discard rate = discarded ÷ (discarded + committed) in the window; abort
   rate = aborted ÷ (aborted + delivered).
 
@@ -28,6 +29,8 @@ import unicodedata
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from kawa.flow import exit_counts
+from kawa.model import Exit
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -379,8 +382,12 @@ async def discard_stats(
             .order_by(Card.exited_at.desc(), Card.created_at.desc(), Card.id)
         )
     ).all()
-    discarded = sum(1 for card in exits if card.exit_kind == "discarded")
-    aborted = sum(1 for card in exits if card.exit_kind == "aborted")
+    counts = exit_counts(
+        Exit(card.id, card.exit_kind, at)  # type: ignore[arg-type]
+        for card in exits
+        if (at := parse_iso(card.exited_at)) is not None
+    )
+    discarded, aborted = counts["discarded"], counts["aborted"]
     names = await _reason_names(s, str(board["product_id"]))
     grouped: dict[tuple[str, str], int] = {}
     for card in exits:

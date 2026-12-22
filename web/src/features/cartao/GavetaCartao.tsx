@@ -327,7 +327,7 @@ export function ConteudoDoCartao({
         {aba === 'detalhes' && <AbaDetalhes quadro={quadro} edicao={edicao} />}
         {aba === 'tarefas' && <AbaTarefas cartao={c} editavel={editavel} />}
         {aba === 'horas' && <AbaHoras cartao={c} editavel={editavel} />}
-        {aba === 'historico' && <AbaHistorico cartao={c} colunas={colunas} />}
+        {aba === 'historico' && <AbaHistorico cartao={c} />}
         {aba === 'entrega' && <AbaEntrega cartao={c} quadro={quadro} colunas={colunas} podeMover={editavel && !lacrado} />}
         {aba === 'bloqueios' && <AbaBloqueios cartao={c} editavel={editavel} />}
         {aba === 'ia' && <AbaIa cartao={c} editavel={editavel && !lacrado} />}

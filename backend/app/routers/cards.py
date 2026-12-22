@@ -53,6 +53,7 @@ from ..deps import (
 from ..devops import core as devops_core
 from ..devops import outbound
 from ..errors import BadRequest, Conflict, Forbidden, NotFound
+from ..flow.intervals import Interval, card_intervals, lead_times, touch_wait
 from ..integration import close_card, directory_user
 from ..models import (
     PRODUCT_STANDALONE,
@@ -108,6 +109,7 @@ __all__ = [
     "dwell_intervals",
     "fetch_card",
     "flow_totals",
+    "interval_out",
     "load_board",
     "movement_select",
     "next_card_key",
@@ -786,22 +788,15 @@ async def wip_status(
 async def dwell_intervals(
     s: AsyncSession,
     card: dict[str, Any],
-    columns_by_id: dict[str, dict[str, Any]] | None = None,
-    now: str | None = None,
-) -> list[dict[str, Any]]:
-    """Per-column occupancy intervals rebuilt from the movement log.
+    columns_by_id: dict[str, dict[str, Any]],
+    now: str,
+) -> list[Interval]:
+    """The card's visits to each column, one per movement and in the same order.
 
-    Each movement opens an interval in ``to_column_id`` that closes when the
-    next movement happens; the last interval stays open and is measured against
-    ``now``. ``seconds_in_from_column`` recorded on the *next* movement is
-    preferred over recomputing from timestamps so that a card whose history was
-    back-dated (seed, simulation replay) reports what was actually written.
+    The same calculation as the Metrics (:mod:`..flow.intervals`, the Kawa's), so the drawer
+    and the panels agree: durations come from the movements' instants, and the clock stops at
+    the delivery, or when the card is discarded or aborted.
     """
-    now = now or utcnow()
-    if columns_by_id is None:
-        columns_by_id = {
-            column["id"]: column for column in await board_columns(s, card["board_id"])
-        }
     moves = [
         as_dict(move) or {}
         for move in await s.scalars(
@@ -810,73 +805,46 @@ async def dwell_intervals(
             .order_by(CardMovement.moved_at, CardMovement.id)
         )
     ]
-    intervals: list[dict[str, Any]] = []
-    for index, move in enumerate(moves):
-        column = columns_by_id.get(move["to_column_id"], {})
-        following = moves[index + 1] if index + 1 < len(moves) else None
-        if following is not None:
-            seconds = following.get("seconds_in_from_column")
-            if seconds is None:
-                seconds = seconds_between(move["moved_at"], following["moved_at"])
-            left_at = following["moved_at"]
-            is_open = False
-        else:
-            seconds = seconds_between(move["moved_at"], now)
-            left_at = None
-            is_open = True
-        intervals.append(
-            {
-                "movement_id": move["id"],
-                "column_id": move["to_column_id"],
-                "column_name": column.get("name"),
-                "column_kind": column.get("kind"),
-                "segment": column.get("segment") or move.get("to_segment"),
-                "entered_at": move["moved_at"],
-                "left_at": left_at,
-                "is_open": is_open,
-                "seconds": max(0.0, float(seconds or 0.0)),
-            }
-        )
-    return intervals
+    # every movement gets its visit, so the history can pair them by position
+    columns = {m["to_column_id"]: {"segment": m["to_segment"]} for m in moves} | columns_by_id
+    return card_intervals(card, moves, columns, now)
 
 
-def flow_totals(card: dict[str, Any], intervals: list[dict[str, Any]]) -> dict[str, Any]:
-    """Touch/wait/envelope split and flow efficiency for one card (SPEC §7.1).
-
-    ``activity`` columns accrue touch time, ``queue`` columns accrue wait time,
-    ``envelope`` time is tracked separately (the board decides whether it counts
-    towards lead time) and time sitting in a ``done`` column is not flow time at
-    all — the card has already been delivered.
-    """
-    touch = wait = envelope = 0.0
-    for interval in intervals:
-        kind = interval.get("column_kind")
-        seconds = float(interval.get("seconds") or 0.0)
-        if kind == "activity":
-            touch += seconds
-        elif kind == "queue":
-            wait += seconds
-        elif kind == "envelope":
-            envelope += seconds
-    active = touch + wait
+def interval_out(interval: Interval, movement_id: str | None = None) -> dict[str, Any]:
+    """One visit as the card payload shows it. ``is_open``: the card is still there (in the
+    delivery column too, where the time no longer counts)."""
+    here = interval.is_open or interval.is_terminal
     return {
-        "touch_seconds": round(touch, 3),
-        "wait_seconds": round(wait, 3),
-        "envelope_seconds": round(envelope, 3),
-        "touch_days": _days(touch),
-        "wait_days": _days(wait),
-        "flow_efficiency_pct": round(touch / active * 100.0, 2) if active > 0 else None,
-        "discovery_lead_time_days": _days(
-            seconds_between(card.get("created_at"), card.get("committed_at"))
-        ),
-        "system_lead_time_days": _days(
-            seconds_between(card.get("committed_at"), card.get("delivered_at"))
-        ),
-        "customer_lead_time_days": _days(
-            seconds_between(
-                card.get("opened_at") or card.get("created_at"), card.get("delivered_at")
-            )
-        ),
+        "movement_id": movement_id,
+        "column_id": interval.column_id,
+        "column_name": interval.column_name,
+        "column_kind": interval.kind,
+        "segment": interval.segment,
+        "entered_at": interval.entered_at,
+        "left_at": None if here else interval.exited_at,
+        "is_open": here,
+        "seconds": interval.seconds,
+    }
+
+
+def flow_totals(
+    card: dict[str, Any], intervals: list[Interval], include_envelope: bool
+) -> dict[str, Any]:
+    """Touch/wait/envelope split, flow efficiency and lead times for one card (SPEC §7.1),
+    by the Metrics' rules: ``include_envelope`` is the board's ``count_envelope_in_metrics``."""
+    split = touch_wait(card, intervals, include_envelope)
+    lead = lead_times(card, include_envelope)
+    efficiency = split.flow_efficiency
+    return {
+        "touch_seconds": round(split.touch_seconds, 3),
+        "wait_seconds": round(split.wait_seconds, 3),
+        "envelope_seconds": round(split.envelope_seconds, 3),
+        "touch_days": _days(split.touch_seconds),
+        "wait_days": _days(split.wait_seconds),
+        "flow_efficiency_pct": None if efficiency is None else round(efficiency, 2),
+        "discovery_lead_time_days": _days(lead.discovery),
+        "system_lead_time_days": _days(lead.system),
+        "customer_lead_time_days": _days(lead.customer),
     }
 
 
@@ -1430,6 +1398,9 @@ async def get_card(
     now = utcnow()
 
     intervals = await dwell_intervals(s, row, by_id, now)
+    movements = await _movement_rows(s, row["id"])
+    # one visit per movement, in order; a card without history has one visit and no movement
+    movement_ids = [move["id"] for move in movements] or [None] * len(intervals)
     data = card_payload(row, now=now, board=board)
     if await is_flag_effective(s, "devops_events"):
         data["delivery"] = (
@@ -1442,9 +1413,12 @@ async def get_card(
                 _blocker_payload(blocker, now) for blocker in await _blockers(s, row["id"])
             ],
             "comments": await _comments(s, row["id"]),
-            "movements": [_movement_payload(move) for move in await _movement_rows(s, row["id"])],
-            "intervals": intervals,
-            "flow": flow_totals(row, intervals),
+            "movements": [_movement_payload(move) for move in movements],
+            "intervals": [
+                interval_out(interval, movement_id)
+                for interval, movement_id in zip(intervals, movement_ids, strict=True)
+            ],
+            "flow": flow_totals(row, intervals, _bool(board.get("count_envelope_in_metrics"))),
             "board": {
                 "id": board["id"],
                 "name": board["name"],

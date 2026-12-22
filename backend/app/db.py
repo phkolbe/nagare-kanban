@@ -31,8 +31,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import ORMExecuteState, Session
 
 from .config import BASE_DIR, settings
+from .instants import parse_iso, to_iso
 from .models import User, new_uuid
-from .sqltypes import from_iso, to_iso
 
 
 @event.listens_for(Session, "do_orm_execute")
@@ -98,14 +98,6 @@ def iso(dt: datetime) -> str:
 def utcnow() -> str:
     """Current UTC instant as an ISO-8601 ``Z`` string."""
     return iso(datetime.now(UTC))
-
-
-def parse_iso(value: str | datetime | None) -> datetime | None:
-    """Parse any timestamp this app writes back into an aware UTC datetime."""
-    try:
-        return from_iso(value)
-    except ValueError:
-        return None
 
 
 def add_days(value: str | datetime, days: float) -> str:
