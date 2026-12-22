@@ -16,27 +16,29 @@ Como manter:
 
 ## [Não publicado]
 
-- Interno, sem mudança para quem usa (KAWA-101, M0 do Kawa): testes de referência fixam os números
-  de hoje do motor de fluxo (permanências, lead times, os painéis de métricas, impacto, custo do
-  atraso, Monte Carlo com a semente 20260816 e XmR) antes que ele saia para o pacote Kawa, e duas
-  ferramentas medem a latência por painel e a memória (`tools/medir_motor.py` e
+## [2.0.0-rc.25] — 2026-12-22
+
+- **Alguns números mudam de propósito** (KAWA-103): o motor de fluxo passa a calcular com o pacote
+  Kawa 0.1.0, com uma regra só para semana, percentil e sorteio. Os exemplos abaixo são do quadro
+  de referência dos testes; no seu quadro, o tamanho da mudança depende das suas entregas.
+- **Semana, nas Métricas.** Antes: semana em UTC. Agora: começa na segunda-feira 00h no fuso do
+  workspace, e o dia e o mês seguem o mesmo fuso. Em São Paulo, mudam de semana só as entregas e
+  chegadas de domingo das 21h à meia-noite (no exemplo, 1 de 168 entregas e 5 de 206 chegadas).
+- **Período, nas Métricas.** Antes: a janela "de 01/06 a 30/11" abria e fechava à meia-noite de UTC.
+  Agora: à meia-noite do fuso, e o que aconteceu entre 21h e meia-noite do último dia conta.
+- **Amostra da Previsão.** Antes: janelas de 7 dias contadas para trás desde a última entrega.
+  Agora: semanas inteiras do calendário, até a última fechada, com a mesma média (7,25 por semana no
+  exemplo). Vale também para a saúde da previsão do projeto.
+- **"Quantos em 42 dias", na Previsão.** Antes: 42, 37, 33 e 29 itens (50, 70, 85 e 95 %). Agora:
+  42, 35, 30 e 26. A previsão fica mais conservadora porque a amostra mostra as semanas fracas.
+- **"Quando", na Previsão.** Antes: 5, 5, 6 e 7 semanas (50, 70, 85 e 95 %). Agora: 5, 6, 6 e 7.
+- Correção (KAWA-D8): pedir mais semanas de amostra do que o quadro tem de história não inventa
+  semanas, e a semana vazia depois da primeira entrega conta como amostra.
+- Não mudam: o simulador, a fórmula dos percentis das Métricas e a base do SLE de cada painel. O
+  histograma do "quantos" pode variar um pouco quando o prazo não é de semanas inteiras.
+- Interno, sem mudança para quem usa (KAWA-101): testes de referência fixam os números do motor, e
+  duas ferramentas medem a latência por painel e a memória (`tools/medir_motor.py` e
   `tools/medir_paineis_http.py`).
-- O motor de fluxo passa a calcular com o pacote Kawa 0.1.0 (KAWA-103, M1): estatística, calendário,
-  Monte Carlo, XmR e simulador. Para quem usa, mudam alguns números, de propósito (ADR-0001 do Kawa):
-  - **Dia, semana e mês no fuso do workspace, em todas as telas.** A semana começa na segunda 00h
-    no fuso (antes: em UTC nas Métricas e em janelas de 7 dias na Previsão). Em São Paulo, as
-    entregas e chegadas de domingo das 21h à meia-noite passam para a semana certa. A janela "de
-    01/06 a 30/11" começa e termina à meia-noite do fuso, então quem entrou entre 21h e meia-noite
-    do último dia passa a contar.
-  - **A Previsão usa semanas inteiras do calendário** como amostra, até a última semana fechada.
-    No quadro de referência, a amostra de 12 semanas muda e o "quantos em 42 dias" fica mais
-    conservador (85 %: de 33 para 30 itens); o "quando" a 50, 85 e 95 % não muda (5, 6 e 7
-    semanas), e a 70 % vai de 5 para 6.
-  - **Correção (KAWA-D8):** pedir mais semanas de amostra do que o quadro tem de história não
-    inventa semanas; a semana vazia depois da primeira entrega conta como amostra.
-  - O "quantos" sorteia num laço só: os percentis ficam iguais, o histograma do "quantos em poucos
-    dias" muda um pouco.
-  - O simulador e os percentis das Métricas não mudam.
 
 ## [2.0.0-rc.24] — 2026-12-20
 
