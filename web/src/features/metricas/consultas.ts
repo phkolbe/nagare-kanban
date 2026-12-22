@@ -1,10 +1,17 @@
 /** Consultas das metricas de um quadro: cada painel e uma chamada (um erro nao derruba os outros). */
 
 import { useQuery } from '@tanstack/react-query'
+import { ErroApi } from '@pampufa/ui'
 
 import { useNagare } from '../../app/contexto'
 import { consulta, nagare } from '../../api/nagare'
 import type { ClasseServico, SegmentoVisao } from '../../api/tipos'
+
+/**
+ * A previsao so sorteia semanas inteiras (KAWA-D10): sem nenhuma entrega, ou com todas na semana
+ * corrente, o servidor responde `forecast_failed`. E uma situacao normal, nao uma falha.
+ */
+export const semSemanaFechada = (erro: unknown): boolean => erro instanceof ErroApi && erro.codigo === 'forecast_failed'
 
 export type Painel =
   | 'summary'

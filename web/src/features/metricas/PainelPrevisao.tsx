@@ -13,7 +13,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Carregando, ErroDeApi, hojeISO } from '@pampufa/ui'
+import { Aviso, Carregando, ErroDeApi, hojeISO } from '@pampufa/ui'
 
 import { useNagare } from '../../app/contexto'
 import { consulta, nagare } from '../../api/nagare'
@@ -22,6 +22,7 @@ import { parametrosDoRep09 } from '../relatorios/emitidos'
 import { buscaDosParametros } from '../relatorios/formato'
 import { MonteCarlo } from '../simulador/ResultadoDoRun'
 import { emDias, type ResultadoMonteCarlo } from '../simulador/tipos'
+import { semSemanaFechada } from './consultas'
 import { Bloqueado } from './TelaMetricas'
 import { setasNoGrupo, tabDoGrupo } from '../../componentes/setasNoGrupo'
 
@@ -144,6 +145,8 @@ export function PainelPrevisao({ quadroId, projetoId }: { quadroId: string; proj
           </form>
           {previsao.isPending ? (
             <Carregando texto={t('comum.carregando')} />
+          ) : semSemanaFechada(previsao.error) ? (
+            <Aviso tipo="info">{mensagemDeErro(previsao.error, t)}</Aviso>
           ) : previsao.isError ? (
             <ErroDeApi erro={previsao.error} />
           ) : (
