@@ -33,6 +33,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from backend.app import upstream
@@ -83,6 +84,7 @@ PASTA = Path(__file__).with_name("referencia_motor")
 GRAVAR = os.environ.get("NAGARE_REFERENCIA_GRAVAR") == "1"
 #: A semente do Nagare para o Monte Carlo e o simulador.
 SEMENTE = 20260816
+FUSO_TZ = ZoneInfo(FUSO)
 TOLERANCIA = 1e-9
 
 
@@ -223,7 +225,8 @@ def test_cenario_com_relogio_e_fuso_explicitos(
     ctx = contextos["referencia"]
     assert str(ctx.zone) == FUSO
     assert ctx.now == AGORA
-    assert ctx.as_of == datetime(2026, 11, 30, 23, 59, 59, 999999, tzinfo=UTC)
+    # a janela "até 30/11" vai até a meia-noite de São Paulo (03h UTC), KAWA-D10
+    assert ctx.as_of == datetime(2026, 12, 1, 2, 59, 59, 999999, tzinfo=UTC)
     # o tamanho do cenário: se o gerador mudar, as referências todas mudam com ele
     # 224 do gerador + 21 das duas cargas; 39 saíram (33 descartes, 6 abortos) e são
     # arquivados, então o contexto vê 206; 147 + 21 entregues
@@ -414,21 +417,26 @@ def test_os_dois_percentis() -> None:
     assert forecast.percentile(dez, 85, interpolate=False) == 11.0
 
 
-def test_as_definicoes_de_semana(contextos: dict[str, MetricsContext]) -> None:
-    """Uma entrega na segunda 30/11 à 01h UTC (domingo 22h em São Paulo) cai em semanas
-    diferentes conforme o módulo. Fica assim até o M4 unificar (análise do motor, l.92)."""
+def test_a_semana_e_uma_so(contextos: dict[str, MetricsContext]) -> None:
+    """Uma entrega na segunda 30/11 à 01h UTC é domingo 22h em São Paulo: cai na semana de
+    23/11 nas Métricas, no XmR e na previsão (KAWA-D10, segunda 00h no fuso do workspace).
+    Até o M1 cada módulo tinha a sua semana (análise do motor, l.92)."""
     from backend.app.flow.metrics import _period_start
 
     momento = datetime(2026, 11, 30, 1, 0, 0, tzinfo=UTC)
     ctx = contextos["referencia"]
-    # metrics: semana ISO em UTC
-    assert _period_start(momento, "week") == datetime(2026, 11, 30, tzinfo=UTC)
-    # xmr: segunda-feira no fuso do workspace
-    assert xmr._week_start(momento, ctx).isoformat() == "2026-11-23T00:00:00-03:00"
-    # forecast: janelas de 7 dias contadas para trás a partir da última entrega
+    segunda = datetime(2026, 11, 23, 3, 0, 0, tzinfo=UTC)  # 23/11 00h em São Paulo
+    assert _period_start(momento, "week", ctx.calendar) == segunda
+    assert xmr._week_start(momento, ctx) == segunda
+    # a previsão conta semanas inteiras do calendário até o fim pedido: a de 16/11 com
+    # uma entrega e a de 23/11 com duas; a de 30/11 ainda não terminou em AGORA
     assert forecast.weekly_throughput_from_deliveries(
-        ["2026-11-16T12:00:00Z", "2026-11-23T11:00:00Z", iso(momento)]
+        ["2026-11-16T12:00:00Z", "2026-11-23T11:00:00Z", iso(momento)], zone=ctx.zone, end=AGORA
     ) == [1, 2]
+    # com a semana de UTC, a última entrega iria para a semana de 30/11, ainda aberta
+    assert forecast.weekly_throughput_from_deliveries(
+        ["2026-11-16T12:00:00Z", "2026-11-23T11:00:00Z", iso(momento)], zone=UTC, end=AGORA
+    ) == [1, 1]
 
 
 # ---------------------------------------------------------------------------
@@ -584,18 +592,21 @@ def test_amostras_semanais(entregas: list[str]) -> None:
     conferir(
         "previsao-amostras",
         {
-            "all": forecast.weekly_throughput_from_deliveries(entregas, end=AGORA),
-            "12_weeks": forecast.weekly_throughput_from_deliveries(entregas, weeks=12, end=AGORA),
-            "12_weeks_no_empty": forecast.weekly_throughput_from_deliveries(
-                entregas, weeks=12, end=AGORA, include_empty_weeks=False
+            "all": forecast.weekly_throughput_from_deliveries(entregas, zone=FUSO_TZ, end=AGORA),
+            "12_weeks": forecast.weekly_throughput_from_deliveries(
+                entregas, zone=FUSO_TZ, weeks=12, end=AGORA
             ),
-            "no_end": forecast.weekly_throughput_from_deliveries(entregas),
+            "12_weeks_no_empty": forecast.weekly_throughput_from_deliveries(
+                entregas, zone=FUSO_TZ, weeks=12, end=AGORA, include_empty_weeks=False
+            ),
         },
     )
 
 
 def test_monte_carlo(entregas: list[str]) -> None:
-    amostras = forecast.weekly_throughput_from_deliveries(entregas, weeks=12, end=AGORA)
+    amostras = forecast.weekly_throughput_from_deliveries(
+        entregas, zone=FUSO_TZ, weeks=12, end=AGORA
+    )
     quando = forecast.monte_carlo_when(
         amostras, 30, seed=SEMENTE, start_date="2026-12-01", target_date="2027-01-15"
     )
@@ -664,31 +675,34 @@ def test_simulador(contextos: dict[str, MetricsContext]) -> None:
     )
 
 
-def test_span_weeks_comportamento_de_hoje_com_o_defeito() -> None:
-    """``weekly_throughput_from_deliveries`` como está hoje, defeito incluído.
+def test_amostras_semanais_sem_o_defeito_do_span_weeks() -> None:
+    """``weekly_throughput_from_deliveries`` com a KAWA-D8 corrigida no M1.
 
-    DEFEITO CONHECIDO (forecast.py:366-369), a corrigir no M1 (KAWA-D8): a linha
-    ``span_weeks = max(1, int(weeks))`` sobrescreve o cálculo logo acima, então
-    ``include_empty_weeks`` não muda o número de semanas e um ``weeks`` maior que a
-    história não é limitado por ela. Este teste fixa o comportamento de HOJE; quando o M1
-    corrigir, os valores marcados "defeito" mudam junto, de propósito.
+    Até o M1 a linha ``span_weeks = max(1, int(weeks))`` sobrescrevia o cálculo: um
+    ``weeks`` maior que a história não era limitado por ela, e ``include_empty_weeks`` não
+    mudava o número de semanas. Agora as semanas vão da semana da primeira entrega até a
+    última semana inteira antes do fim, e ``weeks`` só corta as mais antigas.
     """
     entregas = ["2026-11-02T12:00:00Z", "2026-11-10T12:00:00Z", "2026-11-23T12:00:00Z"]
-    # sem weeks: 21 dias exatos = 3 semanas, e a primeira entrega, que cai no limite da
-    # janela (momento <= início), fica de fora
-    assert forecast.weekly_throughput_from_deliveries(entregas) == [1, 1]
-    # defeito: weeks=10 deveria ficar em min(10, 3) = 3 semanas e perder a primeira entrega,
-    # como acima; com a sobrescrita, a janela vai a 10 semanas e a primeira entra
-    assert forecast.weekly_throughput_from_deliveries(entregas, weeks=10) == [1, 1, 1]
-    # defeito: include_empty_weeks=False dá as mesmas semanas (só tira os zeros depois)
-    assert forecast.weekly_throughput_from_deliveries(
-        entregas, weeks=10, include_empty_weeks=False
-    ) == [1, 1, 1]
-    # com weeks menor que a história, o cálculo e a sobrescrita coincidem
-    assert forecast.weekly_throughput_from_deliveries(entregas, weeks=2) == [1, 1]
-    # uma entrega só: uma semana
-    assert forecast.weekly_throughput_from_deliveries(entregas[:1]) == [1]
-    assert forecast.weekly_throughput_from_deliveries([]) == []
+    semanas = forecast.weekly_throughput_from_deliveries
+    # semanas de 02/11, 09/11, 16/11 (vazia) e 23/11; a de 30/11 não terminou em AGORA
+    assert semanas(entregas, zone=FUSO_TZ, end=AGORA) == [1, 1, 0, 1]
+    # weeks maior que a história fica na história
+    assert semanas(entregas, zone=FUSO_TZ, end=AGORA, weeks=10) == [1, 1, 0, 1]
+    # weeks menor corta as mais antigas
+    assert semanas(entregas, zone=FUSO_TZ, end=AGORA, weeks=2) == [0, 1]
+    # sem as semanas vazias, sai a de 16/11
+    assert semanas(entregas, zone=FUSO_TZ, end=AGORA, weeks=10, include_empty_weeks=False) == [
+        1,
+        1,
+        1,
+    ]
+    # uma entrega só: a semana dela e as que vieram depois, vazias
+    assert semanas(entregas[:1], zone=FUSO_TZ, end=AGORA) == [1, 0, 0, 0]
+    assert semanas([], zone=FUSO_TZ, end=AGORA) == []
+    # o fim é obrigatório: sem ele, a amostra dependeria do relógio
+    with pytest.raises(TypeError):
+        semanas(entregas, zone=FUSO_TZ)  # type: ignore[call-arg]
 
 
 # ---------------------------------------------------------------------------

@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, status
+from kawa.time import Calendar
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +37,7 @@ from ..errors import BadRequest, Conflict, NotFound
 from ..flow.metrics import DEFAULT_WINDOW_DAYS, _parse_bound
 from ..integration import close_card
 from ..models import Card, DiscardReason, ProductSettings
+from ..settings import zone as settings_zone
 from ..tenancy import product_for_new_rows
 from ..upstream import (
     DEFAULT_REASONS,
@@ -83,8 +85,10 @@ async def get_discard_rate(
 ) -> dict[str, Any]:
     """UP7: discarded ÷ (discarded + committed) and aborted ÷ (aborted + delivered)."""
     board = await get_board_or_404(s, id)
-    end = _parse_bound(filters.get("to"), end_of_day=True) or datetime.now(UTC)
-    start = _parse_bound(filters.get("frm"), end_of_day=False) or (
+    # a janela vai de meia-noite a meia-noite do fuso do workspace, como nas Métricas (KAWA-D10)
+    calendar = Calendar(await s.run_sync(settings_zone))
+    end = _parse_bound(filters.get("to"), end_of_day=True, calendar=calendar) or datetime.now(UTC)
+    start = _parse_bound(filters.get("frm"), end_of_day=False, calendar=calendar) or (
         end - timedelta(days=DEFAULT_WINDOW_DAYS)
     )
     if start > end:

@@ -82,6 +82,7 @@ from ..flow.metrics import (
 )
 from ..models import Card
 from ..schemas import KmmOut, OpenSchema, SeriesOut, SummaryOut
+from ..settings import zone as settings_zone
 from ..upstream import FLAG as UPSTREAM_FLAG
 from ..upstream import discard_stats
 
@@ -473,7 +474,12 @@ async def board_forecast(
             )
         )
     ).all()
-    samples = forecast.weekly_throughput_from_deliveries(iter(delivered), weeks=sample_weeks)
+    samples = forecast.weekly_throughput_from_deliveries(
+        iter(delivered),
+        zone=await s.run_sync(settings_zone),
+        weeks=sample_weeks,
+        end=datetime.now(UTC),
+    )
     try:
         if question == "when":
             return forecast.monte_carlo_when(samples, backlog_size)

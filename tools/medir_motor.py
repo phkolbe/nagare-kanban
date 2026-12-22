@@ -40,6 +40,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(RAIZ), str(RAIZ / "tests")]
@@ -53,7 +54,7 @@ from backend.app.flow.impact import impact_report  # noqa: E402
 from backend.app.flow.kmm import compute_kmm  # noqa: E402
 from backend.app.flow.metrics import MetricsContext  # noqa: E402
 
-from referencia_motor_dados import AGORA, MUDANCA, Quadro, montar  # noqa: E402
+from referencia_motor_dados import AGORA, FUSO, MUDANCA, Quadro, montar  # noqa: E402
 from sqlhelper import connect  # noqa: E402
 
 VOLUMES: dict[str, dict[str, int]] = {
@@ -173,7 +174,9 @@ def paineis(url: str, quadro: Quadro) -> dict[str, Callable[[], Any]]:
     def amostras() -> list[int]:
         ctx = contexto(url, quadro)
         entregas = [iso(r.delivered_at) for r in ctx.records if r.delivered_at is not None]
-        return forecast.weekly_throughput_from_deliveries(entregas, weeks=12, end=AGORA)
+        return forecast.weekly_throughput_from_deliveries(
+            entregas, zone=ZoneInfo(FUSO), weeks=12, end=AGORA
+        )
 
     def impacto() -> Any:
         inicio = datetime(2026, 6, 1, 3, tzinfo=UTC)
@@ -232,7 +235,9 @@ def paineis(url: str, quadro: Quadro) -> dict[str, Callable[[], Any]]:
 def calculos(ctx: MetricsContext) -> dict[str, Callable[[], Any]]:
     """Só o cálculo, sobre um contexto já lido: a parte que sai para o Kawa."""
     entregas = [iso(r.delivered_at) for r in ctx.records if r.delivered_at is not None]
-    amostras = forecast.weekly_throughput_from_deliveries(entregas, weeks=12, end=AGORA)
+    amostras = forecast.weekly_throughput_from_deliveries(
+        entregas, zone=ZoneInfo(FUSO), weeks=12, end=AGORA
+    )
     funcoes: dict[str, Callable[[MetricsContext], Any]] = {
         "summary": metrics.summary,
         "aging": metrics.aging,

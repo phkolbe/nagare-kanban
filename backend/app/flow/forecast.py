@@ -43,11 +43,25 @@ Three families of function live here.
 from __future__ import annotations
 
 import math
-import random
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
+
+from kawa import montecarlo as _mc
+from kawa import sim as _sim
+from kawa import stats as _stats
+from kawa.sim import (
+    DEFAULT_CLASS_MIX,
+    DEFAULT_EXPEDITE_SHARES,
+    DEFAULT_SIZE_MIX,
+    SIZE_FACTORS,
+    ColumnSpec,
+    DemandCard,
+    DemandStream,
+    SimulationResult,
+    column_specs_from_rows,
+)
+from kawa.time import Calendar
 
 from ..texts import N_, _, _n, date_label, delta_pct, num
 
@@ -87,68 +101,15 @@ __all__ = [
 # constants
 # ---------------------------------------------------------------------------
 
-DEFAULT_TRIALS: int = 10_000
+DEFAULT_TRIALS: int = _mc.DEFAULT_TRIALS
 #: The four confidence levels SPEC §7.1 demands wherever a distribution exists.
-CONFIDENCE_LEVELS: tuple[int, ...] = (50, 70, 85, 95)
-
-DEFAULT_CLASS_MIX: dict[str, float] = {
-    "expedite": 0.08,
-    "standard": 0.70,
-    "fixed_date": 0.12,
-    "intangible": 0.10,
-}
-
-DEFAULT_SIZE_MIX: dict[str, float] = {
-    "xs": 0.10,
-    "s": 0.30,
-    "m": 0.35,
-    "l": 0.20,
-    "xl": 0.05,
-}
-
-#: Work content multiplier per card size — the only thing "size" does here.
-SIZE_FACTORS: dict[str, float] = {
-    "xs": 0.45,
-    "s": 0.75,
-    "m": 1.0,
-    "l": 1.55,
-    "xl": 2.4,
-}
-
-#: Class-of-service pull order (lower sorts first). Fixed-date items float up to
-#: rank 1 once their slack runs out; until then they wait behind standard work,
-#: which is exactly the point of a fixed-date policy.
-CLASS_PRIORITY: dict[str, int] = {
-    "expedite": 0,
-    "standard": 2,
-    "fixed_date": 3,
-    "intangible": 4,
-}
-_URGENT_FIXED_DATE_PRIORITY = 1
-
-#: Mean service days per activity column, matched by lower-cased column name.
-#: Only a starting point: :func:`simulate_flow` rescales these so the bottleneck
-#: runs at ``target_utilization`` for the requested arrival rate.
-DEFAULT_SERVICE_DAYS: dict[str, float] = {
-    "discovery": 1.6,
-    "analysis": 2.0,
-    "design": 2.4,
-    "build": 4.2,
-    "development": 4.2,
-    "implementation": 4.2,
-    "verify": 1.6,
-    "test": 1.6,
-    "testing": 1.6,
-    "review": 1.2,
-    "deploy": 0.8,
-}
-_FALLBACK_SERVICE_DAYS = 2.0
-_DEFAULT_CAPACITY = 4
+CONFIDENCE_LEVELS: tuple[int, ...] = _stats.LEVELS
 
 #: Six policies that trace the whole Little's Law curve: no limits, loose, the
 #: board's own policy, two progressively tighter buffer settings, and one that
 #: tightens the *activity* columns too so the bottleneck genuinely starves.
-#: The names are English catalog keys, translated when a run uses the defaults.
+#: The names are English catalog keys, translated when a run uses the defaults; the
+#: numbers are the Kawa's (``kawa.sim.DEFAULT_WIP_POLICIES``).
 DEFAULT_WIP_CONFIGS: tuple[dict[str, Any], ...] = (
     {"name": N_("No WIP limits"), "unlimited": True},
     {"name": N_("Loose buffers (x2)"), "queue_scale": 2.0, "flow_scale": 2.0},
@@ -158,14 +119,14 @@ DEFAULT_WIP_CONFIGS: tuple[dict[str, Any], ...] = (
     {"name": N_("Starved (x0.35 everywhere)"), "scale": 0.35},
 )
 
-DEFAULT_EXPEDITE_SHARES: tuple[float, ...] = (0.0, 0.05, 0.10, 0.20, 0.35)
-
 _EPS = 1e-9
 _INF = float("inf")
+#: The Nagare's seed for every Monte Carlo and simulation.
+SEED = 20260816
 
 
 # ---------------------------------------------------------------------------
-# small numeric helpers
+# small numeric helpers (the numbers are the Kawa's; rounding is the screen's, KAWA-D9)
 # ---------------------------------------------------------------------------
 
 
@@ -186,30 +147,13 @@ def _pct_change(new: float | None, old: float | None) -> float | None:
 
 
 def percentile(values: Sequence[float], p: float, *, interpolate: bool = True) -> float | None:
-    """The ``p``-th percentile (0-100) of ``values``.
+    """The ``p``-th percentile (0-100) of ``values`` (``kawa.stats.percentile``).
 
-    ``interpolate=True`` gives the linear-interpolation percentile used for
-    continuous quantities such as lead time. ``interpolate=False`` gives the
-    nearest-rank percentile, which is the right answer for whole counts (weeks,
-    items) because it never invents a value the system cannot produce.
+    ``interpolate=True`` is the linear-interpolation percentile used for continuous
+    quantities such as lead time; ``interpolate=False`` the nearest rank, right for whole
+    counts (weeks, items) because it never invents a value the system cannot produce.
     """
-    if not values:
-        return None
-    ordered = sorted(values)
-    n = len(ordered)
-    if n == 1:
-        return float(ordered[0])
-    p = min(100.0, max(0.0, float(p)))
-    if not interpolate:
-        rank = math.ceil(p / 100.0 * n)
-        return float(ordered[min(n - 1, max(0, rank - 1))])
-    position = (p / 100.0) * (n - 1)
-    low = math.floor(position)
-    high = math.ceil(position)
-    if low == high:
-        return float(ordered[int(position)])
-    weight = position - low
-    return float(ordered[low]) * (1 - weight) + float(ordered[high]) * weight
+    return _stats.percentile(values, p, method="linear" if interpolate else "nearest")
 
 
 def percentiles(
@@ -219,64 +163,47 @@ def percentiles(
     interpolate: bool = True,
     places: int = 2,
 ) -> dict[str, float]:
-    """``{"p50": …, "p70": …}`` for every level, skipping empty inputs."""
-    if not values:
-        return {}
-    ordered = sorted(values)
-    out: dict[str, float] = {}
-    for level in levels:
-        value = percentile(ordered, level, interpolate=interpolate)
-        if value is not None:
-            out[f"p{int(level)}"] = round(value, places)
-    return out
+    """``{"p50": …, "p70": …}`` for every level, rounded to ``places`` for the screen."""
+    raw = _stats.percentiles(values, levels, method="linear" if interpolate else "nearest")
+    return {key: round(value, places) for key, value in raw.items()}
 
 
-def _mean(values: Sequence[float]) -> float | None:
-    return (sum(values) / len(values)) if values else None
-
-
-def _stdev(values: Sequence[float]) -> float | None:
-    if len(values) < 2:
-        return None
-    avg = sum(values) / len(values)
-    return math.sqrt(sum((v - avg) ** 2 for v in values) / (len(values) - 1))
+_mean = _stats.mean
+_stdev = _stats.stdev
 
 
 def histogram(
     values: Sequence[float], *, max_bins: int = 40, integer: bool = True
 ) -> list[dict[str, Any]]:
-    """A chart-ready histogram: one bin per distinct value when that is sensible.
+    """A chart-ready histogram of the Kawa's bins (``kawa.stats.histogram``).
 
-    Forecast distributions are usually narrow integers ("6, 7, 8 weeks"), where a
-    bin per value is far more readable than fixed-width buckets. Only when the
-    support is wider than ``max_bins`` do we fall back to equal-width bins.
+    Forecast distributions are usually narrow integers ("6, 7, 8 weeks"), where a bin
+    per value is far more readable than fixed-width buckets; only a support wider than
+    ``max_bins`` falls back to equal-width bins.
     """
-    if not values:
+    bins = _stats.histogram(values, max_bins=max_bins, integer=integer)
+    if not bins:
         return []
     total = len(values)
-    distinct = sorted(set(values))
-    if integer and len(distinct) <= max_bins:
-        counts: dict[float, int] = {value: 0 for value in distinct}
-        for value in values:
-            counts[value] += 1
-        bins: list[dict[str, Any]] = []
-        running = 0
-        for value in distinct:
-            count = counts[value]
-            running += count
-            bins.append(
+    per_value = integer and len(set(values)) <= max_bins
+    out: list[dict[str, Any]] = []
+    running = 0
+    if per_value:
+        for item in bins:
+            value = item.start
+            running += item.count
+            out.append(
                 {
                     "x": int(value) if float(value).is_integer() else round(float(value), 3),
                     "label": num(int(value)) if float(value).is_integer() else num(value, 2),
-                    "count": count,
-                    "pct": round(count / total * 100.0, 3),
+                    "count": item.count,
+                    "pct": round(item.count / total * 100.0, 3),
                     "cumulative_pct": round(running / total * 100.0, 3),
                 }
             )
-        return bins
-
-    low, high = float(distinct[0]), float(distinct[-1])
-    if high <= low:
+        return out
+    if len(bins) == 1 and bins[0].start == bins[0].end:
+        low = bins[0].start
         return [
             {
                 "x": round(low, 3),
@@ -286,30 +213,20 @@ def histogram(
                 "cumulative_pct": 100.0,
             }
         ]
-    bin_count = min(max_bins, max(8, int(math.sqrt(total))))
-    width = (high - low) / bin_count
-    counts_list = [0] * bin_count
-    for value in values:
-        index = int((float(value) - low) / width)
-        counts_list[min(bin_count - 1, max(0, index))] += 1
-    bins = []
-    running = 0
-    for index, count in enumerate(counts_list):
-        start = low + index * width
-        end = start + width
-        running += count
-        bins.append(
+    for item in bins:
+        running += item.count
+        out.append(
             {
-                "x": round(start + width / 2, 3),
-                "x0": round(start, 3),
-                "x1": round(end, 3),
-                "label": f"{num(start, 1)}–{num(end, 1)}",
-                "count": count,
-                "pct": round(count / total * 100.0, 3),
+                "x": round(item.middle, 3),
+                "x0": round(item.start, 3),
+                "x1": round(item.end, 3),
+                "label": f"{num(item.start, 1)}–{num(item.end, 1)}",
+                "count": item.count,
+                "pct": round(item.count / total * 100.0, 3),
                 "cumulative_pct": round(running / total * 100.0, 3),
             }
         )
-    return bins
+    return out
 
 
 def _parse_iso(value: Any) -> datetime | None:
@@ -346,55 +263,30 @@ def _weeks(count: float) -> str:
 def weekly_throughput_from_deliveries(
     delivered_at: Iterable[Any],
     *,
+    zone: tzinfo,
+    end: Any,
     weeks: int | None = None,
-    end: Any = None,
     include_empty_weeks: bool = True,
 ) -> list[int]:
-    """Bucket delivery timestamps into consecutive 7-day weeks, oldest first.
+    """Deliveries per whole calendar week, oldest first (``kawa.montecarlo.weekly_samples``).
 
+    Weeks start on Monday 00:00 in ``zone`` (the workspace's) and only whole weeks up to
+    ``end`` count (KAWA-D10); ``weeks`` keeps the latest ones, bounded by the history, and
+    ``include_empty_weeks`` decides whether weeks with no delivery are samples (KAWA-D8).
     Empty weeks are kept by default: a week in which nothing shipped is a real
     observation and dropping it would flatter every forecast built on the data.
     """
     moments = [moment for moment in (_parse_iso(value) for value in delivered_at) if moment]
-    if not moments:
-        return []
-    moments.sort()
-    last = _parse_iso(end) or moments[-1]
-    first = moments[0]
-    span_weeks = max(1, math.ceil(((last - first).total_seconds() / 86400.0) / 7.0))
-    if weeks is not None:
-        span_weeks = (
-            max(1, min(int(weeks), span_weeks)) if include_empty_weeks else max(1, int(weeks))
-        )
-        span_weeks = max(1, int(weeks))
-    buckets = [0] * span_weeks
-    window_start = last - timedelta(weeks=span_weeks)
-    for moment in moments:
-        if moment <= window_start:
-            continue
-        offset = (moment - window_start).total_seconds() / 86400.0 / 7.0
-        index = min(span_weeks - 1, max(0, int(offset)))
-        buckets[index] += 1
-    if not include_empty_weeks:
-        return [value for value in buckets if value > 0]
-    # Leading zeros before the very first delivery are an artefact of the window,
-    # not evidence of a bad week, so they are trimmed.
-    first_nonzero = next((i for i, value in enumerate(buckets) if value > 0), None)
-    if first_nonzero is None:
-        return []
-    return buckets[first_nonzero:]
-
-
-def _clean_samples(throughput_samples: Iterable[Any]) -> list[float]:
-    values: list[float] = []
-    for raw in throughput_samples:
-        try:
-            value = float(raw)
-        except (TypeError, ValueError):
-            continue
-        if math.isfinite(value) and value >= 0:
-            values.append(value)
-    return values
+    finish = _parse_iso(end)
+    if finish is None:
+        raise ValueError("weekly throughput needs the instant the sample ends.")
+    return _mc.weekly_samples(
+        moments,
+        Calendar(zone),
+        end=finish,
+        weeks=weeks,
+        include_empty=include_empty_weeks,
+    )
 
 
 def _sample_stats(pool: Sequence[float]) -> dict[str, Any]:
@@ -441,32 +333,19 @@ def monte_carlo_when(
     With ``target_date`` (NGK-151, SP1) the answer also says the chance of being done by
     then: the share of trials whose finish (start + weeks) falls on or before that day.
     """
-    pool = _clean_samples(throughput_samples)
-    if not pool:
-        raise ValueError("Monte Carlo needs at least one weekly throughput sample.")
-    if not any(value > 0 for value in pool):
-        raise ValueError("Every throughput sample is zero — no forecast is possible.")
-    backlog = int(backlog_size)
-    if backlog <= 0:
-        raise ValueError("backlog_size must be a positive number of items.")
-    trials = max(1, int(trials))
-
-    rnd = random.Random(seed)
-    draw = rnd.random
-    size = len(pool)
-    # A local list plus index arithmetic: 10 000 trials must not allocate 10 000
-    # objects, so nothing inside the loop builds anything.
-    results: list[int] = [0] * trials
-    truncated = 0
-    for trial in range(trials):
-        total = 0.0
-        weeks = 0
-        while total < backlog and weeks < max_weeks:
-            total += pool[int(draw() * size)]
-            weeks += 1
-        if total < backlog:
-            truncated += 1
-        results[trial] = weeks
+    forecast = _mc.when(
+        throughput_samples,
+        backlog_size,
+        seed=seed,
+        trials=trials,
+        max_weeks=max_weeks,
+        levels=confidence_levels,
+    )
+    pool = forecast.pool
+    backlog = forecast.backlog
+    trials = forecast.trials
+    results = forecast.weeks
+    truncated = forecast.truncated
 
     ordered = sorted(results)
     origin = _resolve_start_date(start_date)
@@ -474,7 +353,7 @@ def monte_carlo_when(
     percentile_map: dict[str, int] = {}
     date_map: dict[str, str] = {}
     for level in confidence_levels:
-        weeks = int(percentile(ordered, level, interpolate=False) or 0)
+        weeks = forecast.percentiles[f"p{int(level)}"]
         target = origin + timedelta(weeks=weeks)
         key = f"p{int(level)}"
         percentile_map[key] = weeks
@@ -506,11 +385,10 @@ def monte_carlo_when(
     if target_date is not None:
         deadline = _resolve_start_date(target_date)
         weeks_left = (deadline - origin).days / 7.0
-        on_time = sum(1 for weeks in results if weeks <= weeks_left)
         target = {
             "date": deadline.isoformat(),
             "days": (deadline - origin).days,
-            "chance": round(on_time / trials * 100, 1),
+            "chance": round(_mc.share_within(results, weeks_left) * 100, 1),
         }
     answer: dict[str, Any] = {
         "kind": "monte_carlo_when",
@@ -536,7 +414,7 @@ def monte_carlo_when(
         "truncated_trials": truncated,
         "sentence": headline["sentence"] if headline else "",
         "verdict": _when_verdict(levels, backlog, pool),
-        "low_confidence": len(pool) < 8,
+        "low_confidence": _stats.is_low_sample(len(pool)),
     }
     if target is not None:
         answer["target"] = target
@@ -614,39 +492,15 @@ def monte_carlo_how_many(
     count ``N`` for which ``P(delivered ≥ N) ≥ c``, i.e. the ``100 − c`` th
     percentile of the simulated distribution.
     """
-    pool = _clean_samples(throughput_samples)
-    if not pool:
-        raise ValueError("Monte Carlo needs at least one weekly throughput sample.")
-    if not any(value > 0 for value in pool):
-        raise ValueError("Every throughput sample is zero — no forecast is possible.")
-    horizon_days = int(days)
-    if horizon_days <= 0:
-        raise ValueError("days must be a positive horizon.")
-    trials = max(1, int(trials))
-
-    rnd = random.Random(seed)
-    weeks = horizon_days / 7.0
-    whole_weeks = int(weeks)
-    remainder = weeks - whole_weeks
-
-    # rnd.choices() draws the entire trial matrix in one C-level call, which is
-    # roughly an order of magnitude faster than a Python-level per-week loop.
-    if whole_weeks:
-        flat = rnd.choices(pool, k=trials * whole_weeks)
-        totals = [
-            math.fsum(flat[index * whole_weeks : (index + 1) * whole_weeks])
-            for index in range(trials)
-        ]
-    else:
-        totals = [0.0] * trials
-    if remainder > _EPS:
-        partial = rnd.choices(pool, k=trials)
-        totals = [totals[index] + partial[index] * remainder for index in range(trials)]
-
-    # Floor, not round: a half-finished item has not been delivered.
-    counts = [int(value + _EPS) for value in totals]
+    forecast = _mc.how_many(
+        throughput_samples, days, seed=seed, trials=trials, levels=confidence_levels
+    )
+    pool = forecast.pool
+    horizon_days = forecast.days
+    trials = forecast.trials
+    weeks = forecast.weeks
+    counts = forecast.counts
     ordered = sorted(counts)
-    n = len(ordered)
     origin = _resolve_start_date(start_date)
     target = origin + timedelta(days=horizon_days)
     target_label = _format_day(target, origin)
@@ -654,8 +508,7 @@ def monte_carlo_how_many(
     levels: list[dict[str, Any]] = []
     percentile_map: dict[str, int] = {}
     for level in confidence_levels:
-        index = min(n - 1, max(0, math.floor(n * (1.0 - level / 100.0))))
-        value = ordered[index]
+        value = forecast.percentiles[f"p{int(level)}"]
         key = f"p{int(level)}"
         percentile_map[key] = value
         levels.append(
@@ -694,10 +547,7 @@ def monte_carlo_how_many(
         "histogram": histogram(counts),
         # The plain ascending percentiles of the simulated distribution, for
         # charts that want to draw the curve rather than read a commitment off it.
-        "distribution_percentiles": {
-            f"p{int(level)}": int(percentile(ordered, level, interpolate=False) or 0)
-            for level in confidence_levels
-        },
+        "distribution_percentiles": dict(forecast.distribution),
         "distribution": {
             "mean_items": _round(_mean(counts)),
             "min_items": ordered[0],
@@ -706,7 +556,7 @@ def monte_carlo_how_many(
         },
         "sentence": headline["sentence"] if headline else "",
         "verdict": _how_many_verdict(levels, target_label, pool, weeks),
-        "low_confidence": len(pool) < 8,
+        "low_confidence": _stats.is_low_sample(len(pool)),
     }
 
 
@@ -762,1022 +612,133 @@ def _resolve_start_date(value: Any) -> date:
 
 
 # ---------------------------------------------------------------------------
-# Discrete-event flow simulator (SPEC §8.2, §8.4)
+# Discrete-event flow simulator (SPEC §8.2, §8.4): the numbers are the Kawa's
+# (``kawa.sim``), full precision; here they are rounded for the screen and the
+# experiments get their names and verdicts (KAWA-D4, KAWA-D9).
 # ---------------------------------------------------------------------------
 
 
-@dataclass(slots=True)
-class ColumnSpec:
-    """One station in the simulated pull system.
-
-    ``capacity`` (servers) and ``wip_max`` (policy limit) are independent on
-    purpose — see the module docstring. For an ``activity`` column the effective
-    concurrency is ``min(capacity, wip_max)``, so a policy tighter than the team
-    genuinely starves it and a policy looser than the team simply does nothing.
-    """
-
-    key: str
-    name: str
-    position: int
-    segment: str = "downstream"
-    kind: str = "queue"
-    wip_min: int | None = None
-    wip_max: int | None = None
-    capacity: int | None = None
-    service_days: float = 0.0
-    is_commitment_point: bool = False
-    is_delivery_point: bool = False
-
-    @property
-    def is_activity(self) -> bool:
-        return self.kind == "activity"
-
-    @property
-    def is_done(self) -> bool:
-        return self.kind == "done"
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "key": self.key,
-            "name": self.name,
-            "position": self.position,
-            "segment": self.segment,
-            "kind": self.kind,
-            "wip_min": self.wip_min,
-            "wip_max": self.wip_max,
-            "capacity": self.capacity,
-            "service_days": _round(self.service_days, 3),
-            "is_commitment_point": self.is_commitment_point,
-            "is_delivery_point": self.is_delivery_point,
-        }
+def _column_dict(spec: ColumnSpec) -> dict[str, Any]:
+    return {**spec.as_dict(), "service_days": _round(spec.service_days, 3)}
 
 
-def column_specs_from_rows(
-    rows: Sequence[Mapping[str, Any]],
-    *,
-    service_times: Mapping[str, float] | None = None,
-    capacities: Mapping[str, int] | None = None,
-    include_envelope: bool = False,
-) -> list[ColumnSpec]:
-    """Turn ``columns`` table rows into simulator stations, in flow order.
-
-    ``envelope`` columns are excluded by default: a sealed envelope is demand
-    that has not entered the system yet, so simulating flow through it would
-    invent work that nobody is doing.
-    """
-    ordered = sorted(
-        rows, key=lambda row: (int(row.get("position") or 0), str(row.get("name") or ""))
-    )
-    specs: list[ColumnSpec] = []
-    for row in ordered:
-        kind = str(row.get("kind") or "queue")
-        if kind == "envelope" and not include_envelope:
-            continue
-        key = str(row.get("id") or row.get("key") or row.get("name") or f"col{len(specs)}")
-        name = str(row.get("name") or key)
-        wip_max = row.get("wip_max")
-        wip_max = int(wip_max) if wip_max not in (None, "") else None
-        wip_min = row.get("wip_min")
-        wip_min = int(wip_min) if wip_min not in (None, "") else None
-        capacity = _lookup(capacities, key, name)
-        if capacity is None:
-            capacity = wip_max if (kind == "activity" and wip_max) else None
-        if kind == "activity" and not capacity:
-            capacity = _DEFAULT_CAPACITY
-        service = _lookup(service_times, key, name)
-        if service is None and kind == "activity":
-            service = DEFAULT_SERVICE_DAYS.get(name.strip().lower(), _FALLBACK_SERVICE_DAYS)
-        specs.append(
-            ColumnSpec(
-                key=key,
-                name=name,
-                position=len(specs),
-                segment=str(row.get("segment") or "downstream"),
-                kind=kind,
-                wip_min=wip_min,
-                wip_max=wip_max,
-                capacity=int(capacity) if capacity else None,
-                service_days=float(service or 0.0),
-                is_commitment_point=bool(row.get("is_commitment_point")),
-                is_delivery_point=bool(row.get("is_delivery_point")),
-            )
-        )
-    if not specs:
-        raise ValueError("The board has no simulatable columns.")
-    if not any(spec.is_done for spec in specs):
-        raise ValueError("The board has no 'done' column, so nothing can ever be delivered.")
-    if not any(spec.is_commitment_point for spec in specs):
-        # Fall back to the first downstream column, which is the SPEC definition
-        # of the commitment point even when the flag was never set.
-        for spec in specs:
-            if spec.segment == "downstream":
-                spec.is_commitment_point = True
-                break
-        else:
-            specs[0].is_commitment_point = True
-    return specs
+def _round_block(block: Mapping[str, Any]) -> dict[str, Any]:
+    """The ``{avg, min, max, stdev, samples, p50…}`` distribution block, rounded."""
+    return {key: (value if key == "samples" else _round(value)) for key, value in block.items()}
 
 
-def _lookup(mapping: Mapping[str, Any] | None, *keys: str) -> Any:
-    """Look a column up by id, exact name, or case-insensitive name."""
-    if not mapping:
-        return None
-    for key in keys:
-        if key in mapping:
-            return mapping[key]
-    lowered = {str(k).strip().lower(): v for k, v in mapping.items()}
-    for key in keys:
-        candidate = lowered.get(str(key).strip().lower())
-        if candidate is not None:
-            return candidate
-    return None
+def _round_column_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        **row,
+        "avg_wip": _round(row["avg_wip"]),
+        "avg_days": _round(row["avg_days"]),
+        "utilization_pct": _round(row["utilization_pct"], 1),
+        "service_days": _round(row["service_days"], 3),
+    }
 
 
-@dataclass(slots=True)
-class DemandCard:
-    """One unit of demand, with **all** of its randomness drawn up front.
-
-    Pre-drawing is what lets two policies be compared honestly: the same card
-    arrives at the same moment carrying the same work content in every run, so
-    any difference in the results is caused by the policy alone.
-    """
-
-    index: int
-    arrival_day: float
-    service_class: str
-    size: str
-    demand_type: str
-    value_area: str
-    #: normalised work content per activity column (mean 1.0 before size scaling)
-    factors: dict[str, float] = field(default_factory=dict)
-    due_day: float | None = None
-
-
-@dataclass(slots=True)
-class DemandStream:
-    """A reusable arrival stream. Identical seed ⇒ identical stream."""
-
-    cards: list[DemandCard]
-    weeks: float
-    arrival_rate: float
-    seed: int
-    column_keys: tuple[str, ...]
-    label: str = "poisson"
-
-    def __len__(self) -> int:
-        return len(self.cards)
-
-    def class_counts(self) -> dict[str, int]:
-        counts: dict[str, int] = {}
-        for card in self.cards:
-            counts[card.service_class] = counts.get(card.service_class, 0) + 1
-        return counts
-
-
-def _normalise_mix(
-    mix: Mapping[str, float] | None, default: Mapping[str, float]
-) -> list[tuple[str, float]]:
-    """Weighted choices as a stable, ordered list — dict order must not matter."""
-    source = {str(k): float(v) for k, v in (mix or {}).items() if float(v) > 0} or dict(default)
-    total = sum(source.values())
-    if total <= 0:
-        source = dict(default)
-        total = sum(source.values())
-    return sorted(((key, value / total) for key, value in source.items()), key=lambda pair: pair[0])
-
-
-def _pick(rnd: random.Random, weighted: Sequence[tuple[str, float]]) -> str:
-    roll = rnd.random()
-    cumulative = 0.0
-    for key, weight in weighted:
-        cumulative += weight
-        if roll <= cumulative:
-            return key
-    return weighted[-1][0]
-
-
-def build_demand_stream(
-    specs: Sequence[ColumnSpec],
-    *,
-    weeks: float = 12.0,
-    arrival_rate: float = 8.0,
-    class_mix: Mapping[str, float] | None = None,
-    size_mix: Mapping[str, float] | None = None,
-    seed: int = 20260816,
-    due_horizon_days: float = 30.0,
-    variability: float = 0.6,
-    failure_demand_share: float = 0.12,
-    arrival_days: Sequence[float] | None = None,
-) -> DemandStream:
-    """Draw a Poisson arrival stream (or replay ``arrival_days``) with work content.
-
-    ``variability`` is the sigma of a unit-mean lognormal service factor: 0.6
-    gives a coefficient of variation around 0.65, which is what real knowledge
-    work looks like. Setting it to 0 makes every item identical, which is useful
-    for isolating queueing effects from size effects.
-    """
-    rnd = random.Random(seed)
-    activity_keys = tuple(spec.key for spec in specs if spec.is_activity)
-    classes = _normalise_mix(class_mix, DEFAULT_CLASS_MIX)
-    sizes = _normalise_mix(size_mix, DEFAULT_SIZE_MIX)
-    horizon = float(weeks) * 7.0
-    rate_per_day = max(1e-6, float(arrival_rate) / 7.0)
-    sigma = max(0.0, float(variability))
-    # A unit-mean lognormal: exp(mu + sigma^2/2) == 1 exactly when mu == -sigma^2/2.
-    mu = -(sigma**2) / 2.0
-
-    if arrival_days is not None:
-        moments = [float(value) for value in arrival_days if float(value) >= 0.0]
-        moments.sort()
-    else:
-        moments = []
-        clock = 0.0
-        while True:
-            clock += rnd.expovariate(rate_per_day)
-            if clock > horizon:
-                break
-            moments.append(clock)
-
-    cards: list[DemandCard] = []
-    for index, moment in enumerate(moments):
-        service_class = _pick(rnd, classes)
-        size = _pick(rnd, sizes)
-        size_factor = SIZE_FACTORS.get(size, 1.0)
-        factors = {
-            key: size_factor * (rnd.lognormvariate(mu, sigma) if sigma > 0 else 1.0)
-            for key in activity_keys
-        }
-        is_failure = rnd.random() < failure_demand_share
-        due_day: float | None = None
-        if service_class == "fixed_date":
-            due_day = moment + float(due_horizon_days) * rnd.uniform(0.7, 1.6)
-        cards.append(
-            DemandCard(
-                index=index,
-                arrival_day=moment,
-                service_class=service_class,
-                size=size,
-                demand_type="failure" if is_failure else "value",
-                value_area="defect" if is_failure else "feature",
-                factors=factors,
-                due_day=due_day,
-            )
-        )
-    return DemandStream(
-        cards=cards,
-        weeks=float(weeks),
-        arrival_rate=float(arrival_rate),
-        seed=seed,
-        column_keys=activity_keys,
-        label="replay" if arrival_days is not None else "poisson",
-    )
-
-
-@dataclass(slots=True)
-class SimulationResult:
-    """Everything one simulated scenario produced."""
-
-    specs: list[ColumnSpec]
-    cards: list[dict[str, Any]]
-    movements: list[dict[str, Any]]
-    metrics: dict[str, Any]
-    series: dict[str, Any]
-    config: dict[str, Any]
-
-    @property
-    def horizon_days(self) -> float:
-        return float(self.config.get("horizon_days") or 0.0)
-
-    @property
-    def elapsed_days(self) -> float:
-        """Simulated span actually covered, including any drain tail."""
-        return float(self.config.get("elapsed_days") or self.horizon_days)
-
-
-@dataclass(slots=True)
-class _Live:
-    """Mutable per-card state while the card is inside the system."""
-
-    card: DemandCard
-    col: int
-    entered_at: float
-    remaining: float = 0.0
-    service_end: float = _INF
-    serving: bool = False
-    served: bool = False
-    state_since: float = 0.0
-    touch: float = 0.0
-    wait: float = 0.0
-    committed_at: float | None = None
-    delivered_at: float | None = None
-    path: list[tuple[int, float]] = field(default_factory=list)
-    preempted: int = 0
-
-
-def _resolve_limits(
-    specs: Sequence[ColumnSpec],
-    *,
-    wip_limits: Mapping[str, Any] | None,
-    unlimited: bool,
-    queue_scale: float | None,
-    activity_scale: float | None,
-    scale: float | None,
-) -> list[float]:
-    """The effective pull limit for every column under one policy."""
-    limits: list[float] = []
-    for index, spec in enumerate(specs):
-        if spec.is_done:
-            limits.append(_INF)
-            continue
-        if unlimited:
-            limits.append(_INF)
-            continue
-        override = _lookup(wip_limits, spec.key, spec.name)
-        if override is not None:
-            limit = _INF if override in (0, "", None) and override != 0 else float(override)
-            if isinstance(override, (int, float)) and float(override) <= 0:
-                limit = _INF
-        else:
-            base = spec.wip_max
-            if base is None:
-                limit = _INF
-            else:
-                factor = scale if scale is not None else 1.0
-                if spec.is_activity and activity_scale is not None:
-                    factor = activity_scale
-                elif not spec.is_activity and queue_scale is not None:
-                    factor = queue_scale
-                limit = max(1.0, math.floor(float(base) * factor))
-        limits.append(limit)
-
-    # The first flow column is the demand backlog. Real demand cannot be
-    # rejected at the door, so it is never limited — otherwise a tight policy
-    # would silently drop arrivals and flatter its own throughput number.
-    if limits:
-        limits[0] = _INF
-    for index, spec in enumerate(specs):
-        if spec.is_activity and spec.capacity:
-            limits[index] = min(limits[index], float(spec.capacity))
-    return limits
-
-
-def simulate_flow(
-    columns: Sequence[Mapping[str, Any] | ColumnSpec],
-    *,
-    weeks: float = 12.0,
-    arrival_rate: float = 8.0,
-    class_mix: Mapping[str, float] | None = None,
-    size_mix: Mapping[str, float] | None = None,
-    seed: int = 20260816,
-    stream: DemandStream | None = None,
-    wip_limits: Mapping[str, Any] | None = None,
-    flow_wip_max: int | None = None,
-    unlimited_wip: bool = False,
-    queue_scale: float | None = None,
-    activity_scale: float | None = None,
-    scale: float | None = None,
-    service_times: Mapping[str, float] | None = None,
-    capacities: Mapping[str, int] | None = None,
-    target_utilization: float = 0.85,
-    auto_calibrate: bool = True,
-    warmup_weeks: float | None = None,
-    drain: bool = False,
-    drain_limit_weeks: float = 26.0,
-    variability: float = 0.6,
-    expedite_preemption: bool = True,
-    collect_series: bool = True,
-    label: str = "scenario",
-) -> SimulationResult:
-    """Run one scenario end to end and return cards, movements and metrics.
-
-    The clock is event-driven: it jumps to the next arrival or service
-    completion, never ticks. Between events nothing can change, so the
-    simulation is exact rather than approximate, and 12 simulated weeks cost a
-    few milliseconds.
-
-    Pull rule, in order of precedence:
-
-    1. Cards are considered from the **last** column backwards, so a slot freed
-       downstream cascades upstream within the same instant — which is what a
-       real standup does when it walks the board right to left.
-    2. Within a column, candidates are ordered by class of service, then by
-       arrival (FIFO inside a class).
-    3. A card may enter the next column only if that column has headroom, and —
-       when crossing the commitment point — only if the whole-flow limit allows
-       it. ``expedite`` bypasses both (SPEC §6.6) and, if enabled, preempts the
-       lowest-priority item currently in service.
-    """
-    specs = (
-        list(columns)  # type: ignore[arg-type]
-        if columns and isinstance(columns[0], ColumnSpec)
-        else column_specs_from_rows(columns, service_times=service_times, capacities=capacities)  # type: ignore[arg-type]
-    )
-    if len(specs) < 2:
-        raise ValueError("A simulated board needs at least two columns.")
-
-    if stream is None:
-        stream = build_demand_stream(
-            specs,
-            weeks=weeks,
-            arrival_rate=arrival_rate,
-            class_mix=class_mix,
-            size_mix=size_mix,
-            seed=seed,
-            variability=variability,
-        )
-    weeks = float(stream.weeks if stream.weeks else weeks)
-    horizon = weeks * 7.0
-    warmup_days = (
-        float(warmup_weeks) * 7.0
-        if warmup_weeks is not None
-        else min(horizon * 0.25, 14.0)
-        if weeks >= 8
-        else 0.0
-    )
-    window = max(_EPS, horizon - warmup_days)
-
-    capacity = [int(spec.capacity or 0) for spec in specs]
-    service_scale = 1.0
-    if auto_calibrate:
-        service_scale = _calibration_scale(specs, capacity, stream, target_utilization)
-    service_days = [spec.service_days * service_scale for spec in specs]
-
-    limits = _resolve_limits(
-        specs,
-        wip_limits=wip_limits,
-        unlimited=unlimited_wip,
-        queue_scale=queue_scale,
-        activity_scale=activity_scale,
-        scale=scale,
-    )
-    commit_index = next((i for i, spec in enumerate(specs) if spec.is_commitment_point), 0)
-    done_index = next((i for i, spec in enumerate(specs) if spec.is_done), len(specs) - 1)
-    flow_limit = _INF if (unlimited_wip or not flow_wip_max) else float(max(1, int(flow_wip_max)))
-
-    cols: list[list[_Live]] = [[] for _ in specs]
-    serving_count = [0] * len(specs)
-    col_integral = [0.0] * len(specs)
-    serving_integral = [0.0] * len(specs)
-    col_entries = [0] * len(specs)
-    col_time_total = [0.0] * len(specs)
-    live: list[_Live] = []
-    finished: list[_Live] = []
-    movements: list[dict[str, Any]] = []
-    preemptions = 0
-    flow_wip = 0
-    wip_integral = 0.0
-    total_integral = 0.0
-    flow_wip_peak = 0
-    clock = 0.0
-    urgency_window = 5.0  # days of slack below which fixed-date work is expedited
-
-    def priority_key(item: _Live) -> tuple[int, float, int]:
-        service_class = item.card.service_class
-        rank = CLASS_PRIORITY.get(service_class, 3)
-        if service_class == "fixed_date" and item.card.due_day is not None:
-            if item.card.due_day - clock <= urgency_window:
-                rank = _URGENT_FIXED_DATE_PRIORITY
-        return (rank, item.card.arrival_day, item.card.index)
-
-    def charge(item: _Live, now: float) -> None:
-        delta = now - item.state_since
-        if delta > 0:
-            if item.serving:
-                item.touch += delta
-            else:
-                item.wait += delta
-        item.state_since = now
-
-    def advance(now: float) -> None:
-        """Accumulate the time-weighted integrals for the statistics window."""
-        nonlocal clock, wip_integral, total_integral
-        low = max(clock, warmup_days)
-        high = min(now, horizon)
-        if high > low:
-            span = high - low
-            wip_integral += span * flow_wip
-            total_integral += span * len(live)
-            for index in range(len(specs)):
-                col_integral[index] += span * len(cols[index])
-                serving_integral[index] += span * serving_count[index]
-        clock = now
-
-    def start_service(item: _Live, index: int, now: float) -> None:
-        charge(item, now)
-        item.serving = True
-        item.service_end = now + max(0.0, item.remaining)
-        serving_count[index] += 1
-
-    def stop_service(item: _Live, index: int, now: float, *, completed: bool) -> None:
-        charge(item, now)
-        item.remaining = 0.0 if completed else max(0.0, item.service_end - now)
-        item.serving = False
-        item.service_end = _INF
-        item.served = item.served or completed
-        serving_count[index] -= 1
-
-    def fill_servers(index: int, now: float) -> None:
-        spec = specs[index]
-        if not spec.is_activity:
-            return
-        free = (capacity[index] or 0) - serving_count[index]
-        if free <= 0:
-            return
-        waiting = [item for item in cols[index] if not item.serving and not item.served]
-        if not waiting:
-            return
-        waiting.sort(key=priority_key)
-        for item in waiting[:free]:
-            start_service(item, index, now)
-
-    def preempt(index: int, incoming: _Live, now: float) -> bool:
-        """Evict the lowest-priority item in service so an expedite can start."""
-        nonlocal preemptions
-        serving = [item for item in cols[index] if item.serving]
-        if not serving:
-            return False
-        victim = max(serving, key=priority_key)
-        if priority_key(victim) <= priority_key(incoming):
-            return False
-        stop_service(victim, index, now, completed=False)
-        victim.preempted += 1
-        preemptions += 1
-        return True
-
-    def enter(item: _Live, index: int, now: float, previous: int | None) -> None:
-        nonlocal flow_wip, flow_wip_peak
-        spec = specs[index]
-        seconds_in_from = None
-        if previous is not None:
-            seconds_in_from = round((now - item.entered_at) * 86400.0)
-            col_time_total[previous] += now - item.entered_at
-        charge(item, now)
-        item.col = index
-        item.entered_at = now
-        item.served = False
-        item.path.append((index, now))
-        col_entries[index] += 1
-        movements.append(
-            {
-                "card_index": item.card.index,
-                "from_index": previous,
-                "to_index": index,
-                "from_key": specs[previous].key if previous is not None else None,
-                "to_key": spec.key,
-                "at_day": now,
-                "seconds_in_from_column": seconds_in_from,
+def _round_result(raw: SimulationResult) -> SimulationResult:
+    """The Kawa's result with every number rounded as the Nagare shows it."""
+    m = raw.metrics
+    columns = [_round_column_row(row) for row in m["columns"]]
+    law = m["littles_law"]
+    metrics = {
+        **m,
+        "throughput_per_week": _round(m["throughput_per_week"]),
+        "lead_time": _round_block(m["lead_time"]),
+        "customer_lead_time": _round_block(m["customer_lead_time"]),
+        "flow_efficiency_pct": _round(m["flow_efficiency_pct"], 1),
+        "touch_days_total": _round(m["touch_days_total"]),
+        "wait_days_total": _round(m["wait_days_total"]),
+        "avg_wip": _round(m["avg_wip"]),
+        "avg_total_wip": _round(m["avg_total_wip"]),
+        "littles_law": {
+            "avg_wip": _round(law["avg_wip"]),
+            "throughput_per_day": _round(law["throughput_per_day"], 3),
+            "throughput_per_week": _round(law["throughput_per_week"]),
+            "avg_lead_time_days": _round(law["avg_lead_time_days"]),
+            "predicted_wip": _round(law["predicted_wip"]),
+            "coherence_ratio": _round(law["coherence_ratio"], 3),
+        },
+        "by_class": {
+            name: {
+                **row,
+                "share_pct": _round(row["share_pct"], 1),
+                "lead_time_avg": _round(row["lead_time_avg"]),
+                "lead_time_p50": _round(row["lead_time_p50"]),
+                "lead_time_p85": _round(row["lead_time_p85"]),
+                "customer_lead_time_avg": _round(row["customer_lead_time_avg"]),
+                "throughput_per_week": _round(row["throughput_per_week"]),
             }
+            for name, row in m["by_class"].items()
+        },
+        "due_date_performance_pct": _round(m["due_date_performance_pct"], 1),
+        "columns": columns,
+        "bottleneck": _round_column_row(m["bottleneck"]) if m["bottleneck"] else None,
+        "bottleneck_utilization_pct": _round(m["bottleneck_utilization_pct"], 1),
+        "unfinished_avg_age_days": _round(m["unfinished_avg_age_days"]),
+    }
+    series: dict[str, Any] = {}
+    if raw.series:
+        series["weekly_throughput"] = raw.series["weekly_throughput"]
+        series["lead_time_scatter"] = [
+            {**point, "x": _round(point["x"]), "y": _round(point["y"])}
+            for point in raw.series["lead_time_scatter"]
+        ]
+        series["lead_time_histogram"] = histogram(
+            [round(value, 1) for value in raw.series["lead_times"]], integer=False
         )
-        if index >= commit_index and item.committed_at is None and not spec.is_done:
-            item.committed_at = now
-        if spec.is_done:
-            item.delivered_at = now
-            if item.committed_at is None:
-                item.committed_at = now
-            live.remove(item)
-            finished.append(item)
-            if previous is not None and previous >= commit_index:
-                flow_wip -= 1
-            return
-        cols[index].append(item)
-        # Only the commitment point puts work in the flow: an arrival upstream of
-        # it is still an option and must not hold a slot of the whole-flow limit.
-        if index >= commit_index and (previous is None or previous < commit_index):
-            flow_wip += 1
-            flow_wip_peak = max(flow_wip_peak, flow_wip)
-        if spec.is_activity:
-            item.remaining = service_days[index] * item.card.factors.get(spec.key, 1.0)
-            if serving_count[index] < (capacity[index] or 0):
-                start_service(item, index, now)
-            elif item.card.service_class == "expedite" and expedite_preemption:
-                if preempt(index, item, now):
-                    start_service(item, index, now)
-
-    def leave(item: _Live, index: int, now: float) -> None:
-        if item.serving:
-            stop_service(item, index, now, completed=False)
-        cols[index].remove(item)
-        fill_servers(index, now)
-
-    def can_enter(item: _Live, target: int) -> bool:
-        if specs[target].is_done:
-            return True
-        expedite = item.card.service_class == "expedite"
-        if not expedite and len(cols[target]) >= limits[target]:
-            return False
-        return not (target >= commit_index > item.col and not expedite and flow_wip >= flow_limit)
-
-    def ready(item: _Live) -> bool:
-        return (not specs[item.col].is_activity) or item.served
-
-    def pull_pass(now: float) -> None:
-        """Right-to-left sweep, repeated until the board stops moving."""
-        moved = True
-        while moved:
-            moved = False
-            for index in range(len(specs) - 2, -1, -1):
-                if not cols[index]:
-                    continue
-                candidates = [item for item in cols[index] if ready(item)]
-                if not candidates:
-                    continue
-                candidates.sort(key=priority_key)
-                for item in candidates:
-                    target = index + 1
-                    if not can_enter(item, target):
-                        continue
-                    leave(item, index, now)
-                    enter(item, target, now, index)
-                    moved = True
-
-    cards_in = stream.cards
-    arrival_cursor = 0
-    total_cards = len(cards_in)
-    drain_deadline = horizon + (drain_limit_weeks * 7.0 if drain else 0.0)
-
-    while True:
-        next_arrival = (
-            cards_in[arrival_cursor].arrival_day if arrival_cursor < total_cards else _INF
-        )
-        next_service = _INF
-        for item in live:
-            if item.serving and item.service_end < next_service:
-                next_service = item.service_end
-        moment = min(next_arrival, next_service)
-        if moment == _INF:
-            break
-        if moment > horizon and not drain:
-            break
-        if moment > drain_deadline:
-            break
-        advance(moment)
-
-        # 1. completions — free the servers before anything tries to use them
-        for item in [
-            entry for entry in live if entry.serving and entry.service_end <= moment + _EPS
-        ]:
-            stop_service(item, item.col, moment, completed=True)
-            fill_servers(item.col, moment)
-
-        # 2. arrivals — demand is never rejected at the entry column
-        while (
-            arrival_cursor < total_cards and cards_in[arrival_cursor].arrival_day <= moment + _EPS
-        ):
-            card = cards_in[arrival_cursor]
-            arrival_cursor += 1
-            if card.arrival_day > horizon:
-                continue
-            item = _Live(
-                card=card, col=0, entered_at=card.arrival_day, state_since=card.arrival_day
-            )
-            live.append(item)
-            enter(item, 0, moment, None)
-
-        # 3. pull — instantaneous, cascading right to left
-        pull_pass(moment)
-
-    end_time = min(max(clock, horizon), drain_deadline) if drain else horizon
-    advance(end_time)
-    for item in live:
-        charge(item, end_time)
-        col_time_total[item.col] += max(0.0, end_time - item.entered_at)
-
-    metrics, series, card_records = _summarise(
-        specs=specs,
-        finished=finished,
-        live=live,
-        stream=stream,
-        limits=limits,
-        capacity=capacity,
-        service_days=service_days,
-        col_integral=col_integral,
-        serving_integral=serving_integral,
-        col_entries=col_entries,
-        col_time_total=col_time_total,
-        wip_integral=wip_integral,
-        total_integral=total_integral,
-        warmup_days=warmup_days,
-        horizon=horizon,
-        window=window,
-        end_time=end_time,
-        flow_limit=flow_limit,
-        flow_wip_peak=flow_wip_peak,
-        preemptions=preemptions,
-        collect_series=collect_series,
-    )
-
+        series["column_wip"] = [
+            {"key": row["key"], "name": row["name"], "kind": row["kind"], "avg_wip": row["avg_wip"]}
+            for row in columns
+        ]
+    cards = [
+        {
+            **card,
+            "touch_days": _round(card["touch_days"], 4),
+            "wait_days": _round(card["wait_days"], 4),
+        }
+        for card in raw.cards
+    ]
     config = {
-        "label": label,
-        "weeks": weeks,
-        "horizon_days": horizon,
-        "elapsed_days": end_time,
-        "warmup_days": warmup_days,
-        "window_days": window,
-        "arrival_rate": stream.arrival_rate,
-        "seed": stream.seed,
-        "service_scale": _round(service_scale, 4),
-        "target_utilization": target_utilization,
-        "flow_wip_max": None if flow_limit == _INF else int(flow_limit),
-        "unlimited_wip": unlimited_wip,
-        "expedite_preemption": expedite_preemption,
-        "drain": drain,
+        **raw.config,
+        "service_scale": _round(raw.config["service_scale"], 4),
         "columns": [
             {
-                **spec.as_dict(),
-                "effective_wip_max": None if limits[index] == _INF else int(limits[index]),
-                "calibrated_service_days": _round(service_days[index], 3),
+                **column,
+                "service_days": _round(column["service_days"], 3),
+                "calibrated_service_days": _round(column["calibrated_service_days"], 3),
             }
-            for index, spec in enumerate(specs)
+            for column in raw.config["columns"]
         ],
     }
     return SimulationResult(
-        specs=specs,
-        cards=card_records,
-        movements=movements,
+        specs=raw.specs,
+        cards=cards,
+        movements=raw.movements,
         metrics=metrics,
         series=series,
         config=config,
     )
 
 
-def _calibration_scale(
-    specs: Sequence[ColumnSpec],
-    capacity: Sequence[int],
-    stream: DemandStream,
-    target_utilization: float,
-) -> float:
-    """Scale every service time so the bottleneck runs at ``target_utilization``.
+def build_demand_stream(
+    specs: Sequence[ColumnSpec], *, seed: int = SEED, **options: Any
+) -> DemandStream:
+    """``kawa.sim.build_demand_stream`` with the Nagare's seed by default."""
+    return _sim.build_demand_stream(specs, seed=seed, **options)
 
-    Without this, a board's WIP limits and a scenario's arrival rate are two
-    unrelated numbers and the simulation lands either in free flow (nothing to
-    learn) or in collapse (nothing to compare). Calibration depends only on the
-    board and the arrival rate — never on the WIP policy — so every row of a WIP
-    experiment shares one identical service-time model.
+
+def simulate_flow(
+    columns: Sequence[Mapping[str, Any] | ColumnSpec], *, seed: int = SEED, **options: Any
+) -> SimulationResult:
+    """Run one scenario (``kawa.sim.simulate_flow``) and round it for the screen.
+
+    The clock is event-driven, the pull walks the board right to left, classes of
+    service order each column and ``expedite`` bypasses the limits (SPEC §6.6); see the
+    Kawa's module for the model.
     """
-    required = max(1e-6, float(stream.arrival_rate) / 7.0)
-    target = min(0.99, max(0.05, float(target_utilization)))
-    bottleneck = _INF
-    mean_factor = 1.0
-    if stream.cards:
-        factors = [value for card in stream.cards for value in card.factors.values()]
-        if factors:
-            mean_factor = max(0.05, sum(factors) / len(factors))
-    for index, spec in enumerate(specs):
-        if not spec.is_activity or spec.service_days <= 0 or not capacity[index]:
-            continue
-        rate = capacity[index] / (spec.service_days * mean_factor)
-        bottleneck = min(bottleneck, rate)
-    if bottleneck == _INF or bottleneck <= 0:
-        return 1.0
-    return min(20.0, max(0.05, bottleneck * target / required))
-
-
-def _summarise(
-    *,
-    specs: Sequence[ColumnSpec],
-    finished: Sequence[_Live],
-    live: Sequence[_Live],
-    stream: DemandStream,
-    limits: Sequence[float],
-    capacity: Sequence[int],
-    service_days: Sequence[float],
-    col_integral: Sequence[float],
-    serving_integral: Sequence[float],
-    col_entries: Sequence[int],
-    col_time_total: Sequence[float],
-    wip_integral: float,
-    total_integral: float,
-    warmup_days: float,
-    horizon: float,
-    window: float,
-    end_time: float,
-    flow_limit: float,
-    flow_wip_peak: int,
-    preemptions: int,
-    collect_series: bool,
-) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
-    """Turn raw simulation state into the metric set SPEC §7.1 defines."""
-    in_window = [
-        item
-        for item in finished
-        if item.delivered_at is not None and warmup_days <= item.delivered_at <= horizon + _EPS
-    ]
-    system_lead = [
-        (item.delivered_at - item.committed_at)
-        for item in in_window
-        if item.committed_at is not None and item.delivered_at is not None
-    ]
-    customer_lead = [
-        (item.delivered_at - item.card.arrival_day)
-        for item in in_window
-        if item.delivered_at is not None
-    ]
-    touch = sum(item.touch for item in in_window)
-    wait = sum(item.wait for item in in_window)
-    efficiency = (touch / (touch + wait) * 100.0) if (touch + wait) > 0 else None
-
-    weeks_window = max(_EPS, window / 7.0)
-    throughput = len(in_window) / weeks_window
-    avg_wip = wip_integral / window if window > 0 else 0.0
-    avg_total_wip = total_integral / window if window > 0 else 0.0
-    avg_lead = _mean(system_lead)
-
-    by_class: dict[str, dict[str, Any]] = {}
-    for service_class in sorted(
-        {item.card.service_class for item in finished} | set(DEFAULT_CLASS_MIX)
-    ):
-        subset = [item for item in in_window if item.card.service_class == service_class]
-        leads = [
-            item.delivered_at - item.committed_at
-            for item in subset
-            if item.committed_at is not None and item.delivered_at is not None
-        ]
-        customer = [
-            item.delivered_at - item.card.arrival_day for item in subset if item.delivered_at
-        ]
-        by_class[service_class] = {
-            "delivered": len(subset),
-            "share_pct": _round(len(subset) / len(in_window) * 100.0, 1) if in_window else 0.0,
-            "lead_time_avg": _round(_mean(leads)),
-            "lead_time_p50": _round(percentile(leads, 50)) if leads else None,
-            "lead_time_p85": _round(percentile(leads, 85)) if leads else None,
-            "customer_lead_time_avg": _round(_mean(customer)),
-            "throughput_per_week": _round(len(subset) / weeks_window),
-        }
-
-    fixed_date = [
-        item
-        for item in in_window
-        if item.card.service_class == "fixed_date" and item.card.due_day is not None
-    ]
-    on_time = [
-        item for item in fixed_date if (item.delivered_at or _INF) <= (item.card.due_day or 0.0)
-    ]
-    due_date_performance = (len(on_time) / len(fixed_date) * 100.0) if fixed_date else None
-
-    column_stats: list[dict[str, Any]] = []
-    bottleneck: dict[str, Any] | None = None
-    for index, spec in enumerate(specs):
-        if spec.is_done:
-            continue
-        utilisation = None
-        if spec.is_activity and capacity[index]:
-            utilisation = (
-                serving_integral[index] / (capacity[index] * window) * 100.0 if window > 0 else None
-            )
-        avg_time = col_time_total[index] / col_entries[index] if col_entries[index] else None
-        row = {
-            "key": spec.key,
-            "name": spec.name,
-            "kind": spec.kind,
-            "segment": spec.segment,
-            "wip_max": None if limits[index] == _INF else int(limits[index]),
-            "capacity": capacity[index] or None,
-            "avg_wip": _round(col_integral[index] / window if window > 0 else 0.0),
-            "entries": col_entries[index],
-            "avg_days": _round(avg_time),
-            "utilization_pct": _round(utilisation, 1),
-            "service_days": _round(service_days[index], 3),
-        }
-        column_stats.append(row)
-        if spec.is_activity and utilisation is not None:
-            if bottleneck is None or utilisation > (bottleneck.get("utilization_pct") or 0):
-                bottleneck = dict(row)
-
-    unfinished_ages = [max(0.0, end_time - item.card.arrival_day) for item in live]
-    arrivals_in_horizon = sum(1 for card in stream.cards if card.arrival_day <= horizon)
-
-    coherence = None
-    if avg_lead and throughput > 0:
-        predicted = (throughput / 7.0) * avg_lead
-        coherence = predicted / avg_wip if avg_wip > 0 else None
-
-    metrics: dict[str, Any] = {
-        "arrived": arrivals_in_horizon,
-        "delivered": len(in_window),
-        "delivered_total": len(finished),
-        "in_flight_end": len(live),
-        "throughput_per_week": _round(throughput),
-        "lead_time": _distribution_block(system_lead),
-        "customer_lead_time": _distribution_block(customer_lead),
-        "flow_efficiency_pct": _round(efficiency, 1),
-        "touch_days_total": _round(touch),
-        "wait_days_total": _round(wait),
-        "avg_wip": _round(avg_wip),
-        "avg_total_wip": _round(avg_total_wip),
-        "peak_flow_wip": flow_wip_peak,
-        "flow_wip_max": None if flow_limit == _INF else int(flow_limit),
-        "littles_law": {
-            "avg_wip": _round(avg_wip),
-            "throughput_per_day": _round(throughput / 7.0, 3),
-            "throughput_per_week": _round(throughput),
-            "avg_lead_time_days": _round(avg_lead),
-            "predicted_wip": _round((throughput / 7.0) * avg_lead) if avg_lead else None,
-            "coherence_ratio": _round(coherence, 3),
-        },
-        "by_class": by_class,
-        "due_date_performance_pct": _round(due_date_performance, 1),
-        "columns": column_stats,
-        "bottleneck": bottleneck,
-        "bottleneck_utilization_pct": (bottleneck or {}).get("utilization_pct"),
-        "preemptions": preemptions,
-        "unfinished": len(live),
-        "unfinished_avg_age_days": _round(_mean(unfinished_ages)),
-        "sample_size": len(in_window),
-        "low_confidence": len(in_window) < 8,
-    }
-
-    series: dict[str, Any] = {}
-    if collect_series:
-        series["weekly_throughput"] = _weekly_series(finished, horizon)
-        series["lead_time_scatter"] = [
-            {
-                "x": _round(item.delivered_at),
-                "y": _round(item.delivered_at - (item.committed_at or item.card.arrival_day)),
-                "service_class": item.card.service_class,
-            }
-            for item in in_window
-        ]
-        series["lead_time_histogram"] = histogram(
-            [round(value, 1) for value in system_lead], integer=False
-        )
-        series["column_wip"] = [
-            {"key": row["key"], "name": row["name"], "kind": row["kind"], "avg_wip": row["avg_wip"]}
-            for row in column_stats
-        ]
-
-    card_records = [
-        {
-            "index": item.card.index,
-            "service_class": item.card.service_class,
-            "size": item.card.size,
-            "demand_type": item.card.demand_type,
-            "value_area": item.card.value_area,
-            "arrival_day": item.card.arrival_day,
-            "committed_day": item.committed_at,
-            "delivered_day": item.delivered_at,
-            "due_day": item.card.due_day,
-            "touch_days": _round(item.touch, 4),
-            "wait_days": _round(item.wait, 4),
-            "preempted": item.preempted,
-            "final_index": item.col,
-            "path": [(index, moment) for index, moment in item.path],
-        }
-        for item in sorted(list(finished) + list(live), key=lambda entry: entry.card.index)
-    ]
-    return metrics, series, card_records
-
-
-def _distribution_block(values: Sequence[float]) -> dict[str, Any]:
-    """The uniform ``{avg, p50, p70, p85, p95, …}`` block used everywhere."""
-    if not values:
-        return {"avg": None, "samples": 0, "p50": None, "p70": None, "p85": None, "p95": None}
-    block: dict[str, Any] = {
-        "avg": _round(_mean(values)),
-        "min": _round(min(values)),
-        "max": _round(max(values)),
-        "stdev": _round(_stdev(values)),
-        "samples": len(values),
-    }
-    block.update(percentiles(values))
-    return block
-
-
-def _weekly_series(finished: Sequence[_Live], horizon: float) -> list[dict[str, Any]]:
-    total_weeks = max(1, math.ceil(horizon / 7.0))
-    buckets = [0] * total_weeks
-    for item in finished:
-        if item.delivered_at is None or item.delivered_at > horizon:
-            continue
-        index = min(total_weeks - 1, max(0, int(item.delivered_at // 7)))
-        buckets[index] += 1
-    return [{"week": index + 1, "delivered": value} for index, value in enumerate(buckets)]
-
-
-# ---------------------------------------------------------------------------
-# Experiments (SPEC §8.4, §8.5)
-# ---------------------------------------------------------------------------
-
-
-def _config_kwargs(config: Mapping[str, Any], baseline_flow: int | None) -> dict[str, Any]:
-    """Translate one experiment row into :func:`simulate_flow` keyword arguments."""
-    unlimited = bool(config.get("unlimited"))
-    scale = config.get("scale")
-    queue_scale = config.get("queue_scale")
-    activity_scale = config.get("activity_scale")
-    flow_scale = config.get("flow_scale", queue_scale if queue_scale is not None else scale)
-    flow_max = config.get("flow_wip_max")
-    if flow_max is None and not unlimited and baseline_flow:
-        factor = float(flow_scale) if flow_scale is not None else 1.0
-        flow_max = max(1, math.floor(baseline_flow * factor))
-    return {
-        "unlimited_wip": unlimited,
-        "scale": float(scale) if scale is not None else None,
-        "queue_scale": float(queue_scale) if queue_scale is not None else None,
-        "activity_scale": float(activity_scale) if activity_scale is not None else None,
-        "wip_limits": config.get("wip_limits"),
-        "flow_wip_max": None if unlimited else (int(flow_max) if flow_max else None),
-    }
+    return _round_result(_sim.simulate_flow(columns, seed=seed, **options))
 
 
 def _default_wip_configs() -> list[dict[str, Any]]:
@@ -1830,7 +791,7 @@ def wip_experiment(
     arrival_rate: float = 8.0,
     class_mix: Mapping[str, float] | None = None,
     size_mix: Mapping[str, float] | None = None,
-    seed: int = 20260816,
+    seed: int = SEED,
     configs: Sequence[Mapping[str, Any]] | None = None,
     baseline_flow_wip_max: int | None = None,
     service_times: Mapping[str, float] | None = None,
@@ -1839,50 +800,38 @@ def wip_experiment(
     variability: float = 0.6,
     warmup_weeks: float | None = None,
 ) -> dict[str, Any]:
-    """Run one demand stream through several WIP policies (SPEC §8.4).
+    """Run one demand stream through several WIP policies (SPEC §8.4, ``kawa.sim``).
 
-    Every row sees byte-identical demand: the same cards arrive at the same
-    moments carrying the same work content. Only the policy differs, so the
-    comparison is causal rather than correlational.
-
-    The headline result is Little's Law: as the whole-flow limit falls, system
-    lead time falls with it in proportion while throughput holds — right up to
-    the point where the limits drop below the team's capacity and the
-    bottleneck starves.
+    Every row sees byte-identical demand; only the policy differs, so the comparison is
+    causal rather than correlational. The headline result is Little's Law: as the
+    whole-flow limit falls, system lead time falls with it while throughput holds —
+    right up to the point where the limits drop below the team's capacity.
     """
-    specs = (
-        list(columns)  # type: ignore[arg-type]
-        if columns and isinstance(columns[0], ColumnSpec)
-        else column_specs_from_rows(columns, service_times=service_times, capacities=capacities)  # type: ignore[arg-type]
-    )
-    stream = build_demand_stream(
-        specs,
+    rows_config = list(configs) if configs else _default_wip_configs()
+    policies = [
+        {**config, "label": str(config.get("name") or _("Configuration {n}", n=index + 1))}
+        for index, config in enumerate(rows_config)
+    ]
+    experiment = _sim.wip_experiment(
+        columns,
+        seed=seed,
         weeks=weeks,
         arrival_rate=arrival_rate,
         class_mix=class_mix,
         size_mix=size_mix,
-        seed=seed,
+        policies=policies,
+        baseline_flow_wip_max=baseline_flow_wip_max,
+        service_times=service_times,
+        capacities=capacities,
+        target_utilization=target_utilization,
         variability=variability,
+        warmup_weeks=warmup_weeks,
     )
-    rows_config = list(configs) if configs else _default_wip_configs()
-    rows: list[dict[str, Any]] = []
-    for index, config in enumerate(rows_config):
-        name = str(config.get("name") or _("Configuration {n}", n=index + 1))
-        kwargs = _config_kwargs(config, baseline_flow_wip_max)
-        result = simulate_flow(
-            specs,
-            stream=stream,
-            seed=seed,
-            service_times=service_times,
-            capacities=capacities,
-            target_utilization=target_utilization,
-            warmup_weeks=warmup_weeks,
-            label=name,
-            collect_series=True,
-            **kwargs,
-        )
-        rows.append(_experiment_row(name, result, kwargs))
-
+    stream = experiment.stream
+    rows = [
+        _experiment_row(run.policy["label"], _round_result(run.result), run.kwargs)
+        for run in experiment.runs
+    ]
     return {
         "kind": "wip_experiment",
         "seed": seed,
@@ -1893,7 +842,7 @@ def wip_experiment(
             "class_counts": stream.class_counts(),
             "arrivals_per_week": _round(len(stream) / max(1.0, float(weeks))),
         },
-        "columns": [spec.as_dict() for spec in specs],
+        "columns": [_column_dict(spec) for spec in experiment.specs],
         "rows": rows,
         "littles_law": [
             {
@@ -2051,7 +1000,7 @@ def class_of_service_experiment(
     *,
     weeks: float = 16.0,
     arrival_rate: float = 8.0,
-    seed: int = 20260816,
+    seed: int = SEED,
     expedite_shares: Sequence[float] = DEFAULT_EXPEDITE_SHARES,
     class_mix: Mapping[str, float] | None = None,
     size_mix: Mapping[str, float] | None = None,
@@ -2066,72 +1015,37 @@ def class_of_service_experiment(
 ) -> dict[str, Any]:
     """Vary the expedite share and measure the damage to standard work (SPEC §8.5).
 
-    One base stream is drawn with **no** expedite items; each share then promotes
-    a deterministic subset of the *same* cards to expedite. Arrival times and
-    work content never change, so the reported damage is caused purely by the
-    priority policy — not by a different set of items showing up.
+    The same cards, with nested subsets promoted to expedite (``kawa.sim``): the damage
+    reported is caused purely by the priority policy.
     """
-    specs = (
-        list(columns)  # type: ignore[arg-type]
-        if columns and isinstance(columns[0], ColumnSpec)
-        else column_specs_from_rows(columns, service_times=service_times, capacities=capacities)  # type: ignore[arg-type]
-    )
-    base_mix = dict(class_mix or DEFAULT_CLASS_MIX)
-    base_mix.pop("expedite", None)
-    base = build_demand_stream(
-        specs,
+    names = [
+        _("{share}% expedite", share=num(min(1.0, max(0.0, float(share))) * 100, 0))
+        for share in expedite_shares
+    ]
+    experiment = _sim.class_of_service_experiment(
+        columns,
+        seed=seed,
         weeks=weeks,
         arrival_rate=arrival_rate,
-        class_mix=base_mix,
+        expedite_shares=expedite_shares,
+        class_mix=class_mix,
         size_mix=size_mix,
-        seed=seed,
+        wip_limits=wip_limits,
+        flow_wip_max=flow_wip_max,
+        service_times=service_times,
+        capacities=capacities,
+        target_utilization=target_utilization,
         variability=variability,
+        warmup_weeks=warmup_weeks,
+        expedite_preemption=expedite_preemption,
+        labels=names,
     )
-    # A fixed promotion order, drawn once: share 5% and share 20% promote nested
-    # subsets, so the curve is a genuine dose-response rather than noise.
-    order = list(range(len(base.cards)))
-    random.Random(seed ^ 0x5EED).shuffle(order)
-
+    specs = experiment.specs
+    base = experiment.base
     rows: list[dict[str, Any]] = []
-    for share in expedite_shares:
-        share = min(1.0, max(0.0, float(share)))
-        promote = set(order[: round(share * len(order))])
-        cards = [
-            DemandCard(
-                index=card.index,
-                arrival_day=card.arrival_day,
-                service_class="expedite" if card.index in promote else card.service_class,
-                size=card.size,
-                demand_type=card.demand_type,
-                value_area=card.value_area,
-                factors=dict(card.factors),
-                due_day=card.due_day,
-            )
-            for card in base.cards
-        ]
-        stream = DemandStream(
-            cards=cards,
-            weeks=base.weeks,
-            arrival_rate=base.arrival_rate,
-            seed=base.seed,
-            column_keys=base.column_keys,
-            label=f"expedite-{share:.2f}",
-        )
-        name = _("{share}% expedite", share=num(share * 100, 0))
-        result = simulate_flow(
-            specs,
-            stream=stream,
-            seed=seed,
-            wip_limits=wip_limits,
-            flow_wip_max=flow_wip_max,
-            service_times=service_times,
-            capacities=capacities,
-            target_utilization=target_utilization,
-            warmup_weeks=warmup_weeks,
-            expedite_preemption=expedite_preemption,
-            label=name,
-            collect_series=True,
-        )
+    for name, run in zip(names, experiment.runs, strict=True):
+        share = run.share
+        result = _round_result(run.result)
         by_class = result.metrics["by_class"]
         standard = by_class.get("standard", {})
         expedite = by_class.get("expedite", {})
@@ -2139,7 +1053,7 @@ def class_of_service_experiment(
             {
                 "expedite_share": round(share, 4),
                 "expedite_share_pct": round(share * 100, 1),
-                "expedite_cards": len(promote),
+                "expedite_cards": run.promoted,
                 "name": name,
                 "standard_lead_time_avg": standard.get("lead_time_avg"),
                 "standard_lead_time_p85": standard.get("lead_time_p85"),
@@ -2174,7 +1088,7 @@ def class_of_service_experiment(
         "arrival_rate": arrival_rate,
         "expedite_preemption": expedite_preemption,
         "demand": {"cards": len(base), "class_counts": base.class_counts()},
-        "columns": [spec.as_dict() for spec in specs],
+        "columns": [_column_dict(spec) for spec in specs],
         "rows": rows,
         "verdict": _class_verdict(rows),
         "chart": {
@@ -2262,6 +1176,7 @@ def board_history(db: Any, board_id: str) -> dict[str, Any]:
     from sqlalchemy import select
 
     from ..models import BoardColumn, Card, CardMovement
+    from ..settings import zone as workspace_zone
 
     columns = [
         dict(row._mapping)
@@ -2334,7 +1249,9 @@ def board_history(db: Any, board_id: str) -> dict[str, Any]:
         "arrival_rate": (len(arrival_days) / weeks) if weeks else 0.0,
         "observed_service_days": observed_service,
         "observed_weekly_throughput": weekly_throughput_from_deliveries(
-            [row["delivered_at"] for row in deliveries]
+            [row["delivered_at"] for row in deliveries],
+            zone=workspace_zone(db),
+            end=datetime.now(UTC),
         ),
         "first_arrival_at": moments[0].isoformat().replace("+00:00", "Z") if moments else None,
         "last_arrival_at": moments[-1].isoformat().replace("+00:00", "Z") if moments else None,
@@ -2398,7 +1315,7 @@ def replay(
     rows: list[dict[str, Any]] = []
     for index, config in enumerate(rows_config):
         name = str(config.get("name") or _("Policy {n}", n=index + 1))
-        kwargs = _config_kwargs(config, baseline_flow)
+        kwargs = _sim.policy_kwargs(config, baseline_flow)
         result = simulate_flow(
             specs,
             stream=stream,
@@ -2431,7 +1348,7 @@ def replay(
                 key: _round(value, 3) for key, value in history["observed_service_days"].items()
             },
         },
-        "columns": [spec.as_dict() for spec in specs],
+        "columns": [_column_dict(spec) for spec in specs],
         "rows": rows,
         "verdict": _replay_verdict(rows, history),
         "chart": {

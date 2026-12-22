@@ -779,6 +779,11 @@ wheels = [
 ]
 
 [[package]]
+name = "kawa"
+version = "0.1.0"
+source = { git = "https://github.com/phkolbe/kawa?tag=v0.1.0#842bf3d6772ce63366bc09f47e906ff72e10e0e8" }
+
+[[package]]
 name = "mako"
 version = "1.4.3"
 source = { registry = "https://pypi.org/simple" }
@@ -898,6 +903,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "kawa" },
     { name = "openpyxl" },
     { name = "opentelemetry-exporter-otlp-proto-http" },
     { name = "opentelemetry-instrumentation-fastapi" },
@@ -932,6 +938,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.118" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "httpx2", marker = "extra == 'dev'", specifier = ">=2.18" },
+    { name = "kawa", git = "https://github.com/phkolbe/kawa?tag=v0.1.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.30" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.60b0" },

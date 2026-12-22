@@ -52,6 +52,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from kawa import xmr as _kx
+
 from .intervals import column_at
 from .metrics import CardRecord, MetricsContext
 
@@ -67,29 +69,21 @@ __all__ = [
 ]
 
 FLAG = "devops_flow_insights"
-MIN_POINTS = 6
-BASELINE_POINTS = 20
+MIN_POINTS = _kx.MIN_POINTS
+BASELINE_POINTS = _kx.BASELINE_POINTS
 MAX_POINTS = 52
-#: Wheeler's scaling constants for individual values and moving ranges.
-E2 = 2.66
-D4 = 3.268
+#: Wheeler's scaling constants for individual values and moving ranges (the Kawa's).
+E2 = _kx.E2
+D4 = _kx.D4
 SERIES = ("throughput", "wip_age", "net_flow")
 #: +1: worse is up; -1: worse is down.
 WORSE = {"throughput": -1, "wip_age": 1, "net_flow": 1}
-RULES = ("beyond_limit", "run_of_eight", "three_of_four", "moving_range")
+RULES = _kx.RULES
 MAX_CARDS_SHOWN = 5
 _DAY = 86400.0
 
 
-@dataclass
-class Limits:
-    centre: float
-    mr_bar: float
-    upper: float
-    lower: float
-    mr_upper: float
-    provisional: bool
-    baseline: int
+Limits = _kx.Limits
 
 
 @dataclass
@@ -106,76 +100,26 @@ def _r(value: float | None, digits: int = 2) -> float | None:
 
 
 def limits(values: Sequence[float]) -> Limits | None:
-    """The XmR limits of ``values`` (``None`` under :data:`MIN_POINTS`)."""
-    if len(values) < MIN_POINTS:
-        return None
-    provisional = len(values) < BASELINE_POINTS
-    base = list(values if provisional else values[:BASELINE_POINTS])
-    centre = sum(base) / len(base)
-    ranges = [abs(b - a) for a, b in itertools.pairwise(base)]
-    mr_bar = sum(ranges) / len(ranges) if ranges else 0.0
-    return Limits(
-        centre=centre,
-        mr_bar=mr_bar,
-        upper=centre + E2 * mr_bar,
-        lower=centre - E2 * mr_bar,
-        mr_upper=D4 * mr_bar,
-        provisional=provisional,
-        baseline=len(base),
-    )
-
-
-def _worse_than(value: float, line: float, worse: int) -> bool:
-    return value > line if worse > 0 else value < line
+    """The XmR limits of ``values`` (``None`` under :data:`MIN_POINTS`; ``kawa.xmr``)."""
+    return _kx.limits(values)
 
 
 def holds(rule: str, values: Sequence[float], i: int, lim: Limits, worse: int) -> bool:
     """Does ``rule`` hold at point ``i``, on the worse side?"""
-    if i < 0 or i >= len(values):
-        return False
-    limit = lim.upper if worse > 0 else lim.lower
-    if rule == "beyond_limit":
-        return _worse_than(values[i], limit, worse)
-    if rule == "run_of_eight":
-        if i < 7:
-            return False
-        return all(_worse_than(values[j], lim.centre, worse) for j in range(i - 7, i + 1))
-    if rule == "three_of_four":
-        if i < 3:
-            return False
-        middle = lim.centre + worse * (E2 / 2) * lim.mr_bar
-        return sum(1 for j in range(i - 3, i + 1) if _worse_than(values[j], middle, worse)) >= 3
-    if rule == "moving_range":
-        if i < 1 or lim.mr_upper <= 0:
-            return False
-        jump = values[i] - values[i - 1]
-        return abs(jump) > lim.mr_upper and (jump > 0) == (worse > 0)
-    raise ValueError(rule)
+    return _kx.holds(rule, values, i, lim, worse)
 
 
 def evaluate(series: str, values: Sequence[float], lim: Limits | None) -> list[Signal]:
     """The signals active at the last point, with where each episode began."""
-    if lim is None or not values:
-        return []
-    worse = WORSE[series]
-    last = len(values) - 1
-    out: list[Signal] = []
-    for rule in RULES:
-        if not holds(rule, values, last, lim, worse):
-            continue
-        first = last
-        while first - 1 >= 0 and holds(rule, values, first - 1, lim, worse):
-            first -= 1
-        out.append(Signal(series=series, rule=rule, index=last, episode_start=first))
-    return out
+    return [
+        Signal(series=series, rule=s.rule, index=s.index, episode_start=s.episode_start)
+        for s in _kx.evaluate(values, lim, worse=WORSE[series])
+    ]
 
 
 def marks(series: str, values: Sequence[float], lim: Limits | None) -> list[list[str]]:
     """Per point, the rules that hold there on the worse side (for the chart)."""
-    if lim is None:
-        return [[] for _ in values]
-    worse = WORSE[series]
-    return [[r for r in RULES if holds(r, values, i, lim, worse)] for i in range(len(values))]
+    return _kx.marks(values, lim, worse=WORSE[series])
 
 
 # ---------------------------------------------------------------------------
@@ -184,11 +128,8 @@ def marks(series: str, values: Sequence[float], lim: Limits | None) -> list[list
 
 
 def _week_start(moment: datetime, ctx: MetricsContext) -> datetime:
-    local = moment.astimezone(ctx.zone)
-    monday = (local - timedelta(days=local.weekday())).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-    return monday
+    """Monday 00:00 of the week of ``moment`` in the workspace's zone (KAWA-D10), in UTC."""
+    return ctx.calendar.week_start(moment)
 
 
 def weeks(ctx: MetricsContext) -> list[tuple[datetime, datetime]]:
@@ -196,14 +137,7 @@ def weeks(ctx: MetricsContext) -> list[tuple[datetime, datetime]]:
     firsts = [r.delivered_at for r in ctx.records if r.delivered_at is not None]
     if not firsts:
         return []
-    cursor = _week_start(min(firsts), ctx)
-    out: list[tuple[datetime, datetime]] = []
-    # aware arithmetic keeps the wall time: Monday 00:00 + 7 days is the next Monday 00:00
-    while cursor + timedelta(days=7) <= ctx.as_of:
-        upto = cursor + timedelta(days=7)
-        out.append((cursor, upto))
-        cursor = upto
-    return out[-MAX_POINTS:]
+    return ctx.calendar.whole_weeks(min(firsts), ctx.as_of)[-MAX_POINTS:]
 
 
 def _between(moment: datetime | None, start: datetime, end: datetime) -> bool:
@@ -294,8 +228,9 @@ def why(ctx: MetricsContext, series: str, span: tuple[datetime, datetime]) -> di
 # ---------------------------------------------------------------------------
 
 
-def _iso_day(moment: datetime) -> str:
-    return moment.date().isoformat()
+def _iso_day(moment: datetime, ctx: MetricsContext) -> str:
+    """The local day of ``moment`` (a week's Monday) in the workspace's zone."""
+    return ctx.calendar.day(moment).isoformat()
 
 
 def xmr(ctx: MetricsContext, *, explain: Callable[[str, str], str] | None = None) -> dict[str, Any]:
@@ -315,7 +250,7 @@ def xmr(ctx: MetricsContext, *, explain: Callable[[str, str], str] | None = None
             "worse": "up" if WORSE[name] > 0 else "down",
             "points": [
                 {
-                    "week": _iso_day(start),
+                    "week": _iso_day(start, ctx),
                     "value": _r(value),
                     "moving_range": _r(mr),
                     "signals": per_point[i],
@@ -345,8 +280,8 @@ def xmr(ctx: MetricsContext, *, explain: Callable[[str, str], str] | None = None
                 {
                     "series": name,
                     "rule": signal.rule,
-                    "week": _iso_day(start),
-                    "episode_week": _iso_day(spans[signal.episode_start][0]),
+                    "week": _iso_day(start, ctx),
+                    "episode_week": _iso_day(spans[signal.episode_start][0], ctx),
                     "value": _r(points[signal.index]),
                     "centre": _r(lim.centre),
                     "limit": _r(lim.upper if WORSE[name] > 0 else lim.lower),

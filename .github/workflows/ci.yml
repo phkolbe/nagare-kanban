@@ -1,8 +1,9 @@
 # CI do Nagare: ruff e pytest, com a suite inteira rodando no PostgreSQL (o banco de
 # registro) e no SQLite (testes rapidos e demonstracao).
 #
-# O pampufa-sdk e privado: o secret PAMPUFA_SDK_TOKEN (token de LEITURA so do
-# pampufa-sdk) entra no git como credencial apenas para aquele repositorio. Como criar:
+# O pampufa-sdk e o kawa sao privados: o secret PAMPUFA_SDK_TOKEN (token de LEITURA do
+# pampufa-sdk e do kawa, KAWA-103) entra no git como credencial apenas para esses dois
+# repositorios. Como criar:
 # cofre Obsidian grupo-sr/plataforma/guias/instalacao-docker-e-ci.md.
 #
 # checkout com `persist-credentials: false`: senao o checkout grava no git um cabecalho
@@ -47,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Acesso de leitura ao pampufa-sdk
+      - name: Acesso de leitura ao pampufa-sdk e ao kawa
         env:
           TOKEN: ${{ secrets.PAMPUFA_SDK_TOKEN }}
         run: |
@@ -59,6 +60,9 @@ jobs:
           git config --global url."$URL".insteadOf "https://github.com/phkolbe/pampufa-sdk"
           git config --global --add url."$URL".insteadOf "ssh://git@github.com/phkolbe/pampufa-sdk"
           git config --global --add url."$URL".insteadOf "git@github.com:phkolbe/pampufa-sdk"
+          # o kawa (KAWA-103): o mesmo token, ampliado para ler os dois repositorios
+          KAWA="https://x-access-token:${TOKEN}@github.com/phkolbe/kawa"
+          git config --global url."$KAWA".insteadOf "https://github.com/phkolbe/kawa"
       - name: Usuario sem superusuario e database de teste
         run: |
           psql -h 127.0.0.1 -U postgres -c "CREATE ROLE nagare LOGIN PASSWORD 'nagare' NOSUPERUSER NOCREATEROLE NOCREATEDB"
@@ -149,7 +153,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Acesso de leitura ao pampufa-sdk
+      - name: Acesso de leitura ao pampufa-sdk e ao kawa
         env:
           TOKEN: ${{ secrets.PAMPUFA_SDK_TOKEN }}
         run: |
@@ -161,6 +165,9 @@ jobs:
           git config --global url."$URL".insteadOf "https://github.com/phkolbe/pampufa-sdk"
           git config --global --add url."$URL".insteadOf "ssh://git@github.com/phkolbe/pampufa-sdk"
           git config --global --add url."$URL".insteadOf "git@github.com:phkolbe/pampufa-sdk"
+          # o kawa (KAWA-103): o mesmo token, ampliado para ler os dois repositorios
+          KAWA="https://x-access-token:${TOKEN}@github.com/phkolbe/kawa"
+          git config --global url."$KAWA".insteadOf "https://github.com/phkolbe/kawa"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
