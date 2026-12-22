@@ -20,6 +20,7 @@ import uuid
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -92,10 +93,14 @@ def _cartao(client, master, board, projeto=None, column="Próximos") -> dict[str
 
 
 def _historico(client, master, db: Database, board, por_semana: int | list[int]) -> None:
-    """Entregas nas ultimas 12 semanas, fora do projeto: ``por_semana`` em cada uma, ou a
-    lista da semana mais recente para a mais antiga."""
+    """Entregas nas ultimas 12 semanas inteiras, fora do projeto: ``por_semana`` em cada
+    uma, ou a lista da semana mais recente para a mais antiga. Sempre na quarta-feira ao
+    meio-dia, para o teste nao depender do dia em que roda (a amostra e por semana de
+    calendario, KAWA-D10)."""
     semanas = por_semana if isinstance(por_semana, list) else [por_semana] * 12
-    agora = datetime.now(UTC)
+    hoje = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    segunda = (hoje - timedelta(days=hoje.weekday())).date()
+    quarta = datetime(segunda.year, segunda.month, segunda.day, 15, tzinfo=UTC) - timedelta(days=5)
     for semana, quantas in enumerate(semanas):
         for n in range(quantas):
             card = _cartao(client, master, board)
@@ -105,7 +110,7 @@ def _historico(client, master, db: Database, board, por_semana: int | list[int])
                 headers=master,
             )
             assert moved.status_code == 200, moved.text
-            quando = agora - timedelta(days=7 * semana + 3, hours=n)
+            quando = quarta - timedelta(weeks=semana, hours=n)
             db.ex(
                 "UPDATE cards SET delivered_at = ? WHERE id = ?",
                 quando.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -294,6 +299,17 @@ def test_yellow_is_only_on_the_badge(client, master, users, quadro, db: Database
     assert selo["samples"] == [2, 0] * 6
     assert selo["band"] == "yellow" and 60 < selo["chance"] < 80
     assert _avisos(db, projeto) == []
+
+
+def test_empty_weeks_at_the_start_of_the_window_are_samples(
+    client, master, users, quadro, db: Database, limpar
+) -> None:
+    # the first delivery is 15 weeks back: the two empty weeks that open the 12-week window
+    # come after it, so they count, as in the board's forecast (KAWA-D8)
+    _historico(client, master, db, quadro, por_semana=[1] * 10 + [0] * 4 + [1])
+    projeto = _projeto(client, master, users, target_date=_alvo(60))
+    _abertos(client, master, quadro, projeto, 2)
+    assert _atualizar(client, master, projeto)["samples"] == [0, 0] + [1] * 10
 
 
 def test_no_throughput_is_no_data_and_never_red(

@@ -68,6 +68,7 @@ from ..schemas import (
     SimRunCreate,
     SimRunOut,
 )
+from ..settings import zone as settings_zone
 from ..tenancy import in_product
 from ..texts import N_, _
 from .boards import (
@@ -465,7 +466,12 @@ async def _observed_weekly_throughput(
             )
         )
     ).all()
-    return forecast.weekly_throughput_from_deliveries(iter(delivered), weeks=weeks)
+    return forecast.weekly_throughput_from_deliveries(
+        iter(delivered),
+        zone=await s.run_sync(settings_zone),
+        weeks=weeks,
+        end=datetime.now(UTC),
+    )
 
 
 #: Upper bounds of the run parameters. Every kind runs on the event loop, so one

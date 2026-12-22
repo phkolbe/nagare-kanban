@@ -32,7 +32,7 @@ import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -147,22 +147,24 @@ async def _board_ids(s: AsyncSession, project_id: str) -> list[str]:
 
 
 async def _samples(s: AsyncSession, board_ids: list[str], moment: datetime) -> list[int]:
-    """Delivered per week on those boards, the last 12 weeks up to ``moment``."""
+    """Delivered per week on those boards, the last 12 whole weeks up to ``moment``.
+
+    The whole history is read, as the board's forecast does: the first delivery ever says
+    whether an empty week at the start of the window is a sample (KAWA-D8).
+    """
     if not board_ids:
         return []
-    since = iso(moment - timedelta(weeks=SAMPLE_WEEKS))
     delivered = (
         await s.scalars(
             select(Card.delivered_at).where(
                 Card.board_id.in_(board_ids),
                 Card.delivered_at.is_not(None),
-                Card.delivered_at > since,
                 Card.archived.is_(False),
             )
         )
     ).all()
     return forecast.weekly_throughput_from_deliveries(
-        iter(delivered), weeks=SAMPLE_WEEKS, end=iso(moment)
+        iter(delivered), zone=await s.run_sync(zone), weeks=SAMPLE_WEEKS, end=moment
     )
 
 

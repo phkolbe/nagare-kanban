@@ -31,7 +31,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -242,14 +242,13 @@ def _review_block(
 
 
 def _weekly(ctx: MetricsContext, changes: Sequence[Change]) -> list[dict[str, Any]]:
-    """Code changes first seen per week of the period, by author kind (Monday weeks, UTC)."""
-    start = ctx.window_start - timedelta(days=ctx.window_start.weekday())
-    start = start.replace(hour=0, minute=0, second=0, microsecond=0)
+    """Code changes first seen per week of the period, by author kind (weeks from Monday in
+    the workspace's zone, the Kawa's calendar, KAWA-D10)."""
     weeks: list[dict[str, Any]] = []
-    cursor = start
+    cursor = ctx.calendar.week_start(ctx.window_start)
     while cursor <= ctx.window_end and len(weeks) < 60:
-        upto = cursor + timedelta(days=7)
-        bucket = {"week": cursor.date().isoformat(), "human": 0, "agent": 0, "bot": 0}
+        upto = ctx.calendar.next_period(cursor, "week")
+        bucket = {"week": ctx.calendar.day(cursor).isoformat(), "human": 0, "agent": 0, "bot": 0}
         for change in changes:
             if change.first_at is not None and cursor <= change.first_at < upto:
                 bucket[change.author_kind] += 1

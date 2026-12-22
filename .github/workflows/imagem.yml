@@ -10,7 +10,7 @@
 # Os servidores sao ARM (Oracle A1): o build arm64 roda emulado (QEMU). O amd64 (A-IMP-15)
 # roda nativo no runner e permite o plano B numa VPS x86 (hospedagem-e-ambientes.md §3.3) e
 # a mesma imagem na maquina de desenvolvimento; o `docker pull` escolhe a arquitetura
-# sozinho. O secret PAMPUFA_SDK_TOKEN (leitura do pampufa-sdk) entra como secret do BuildKit.
+# sozinho. O secret PAMPUFA_SDK_TOKEN (leitura do pampufa-sdk e do kawa) entra como secret do BuildKit.
 #
 # Versao (NGK-146): a tag tem de bater com a versao do pyproject.toml, a fonte unica
 # (tools/conferir_versao.py). A imagem recebe APP_VERSAO (a tag, ou sha-<curto> no

@@ -14,6 +14,8 @@ authors = [{ name = "Paulo Kolbe", email = "paulo.kolbe@gmail.com" }]
 # o Nagare nao e um servico da Pampufa (decisao NG1, cofre grupo-sr/plataforma/decisoes/integracao-nagare.md).
 dependencies = [
     "pampufa-sdk",
+    # O motor de fluxo comum (KAWA-D1): o nucleo de calculo vem do pacote kawa (M1, KAWA-103).
+    "kawa",
     "fastapi>=0.118",
     "uvicorn[standard]>=0.38",
     "pydantic>=2.12",
@@ -51,6 +53,8 @@ nagare = "backend.app.cli:main"
 # SDK fixado por tag. Para evoluir o SDK junto, troque temporariamente por
 # { path = "../pampufa-sdk", editable = true } e NAO commite essa troca.
 pampufa-sdk = { git = "https://github.com/phkolbe/pampufa-sdk", tag = "v0.15.0" }
+# Kawa fixado por tag, como o SDK (privado; o mesmo token de leitura no CI e na imagem).
+kawa = { git = "https://github.com/phkolbe/kawa", tag = "v0.1.0" }
 
 [build-system]
 requires = ["hatchling"]

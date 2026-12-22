@@ -33,10 +33,12 @@ from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from kawa import stats as _stats
+from kawa.time import Calendar
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -81,10 +83,10 @@ __all__ = [
 ]
 
 #: The four percentiles SPEC §7.1 requires wherever a distribution exists.
-PERCENTILES: tuple[int, ...] = (50, 70, 85, 95)
+PERCENTILES: tuple[int, ...] = _stats.LEVELS
 
-#: Below this many observations a KPI is flagged ``low_confidence`` (SPEC §7.1).
-LOW_CONFIDENCE_SAMPLE = 8
+#: Below this many observations a KPI is flagged ``low_confidence`` (SPEC §7.1, the Kawa's).
+LOW_CONFIDENCE_SAMPLE = _stats.LOW_SAMPLE
 
 DEFAULT_WINDOW_DAYS = 90
 
@@ -166,62 +168,26 @@ _COLUMN_KIND_ROLE = {
 
 
 def percentile(values: Sequence[float], p: float) -> float | None:
-    """The ``p``-th percentile with linear interpolation between order statistics.
+    """The ``p``-th percentile with linear interpolation (``kawa.stats.percentile``).
 
-    Matches ``numpy.percentile(..., method="linear")`` and R's type-7 quantile::
-
-        rank = p/100 × (n − 1)
-        result = v[⌊rank⌋] + (rank − ⌊rank⌋) × (v[⌈rank⌉] − v[⌊rank⌋])
-
+    Matches ``numpy.percentile(..., method="linear")`` and R's type-7 quantile.
     Nearest-rank would round an 85th percentile of a 10-item sample to the 9th
     value, overstating capability by a whole order statistic — which is exactly
     the number teams turn into a service level expectation.
     """
-    if not values:
-        return None
-    ordered = sorted(float(v) for v in values)
-    count = len(ordered)
-    if count == 1:
-        return ordered[0]
-    p = min(100.0, max(0.0, float(p)))
-    rank = (p / 100.0) * (count - 1)
-    low = math.floor(rank)
-    high = math.ceil(rank)
-    if low == high:
-        return ordered[int(rank)]
-    weight = rank - low
-    return ordered[low] + weight * (ordered[high] - ordered[low])
+    return _stats.percentile(values, p)
 
 
 def percentile_set(
     values: Sequence[float], points: Sequence[int] = PERCENTILES
 ) -> dict[str, float]:
-    """``{"p50": …, "p70": …, "p85": …, "p95": …}`` (empty when there is no data)."""
-    if not values:
-        return {}
-    ordered = sorted(float(v) for v in values)
-    out: dict[str, float] = {}
-    for point in points:
-        computed = percentile(ordered, point)
-        if computed is not None:
-            out[f"p{point}"] = round(computed, 4)
-    return out
+    """``{"p50": …, "p70": …, "p85": …, "p95": …}``, rounded to 4 places for the screen
+    (the Kawa does not round, KAWA-D9); empty when there is no data."""
+    return {key: round(value, 4) for key, value in _stats.percentiles(values, points).items()}
 
 
-def _mean(values: Sequence[float]) -> float | None:
-    if not values:
-        return None
-    return sum(float(v) for v in values) / len(values)
-
-
-def _stdev(values: Sequence[float]) -> float | None:
-    """Sample standard deviation; ``None`` below two observations."""
-    count = len(values)
-    if count < 2:
-        return None
-    average = sum(float(v) for v in values) / count
-    variance = sum((float(v) - average) ** 2 for v in values) / (count - 1)
-    return math.sqrt(variance)
+_mean = _stats.mean
+_stdev = _stats.stdev
 
 
 def _cov(values: Sequence[float]) -> float | None:
@@ -262,8 +228,11 @@ def _utc(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
-def _parse_bound(value: str | datetime | None, *, end_of_day: bool) -> datetime | None:
-    """Parse a ``from``/``to`` filter, widening a bare date to the whole day."""
+def _parse_bound(
+    value: str | datetime | None, *, end_of_day: bool, calendar: Calendar
+) -> datetime | None:
+    """Parse a ``from``/``to`` filter; a bare date is the whole day in the workspace's zone
+    (KAWA-D10), from its local midnight to the last instant before the next one."""
     if value is None or value == "":
         return None
     if isinstance(value, datetime):
@@ -273,8 +242,9 @@ def _parse_bound(value: str | datetime | None, *, end_of_day: bool) -> datetime 
     if parsed is None:
         return None
     date_only = len(text) == 10 and text.count("-") == 2
-    if date_only and end_of_day:
-        return parsed.replace(hour=23, minute=59, second=59, microsecond=999999)
+    if date_only:
+        day = date.fromisoformat(text)
+        return calendar.day_end(day) if end_of_day else calendar.day_start(day)
     return parsed
 
 
@@ -300,43 +270,25 @@ def _iso(moment: datetime | None) -> str | None:
     return _utc(moment).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _day_key(moment: datetime) -> str:
-    return _utc(moment).strftime("%Y-%m-%d")
+def _day_key(moment: datetime, calendar: Calendar) -> str:
+    """The local day of ``moment`` in the workspace's zone, ``YYYY-MM-DD``."""
+    return calendar.day(moment).isoformat()
 
 
-def _period_start(moment: datetime, period: str) -> datetime:
-    """Bucket an instant into the start of its day / ISO week / month (UTC)."""
-    anchored = _utc(moment).replace(hour=0, minute=0, second=0, microsecond=0)
-    if period == "week":
-        return anchored - timedelta(days=anchored.weekday())  # ISO weeks start Monday
-    if period == "month":
-        return anchored.replace(day=1)
-    return anchored
+def _period_start(moment: datetime, period: str, calendar: Calendar) -> datetime:
+    """The start of the local day / week (Monday) / month of an instant (KAWA-D10)."""
+    return calendar.period_start(moment, period)  # type: ignore[arg-type]
 
 
-def _next_period(moment: datetime, period: str) -> datetime:
-    if period == "week":
-        return moment + timedelta(days=7)
-    if period == "month":
-        year, month = moment.year, moment.month
-        return (
-            moment.replace(year=year + 1, month=1)
-            if month == 12
-            else moment.replace(month=month + 1)
-        )
-    return moment + timedelta(days=1)
+def _next_period(moment: datetime, period: str, calendar: Calendar) -> datetime:
+    return calendar.next_period(moment, period)  # type: ignore[arg-type]
 
 
-def _period_range(start: datetime, end: datetime, period: str) -> list[datetime]:
+def _period_range(
+    start: datetime, end: datetime, period: str, calendar: Calendar
+) -> list[datetime]:
     """Every bucket start from ``start`` to ``end`` inclusive."""
-    cursor = _period_start(start, period)
-    out: list[datetime] = []
-    guard = 0
-    while cursor <= end and guard < 5000:
-        out.append(cursor)
-        cursor = _next_period(cursor, period)
-        guard += 1
-    return out
+    return calendar.period_range(start, end, period)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
@@ -427,8 +379,11 @@ class MetricsContext:
             else bool(include_envelope)
         )
 
-        window_end = _parse_bound(to, end_of_day=True) or self.now
-        window_start = _parse_bound(frm, end_of_day=False) or (
+        #: The workspace's calendar: days, weeks (from Monday) and months are local (KAWA-D10).
+        self.zone = workspace_zone(db)
+        self.calendar = Calendar(self.zone)
+        window_end = _parse_bound(to, end_of_day=True, calendar=self.calendar) or self.now
+        window_start = _parse_bound(frm, end_of_day=False, calendar=self.calendar) or (
             window_end - timedelta(days=DEFAULT_WINDOW_DAYS)
         )
         if window_start > window_end:
@@ -468,7 +423,6 @@ class MetricsContext:
         self.flow_column_ids: list[str] = [c["id"] for c in self.flow_columns]
 
         # -- per-card snapshot ----------------------------------------------
-        self.zone = workspace_zone(db)
         self.records: list[CardRecord] = [self._record(flow) for flow in flows]
         self.records_by_id: dict[str, CardRecord] = {r.id: r for r in self.records}
         self._blockers: list[dict[str, Any]] = self._load_blockers(db)
@@ -817,12 +771,13 @@ def _window_aggregate(
     envelope = sum(r.split.envelope_seconds for r in delivered)
     denominator = touch + wait + (envelope if ctx.include_envelope else 0.0)
 
-    weeks = _period_range(start, end, "week")
+    weeks = _period_range(start, end, "week", ctx.calendar)
     weekly_counts = [
         sum(
             1
             for r in delivered
-            if r.delivered_at is not None and week <= r.delivered_at < _next_period(week, "week")
+            if r.delivered_at is not None
+            and week <= r.delivered_at < _next_period(week, "week", ctx.calendar)
         )
         for week in weeks
     ]
@@ -1320,7 +1275,7 @@ def cfd(ctx: MetricsContext, interval: str = "auto") -> dict[str, Any]:
         ctx.flow_column_ids,
     )
 
-    stamps = _period_range(ctx.window_start, min(ctx.window_end, ctx.now), interval)
+    stamps = _period_range(ctx.window_start, min(ctx.window_end, ctx.now), interval, ctx.calendar)
     if not stamps:
         stamps = [ctx.window_start]
     if len(stamps) > MAX_SERIES_POINTS:
@@ -1328,7 +1283,7 @@ def cfd(ctx: MetricsContext, interval: str = "auto") -> dict[str, Any]:
         stamps = stamps[::stride]
     # Sample at the *end* of each bucket so a day's arrivals are included in it.
     samples = [
-        min(_next_period(stamp, interval) - timedelta(seconds=1), ctx.window_end)
+        min(_next_period(stamp, interval, ctx.calendar) - timedelta(seconds=1), ctx.window_end)
         for stamp in stamps
     ]
 
@@ -1348,7 +1303,7 @@ def cfd(ctx: MetricsContext, interval: str = "auto") -> dict[str, Any]:
             downstream = cumulative_by_column[index + 1][slot] if index < last else 0
             points.append(
                 {
-                    "x": _day_key(stamp),
+                    "x": _day_key(stamp, ctx.calendar),
                     "y": max(0, cumulative - downstream),
                     "cumulative": cumulative,
                     "t": _iso(stamp),
@@ -1383,7 +1338,7 @@ def cfd(ctx: MetricsContext, interval: str = "auto") -> dict[str, Any]:
             approx_lead = _horizontal_gap(reach[commitment_index], left, moment)
         derived.append(
             {
-                "x": _day_key(stamp),
+                "x": _day_key(stamp, ctx.calendar),
                 "t": _iso(stamp),
                 "wip": approx_wip,
                 "approx_lead_time_days": _r(approx_lead, 2),
@@ -1490,7 +1445,9 @@ def scatter(ctx: MetricsContext, metric: str = "customer") -> dict[str, Any]:
             {
                 "x": _iso(record.delivered_at),
                 "y": _r(value, 3),
-                "date": _day_key(record.delivered_at) if record.delivered_at else None,
+                "date": _day_key(record.delivered_at, ctx.calendar)
+                if record.delivered_at
+                else None,
                 "card_id": record.id,
                 "key": record.card.get("key"),
                 "title": record.card.get("title"),
@@ -1583,14 +1540,14 @@ def throughput(ctx: MetricsContext, period: str = "week", rolling: int = 4) -> d
     rolling = max(1, min(int(rolling or 4), 26))
 
     delivered = ctx.delivered_between()
-    buckets = _period_range(ctx.window_start, min(ctx.window_end, ctx.now), period)
+    buckets = _period_range(ctx.window_start, min(ctx.window_end, ctx.now), period, ctx.calendar)
     if not buckets:
-        buckets = [_period_start(ctx.window_start, period)]
+        buckets = [_period_start(ctx.window_start, period, ctx.calendar)]
 
     counts: list[int] = []
     per_bucket_classes: list[dict[str, int]] = []
     for start in buckets:
-        end = _next_period(start, period)
+        end = _next_period(start, period, ctx.calendar)
         inside = [
             record
             for record in delivered
@@ -1610,14 +1567,18 @@ def throughput(ctx: MetricsContext, period: str = "week", rolling: int = 4) -> d
         average = _mean(window)
         points.append(
             {
-                "x": _day_key(start),
+                "x": _day_key(start, ctx.calendar),
                 "y": counts[index],
                 "t": _iso(start),
-                "period_end": _iso(_next_period(start, period) - timedelta(seconds=1)),
+                "period_end": _iso(
+                    _next_period(start, period, ctx.calendar) - timedelta(seconds=1)
+                ),
                 "by_service_class": per_bucket_classes[index],
             }
         )
-        rolling_points.append({"x": _day_key(start), "y": _r(average, 2), "t": _iso(start)})
+        rolling_points.append(
+            {"x": _day_key(start, ctx.calendar), "y": _r(average, 2), "t": _iso(start)}
+        )
 
     variability = _cov(counts)
     return ctx.envelope(
@@ -1633,7 +1594,7 @@ def throughput(ctx: MetricsContext, period: str = "week", rolling: int = 4) -> d
             ),
         ],
         percentiles=percentile_set(counts),
-        categories=[_day_key(start) for start in buckets],
+        categories=[_day_key(start, ctx.calendar) for start in buckets],
         meta={
             "period": period,
             "rolling_window": rolling,
@@ -2600,7 +2561,10 @@ def littles_law(ctx: MetricsContext) -> dict[str, Any]:
             "wip",
             _("Work in progress"),
             "accent",
-            [{"x": _day_key(moment), "y": count, "t": _iso(moment)} for moment, count in samples],
+            [
+                {"x": _day_key(moment, ctx.calendar), "y": count, "t": _iso(moment)}
+                for moment, count in samples
+            ],
             mark="line",
         )
     ]

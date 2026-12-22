@@ -21,6 +21,22 @@ Como manter:
   atraso, Monte Carlo com a semente 20260816 e XmR) antes que ele saia para o pacote Kawa, e duas
   ferramentas medem a latência por painel e a memória (`tools/medir_motor.py` e
   `tools/medir_paineis_http.py`).
+- O motor de fluxo passa a calcular com o pacote Kawa 0.1.0 (KAWA-103, M1): estatística, calendário,
+  Monte Carlo, XmR e simulador. Para quem usa, mudam alguns números, de propósito (ADR-0001 do Kawa):
+  - **Dia, semana e mês no fuso do workspace, em todas as telas.** A semana começa na segunda 00h
+    no fuso (antes: em UTC nas Métricas e em janelas de 7 dias na Previsão). Em São Paulo, as
+    entregas e chegadas de domingo das 21h à meia-noite passam para a semana certa. A janela "de
+    01/06 a 30/11" começa e termina à meia-noite do fuso, então quem entrou entre 21h e meia-noite
+    do último dia passa a contar.
+  - **A Previsão usa semanas inteiras do calendário** como amostra, até a última semana fechada.
+    No quadro de referência, a amostra de 12 semanas muda e o "quantos em 42 dias" fica mais
+    conservador (85 %: de 33 para 30 itens); o "quando" a 50, 85 e 95 % não muda (5, 6 e 7
+    semanas), e a 70 % vai de 5 para 6.
+  - **Correção (KAWA-D8):** pedir mais semanas de amostra do que o quadro tem de história não
+    inventa semanas; a semana vazia depois da primeira entrega conta como amostra.
+  - O "quantos" sorteia num laço só: os percentis ficam iguais, o histograma do "quantos em poucos
+    dias" muda um pouco.
+  - O simulador e os percentis das Métricas não mudam.
 
 ## [2.0.0-rc.24] — 2026-12-20
 

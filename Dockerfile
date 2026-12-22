@@ -3,8 +3,9 @@
 # Obsidian grupo-sr, plataforma/arquitetura/implantacao-ambientes.md). Tres estagios:
 # telas (web/, npm), dependencias (uv) e execucao (python slim, usuario sem privilegio).
 #
-# O pampufa-sdk e privado: o token de LEITURA entra como secret do BuildKit e nunca
-# fica numa camada (git config por variavel de ambiente, so durante o RUN):
+# O pampufa-sdk e o kawa (o motor de fluxo comum, KAWA-103) sao privados: o token de
+# LEITURA dos dois entra como secret do BuildKit e nunca fica numa camada (git config por
+# variavel de ambiente, so durante o RUN):
 #     docker buildx build --platform linux/arm64 \
 #       --secret id=pampufa_sdk_token,env=PAMPUFA_SDK_TOKEN -t nagare:dev .
 #
@@ -44,9 +45,11 @@ COPY backend backend
 # Modo editavel: BASE_DIR (config.py) continua sendo /app, onde ficam web/dist e
 # backend/migrations.
 RUN --mount=type=secret,id=pampufa_sdk_token,env=PAMPUFA_SDK_TOKEN,required=true \
-    export GIT_CONFIG_COUNT=1 \
+    export GIT_CONFIG_COUNT=2 \
     GIT_CONFIG_KEY_0="url.https://x-access-token:${PAMPUFA_SDK_TOKEN}@github.com/phkolbe/pampufa-sdk.insteadOf" \
     GIT_CONFIG_VALUE_0=https://github.com/phkolbe/pampufa-sdk \
+    GIT_CONFIG_KEY_1="url.https://x-access-token:${PAMPUFA_SDK_TOKEN}@github.com/phkolbe/kawa.insteadOf" \
+    GIT_CONFIG_VALUE_1=https://github.com/phkolbe/kawa \
     && uv sync --locked --no-dev --no-cache
 
 # --- execucao ---------------------------------------------------------------------
