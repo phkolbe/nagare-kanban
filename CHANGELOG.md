@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.27] — 2026-12-22
+
 - **A gaveta do cartão passa a contar o tempo como as Métricas** (KAWA-104): o tempo por coluna e a
   eficiência do cartão vêm da mesma conta dos painéis, feita pelo pacote Kawa. Em alguns cartões o
   número muda, de propósito:
