@@ -16,6 +16,11 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.29] — 2026-12-23
+
+- **Na Pampufa, o menu de Tarefas mostra o grupo CRM · Deai** para quem tem papel do CRM no produto (DEAI-119).
+  No Nagare sozinho, nada muda.
+
 ## [2.0.0-rc.28] — 2026-12-23
 
 - **Todos os números das Métricas, do Impacto e do custo do atraso passam a sair do pacote Kawa**
