@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.28] — 2026-12-23
+
 - **Todos os números das Métricas, do Impacto e do custo do atraso passam a sair do pacote Kawa**
   (KAWA-106). Três coisas mudam, de propósito:
   - **Quadro sem SLE mostra "—" no atendimento do SLE**, no resumo, na dispersão e na distribuição.
