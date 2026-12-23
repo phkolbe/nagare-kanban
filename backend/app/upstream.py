@@ -17,6 +17,9 @@ Decisions UP1–UP9 (decisoes-nagare §26):
 * **Rates** (UP7): discard rate = discarded ÷ (discarded + committed) in the window; abort
   rate = aborted ÷ (aborted + delivered).
 
+The arithmetic (cost, typical durations, CD3 and rates) is the Kawa's (:mod:`kawa.indicators`,
+KAWA-106); the scales, the table, the rounding and the names are the product's.
+
 Everything here sits behind the flag :data:`FLAG` (Business, on in the standalone Nagare and
 off in the Pampufa products until they switch it on, UP9).
 """
@@ -24,11 +27,11 @@ off in the Pampufa products until they switch it on, UP9).
 from __future__ import annotations
 
 import re
-import statistics
 import unicodedata
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from kawa import indicators as _ind
 from kawa.flow import exit_counts
 from kawa.model import Exit
 from sqlalchemy import func, select
@@ -229,23 +232,22 @@ async def size_durations(
             Card.delivered_at >= iso(now - timedelta(days=HISTORY_DAYS)),
         )
     )
-    spans: dict[str, list[float]] = {size: [] for size in SIZES}
-    for size, committed, delivered in rows.all():
-        start, end = parse_iso(committed), parse_iso(delivered)
-        if size in spans and start and end and end >= start:
-            spans[size].append((end - start).total_seconds() / 86400.0)
-    out: dict[str, dict[str, Any]] = {}
-    for size in SIZES:
-        sample = spans[size]
-        if len(sample) >= MIN_SAMPLE:
-            out[size] = {
-                "days": round(max(statistics.median(sample), 0.5), 1),
-                "source": "history",
-                "sample": len(sample),
-            }
-        else:
-            out[size] = {"days": table[size], "source": "table", "sample": len(sample)}
-    return out
+    history = [
+        (size, (end - start).total_seconds() / 86400.0)
+        for size, committed, delivered in rows.all()
+        if (start := parse_iso(committed)) and (end := parse_iso(delivered)) and end >= start
+    ]
+    durations = _ind.typical_durations(
+        history, {size: table[size] for size in SIZES}, min_sample=MIN_SAMPLE
+    )
+    return {
+        size: {
+            "days": round(one.days, 1) if one.source == "history" else table[size],
+            "source": one.source,
+            "sample": one.sample,
+        }
+        for size, one in durations.items()
+    }
 
 
 def cost_of_delay(card: dict[str, Any], mode: str) -> float | None:
@@ -259,7 +261,7 @@ def cost_of_delay(card: dict[str, Any], mode: str) -> float | None:
     )
     if value is None or urgency is None:
         return None
-    return float(value * urgency)
+    return _ind.cost_of_delay(value, urgency)
 
 
 def cd3_of(card: dict[str, Any], mode: str, durations: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -271,8 +273,7 @@ def cd3_of(card: dict[str, Any], mode: str, durations: dict[str, dict[str, Any]]
         missing = missing or "size"
     cd3 = None
     if cod is not None and duration is not None:
-        weeks = max(float(duration["days"]), 0.5) / 7.0
-        cd3 = round(cod / weeks, 2)
+        cd3 = round(_ind.cd3(cod, float(duration["days"])), 2)
     return {
         "cod": cod,
         "duration_days": duration["days"] if duration else None,
@@ -349,8 +350,8 @@ async def triage(s: AsyncSession, board: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _pct(part: int, whole: int) -> float | None:
-    return round(part / whole * 100.0, 1) if whole else None
+def _pct(share: float | None) -> float | None:
+    return None if share is None else round(share * 100.0, 1)
 
 
 async def discard_stats(
@@ -387,7 +388,12 @@ async def discard_stats(
         for card in exits
         if (at := parse_iso(card.exited_at)) is not None
     )
-    discarded, aborted = counts["discarded"], counts["aborted"]
+    rates = _ind.ExitRates(
+        committed=committed,
+        delivered=delivered,
+        discarded=counts["discarded"],
+        aborted=counts["aborted"],
+    )
     names = await _reason_names(s, str(board["product_id"]))
     grouped: dict[tuple[str, str], int] = {}
     for card in exits:
@@ -406,14 +412,14 @@ async def discard_stats(
         "board_id": board["id"],
         "from": lo,
         "to": hi,
-        "discarded": discarded,
+        "discarded": rates.discarded,
         "committed": committed,
-        "aborted": aborted,
+        "aborted": rates.aborted,
         "delivered": delivered,
-        "discard_rate_pct": _pct(discarded, discarded + committed),
-        "abort_rate_pct": _pct(aborted, aborted + delivered),
-        "decided": discarded + committed,
-        "low_confidence": (discarded + committed) < MIN_SAMPLE,
+        "discard_rate_pct": _pct(rates.discard),
+        "abort_rate_pct": _pct(rates.abort),
+        "decided": rates.decided,
+        "low_confidence": rates.decided < MIN_SAMPLE,
         "reasons": reasons,
         "cards": [
             {

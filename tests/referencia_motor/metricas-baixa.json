@@ -65,16 +65,16 @@
    "as_of": "2026-12-01T02:59:59Z",
    "band_basis": "system lead time of items delivered in this window",
    "bands": {
-    "p50": 8.302,
-    "p70": 10.7145,
-    "p85": 12.5239,
+    "p50": 8.3021,
+    "p70": 10.7146,
+    "p85": 12.524,
     "p95": 13.7302
    },
    "blocked": 1,
    "customer_bands": {
-    "p50": 9.302,
-    "p70": 11.7145,
-    "p85": 13.5239,
+    "p50": 9.3021,
+    "p70": 11.7146,
+    "p85": 13.524,
     "p95": 14.7302
    },
    "filters": {
@@ -120,9 +120,9 @@
    "wip": 1
   },
   "percentiles": {
-   "p50": 8.302,
-   "p70": 10.7145,
-   "p85": 12.5239,
+   "p50": 8.3021,
+   "p70": 10.7146,
+   "p85": 12.524,
    "p95": 13.7302
   },
   "sample_size": 2,
@@ -193,27 +193,27 @@
     "points": [
      {
       "x": "00000000-0000-7000-8202-000000000002",
-      "y": 8.302
+      "y": 8.3021
      },
      {
       "x": "00000000-0000-7000-8202-000000000003",
-      "y": 8.302
+      "y": 8.3021
      },
      {
       "x": "00000000-0000-7000-8202-000000000004",
-      "y": 8.302
+      "y": 8.3021
      },
      {
       "x": "00000000-0000-7000-8202-000000000005",
-      "y": 8.302
+      "y": 8.3021
      },
      {
       "x": "00000000-0000-7000-8202-000000000006",
-      "y": 8.302
+      "y": 8.3021
      },
      {
       "x": "00000000-0000-7000-8202-000000000007",
-      "y": 8.302
+      "y": 8.3021
      }
     ]
    },
@@ -225,27 +225,27 @@
     "points": [
      {
       "x": "00000000-0000-7000-8202-000000000002",
-      "y": 10.7145
+      "y": 10.7146
      },
      {
       "x": "00000000-0000-7000-8202-000000000003",
-      "y": 10.7145
+      "y": 10.7146
      },
      {
       "x": "00000000-0000-7000-8202-000000000004",
-      "y": 10.7145
+      "y": 10.7146
      },
      {
       "x": "00000000-0000-7000-8202-000000000005",
-      "y": 10.7145
+      "y": 10.7146
      },
      {
       "x": "00000000-0000-7000-8202-000000000006",
-      "y": 10.7145
+      "y": 10.7146
      },
      {
       "x": "00000000-0000-7000-8202-000000000007",
-      "y": 10.7145
+      "y": 10.7146
      }
     ]
    },
@@ -257,27 +257,27 @@
     "points": [
      {
       "x": "00000000-0000-7000-8202-000000000002",
-      "y": 12.5239
+      "y": 12.524
      },
      {
       "x": "00000000-0000-7000-8202-000000000003",
-      "y": 12.5239
+      "y": 12.524
      },
      {
       "x": "00000000-0000-7000-8202-000000000004",
-      "y": 12.5239
+      "y": 12.524
      },
      {
       "x": "00000000-0000-7000-8202-000000000005",
-      "y": 12.5239
+      "y": 12.524
      },
      {
       "x": "00000000-0000-7000-8202-000000000006",
-      "y": 12.5239
+      "y": 12.524
      },
      {
       "x": "00000000-0000-7000-8202-000000000007",
-      "y": 12.5239
+      "y": 12.524
      }
     ]
    },
@@ -11469,16 +11469,16 @@
    "metric_label": "Customer lead time",
    "min_days": 3.27,
    "shape": "Tight distribution — the process behaves consistently across item types.",
-   "sle_attainment_pct": 0.0,
+   "sle_attainment_pct": null,
    "sle_days": null,
    "sle_percentile": 85,
    "stdev_days": 8.529,
    "tail_ratio_p95_p50": 1.58
   },
   "percentiles": {
-   "p50": 9.302,
-   "p70": 11.7145,
-   "p85": 13.5239,
+   "p50": 9.3021,
+   "p70": 11.7146,
+   "p85": 13.524,
    "p95": 14.7302
   },
   "sample_size": 2,
@@ -11627,7 +11627,7 @@
     "orientation": "vertical",
     "points": [
      {
-      "x": 9.302,
+      "x": 9.3021,
       "y": null
      }
     ]
@@ -11640,7 +11640,7 @@
     "orientation": "vertical",
     "points": [
      {
-      "x": 11.7145,
+      "x": 11.7146,
       "y": null
      }
     ]
@@ -11653,7 +11653,7 @@
     "orientation": "vertical",
     "points": [
      {
-      "x": 13.5239,
+      "x": 13.524,
       "y": null
      }
     ]
@@ -11704,16 +11704,16 @@
    "metric_label": "System lead time",
    "min_days": 2.27,
    "shape": "Tight distribution — the process behaves consistently across item types.",
-   "sle_attainment_pct": 0.0,
+   "sle_attainment_pct": null,
    "sle_days": null,
    "sle_percentile": 85,
    "stdev_days": 8.529,
    "tail_ratio_p95_p50": 1.65
   },
   "percentiles": {
-   "p50": 8.302,
-   "p70": 10.7145,
-   "p85": 12.5239,
+   "p50": 8.3021,
+   "p70": 10.7146,
+   "p85": 12.524,
    "p95": 13.7302
   },
   "sample_size": 2,
@@ -11798,7 +11798,7 @@
     "orientation": "vertical",
     "points": [
      {
-      "x": 8.302,
+      "x": 8.3021,
       "y": null
      }
     ]
@@ -11811,7 +11811,7 @@
     "orientation": "vertical",
     "points": [
      {
-      "x": 10.7145,
+      "x": 10.7146,
       "y": null
      }
     ]
@@ -11824,7 +11824,7 @@
     "orientation": "vertical",
     "points": [
      {
-      "x": 12.5239,
+      "x": 12.524,
       "y": null
      }
     ]
@@ -12230,9 +12230,9 @@
       "key": "lead_time_distribution",
       "label": "Lead-time distribution & percentiles",
       "value": {
-       "p50": 9.302,
-       "p70": 11.7145,
-       "p85": 13.5239,
+       "p50": 9.3021,
+       "p70": 11.7146,
+       "p85": 13.524,
        "p95": 14.7302
       },
       "why": "Reporting the full percentile spread (50/70/85/95), not just the mean, is Anderson's ML3 requirement — averages hide the tail that actually breaks customer promises."
@@ -12241,7 +12241,7 @@
       "available": false,
       "key": "sle_attainment",
       "label": "SLE & attainment",
-      "value": 0.0,
+      "value": null,
       "why": "A committed Service Level Expectation with a measured attainment rate is the customer-facing promise Anderson's Managed stage exists to keep."
      },
      {
@@ -12451,9 +12451,9 @@
    "wip_now": 1
   },
   "percentiles": {
-   "p50": 8.302,
-   "p70": 10.7145,
-   "p85": 12.5239,
+   "p50": 8.3021,
+   "p70": 10.7146,
+   "p85": 12.524,
    "p95": 13.7302
   },
   "sample_size": 2,
@@ -13445,14 +13445,14 @@
    "metric": "customer",
    "metric_label": "Customer lead time",
    "min_days": 3.27,
-   "sle_attainment_pct": 0.0,
+   "sle_attainment_pct": null,
    "sle_days": null,
    "sle_percentile": 85
   },
   "percentiles": {
-   "p50": 9.302,
-   "p70": 11.7145,
-   "p85": 13.5239,
+   "p50": 9.3021,
+   "p70": 11.7146,
+   "p85": 13.524,
    "p95": 14.7302
   },
   "sample_size": 2,
@@ -13517,11 +13517,11 @@
     "points": [
      {
       "x": "2026-06-01T03:00:00Z",
-      "y": 9.302
+      "y": 9.3021
      },
      {
       "x": "2026-12-01T02:59:59Z",
-      "y": 9.302
+      "y": 9.3021
      }
     ]
    },
@@ -13534,11 +13534,11 @@
     "points": [
      {
       "x": "2026-06-01T03:00:00Z",
-      "y": 11.7145
+      "y": 11.7146
      },
      {
       "x": "2026-12-01T02:59:59Z",
-      "y": 11.7145
+      "y": 11.7146
      }
     ]
    },
@@ -13551,11 +13551,11 @@
     "points": [
      {
       "x": "2026-06-01T03:00:00Z",
-      "y": 13.5239
+      "y": 13.524
      },
      {
       "x": "2026-12-01T02:59:59Z",
-      "y": 13.5239
+      "y": 13.524
      }
     ]
    },
@@ -13609,7 +13609,7 @@
    "metric": "discovery",
    "metric_label": "Discovery lead time",
    "min_days": 1.0,
-   "sle_attainment_pct": 0.0,
+   "sle_attainment_pct": null,
    "sle_days": null,
    "sle_percentile": 85
   },
@@ -13773,14 +13773,14 @@
    "metric": "system",
    "metric_label": "System lead time",
    "min_days": 2.27,
-   "sle_attainment_pct": 0.0,
+   "sle_attainment_pct": null,
    "sle_days": null,
    "sle_percentile": 85
   },
   "percentiles": {
-   "p50": 8.302,
-   "p70": 10.7145,
-   "p85": 12.5239,
+   "p50": 8.3021,
+   "p70": 10.7146,
+   "p85": 12.524,
    "p95": 13.7302
   },
   "sample_size": 2,
@@ -13845,11 +13845,11 @@
     "points": [
      {
       "x": "2026-06-01T03:00:00Z",
-      "y": 8.302
+      "y": 8.3021
      },
      {
       "x": "2026-12-01T02:59:59Z",
-      "y": 8.302
+      "y": 8.3021
      }
     ]
    },
@@ -13862,11 +13862,11 @@
     "points": [
      {
       "x": "2026-06-01T03:00:00Z",
-      "y": 10.7145
+      "y": 10.7146
      },
      {
       "x": "2026-12-01T02:59:59Z",
-      "y": 10.7145
+      "y": 10.7146
      }
     ]
    },
@@ -13879,11 +13879,11 @@
     "points": [
      {
       "x": "2026-06-01T03:00:00Z",
-      "y": 12.5239
+      "y": 12.524
      },
      {
       "x": "2026-12-01T02:59:59Z",
-      "y": 12.5239
+      "y": 12.524
      }
     ]
    },
@@ -14111,7 +14111,7 @@
     "sample_size": 2,
     "trend_pct": null,
     "unit": "percent",
-    "value": 0.0
+    "value": null
    },
    "system_lead_time": {
     "description": "Mean cycle time from the commitment point to delivery.",
@@ -14181,16 +14181,16 @@
    }
   },
   "percentiles": {
-   "p50": 9.302,
-   "p70": 11.7145,
-   "p85": 13.5239,
+   "p50": 9.3021,
+   "p70": 11.7146,
+   "p85": 13.524,
    "p95": 14.7302
   },
   "sample_size": 2,
   "system_percentiles": {
-   "p50": 8.302,
-   "p70": 10.7145,
-   "p85": 12.5239,
+   "p50": 8.3021,
+   "p70": 10.7146,
+   "p85": 12.524,
    "p95": 13.7302
   },
   "to": "2026-12-01T02:59:59Z"

@@ -37,6 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import parse_iso, utcnow
 from ..deps import get_board_or_404
 from ..errors import BadRequest, NotFound
+from ..flow.adapter import load_stays
 from ..flow.intervals import DAY
 from ..flow.metrics import (
     MetricsContext,
@@ -1202,20 +1203,12 @@ async def waiting(s: AsyncSession, request: ReportRequest) -> dict[str, Any]:
 
     # time per column: how long each card stayed in a column it left during the period
     start, end = request.period.window
-    rows = (
-        await s.execute(
-            select(CardMovement.from_column_id, CardMovement.seconds_in_from_column).where(
-                CardMovement.board_id == board["id"],
-                CardMovement.moved_at >= start.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                CardMovement.moved_at <= end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                CardMovement.from_column_id.is_not(None),
-                CardMovement.seconds_in_from_column.is_not(None),
-            )
-        )
-    ).all()
+    # (from the dates of the movements, like every panel, KAWA-106)
     stays: dict[str, list[float]] = defaultdict(list)
-    for column_id, seconds in rows:
-        stays[str(column_id)].append(float(seconds) / DAY)
+    board_id = str(board["id"])
+    for column_id, left_at, seconds in await s.run_sync(lambda db: load_stays(db, board_id)):
+        if start <= left_at <= end:
+            stays[column_id].append(seconds / DAY)
     columns = [
         as_dict(c) or {}
         for c in await s.scalars(

@@ -16,6 +16,16 @@ Como manter:
 
 ## [Não publicado]
 
+- **Todos os números das Métricas, do Impacto e do custo do atraso passam a sair do pacote Kawa**
+  (KAWA-106). Três coisas mudam, de propósito:
+  - **Quadro sem SLE mostra "—" no atendimento do SLE**, no resumo, na dispersão e na distribuição.
+    Antes mostrava 0,0 %, como se uma promessa tivesse sido quebrada.
+  - **Os percentis de tempo podem mudar na quarta casa decimal:** no máximo 0,0001 dia, uns 9
+    segundos. Antes, cada lead time era arredondado antes da conta; agora só o resultado é.
+  - **O tempo por coluna da Previsão** (repetir a história do quadro) **e do relatório "onde o trabalho
+    espera"** sai das datas dos movimentos, como nos painéis. Só muda num quadro em que os segundos
+    guardados não batiam com as datas.
+
 ## [2.0.0-rc.27] — 2026-12-22
 
 - **A gaveta do cartão passa a contar o tempo como as Métricas** (KAWA-104): o tempo por coluna e a

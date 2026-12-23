@@ -1,5 +1,10 @@
 """Every flow metric in SPEC §7.1, computed from movement history.
 
+The numbers are the Kawa's (:mod:`kawa.indicators`, KAWA-106): each panel here asks it for the
+figures of :attr:`MetricsContext.snapshot` and dresses them with what is the Nagare's own — the
+cards' names and titles, the labels in the caller's language, the verdicts, the rounding and
+the shape of the charts.
+
 Design rules this module follows, because a flow dashboard that lies is worse
 than no dashboard:
 
@@ -13,8 +18,8 @@ than no dashboard:
    ``sample_size`` and sets ``low_confidence`` below eight observations
    (SPEC §7.1) instead of quietly rendering a confident-looking number.
 4. **One load, many metrics.** :class:`MetricsContext` reads columns, cards,
-   movements and blockers once (through :mod:`.adapter`, the only place with SQL);
-   every function below is pure arithmetic over that snapshot.
+   movements and blockers once (through :mod:`.adapter`, the only place with SQL)
+   and builds the Kawa's snapshot; no function below touches the database.
 5. **Filters are honoured everywhere.** ``from``/``to``/``project_id``/
    ``service_class``/``segment`` and the board's ``count_envelope_in_metrics``
    toggle change the numbers, never the response shape.
@@ -29,15 +34,17 @@ of them with the same code::
 from __future__ import annotations
 
 import math
-from bisect import bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
+from kawa import indicators as _ind
 from kawa import stats as _stats
+from kawa.flow import FlowSnapshot, ItemFlow
+from kawa.model import Rework
 from kawa.time import Calendar
 
 from ..instants import parse_iso
@@ -48,14 +55,10 @@ from .intervals import (
     DONE,
     ENVELOPE,
     QUEUE,
-    CardFlow,
     Interval,
     LeadTimes,
     TouchWait,
-    column_at,
-    first_reach_times,
     lead_times,
-    overlap_seconds,
     touch_wait,
 )
 
@@ -92,6 +95,9 @@ DEFAULT_WINDOW_DAYS = 90
 #: Hard ceiling on points in a time series, so a five-year window cannot make the
 #: browser render 1 800 stacked polygons.
 MAX_SERIES_POINTS = 400
+
+#: Bars of the lead-time histogram: a histogram nobody can read is not a histogram.
+MAX_BINS = 120
 
 _SERVICE_CLASS_ROLE = {
     "expedite": "sc-expedite",
@@ -189,15 +195,6 @@ _mean = _stats.mean
 _stdev = _stats.stdev
 
 
-def _cov(values: Sequence[float]) -> float | None:
-    """Coefficient of variation — the scale-free measure of flow variability."""
-    average = _mean(values)
-    deviation = _stdev(values)
-    if average is None or deviation is None or average == 0:
-        return None
-    return deviation / average
-
-
 def _r(value: Any, digits: int = 3) -> float | None:
     """Round for transport, turning NaN/inf into ``None`` so the JSON stays valid."""
     if value is None:
@@ -216,6 +213,11 @@ def _pct(part: float, whole: float) -> float | None:
     if not whole:
         return None
     return part / whole * 100.0
+
+
+def _pc(share: float | None) -> float | None:
+    """The Kawa's share (0 to 1) as the percentage the screens show."""
+    return None if share is None else share * 100.0
 
 
 # ---------------------------------------------------------------------------
@@ -274,17 +276,6 @@ def _period_start(moment: datetime, period: str, calendar: Calendar) -> datetime
     return calendar.period_start(moment, period)  # type: ignore[arg-type]
 
 
-def _next_period(moment: datetime, period: str, calendar: Calendar) -> datetime:
-    return calendar.next_period(moment, period)  # type: ignore[arg-type]
-
-
-def _period_range(
-    start: datetime, end: datetime, period: str, calendar: Calendar
-) -> list[datetime]:
-    """Every bucket start from ``start`` to ``end`` inclusive."""
-    return calendar.period_range(start, end, period)  # type: ignore[arg-type]
-
-
 # ---------------------------------------------------------------------------
 # per-card snapshot
 # ---------------------------------------------------------------------------
@@ -295,6 +286,8 @@ class CardRecord:
     """One card with everything the metrics need, computed exactly once."""
 
     card: dict[str, Any]
+    #: The card in the Kawa's snapshot: what every calculation reads.
+    flow: ItemFlow
     intervals: list[Interval]
     lead: LeadTimes
     split: TouchWait
@@ -315,22 +308,15 @@ class CardRecord:
 
     def in_flight_at(self, moment: datetime) -> bool:
         """Committed but not yet delivered as of ``moment`` (SPEC §7.1 WIP)."""
-        if self.committed_at is None or self.committed_at > moment:
-            return False
-        return self.delivered_at is None or self.delivered_at > moment
+        return self.flow.in_progress_at(moment)
 
     def started_at(self, moment: datetime) -> bool:
         """Present in the flow (not sealed, not delivered) as of ``moment``."""
-        if self.start_at is None or self.start_at > moment:
-            return False
-        return self.delivered_at is None or self.delivered_at > moment
+        return self.flow.present_at(moment)
 
-    def age_days(self, moment: datetime) -> float | None:
+    def age_days(self, moment: datetime) -> float:
         """Aging: ``now − committed_at``, falling back to the flow start upstream."""
-        anchor = self.committed_at or self.start_at
-        if anchor is None:
-            return None
-        return max(0.0, (moment - anchor).total_seconds()) / DAY
+        return self.flow.age_days(moment)
 
 
 # ---------------------------------------------------------------------------
@@ -391,18 +377,24 @@ class MetricsContext:
         #: metric an as-of reading rather than a mix of past and present.
         self.as_of = min(window_end, self.now)
         span = window_end - window_start
-        self.window_days = max(span.total_seconds() / DAY, 1.0 / 24.0)
         self.previous_end = window_start
         self.previous_start = window_start - span
 
-        # -- board structure ------------------------------------------------
-        flows, columns = adapter.board_flows(
+        # -- board structure and flow -----------------------------------------
+        #: The flow of the period as the Kawa sees it (KAWA-106): what the indicators read.
+        self.snapshot: FlowSnapshot
+        self.snapshot, cards, columns, self._blockers = adapter.board_snapshot(
             db,
             self.board_id,
-            now=self.as_of,
+            calendar=self.calendar,
+            frm=window_start,
+            to=window_end,
+            now=self.now,
+            include_envelope=self.include_envelope,
             project_id=self.project_id,
             service_class=self.service_class,
         )
+        self.window_days = self.snapshot.days
         self.columns_by_id: dict[str, dict[str, Any]] = columns
         self.all_columns: list[dict[str, Any]] = sorted(
             columns.values(), key=lambda row: (int(row.get("position") or 0), row.get("name") or "")
@@ -420,11 +412,10 @@ class MetricsContext:
         self.flow_column_ids: list[str] = [c["id"] for c in self.flow_columns]
 
         # -- per-card snapshot ----------------------------------------------
-        self.records: list[CardRecord] = [self._record(flow) for flow in flows]
+        self.records: list[CardRecord] = [
+            self._record(card, flow) for card, flow in zip(cards, self.snapshot.flows, strict=True)
+        ]
         self.records_by_id: dict[str, CardRecord] = {r.id: r for r in self.records}
-        self._blockers: list[dict[str, Any]] = adapter.load_blockers(
-            db, self.board_id, project_id=self.project_id, service_class=self.service_class
-        )
         self._reworks: list[dict[str, Any]] = adapter.load_reworks(
             db, self.board_id, self.records_by_id.keys()
         )
@@ -444,30 +435,22 @@ class MetricsContext:
             return True
         return column.get("segment") == self.segment
 
-    def _scoped_intervals(self, flow: CardFlow) -> list[Interval]:
-        """Intervals that count toward touch/wait under the current filters."""
-        out: list[Interval] = []
-        for interval in flow.intervals:
-            if interval.kind == ENVELOPE and not self.include_envelope:
-                continue
-            if self.segment != "unified" and interval.segment != self.segment:
-                continue
-            out.append(interval)
-        return out
-
-    def _record(self, flow: CardFlow) -> CardRecord:
-        card = flow.card
-        lead = lead_times(card, self.include_envelope)
-        split = touch_wait(card, self._scoped_intervals(flow), self.include_envelope)
+    def _record(self, card: dict[str, Any], flow: ItemFlow) -> CardRecord:
+        intervals = [
+            Interval(visit, self.columns_by_id[visit.stage_id]) for visit in flow.intervals
+        ]
+        #: Intervals that count toward touch/wait under the current filters.
+        scoped = [i for i in intervals if self._column_in_scope(i.column)]
         return CardRecord(
             card=card,
-            intervals=flow.intervals,
-            lead=lead,
-            split=split,
-            created_at=parse_iso(card.get("created_at")),
-            start_at=parse_iso(lead.start_at),
-            committed_at=parse_iso(card.get("committed_at")),
-            delivered_at=parse_iso(card.get("delivered_at")),
+            flow=flow,
+            intervals=intervals,
+            lead=lead_times(card, self.include_envelope),
+            split=touch_wait(card, scoped, self.include_envelope),
+            created_at=flow.item.created_at,
+            start_at=flow.started_at,
+            committed_at=flow.committed_at,
+            delivered_at=flow.delivered_at,
             due_date=end_of_day(card.get("due_date"), self.zone),
         )
 
@@ -478,16 +461,32 @@ class MetricsContext:
         """Reworks on this board's (filtered) cards, oldest first."""
         return self._reworks
 
-    def reworked_before(self, record: CardRecord, moment: datetime | None) -> int:
-        """How many times ``record`` was sent back up to ``moment`` (all of them when None)."""
-        count = 0
-        for row in self._reworks:
-            if str(row["card_id"]) != record.id:
-                continue
-            at = parse_iso(row.get("moved_at"))
-            if moment is None or (at is not None and at <= moment):
-                count += 1
-        return count
+    @property
+    def returns(self) -> list[Rework]:
+        """The same reworks as the Kawa's, for :func:`kawa.indicators.rework`."""
+        return [
+            Rework(
+                str(row["card_id"]),
+                str(row.get("from_column_id")),
+                at,
+                str(row.get("rework_category") or "other"),
+            )
+            for row in self._reworks
+            if (at := parse_iso(row.get("moved_at"))) is not None
+        ]
+
+    @property
+    def previous(self) -> FlowSnapshot:
+        """The window of equal length just before this one: what the trends compare with."""
+        return self.snapshot.during(self.previous_start, self.previous_end)
+
+    def fixed_dates(self) -> dict[str, datetime]:
+        """When the due day ends, per fixed-date card that has one."""
+        return {
+            r.id: r.due_date
+            for r in self.records
+            if r.due_date is not None and r.card.get("service_class") == "fixed_date"
+        }
 
     @property
     def blocker_rows(self) -> list[dict[str, Any]]:
@@ -546,25 +545,6 @@ class MetricsContext:
                 continue
             out.append(record)
         return out
-
-    def daily_wip(
-        self, start: datetime | None = None, end: datetime | None = None
-    ) -> list[tuple[datetime, int]]:
-        """Daily WIP samples — the basis for the average WIP in Little's Law."""
-        start = self.window_start if start is None else start
-        end = min(self.window_end if end is None else end, self.now)
-        if end < start:
-            return []
-        total_days = max(1, int((end - start).total_seconds() // DAY) + 1)
-        step = max(1, math.ceil(total_days / MAX_SERIES_POINTS))
-        samples: list[tuple[datetime, int]] = []
-        cursor = start
-        while cursor <= end:
-            samples.append((cursor, len(self.in_flight_at(cursor))))
-            cursor += timedelta(days=step)
-        if samples and samples[-1][0] < end:
-            samples.append((end, len(self.in_flight_at(end))))
-        return samples
 
     # -- shared descriptors --------------------------------------------------
 
@@ -683,126 +663,87 @@ def _metric(
 # ---------------------------------------------------------------------------
 
 
-def _window_aggregate(
-    ctx: MetricsContext, start: datetime, end: datetime, as_of: datetime
-) -> dict[str, Any]:
-    """Every raw number the summary needs, for one window. Reused for the trend."""
-    delivered = ctx.delivered_between(start, end)
-    arrivals = ctx.arrived_between(start, end)
+@dataclass(slots=True)
+class _Figures:
+    """The Kawa's numbers the summary shows, for one window. Reused for the trend."""
 
-    lead_customer = [r.lead.customer_days for r in delivered if r.lead.customer_days is not None]
-    lead_system = [r.lead.system_days for r in delivered if r.lead.system_days is not None]
-    lead_discovery = [r.lead.discovery_days for r in delivered if r.lead.discovery_days is not None]
+    snapshot: FlowSnapshot
+    customer: _ind.LeadTime
+    system: _ind.LeadTime
+    discovery: _ind.LeadTime
+    efficiency: _ind.FlowEfficiency
+    #: Deliveries per week of the window.
+    weekly: _ind.Throughput
+    little: _ind.LittlesLaw
+    ages: list[float]
+    sle_share: float | None
+    punctuality: _ind.Punctuality
+    blockers: _ind.Blockers
+    rework: _ind.ReworkRate
+    wait_seconds: float
 
-    touch = sum(r.split.touch_seconds for r in delivered)
-    wait = sum(r.split.wait_seconds for r in delivered)
-    envelope = sum(r.split.envelope_seconds for r in delivered)
-    denominator = touch + wait + (envelope if ctx.include_envelope else 0.0)
+    @property
+    def delivered(self) -> int:
+        return self.little.departures
 
-    weeks = _period_range(start, end, "week", ctx.calendar)
-    weekly_counts = [
-        sum(
-            1
-            for r in delivered
-            if r.delivered_at is not None
-            and week <= r.delivered_at < _next_period(week, "week", ctx.calendar)
-        )
-        for week in weeks
-    ]
+    def per_week(self, count: int) -> float:
+        return count / (self.snapshot.days / 7.0)
 
-    in_flight = [r for r in ctx.records if r.in_flight_at(as_of)]
-    ages = [age for age in (r.age_days(as_of) for r in in_flight) if age is not None]
-    wip_samples = [count for _, count in ctx.daily_wip(start, min(end, ctx.now))]
+    def per_item(self, seconds: float) -> float | None:
+        return seconds / DAY / self.delivered if self.delivered else None
 
+    @property
+    def failure_share(self) -> float | None:
+        failure = sum(1 for f in self.snapshot.delivered if f.item.demand_type == "failure")
+        return failure / self.delivered if self.delivered else None
+
+
+def _figures(ctx: MetricsContext, snapshot: FlowSnapshot) -> _Figures:
+    """Every raw number the summary needs, for the window of ``snapshot``."""
+    efficiency = _ind.flow_efficiency(snapshot, stages=ctx.flow_column_ids)
     sle_days = ctx.board.get("sle_days")
-    sle_ok = sum(1 for value in lead_customer if value <= float(sle_days)) if sle_days else 0
-
-    fixed_date = [
-        r for r in delivered if r.card.get("service_class") == "fixed_date" and r.due_date
-    ]
-    on_time = sum(
-        1 for r in fixed_date if r.delivered_at is not None and r.delivered_at <= r.due_date
+    return _Figures(
+        snapshot=snapshot,
+        customer=_ind.lead_time(snapshot, basis="customer"),
+        system=_ind.lead_time(snapshot, basis="system"),
+        discovery=_ind.lead_time(snapshot, basis="discovery"),
+        efficiency=efficiency,
+        weekly=_ind.throughput(snapshot, "week", end=snapshot.to),
+        little=_ind.littles_law(snapshot, max_points=MAX_SERIES_POINTS),
+        ages=[flow.age_days(snapshot.as_of) for flow in snapshot.in_progress()],
+        # No SLE, no attainment: the card shows "—", not 0% (KAWA-106).
+        sle_share=(
+            _ind.sle(snapshot, float(sle_days), basis="customer").share if sle_days else None
+        ),
+        punctuality=_ind.punctuality(snapshot, ctx.fixed_dates()),
+        blockers=_ind.blockers(snapshot),
+        rework=_ind.rework(snapshot, ctx.returns),
+        wait_seconds=_seconds_in(ctx, efficiency, QUEUE),
     )
-    failure = sum(1 for r in delivered if r.card.get("demand_type") == "failure")
 
-    blocked_seconds = 0.0
-    blocked_cards: set[str] = set()
-    for row in ctx.blocker_rows:
-        started = parse_iso(row.get("started_at"))
-        ended = parse_iso(row.get("ended_at")) or as_of
-        overlap = overlap_seconds(started, ended, start, min(end, as_of))
-        if overlap > 0:
-            blocked_seconds += overlap
-            blocked_cards.add(str(row["card_id"]))
 
-    lead_seconds_total = sum(r.lead.customer for r in delivered if r.lead.customer is not None)
-    blocked_within_lead = 0.0
-    delivered_ids = {r.id for r in delivered}
-    for row in ctx.blocker_rows:
-        if str(row["card_id"]) not in delivered_ids:
-            continue
-        record = ctx.records_by_id.get(str(row["card_id"]))
-        if record is None:
-            continue
-        blocked_within_lead += overlap_seconds(
-            parse_iso(row.get("started_at")),
-            parse_iso(row.get("ended_at")) or as_of,
-            record.start_at,
-            record.delivered_at,
-        )
-
-    window_days = max((end - start).total_seconds() / DAY, 1.0 / 24.0)
-
-    return {
-        "delivered": delivered,
-        "delivered_count": len(delivered),
-        "arrivals": len(arrivals),
-        "lead_customer": lead_customer,
-        "lead_system": lead_system,
-        "lead_discovery": lead_discovery,
-        "touch_seconds": touch,
-        "wait_seconds": wait,
-        "envelope_seconds": envelope,
-        "flow_efficiency": _pct(touch, denominator),
-        "weekly_counts": weekly_counts,
-        "throughput_per_week": len(delivered) / (window_days / 7.0),
-        "wip": len(in_flight),
-        "avg_wip": _mean(wip_samples),
-        "ages": ages,
-        "sle_ok": sle_ok,
-        "sle_pct": _pct(sle_ok, len(lead_customer)),
-        "fixed_date_total": len(fixed_date),
-        "due_date_pct": _pct(on_time, len(fixed_date)),
-        "failure_pct": _pct(failure, len(delivered)),
-        "blocked_days": blocked_seconds / DAY,
-        "blocked_cards": len(blocked_cards),
-        "blocked_lead_pct": _pct(blocked_within_lead, lead_seconds_total),
-        "window_days": window_days,
-    }
+def _seconds_in(ctx: MetricsContext, efficiency: _ind.FlowEfficiency, kind: str) -> float:
+    """The time in the columns of ``kind``: the envelope is a queue to the Kawa, not here."""
+    return sum(
+        load.seconds
+        for load in efficiency.by_stage
+        if ctx.columns_by_id[load.stage_id].get("kind") == kind
+    )
 
 
 def summary(ctx: MetricsContext) -> dict[str, Any]:
     """The headline KPI set of SPEC §7.1, each with its trend and sample size."""
-    current = _window_aggregate(ctx, ctx.window_start, ctx.window_end, ctx.as_of)
-    previous = _window_aggregate(ctx, ctx.previous_start, ctx.previous_end, ctx.previous_end)
+    current = _figures(ctx, ctx.snapshot)
+    previous = _figures(ctx, ctx.previous)
 
-    delivered_n = current["delivered_count"]
-    customer = current["lead_customer"]
-    system = current["lead_system"]
-    discovery = current["lead_discovery"]
-    percentiles = percentile_set(customer)
-    system_percentiles = percentile_set(system)
-
-    weekly = current["weekly_counts"]
-    variability = _cov(weekly)
-    avg_wip = current["avg_wip"]
-    throughput_per_day = delivered_n / current["window_days"] if current["window_days"] else 0.0
-    mean_lead_system = _mean(system)
-    predicted_wip = throughput_per_day * mean_lead_system if mean_lead_system is not None else None
+    delivered_n = current.delivered
+    percentiles = percentile_set(current.customer.values)
+    system_percentiles = percentile_set(current.system.values)
+    wip, previous_wip = len(current.ages), len(previous.ages)
 
     metrics: dict[str, dict[str, Any]] = {
         "customer_lead_time": _metric(
-            _mean(customer),
+            current.customer.mean,
             "days",
             label=_("Customer lead time"),
             description=(
@@ -813,8 +754,8 @@ def summary(ctx: MetricsContext) -> dict[str, Any]:
                 if ctx.include_envelope
                 else _("Mean elapsed time from the moment demand entered the flow to delivery.")
             ),
-            sample_size=len(customer),
-            previous=_mean(previous["lead_customer"]),
+            sample_size=len(current.customer.items),
+            previous=previous.customer.mean,
             higher_is_better=False,
         ),
         "customer_lead_time_p85": _metric(
@@ -822,70 +763,62 @@ def summary(ctx: MetricsContext) -> dict[str, Any]:
             "days",
             label=_("Lead time (85th pct)"),
             description=_("85% of delivered work finished within this many days."),
-            sample_size=len(customer),
-            previous=percentile_set(previous["lead_customer"]).get("p85"),
+            sample_size=len(current.customer.items),
+            previous=percentile_set(previous.customer.values).get("p85"),
             higher_is_better=False,
         ),
         "system_lead_time": _metric(
-            _mean(system),
+            current.system.mean,
             "days",
             label=_("System lead time"),
             description=_("Mean cycle time from the commitment point to delivery."),
-            sample_size=len(system),
-            previous=_mean(previous["lead_system"]),
+            sample_size=len(current.system.items),
+            previous=previous.system.mean,
             higher_is_better=False,
         ),
         "discovery_lead_time": _metric(
-            _mean(discovery),
+            current.discovery.mean,
             "days",
             label=_("Discovery lead time"),
             description=_("Mean time demand spends upstream before the team commits to it."),
-            sample_size=len(discovery),
-            previous=_mean(previous["lead_discovery"]),
+            sample_size=len(current.discovery.items),
+            previous=previous.discovery.mean,
             higher_is_better=False,
         ),
         "touch_time": _metric(
-            current["touch_seconds"] / DAY / delivered_n if delivered_n else None,
+            current.per_item(current.efficiency.touch),
             "days",
             label=_("Touch time"),
             description=_("Mean time per delivered item spent in activity columns."),
             sample_size=delivered_n,
-            previous=(
-                previous["touch_seconds"] / DAY / previous["delivered_count"]
-                if previous["delivered_count"]
-                else None
-            ),
+            previous=previous.per_item(previous.efficiency.touch),
             higher_is_better=None,
         ),
         "wait_time": _metric(
-            current["wait_seconds"] / DAY / delivered_n if delivered_n else None,
+            current.per_item(current.wait_seconds),
             "days",
             label=_("Wait time"),
             description=_("Mean time per delivered item spent parked in queue columns."),
             sample_size=delivered_n,
-            previous=(
-                previous["wait_seconds"] / DAY / previous["delivered_count"]
-                if previous["delivered_count"]
-                else None
-            ),
+            previous=previous.per_item(previous.wait_seconds),
             higher_is_better=False,
         ),
         "flow_efficiency": _metric(
-            current["flow_efficiency"],
+            _pc(current.efficiency.share),
             "percent",
             label=_("Flow efficiency"),
             description=_("Touch time as a share of total lead time. Most teams start near 15%."),
             sample_size=delivered_n,
-            previous=previous["flow_efficiency"],
+            previous=_pc(previous.efficiency.share),
             higher_is_better=True,
         ),
         "throughput": _metric(
-            current["throughput_per_week"],
+            current.per_week(delivered_n),
             "cards/week",
             label=_("Throughput"),
             description=_("Delivered items per week across the selected window."),
             sample_size=delivered_n,
-            previous=previous["throughput_per_week"],
+            previous=previous.per_week(previous.delivered),
             higher_is_better=True,
         ),
         "delivered": _metric(
@@ -894,70 +827,70 @@ def summary(ctx: MetricsContext) -> dict[str, Any]:
             label=_("Delivered"),
             description=_("Items that reached the delivery point inside the window."),
             sample_size=delivered_n,
-            previous=previous["delivered_count"],
+            previous=previous.delivered,
             higher_is_better=True,
             digits=0,
         ),
         "arrival_rate": _metric(
-            current["arrivals"] / (current["window_days"] / 7.0),
+            current.per_week(current.little.arrivals),
             "cards/week",
             label=_("Arrival rate"),
             description=_("New demand entering the flow per week. Compare with throughput."),
-            sample_size=current["arrivals"],
-            previous=previous["arrivals"] / (previous["window_days"] / 7.0),
+            sample_size=current.little.arrivals,
+            previous=previous.per_week(previous.little.arrivals),
             higher_is_better=None,
         ),
         "net_flow": _metric(
-            current["arrivals"] - delivered_n,
+            current.little.net_flow,
             "count",
             label=_("Net flow"),
             description=_(
                 "Arrivals minus departures. Sustained positive net flow grows the queue."
             ),
-            sample_size=current["arrivals"] + delivered_n,
-            previous=previous["arrivals"] - previous["delivered_count"],
+            sample_size=current.little.arrivals + delivered_n,
+            previous=previous.little.net_flow,
             higher_is_better=False,
             digits=0,
         ),
         "wip": _metric(
-            current["wip"],
+            wip,
             "count",
             label=_("Work in progress"),
             description=_("Committed items not yet delivered, as of the end of the window."),
-            sample_size=current["wip"],
-            previous=previous["wip"],
+            sample_size=wip,
+            previous=previous_wip,
             higher_is_better=False,
             digits=0,
         ),
         "avg_wip": _metric(
-            avg_wip,
+            current.little.avg_wip,
             "count",
             label=_("Average WIP"),
             description=_("Mean daily work in progress across the window."),
-            sample_size=current["wip"],
-            previous=previous["avg_wip"],
+            sample_size=wip,
+            previous=previous.little.avg_wip,
             higher_is_better=False,
         ),
         "average_age": _metric(
-            _mean(current["ages"]),
+            _mean(current.ages),
             "days",
             label=_("Average age"),
             description=_("Mean age of items currently in flight, measured from commitment."),
-            sample_size=len(current["ages"]),
-            previous=_mean(previous["ages"]),
+            sample_size=wip,
+            previous=_mean(previous.ages),
             higher_is_better=False,
         ),
         "oldest_age": _metric(
-            max(current["ages"]) if current["ages"] else None,
+            max(current.ages, default=None),
             "days",
             label=_("Oldest item"),
             description=_("Age of the longest-running item in flight. The first thing to unblock."),
-            sample_size=len(current["ages"]),
-            previous=max(previous["ages"]) if previous["ages"] else None,
+            sample_size=wip,
+            previous=max(previous.ages, default=None),
             higher_is_better=False,
         ),
         "sle_attainment": _metric(
-            current["sle_pct"],
+            _pc(current.sle_share),
             "percent",
             label=_("SLE attainment"),
             description=(
@@ -970,61 +903,61 @@ def summary(ctx: MetricsContext) -> dict[str, Any]:
                 if ctx.board.get("sle_days")
                 else _("No service level expectation is set on this board.")
             ),
-            sample_size=len(customer),
-            previous=previous["sle_pct"],
+            sample_size=len(current.customer.items),
+            previous=_pc(previous.sle_share),
             higher_is_better=True,
         ),
         "due_date_performance": _metric(
-            current["due_date_pct"],
+            _pc(current.punctuality.share),
             "percent",
             label=_("Due-date performance"),
             description=_("Fixed-date items delivered on or before their due date."),
-            sample_size=current["fixed_date_total"],
-            previous=previous["due_date_pct"],
+            sample_size=current.punctuality.of,
+            previous=_pc(previous.punctuality.share),
             higher_is_better=True,
         ),
         "failure_demand": _metric(
-            current["failure_pct"],
+            _pc(current.failure_share),
             "percent",
             label=_("Failure demand"),
             description=_("Delivered items that existed only because something else failed."),
             sample_size=delivered_n,
-            previous=previous["failure_pct"],
+            previous=_pc(previous.failure_share),
             higher_is_better=False,
         ),
         "blocked_time": _metric(
-            current["blocked_lead_pct"],
+            _pc(current.blockers.lead_time_share),
             "percent",
             label=_("Lead time blocked"),
             description=_("Share of delivered items' lead time spent explicitly blocked."),
             sample_size=delivered_n,
-            previous=previous["blocked_lead_pct"],
+            previous=_pc(previous.blockers.lead_time_share),
             higher_is_better=False,
         ),
         "blocked_cards": _metric(
-            current["blocked_cards"],
+            len(current.blockers.items),
             "count",
             label=_("Cards blocked"),
             description=_("Distinct cards that were blocked at some point in the window."),
-            sample_size=current["blocked_cards"],
-            previous=previous["blocked_cards"],
+            sample_size=len(current.blockers.items),
+            previous=len(previous.blockers.items),
             higher_is_better=False,
             digits=0,
         ),
         "throughput_variability": _metric(
-            variability,
+            current.weekly.cov,
             "ratio",
             label=_("Throughput variability"),
             description=_(
                 "Coefficient of variation of weekly throughput. Below 0.5 the flow is "
                 "predictable enough to forecast without heroics."
             ),
-            sample_size=len(weekly),
-            previous=_cov(previous["weekly_counts"]),
+            sample_size=len(current.weekly.points),
+            previous=previous.weekly.cov,
             higher_is_better=False,
         ),
         "rework_rate": _metric(
-            _rework_rate(ctx, ctx.window_start, ctx.window_end),
+            _pc(current.rework.rate),
             "percent",
             label=_("Rework rate"),
             description=_(
@@ -1032,11 +965,11 @@ def summary(ctx: MetricsContext) -> dict[str, Any]:
                 "delivery."
             ),
             sample_size=delivered_n,
-            previous=_rework_rate(ctx, ctx.previous_start, ctx.previous_end),
+            previous=_pc(previous.rework.rate),
             higher_is_better=False,
         ),
         "littles_law_coherence": _metric(
-            (avg_wip / predicted_wip) if avg_wip is not None and predicted_wip else None,
+            current.little.coherence,
             "ratio",
             label=_("Little's Law coherence"),
             description=_(
@@ -1064,15 +997,6 @@ def summary(ctx: MetricsContext) -> dict[str, Any]:
     }
 
 
-def _rework_rate(ctx: MetricsContext, start: datetime, end: datetime) -> float | None:
-    """% of the items delivered in ``[start, end]`` sent back at least once before delivery."""
-    delivered = ctx.delivered_between(start, end)
-    if not delivered:
-        return None
-    reworked = sum(1 for r in delivered if ctx.reworked_before(r, r.delivered_at))
-    return _pct(reworked, len(delivered))
-
-
 #: The rework categories the Paulo chose (DV6, 06/12/2026), labelled in the caller's language.
 REWORK_LABELS: dict[str, str] = {
     "defect": N_("Defect"),
@@ -1091,22 +1015,12 @@ def rework(ctx: MetricsContext) -> dict[str, Any]:
     commitment, time per column adds up the passes and the CFD follows the furthest stage
     reached (``flow/intervals.py``). This only counts the moves back.
     """
-    window_end = min(ctx.window_end, ctx.as_of)
-    delivered = ctx.delivered_between()
-    reworked = [r for r in delivered if ctx.reworked_before(r, r.delivered_at)]
-    in_window = [
-        row
-        for row in ctx.rework_rows
-        if (at := parse_iso(row.get("moved_at"))) is not None
-        and ctx.window_start <= at <= window_end
-    ]
-    by_origin: dict[str, int] = defaultdict(int)
-    by_category: dict[str, int] = defaultdict(int)
+    figures = _ind.rework(ctx.snapshot, ctx.returns)
     by_card: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for row in in_window:
-        by_origin[str(row.get("from_column_id"))] += 1
-        by_category[str(row.get("rework_category") or "other")] += 1
-        by_card[str(row["card_id"])].append(row)
+    for row in ctx.rework_rows:
+        at = parse_iso(row.get("moved_at"))
+        if at is not None and ctx.window_start <= at <= ctx.as_of:
+            by_card[str(row["card_id"])].append(row)
 
     def column_name(column_id: str) -> str:
         return str((ctx.columns_by_id.get(column_id) or {}).get("name") or "—")
@@ -1136,26 +1050,30 @@ def rework(ctx: MetricsContext) -> dict[str, Any]:
         "board_id": ctx.board_id,
         "board_name": ctx.board.get("name"),
         "allow_rework": bool(ctx.board.get("allow_rework")),
-        "delivered": len(delivered),
-        "delivered_with_rework": len(reworked),
-        "rate_pct": _pct(len(reworked), len(delivered)) if delivered else None,
-        "previous_rate_pct": _rework_rate(ctx, ctx.previous_start, ctx.previous_end),
-        "reworks": len(in_window),
+        "delivered": figures.delivered,
+        "delivered_with_rework": figures.reworked,
+        "rate_pct": _pc(figures.rate),
+        "previous_rate_pct": _pc(_ind.rework(ctx.previous, ctx.returns).rate),
+        "reworks": len(figures.returns),
         "by_origin": sorted(
             (
                 {"column_id": cid, "column": column_name(cid), "count": n}
-                for cid, n in by_origin.items()
+                for cid, n in figures.by_stage.items()
             ),
             key=lambda item: order.get(item["column_id"], 999),
         ),
         "by_category": [
-            {"category": key, "label": _(REWORK_LABELS.get(key, key)), "count": by_category[key]}
+            {
+                "category": key,
+                "label": _(REWORK_LABELS.get(key, key)),
+                "count": figures.by_reason[key],
+            }
             for key in REWORK_LABELS
-            if by_category.get(key)
+            if figures.by_reason.get(key)
         ],
         "cards": cards,
-        "sample_size": len(delivered),
-        "low_confidence": len(delivered) < LOW_CONFIDENCE_SAMPLE,
+        "sample_size": figures.delivered,
+        "low_confidence": figures.low_sample,
         "filters": ctx.filters(),
         "generated_at": _iso(ctx.now),
     }
@@ -1198,45 +1116,24 @@ def cfd(ctx: MetricsContext, interval: str = "auto") -> dict[str, Any]:
     if interval not in {"day", "week"}:
         interval = "day" if span_days <= 180 else "week"
 
-    reach = first_reach_times(
-        [CardFlow(card=r.card, intervals=r.intervals) for r in ctx.records],
-        ctx.flow_column_ids,
+    diagram = _ind.cfd(
+        ctx.snapshot,
+        interval,  # type: ignore[arg-type]
+        stages=ctx.flow_column_ids,
+        max_points=MAX_SERIES_POINTS,
     )
-
-    stamps = _period_range(ctx.window_start, min(ctx.window_end, ctx.now), interval, ctx.calendar)
-    if not stamps:
-        stamps = [ctx.window_start]
-    if len(stamps) > MAX_SERIES_POINTS:
-        stride = math.ceil(len(stamps) / MAX_SERIES_POINTS)
-        stamps = stamps[::stride]
-    # Sample at the *end* of each bucket so a day's arrivals are included in it.
-    samples = [
-        min(_next_period(stamp, interval, ctx.calendar) - timedelta(seconds=1), ctx.window_end)
-        for stamp in stamps
-    ]
-
-    commitment_index = _index_of(ctx.flow_column_ids, ctx.commitment_column)
-    delivery_index = _index_of(ctx.flow_column_ids, ctx.delivery_column)
-
-    cumulative_by_column: list[list[int]] = [
-        [bisect_right(reach[i], moment) for moment in samples] for i in range(len(columns))
-    ]
-
     series: list[dict[str, Any]] = []
     last = len(columns) - 1
     for index, column in enumerate(columns):
-        points: list[dict[str, Any]] = []
-        for slot, stamp in enumerate(stamps):
-            cumulative = cumulative_by_column[index][slot]
-            downstream = cumulative_by_column[index + 1][slot] if index < last else 0
-            points.append(
-                {
-                    "x": _day_key(stamp, ctx.calendar),
-                    "y": max(0, cumulative - downstream),
-                    "cumulative": cumulative,
-                    "t": _iso(stamp),
-                }
-            )
+        points = [
+            {
+                "x": _day_key(point.start, ctx.calendar),
+                "y": point.standing[index],
+                "cumulative": point.reached[index],
+                "t": _iso(point.start),
+            }
+            for point in diagram.points
+        ]
         series.append(
             _series(
                 str(column["id"]),
@@ -1253,29 +1150,17 @@ def cfd(ctx: MetricsContext, interval: str = "auto") -> dict[str, Any]:
         )
 
     # Derived reads: the vertical gap is WIP, the horizontal gap is lead time.
-    derived: list[dict[str, Any]] = []
-    for slot, stamp in enumerate(stamps):
-        moment = samples[slot]
-        if commitment_index is None or delivery_index is None:
-            approx_wip = None
-            approx_lead = None
-        else:
-            entered = cumulative_by_column[commitment_index][slot]
-            left = cumulative_by_column[delivery_index][slot]
-            approx_wip = max(0, entered - left)
-            approx_lead = _horizontal_gap(reach[commitment_index], left, moment)
-        derived.append(
-            {
-                "x": _day_key(stamp, ctx.calendar),
-                "t": _iso(stamp),
-                "wip": approx_wip,
-                "approx_lead_time_days": _r(approx_lead, 2),
-                "arrived": cumulative_by_column[0][slot] if cumulative_by_column else 0,
-                "delivered": (
-                    cumulative_by_column[delivery_index][slot] if delivery_index is not None else 0
-                ),
-            }
-        )
+    derived = [
+        {
+            "x": _day_key(point.start, ctx.calendar),
+            "t": _iso(point.start),
+            "wip": point.wip,
+            "approx_lead_time_days": _r(point.lead_time_days, 2),
+            "arrived": point.reached[0],
+            "delivered": 0 if diagram.delivery is None else point.reached[diagram.delivery],
+        }
+        for point in diagram.points
+    ]
 
     wip_values = [point["wip"] for point in derived if point["wip"] is not None]
     lead_values = [
@@ -1318,30 +1203,6 @@ def cfd(ctx: MetricsContext, interval: str = "auto") -> dict[str, Any]:
     )
 
 
-def _index_of(ordered_ids: Sequence[str], column: Mapping[str, Any] | None) -> int | None:
-    if column is None:
-        return None
-    try:
-        return ordered_ids.index(str(column["id"]))
-    except ValueError:
-        return None
-
-
-def _horizontal_gap(
-    arrival_times: Sequence[datetime], departures: int, moment: datetime
-) -> float | None:
-    """Approximate lead time as the horizontal gap between the CFD curves.
-
-    The ``departures``-th item to leave is the ``departures``-th item that
-    entered (flow is conserved), so the horizontal distance from that item's
-    arrival to ``moment`` is the lead time the system is currently delivering.
-    """
-    if departures <= 0 or departures > len(arrival_times):
-        return None
-    arrived_at = arrival_times[departures - 1]
-    return max(0.0, (moment - arrived_at).total_seconds()) / DAY
-
-
 # ---------------------------------------------------------------------------
 # 3. lead-time scatter
 # ---------------------------------------------------------------------------
@@ -1360,19 +1221,16 @@ def scatter(ctx: MetricsContext, metric: str = "customer") -> dict[str, Any]:
     attribute, label = _SCATTER_METRICS[metric]
     label = _(label)
 
-    delivered = sorted(ctx.delivered_between(), key=lambda record: record.delivered_at or ctx.now)
+    figures = _ind.lead_time(ctx.snapshot, basis=metric)  # type: ignore[arg-type]
+    values = figures.values
     points: list[dict[str, Any]] = []
-    values: list[float] = []
-    for record in delivered:
-        value = getattr(record.lead, attribute)
-        if value is None:
-            continue
+    for item in figures.items:
+        record = ctx.records_by_id[item.item_id]
         project = ctx.projects.get(str(record.card.get("project_id") or ""))
-        values.append(value)
         points.append(
             {
                 "x": _iso(record.delivered_at),
-                "y": _r(value, 3),
+                "y": _r(getattr(record.lead, attribute), 3),
                 "date": _day_key(record.delivered_at, ctx.calendar)
                 if record.delivered_at
                 else None,
@@ -1432,9 +1290,6 @@ def scatter(ctx: MetricsContext, metric: str = "customer") -> dict[str, Any]:
             )
         )
 
-    within_sle = (
-        sum(1 for value in values if value <= float(sle_days)) if sle_days and values else 0
-    )
     return ctx.envelope(
         "scatter",
         series,
@@ -1442,12 +1297,12 @@ def scatter(ctx: MetricsContext, metric: str = "customer") -> dict[str, Any]:
         meta={
             "metric": metric,
             "metric_label": label,
-            "mean_days": _r(_mean(values), 2),
+            "mean_days": _r(figures.mean, 2),
             "max_days": _r(max(values), 2) if values else None,
             "min_days": _r(min(values), 2) if values else None,
             "sle_days": sle_days,
             "sle_percentile": ctx.board.get("sle_percentile"),
-            "sle_attainment_pct": _r(_pct(within_sle, len(values)), 1),
+            "sle_attainment_pct": _attainment(values, sle_days),
             "available_metrics": list(_SCATTER_METRICS),
         },
         x_label=_("Delivered"),
@@ -1455,6 +1310,11 @@ def scatter(ctx: MetricsContext, metric: str = "customer") -> dict[str, Any]:
         unit="days",
         sample_size=len(values),
     )
+
+
+def _attainment(values: Sequence[float], sle_days: Any) -> float | None:
+    """The % of ``values`` inside the SLE; ``None`` when the board has none (KAWA-106)."""
+    return _r(_pc(_stats.share_within(values, float(sle_days))), 1) if sle_days else None
 
 
 # ---------------------------------------------------------------------------
@@ -1467,48 +1327,27 @@ def throughput(ctx: MetricsContext, period: str = "week", rolling: int = 4) -> d
     period = period if period in {"day", "week", "month"} else "week"
     rolling = max(1, min(int(rolling or 4), 26))
 
-    delivered = ctx.delivered_between()
-    buckets = _period_range(ctx.window_start, min(ctx.window_end, ctx.now), period, ctx.calendar)
-    if not buckets:
-        buckets = [_period_start(ctx.window_start, period, ctx.calendar)]
-
-    counts: list[int] = []
-    per_bucket_classes: list[dict[str, int]] = []
-    for start in buckets:
-        end = _next_period(start, period, ctx.calendar)
-        inside = [
-            record
-            for record in delivered
-            if record.delivered_at is not None and start <= record.delivered_at < end
-        ]
-        counts.append(len(inside))
-        classes: dict[str, int] = {}
-        for record in inside:
-            key = str(record.card.get("service_class") or "standard")
-            classes[key] = classes.get(key, 0) + 1
-        per_bucket_classes.append(classes)
-
-    points: list[dict[str, Any]] = []
-    rolling_points: list[dict[str, Any]] = []
-    for index, start in enumerate(buckets):
-        window = counts[max(0, index - rolling + 1) : index + 1]
-        average = _mean(window)
-        points.append(
-            {
-                "x": _day_key(start, ctx.calendar),
-                "y": counts[index],
-                "t": _iso(start),
-                "period_end": _iso(
-                    _next_period(start, period, ctx.calendar) - timedelta(seconds=1)
-                ),
-                "by_service_class": per_bucket_classes[index],
-            }
-        )
-        rolling_points.append(
-            {"x": _day_key(start, ctx.calendar), "y": _r(average, 2), "t": _iso(start)}
-        )
-
-    variability = _cov(counts)
+    figures = _ind.throughput(ctx.snapshot, period, rolling=rolling)  # type: ignore[arg-type]
+    counts = figures.counts
+    points = [
+        {
+            "x": _day_key(point.start, ctx.calendar),
+            "y": point.count,
+            "t": _iso(point.start),
+            "period_end": _iso(point.end - timedelta(seconds=1)),
+            "by_service_class": dict(point.by_class),
+        }
+        for point in figures.points
+    ]
+    rolling_points = [
+        {
+            "x": _day_key(point.start, ctx.calendar),
+            "y": _r(point.rolling, 2),
+            "t": _iso(point.start),
+        }
+        for point in figures.points
+    ]
+    variability = figures.cov
     return ctx.envelope(
         "throughput",
         [
@@ -1522,11 +1361,11 @@ def throughput(ctx: MetricsContext, period: str = "week", rolling: int = 4) -> d
             ),
         ],
         percentiles=percentile_set(counts),
-        categories=[_day_key(start, ctx.calendar) for start in buckets],
+        categories=[point["x"] for point in points],
         meta={
             "period": period,
             "rolling_window": rolling,
-            "total": sum(counts),
+            "total": figures.total,
             "periods": len(counts),
             "mean": _r(_mean(counts), 2),
             "median": _r(percentile(counts, 50), 2),
@@ -1540,7 +1379,7 @@ def throughput(ctx: MetricsContext, period: str = "week", rolling: int = 4) -> d
         x_label=_(_PERIOD_TITLE[period]),
         y_label=_("Delivered"),
         unit="count",
-        sample_size=sum(counts),
+        sample_size=figures.total,
     )
 
 
@@ -1564,36 +1403,26 @@ def _variability_label(cov: float | None) -> str:
 
 def aging(ctx: MetricsContext) -> dict[str, Any]:
     """Every in-flight card plotted against the percentile bands it has crossed."""
-    delivered = ctx.delivered_between()
-    system_values = [r.lead.system_days for r in delivered if r.lead.system_days is not None]
-    customer_values = [r.lead.customer_days for r in delivered if r.lead.customer_days is not None]
-    system_bands = percentile_set(system_values)
-    customer_bands = percentile_set(customer_values)
+    figures = _ind.aging(ctx.snapshot)
+    system_bands = {key: round(value, 4) for key, value in figures.system.items()}
+    customer_bands = {key: round(value, 4) for key, value in figures.customer.items()}
 
     moment = ctx.as_of
     columns = {column["id"]: column for column in ctx.flow_columns}
     points: list[dict[str, Any]] = []
-    for record in ctx.active_at(moment):
-        interval = column_at(record.intervals, moment)
-        column_id = interval.column_id if interval else str(record.card.get("column_id"))
+    for item in figures.items:
+        record = ctx.records_by_id[item.item_id]
+        if record.card.get("envelope_state") == "sealed" and not ctx.include_envelope:
+            continue
+        column_id = item.stage_id or str(record.card.get("column_id"))
         column = columns.get(column_id)
-        if column is None:
+        if column is None or column.get("kind") == DONE:
             continue
-        if column.get("kind") == DONE:
-            continue
-        age = record.age_days(moment)
-        if age is None:
-            continue
-        committed = record.committed_at is not None and record.committed_at <= moment
-        bands = system_bands if committed else customer_bands
         project = ctx.projects.get(str(record.card.get("project_id") or ""))
-        days_in_column = (
-            max(0.0, (moment - interval.entered).total_seconds()) / DAY if interval else None
-        )
         points.append(
             {
                 "x": column_id,
-                "y": _r(age, 2),
+                "y": _r(item.age_days, 2),
                 "column_id": column_id,
                 "column_name": column.get("name"),
                 "column_kind": column.get("kind"),
@@ -1611,13 +1440,13 @@ def aging(ctx: MetricsContext) -> dict[str, Any]:
                 "project_key": project.get("key") if project else None,
                 "assignee_id": record.card.get("assignee_id"),
                 "is_blocked": bool(record.card.get("is_blocked")),
-                "days_in_flight": _r(age, 2),
-                "days_in_column": _r(days_in_column, 2),
-                "committed": committed,
-                "band": _band_for(age, bands),
-                "band_scale": "system" if committed else "customer",
+                "days_in_flight": _r(item.age_days, 2),
+                "days_in_column": _r(item.days_in_stage, 2),
+                "committed": item.committed,
+                "band": item.band,
+                "band_scale": "system" if item.committed else "customer",
                 "over_sle": (
-                    bool(ctx.board.get("sle_days")) and age > float(ctx.board["sle_days"])
+                    bool(ctx.board.get("sle_days")) and item.age_days > float(ctx.board["sle_days"])
                 ),
             }
         )
@@ -1664,16 +1493,6 @@ def aging(ctx: MetricsContext) -> dict[str, Any]:
     )
 
 
-def _band_for(age: float, bands: Mapping[str, float]) -> str | None:
-    """The highest percentile band this age has crossed."""
-    crossed: str | None = None
-    for name in ("p50", "p70", "p85", "p95"):
-        value = bands.get(name)
-        if value is not None and age >= value:
-            crossed = name
-    return crossed
-
-
 def _band_series(bands: Mapping[str, float], ctx: MetricsContext) -> list[dict[str, Any]]:
     role_for = {"p50": "info", "p70": "success", "p85": "warning", "p95": "danger"}
     out: list[dict[str, Any]] = []
@@ -1709,11 +1528,11 @@ def flow_efficiency(ctx: MetricsContext) -> dict[str, Any]:
     team it has a problem; ``Build Done: 41% of all wait time`` tells it where.
     """
     delivered = ctx.delivered_between()
-    touch_total = sum(record.split.touch_seconds for record in delivered)
-    wait_total = sum(record.split.wait_seconds for record in delivered)
-    envelope_total = sum(record.split.envelope_seconds for record in delivered)
-    counted_envelope = envelope_total if ctx.include_envelope else 0.0
-    grand_total = touch_total + wait_total + counted_envelope
+    figures = _ind.flow_efficiency(ctx.snapshot, stages=ctx.flow_column_ids)
+    touch_total = figures.touch
+    wait_total = _seconds_in(ctx, figures, QUEUE)
+    envelope_total = _seconds_in(ctx, figures, ENVELOPE)
+    grand_total = figures.total
 
     per_card: list[dict[str, Any]] = []
     for record in sorted(delivered, key=lambda r: r.delivered_at or ctx.now):
@@ -1734,47 +1553,33 @@ def flow_efficiency(ctx: MetricsContext) -> dict[str, Any]:
         )
 
     # -- per column ---------------------------------------------------------
-    by_column: dict[str, dict[str, Any]] = {}
-    for record in delivered:
-        for column_id, bucket in record.split.by_column.items():
-            entry = by_column.setdefault(
-                column_id,
-                {
-                    "column_id": column_id,
-                    "column_name": bucket["column_name"],
-                    "kind": bucket["kind"],
-                    "segment": bucket["segment"],
-                    "position": bucket["position"],
-                    "seconds": 0.0,
-                    "visits": 0,
-                    "cards": 0,
-                },
-            )
-            entry["seconds"] += bucket["seconds"]
-            entry["visits"] += bucket["visits"]
-            entry["cards"] += 1
-
-    ordered = sorted(by_column.values(), key=lambda entry: entry["position"])
-    wait_by_column = sorted(
-        (entry for entry in ordered if entry["kind"] in {QUEUE, ENVELOPE}),
-        key=lambda entry: entry["seconds"],
-        reverse=True,
-    )
-    cumulative = 0.0
-    pareto: list[dict[str, Any]] = []
-    wait_denominator = sum(entry["seconds"] for entry in wait_by_column) or 0.0
-    for entry in wait_by_column:
-        cumulative += entry["seconds"]
-        pareto.append(
+    ordered: list[dict[str, Any]] = []
+    for load in figures.by_stage:
+        column = ctx.columns_by_id[load.stage_id]
+        ordered.append(
             {
-                "column_id": entry["column_id"],
-                "column_name": entry["column_name"],
-                "kind": entry["kind"],
-                "days": _r(entry["seconds"] / DAY, 2),
-                "share_pct": _r(_pct(entry["seconds"], wait_denominator), 1),
-                "cumulative_pct": _r(_pct(cumulative, wait_denominator), 1),
+                "column_id": load.stage_id,
+                "column_name": str(column.get("name") or ""),
+                "kind": str(column.get("kind") or QUEUE),
+                "segment": str(column.get("segment") or "downstream"),
+                "position": int(column.get("position") or 0),
+                "seconds": load.seconds,
+                "visits": load.visits,
+                "cards": load.items,
             }
         )
+    waiting = {e["column_id"]: e for e in ordered if e["kind"] in {QUEUE, ENVELOPE}}
+    pareto = [
+        {
+            "column_id": row.key,
+            "column_name": waiting[str(row.key)]["column_name"],
+            "kind": waiting[str(row.key)]["kind"],
+            "days": _r(row.value / DAY, 2),
+            "share_pct": _r(_pc(row.share), 1),
+            "cumulative_pct": _r(_pc(row.cumulative), 1),
+        }
+        for row in _stats.shares({key: entry["seconds"] for key, entry in waiting.items()})
+    ]
 
     column_points: list[dict[str, Any]] = []
     for entry in ordered:
@@ -1911,43 +1716,31 @@ def distribution(
 ) -> dict[str, Any]:
     """Lead-time histogram with a configurable bin width and percentile markers."""
     metric = metric if metric in _SCATTER_METRICS else "customer"
-    attribute, label = _SCATTER_METRICS[metric]
+    _attribute, label = _SCATTER_METRICS[metric]
     label = _(label)
-    values = [
-        value
-        for value in (getattr(record.lead, attribute) for record in ctx.delivered_between())
-        if value is not None
-    ]
-
-    width = float(bin_days) if bin_days and float(bin_days) > 0 else _auto_bin_width(values)
+    figures = _ind.lead_time(ctx.snapshot, basis=metric)  # type: ignore[arg-type]
+    values = figures.values
+    wanted = float(bin_days) if bin_days and float(bin_days) > 0 else None
     percentiles = percentile_set(values)
 
+    bins = _stats.fixed_bins(values, wanted, max_bins=MAX_BINS)
+    width = bins[0].width if bins else wanted or _stats.bin_width(values)
     points: list[dict[str, Any]] = []
-    if values:
-        highest = max(values)
-        bins = max(1, math.ceil((highest + 1e-9) / width))
-        bins = min(bins, 120)  # a histogram nobody can read is not a histogram
-        width = max(width, (highest + 1e-9) / bins)
-        counts = [0] * bins
-        for value in values:
-            index = min(bins - 1, int(value // width))
-            counts[index] += 1
-        for index, count in enumerate(counts):
-            low = index * width
-            high = low + width
-            points.append(
-                {
-                    "x": _r(low, 3),
-                    "x_end": _r(high, 3),
-                    "y": count,
-                    "label": _("{low}–{high}d", low=num(low, "g"), high=num(high, "g")),
-                    "pct": _r(_pct(count, len(values)), 1),
-                    "cumulative_pct": _r(_pct(sum(counts[: index + 1]), len(values)), 1),
-                }
-            )
+    running = 0
+    for one in bins:
+        running += one.count
+        points.append(
+            {
+                "x": _r(one.start, 3),
+                "x_end": _r(one.end, 3),
+                "y": one.count,
+                "label": _("{low}–{high}d", low=num(one.start, "g"), high=num(one.end, "g")),
+                "pct": _r(_pct(one.count, len(values)), 1),
+                "cumulative_pct": _r(_pct(running, len(values)), 1),
+            }
+        )
 
     sle_days = ctx.board.get("sle_days")
-    within = sum(1 for value in values if sle_days and value <= float(sle_days))
     series = [
         _series("count", _("{metric} distribution", metric=label), "accent", points, mark="bar")
     ]
@@ -1964,9 +1757,7 @@ def distribution(
             )
         )
 
-    tail_ratio = None
-    if percentiles.get("p50"):
-        tail_ratio = percentiles["p95"] / percentiles["p50"] if percentiles.get("p95") else None
+    tail_ratio = figures.tail_ratio
 
     return ctx.envelope(
         "distribution",
@@ -1977,16 +1768,16 @@ def distribution(
             "metric_label": label,
             "bin_days": _r(width, 3),
             "bins": len(points),
-            "mean_days": _r(_mean(values), 2),
+            "mean_days": _r(figures.mean, 2),
             "median_days": _r(percentiles.get("p50"), 2),
             "min_days": _r(min(values), 2) if values else None,
             "max_days": _r(max(values), 2) if values else None,
-            "stdev_days": _r(_stdev(values), 3),
-            "cov": _r(_cov(values), 3),
+            "stdev_days": _r(figures.stdev, 3),
+            "cov": _r(figures.cov, 3),
             "tail_ratio_p95_p50": _r(tail_ratio, 2),
             "sle_days": sle_days,
             "sle_percentile": ctx.board.get("sle_percentile"),
-            "sle_attainment_pct": _r(_pct(within, len(values)), 1),
+            "sle_attainment_pct": _attainment(values, sle_days),
             "shape": _shape_label(tail_ratio),
         },
         x_label=_("{metric} (days)", metric=label),
@@ -1994,22 +1785,6 @@ def distribution(
         unit="count",
         sample_size=len(values),
     )
-
-
-def _auto_bin_width(values: Sequence[float]) -> float:
-    """Freedman–Diaconis bin width, snapped to a width a human would choose."""
-    if len(values) < 4:
-        return 1.0
-    q1 = percentile(values, 25) or 0.0
-    q3 = percentile(values, 75) or 0.0
-    iqr = max(0.0, q3 - q1)
-    if iqr <= 0:
-        return 1.0
-    raw = 2 * iqr / (len(values) ** (1 / 3))
-    for candidate in (0.5, 1, 2, 3, 5, 7, 10, 14, 21, 28):
-        if raw <= candidate:
-            return float(candidate)
-    return 30.0
 
 
 def _shape_label(tail_ratio: float | None) -> str:
@@ -2033,15 +1808,11 @@ def _shape_label(tail_ratio: float | None) -> str:
 
 def blockers(ctx: MetricsContext) -> dict[str, Any]:
     """Blocked time, count, mean duration, Pareto by category, % of lead time."""
-    window_end = min(ctx.window_end, ctx.as_of)
+    figures = _ind.blockers(ctx.snapshot)
+    rows = {str(row["id"]): row for row in ctx.blocker_rows}
     entries: list[dict[str, Any]] = []
-    for row in ctx.blocker_rows:
-        started = parse_iso(row.get("started_at"))
-        ended = parse_iso(row.get("ended_at"))
-        effective_end = ended or ctx.as_of
-        overlap = overlap_seconds(started, effective_end, ctx.window_start, window_end)
-        if overlap <= 0:
-            continue
+    for one in figures.entries:
+        row = rows[str(one.block.id)]
         entries.append(
             {
                 "id": row["id"],
@@ -2049,65 +1820,31 @@ def blockers(ctx: MetricsContext) -> dict[str, Any]:
                 "card_key": row.get("card_key"),
                 "card_title": row.get("card_title"),
                 "service_class": row.get("service_class"),
-                "category": row.get("category") or "other",
+                "category": one.block.reason_kind,
                 "reason": row.get("reason"),
                 "started_at": row.get("started_at"),
                 "ended_at": row.get("ended_at"),
-                "is_open": ended is None,
-                "days": overlap / DAY,
-                "total_days": (
-                    max(0.0, (effective_end - started).total_seconds()) / DAY if started else 0.0
-                ),
+                "is_open": one.block.end is None,
+                "days": one.days,
+                "total_days": one.total_days,
             }
         )
-
-    total_days = sum(entry["days"] for entry in entries)
     durations = [entry["days"] for entry in entries]
-    affected = {entry["card_id"] for entry in entries}
     open_now = [entry for entry in entries if entry["is_open"]]
 
-    by_category: dict[str, dict[str, Any]] = {}
-    for entry in entries:
-        bucket = by_category.setdefault(
-            entry["category"], {"category": entry["category"], "count": 0, "days": 0.0}
-        )
-        bucket["count"] += 1
-        bucket["days"] += entry["days"]
-    ranked = sorted(by_category.values(), key=lambda bucket: bucket["days"], reverse=True)
-    cumulative = 0.0
-    pareto: list[dict[str, Any]] = []
-    for bucket in ranked:
-        cumulative += bucket["days"]
-        pareto.append(
-            {
-                "category": bucket["category"],
-                "label": _titled(str(bucket["category"]), _BLOCKER_CATEGORY_LABEL),
-                "count": bucket["count"],
-                "days": _r(bucket["days"], 2),
-                "mean_days": _r(bucket["days"] / bucket["count"], 2),
-                "share_pct": _r(_pct(bucket["days"], total_days), 1),
-                "cumulative_pct": _r(_pct(cumulative, total_days), 1),
-            }
-        )
-
-    # Share of delivered lead time spent blocked.
-    delivered = ctx.delivered_between()
-    delivered_ids = {record.id for record in delivered}
-    lead_seconds = sum(r.lead.customer for r in delivered if r.lead.customer is not None)
-    blocked_in_lead = 0.0
-    for row in ctx.blocker_rows:
-        card_id = str(row["card_id"])
-        if card_id not in delivered_ids:
-            continue
-        record = ctx.records_by_id.get(card_id)
-        if record is None:
-            continue
-        blocked_in_lead += overlap_seconds(
-            parse_iso(row.get("started_at")),
-            parse_iso(row.get("ended_at")) or ctx.as_of,
-            record.start_at,
-            record.delivered_at,
-        )
+    counts = Counter(entry["category"] for entry in entries)
+    pareto = [
+        {
+            "category": part.key,
+            "label": _titled(str(part.key), _BLOCKER_CATEGORY_LABEL),
+            "count": counts[part.key],
+            "days": _r(part.value, 2),
+            "mean_days": _r(part.value / counts[part.key], 2),
+            "share_pct": _r(_pc(part.share), 1),
+            "cumulative_pct": _r(_pc(part.cumulative), 1),
+        }
+        for part in figures.by_reason
+    ]
 
     per_card: dict[str, dict[str, Any]] = {}
     for entry in entries:
@@ -2159,15 +1896,15 @@ def blockers(ctx: MetricsContext) -> dict[str, Any]:
         ],
         categories=[bucket["label"] for bucket in pareto],
         meta={
-            "total_blocked_days": _r(total_days, 2),
+            "total_blocked_days": _r(figures.days, 2),
             "blocker_count": len(entries),
-            "cards_affected": len(affected),
+            "cards_affected": len(figures.items),
             "mean_duration_days": _r(_mean(durations), 2),
             "median_duration_days": _r(percentile(durations, 50), 2),
             "p85_duration_days": _r(percentile(durations, 85), 2),
             "currently_blocked": len(open_now),
             "currently_blocked_days": _r(sum(e["days"] for e in open_now), 2),
-            "pct_of_lead_time_blocked": _r(_pct(blocked_in_lead, lead_seconds), 2),
+            "pct_of_lead_time_blocked": _r(_pc(figures.lead_time_share), 2),
             "pareto": pareto,
             "top_blocked_cards": worst,
             "open_blockers": sorted(
@@ -2201,21 +1938,16 @@ def demand(ctx: MetricsContext) -> dict[str, Any]:
     arrivals = ctx.arrived_between()
 
     def mix(records: Sequence[CardRecord], field_name: str) -> list[dict[str, Any]]:
-        counts: dict[str, int] = {}
-        for record in records:
-            key = str(record.card.get(field_name) or "unknown")
-            counts[key] = counts.get(key, 0) + 1
-        total = sum(counts.values())
+        parts = _stats.shares((str(r.card.get(field_name) or "unknown"), 1) for r in records)
+        labels = {**_VALUE_AREA_LABEL, **_DEMAND_TYPE_LABEL, **_SERVICE_CLASS_LABEL}
         return [
             {
-                "key": key,
-                "label": _titled(
-                    key, {**_VALUE_AREA_LABEL, **_DEMAND_TYPE_LABEL, **_SERVICE_CLASS_LABEL}
-                ),
-                "count": count,
-                "pct": _r(_pct(count, total), 1),
+                "key": part.key,
+                "label": _titled(str(part.key), labels),
+                "count": int(part.value),
+                "pct": _r(_pc(part.share), 1),
             }
-            for key, count in sorted(counts.items(), key=lambda item: -item[1])
+            for part in parts
         ]
 
     delivered_classes = mix(delivered, "service_class")
@@ -2226,11 +1958,8 @@ def demand(ctx: MetricsContext) -> dict[str, Any]:
     # Lead time by class of service — how much flow debt expedite is creating.
     by_class: list[dict[str, Any]] = []
     for name in ("expedite", "standard", "fixed_date", "intangible"):
-        values = [
-            record.lead.customer_days
-            for record in delivered
-            if record.card.get("service_class") == name and record.lead.customer_days is not None
-        ]
+        of_class = ctx.snapshot.only(r.flow for r in delivered if r.card["service_class"] == name)
+        values = _ind.lead_time(of_class, basis="customer").values
         if not values:
             continue
         by_class.append(
@@ -2246,66 +1975,39 @@ def demand(ctx: MetricsContext) -> dict[str, Any]:
         )
 
     # Per-project mix.
-    project_rows: dict[str, dict[str, Any]] = {}
+    by_project: dict[str, list[ItemFlow]] = defaultdict(list)
     for record in ctx.records:
-        project_id = str(record.card.get("project_id") or "")
+        by_project[str(record.card.get("project_id") or "")].append(record.flow)
+    delivered_total = len(delivered)
+    per_project: list[dict[str, Any]] = []
+    for project_id, flows in by_project.items():
         project = ctx.projects.get(project_id)
-        bucket = project_rows.setdefault(
-            project_id,
+        part = ctx.snapshot.only(flows)
+        created, done, wip = len(part.arrived), len(part.delivered), len(part.in_progress())
+        if not (created or done or wip):
+            continue
+        values = _ind.lead_time(part, basis="customer").values
+        per_project.append(
             {
                 "project_id": project_id or None,
                 "name": project.get("name") if project else _("Unassigned"),
                 "key": project.get("key") if project else None,
                 "color": project.get("color") if project else None,
                 "status": project.get("status") if project else None,
-                "created": 0,
-                "delivered": 0,
-                "wip": 0,
-                "lead_times": [],
-            },
-        )
-        if record.start_at is not None and ctx.window_start <= record.start_at <= ctx.window_end:
-            bucket["created"] += 1
-        if (
-            record.delivered_at is not None
-            and ctx.window_start <= record.delivered_at <= ctx.window_end
-        ):
-            bucket["delivered"] += 1
-            if record.lead.customer_days is not None:
-                bucket["lead_times"].append(record.lead.customer_days)
-        if record.in_flight_at(ctx.as_of):
-            bucket["wip"] += 1
-
-    delivered_total = len(delivered)
-    per_project: list[dict[str, Any]] = []
-    for bucket in sorted(project_rows.values(), key=lambda row: -row["delivered"]):
-        values = bucket.pop("lead_times")
-        if not (bucket["created"] or bucket["delivered"] or bucket["wip"]):
-            continue
-        per_project.append(
-            {
-                **bucket,
-                "share_pct": _r(_pct(bucket["delivered"], delivered_total), 1),
+                "created": created,
+                "delivered": done,
+                "wip": wip,
+                "share_pct": _r(_pct(done, delivered_total), 1),
                 "mean_lead_time_days": _r(_mean(values), 2),
                 "p85_lead_time_days": _r(percentile(values, 85), 2),
             }
         )
+    per_project.sort(key=lambda row: -row["delivered"])
 
     # Due-date performance for fixed-date work.
-    fixed = [
-        record
-        for record in delivered
-        if record.card.get("service_class") == "fixed_date" and record.due_date
-    ]
-    on_time = [r for r in fixed if r.delivered_at is not None and r.delivered_at <= r.due_date]
-    late = [r for r in fixed if r not in on_time]
-    lateness = [
-        (r.delivered_at - r.due_date).total_seconds() / DAY
-        for r in late
-        if r.delivered_at is not None and r.due_date is not None
-    ]
-
-    failure = sum(1 for record in delivered if record.card.get("demand_type") == "failure")
+    due = _ind.punctuality(ctx.snapshot, ctx.fixed_dates())
+    by_demand = {row["key"]: row["pct"] for row in demand_types}
+    no_demand = 0.0 if delivered else None
 
     series = [
         _series(
@@ -2369,31 +2071,19 @@ def demand(ctx: MetricsContext) -> dict[str, Any]:
             "arrival_service_class_mix": arrival_classes,
             "demand_type_mix": demand_types,
             "value_area_mix": value_areas,
-            "failure_demand_pct": _r(_pct(failure, delivered_total), 1),
-            "value_demand_pct": _r(
-                _pct(
-                    sum(1 for r in delivered if r.card.get("demand_type") == "value"),
-                    delivered_total,
-                ),
-                1,
-            ),
-            "maintenance_demand_pct": _r(
-                _pct(
-                    sum(1 for r in delivered if r.card.get("demand_type") == "maintenance"),
-                    delivered_total,
-                ),
-                1,
-            ),
+            "failure_demand_pct": by_demand.get("failure", no_demand),
+            "value_demand_pct": by_demand.get("value", no_demand),
+            "maintenance_demand_pct": by_demand.get("maintenance", no_demand),
             "lead_time_by_class": by_class,
             "flow_debt": _flow_debt(by_class),
             "per_project": per_project,
             "due_date_performance": {
-                "total": len(fixed),
-                "on_time": len(on_time),
-                "late": len(late),
-                "pct": _r(_pct(len(on_time), len(fixed)), 1),
-                "mean_lateness_days": _r(_mean(lateness), 2),
-                "worst_lateness_days": _r(max(lateness), 2) if lateness else None,
+                "total": due.of,
+                "on_time": due.on_time,
+                "late": due.late,
+                "pct": _r(_pc(due.share), 1),
+                "mean_lateness_days": _r(_mean(due.late_days), 2),
+                "worst_lateness_days": _r(max(due.late_days, default=None), 2),
             },
         },
         x_label=_("Class"),
@@ -2452,23 +2142,9 @@ def littles_law(ctx: MetricsContext) -> dict[str, Any]:
     system is not in a steady state (arrivals ≠ departures, or items are entering
     and leaving without being recorded) and every forecast built on it is soft.
     """
-    delivered = ctx.delivered_between()
-    system_values = [r.lead.system_days for r in delivered if r.lead.system_days is not None]
-    customer_values = [r.lead.customer_days for r in delivered if r.lead.customer_days is not None]
-
-    samples = ctx.daily_wip()
-    wip_values = [count for _, count in samples]
-    avg_wip = _mean(wip_values)
-    window_days = ctx.window_days
-    throughput_per_day = len(delivered) / window_days if window_days else 0.0
-    mean_system = _mean(system_values)
-
-    predicted_wip = throughput_per_day * mean_system if mean_system is not None else None
-    implied_lead = avg_wip / throughput_per_day if avg_wip and throughput_per_day else None
-    coherence = avg_wip / predicted_wip if avg_wip is not None and predicted_wip else None
-
-    arrivals = len(ctx.arrived_between())
-    conservation = arrivals - len(delivered)
+    law = _ind.littles_law(ctx.snapshot, max_points=MAX_SERIES_POINTS)
+    system_values = _ind.lead_time(ctx.snapshot, basis="system").values
+    coherence = law.coherence
 
     series = [
         _series(
@@ -2476,8 +2152,12 @@ def littles_law(ctx: MetricsContext) -> dict[str, Any]:
             _("Work in progress"),
             "accent",
             [
-                {"x": _day_key(moment, ctx.calendar), "y": count, "t": _iso(moment)}
-                for moment, count in samples
+                {
+                    "x": _day_key(sample.at, ctx.calendar),
+                    "y": sample.count,
+                    "t": _iso(sample.at),
+                }
+                for sample in law.samples
             ],
             mark="line",
         )
@@ -2488,25 +2168,27 @@ def littles_law(ctx: MetricsContext) -> dict[str, Any]:
         series,
         percentiles=percentile_set(system_values),
         meta={
-            "avg_wip": _r(avg_wip, 2),
-            "wip_now": len(ctx.in_flight_at()),
-            "throughput_per_day": _r(throughput_per_day, 4),
-            "throughput_per_week": _r(throughput_per_day * 7, 2),
-            "avg_system_lead_time_days": _r(mean_system, 2),
-            "avg_customer_lead_time_days": _r(_mean(customer_values), 2),
-            "predicted_wip": _r(predicted_wip, 2),
-            "implied_lead_time_days": _r(implied_lead, 2),
+            "avg_wip": _r(law.avg_wip, 2),
+            "wip_now": len(ctx.snapshot.in_progress()),
+            "throughput_per_day": _r(law.throughput_per_day, 4),
+            "throughput_per_week": _r(law.throughput_per_day * 7, 2),
+            "avg_system_lead_time_days": _r(law.lead_time_days, 2),
+            "avg_customer_lead_time_days": _r(
+                _ind.lead_time(ctx.snapshot, basis="customer").mean, 2
+            ),
+            "predicted_wip": _r(law.predicted_wip, 2),
+            "implied_lead_time_days": _r(law.implied_lead_time_days, 2),
             "coherence_ratio": _r(coherence, 3),
-            "arrivals": arrivals,
-            "departures": len(delivered),
-            "conservation_gap": conservation,
+            "arrivals": law.arrivals,
+            "departures": law.departures,
+            "conservation_gap": law.net_flow,
             "stable": bool(coherence is not None and 0.75 <= coherence <= 1.35),
-            "verdict": _littles_law_verdict(coherence, conservation, len(delivered)),
+            "verdict": _littles_law_verdict(coherence, law.net_flow, law.departures),
         },
         x_label=_("Date"),
         y_label=_("WIP"),
         unit="count",
-        sample_size=len(delivered),
+        sample_size=law.departures,
     )
 
 

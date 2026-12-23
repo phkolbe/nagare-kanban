@@ -1177,6 +1177,7 @@ def board_history(db: Any, board_id: str) -> dict[str, Any]:
 
     from ..models import BoardColumn, Card, CardMovement
     from ..settings import zone as workspace_zone
+    from .adapter import load_stays
 
     columns = [
         dict(row._mapping)
@@ -1206,17 +1207,6 @@ def board_history(db: Any, board_id: str) -> dict[str, Any]:
             .order_by(CardMovement.moved_at)
         )
     ]
-    dwells = [
-        {"column_id": column_id, "seconds": seconds}
-        for column_id, seconds in db.execute(
-            select(CardMovement.from_column_id, CardMovement.seconds_in_from_column).where(
-                CardMovement.board_id == board_id,
-                CardMovement.from_column_id.is_not(None),
-                CardMovement.seconds_in_from_column.is_not(None),
-                CardMovement.seconds_in_from_column > 0,
-            )
-        )
-    ]
     deliveries = [
         {"delivered_at": delivered_at}
         for delivered_at in db.scalars(
@@ -1234,8 +1224,9 @@ def board_history(db: Any, board_id: str) -> dict[str, Any]:
         arrival_days = [(moment - origin).total_seconds() / 86400.0 for moment in moments]
 
     by_column: dict[str, list[float]] = {}
-    for row in dwells:
-        by_column.setdefault(str(row["column_id"]), []).append(float(row["seconds"]) / 86400.0)
+    for column_id, _left_at, seconds in load_stays(db, board_id):
+        if seconds > 0:
+            by_column.setdefault(column_id, []).append(seconds / 86400.0)
     observed_service = {
         column_id: percentile(values, 50) or 0.0 for column_id, values in by_column.items()
     }

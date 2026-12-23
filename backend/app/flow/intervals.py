@@ -53,7 +53,6 @@ __all__ = [
     "first_reach_times",
     "flow_start",
     "lead_times",
-    "overlap_seconds",
     "reached_by",
     "reference_instant",
     "to_exit",
@@ -473,20 +472,6 @@ def column_at(intervals: Sequence[Interval], moment: datetime) -> Interval | Non
         if visit.exited_at is None or visit.exited_at > moment or visit.is_terminal:
             found = interval
     return found
-
-
-def overlap_seconds(
-    a_start: datetime | None,
-    a_end: datetime | None,
-    b_start: datetime | None,
-    b_end: datetime | None,
-) -> float:
-    """Seconds shared by two half-open intervals; 0 when they do not overlap."""
-    if a_start is None or a_end is None:
-        return 0.0
-    lo = a_start if b_start is None else max(a_start, b_start)
-    hi = a_end if b_end is None else min(a_end, b_end)
-    return max(0.0, (hi - lo).total_seconds())
 
 
 def first_reach_times(

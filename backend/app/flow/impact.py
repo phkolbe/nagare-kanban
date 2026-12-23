@@ -24,19 +24,23 @@ since R31-a. The other numbers: the customer and system lead time (p50, p85), wh
 work waits (mean time per column of the counted deliveries), throughput before and after a
 change date, the age of the work in progress and the failure demand.
 
+The numbers are the Kawa's (:mod:`kawa.indicators.impact`, KAWA-106); here they get the names,
+the rounding and the shape of the report.
+
 Nothing here names a card or a person: the report is built to be published (NGK-202).
 """
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from .intervals import DAY, DONE
-from .metrics import LOW_CONFIDENCE_SAMPLE, CardRecord, MetricsContext, percentile
+from kawa import indicators as _ind
+from kawa import stats as _st
+from kawa.time import Calendar
+
+from .intervals import DAY
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -44,7 +48,6 @@ if TYPE_CHECKING:
 __all__ = [
     "DEFAULT_BULK_THRESHOLD",
     "FORMAT_VERSION",
-    "BulkMinutes",
     "anonymise",
     "board_impact",
     "combine",
@@ -69,165 +72,96 @@ def _minute(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M")
 
 
+def _pct(share: float | None) -> float | None:
+    return None if share is None else round(share * 100.0, 1)
+
+
 def _stats(values: Sequence[float]) -> dict[str, Any]:
     """``{n, p50, p85, mean}`` in days, with the small-sample warning."""
-    count = len(values)
     return {
-        "n": count,
-        "p50_days": _r(percentile(values, 50), 2),
-        "p85_days": _r(percentile(values, 85), 2),
-        "mean_days": _r(sum(values) / count, 2) if count else None,
-        "low_confidence": count < LOW_CONFIDENCE_SAMPLE,
+        "n": len(values),
+        "p50_days": _r(_st.percentile(values, 50), 2),
+        "p85_days": _r(_st.percentile(values, 85), 2),
+        "mean_days": _r(_st.mean(values), 2),
+        "low_confidence": _st.is_low_sample(len(values)),
     }
 
 
-@dataclass(slots=True)
-class BulkMinutes:
-    """The board's bulk minutes, and the cards whose dates a person confirmed."""
-
-    #: Movements per bulk minute that is not round (the ones that exclude).
-    excluding: dict[str, int]
-    #: Bulk minutes kept because every movement in them has its seconds at zero.
-    round_minutes: dict[str, int]
-    #: Cards corrected through ``PATCH /cards/{id}/timeline``.
-    corrected: frozenset[str]
-
-    def trusted(self, record: CardRecord) -> bool:
-        """Do the commitment and the delivery of ``record`` carry real dates?"""
-        if record.id in self.corrected:
-            return True
-        for moment in (record.committed_at, record.delivered_at):
-            if moment is not None and _minute(moment) in self.excluding:
-                return False
-        return True
-
-    def reason(self, record: CardRecord) -> str | None:
-        """The bulk minute that leaves ``record`` out (the delivery's first)."""
-        for moment in (record.delivered_at, record.committed_at):
-            if moment is not None and _minute(moment) in self.excluding:
-                return _minute(moment)
-        return None
-
-
-def bulk_minutes(
-    moments: Iterable[datetime], corrected: frozenset[str], threshold: int
-) -> BulkMinutes:
-    """Every movement of the board (archived cards too) counted per minute."""
-    if threshold <= 0:
-        return BulkMinutes({}, {}, corrected)
-    per_minute: Counter[str] = Counter()
-    not_round: set[str] = set()
-    for moment in moments:
-        key = _minute(moment)
-        per_minute[key] += 1
-        if moment.second or moment.microsecond:
-            not_round.add(key)
-    excluding: dict[str, int] = {}
-    kept: dict[str, int] = {}
-    for key, count in per_minute.items():
-        if count < threshold:
-            continue
-        (excluding if key in not_round else kept)[key] = count
-    return BulkMinutes(excluding, kept, corrected)
-
-
-def _time_in_columns(ctx: MetricsContext, records: Sequence[CardRecord]) -> list[dict[str, Any]]:
+def _time_in_columns(
+    figures: _ind.Impact, columns: Mapping[str, Mapping[str, Any]]
+) -> list[dict[str, Any]]:
     """Mean days per column of the counted deliveries, in board order (where work waits).
 
     Every visit counts (a card sent back sums both passes); the delivery column, where the
     clock stops, is left out. The share is of the summed time before the delivery.
     """
-    seconds: dict[str, float] = defaultdict(float)
-    cards: dict[str, set[str]] = defaultdict(set)
-    for record in records:
-        for interval in record.intervals:
-            if interval.kind == DONE or interval.is_terminal:
-                continue
-            seconds[interval.column_id] += interval.seconds
-            cards[interval.column_id].add(record.id)
-    total = sum(seconds.values())
-    count = len(records)
-    out: list[dict[str, Any]] = []
-    for column in ctx.all_columns:
-        column_id = column["id"]
-        if column.get("kind") == DONE:
-            continue
-        spent = seconds.get(column_id, 0.0)
-        out.append(
-            {
-                "column": column.get("name"),
-                "kind": column.get("kind"),
-                "is_commitment_point": bool(column.get("is_commitment_point")),
-                "cards": len(cards.get(column_id, ())),
-                "mean_days": _r(spent / DAY / count, 2) if count else None,
-                "share_pct": _r(spent / total * 100.0, 1) if total else None,
-            }
-        )
-    return out
+    count = len(figures.counted)
+    return [
+        {
+            "column": columns[wait.stage_id].get("name"),
+            "kind": columns[wait.stage_id].get("kind"),
+            "is_commitment_point": bool(columns[wait.stage_id].get("is_commitment_point")),
+            "cards": wait.items,
+            "mean_days": _r(wait.seconds / DAY / count, 2) if count else None,
+            "share_pct": _pct(wait.share),
+        }
+        for wait in figures.by_stage
+    ]
 
 
-def _weekly(records: Iterable[CardRecord], start: datetime, end: datetime) -> dict[str, Any]:
-    """Deliveries in ``[start, end)`` and the rate per week."""
-    days = max((end - start).total_seconds() / DAY, 0.0)
-    delivered = sum(
-        1 for r in records if r.delivered_at is not None and start <= r.delivered_at < end
-    )
+def _rate(rate: _ind.Rate) -> dict[str, Any]:
     return {
-        "from": _iso(start),
-        "to": _iso(end),
-        "days": _r(days, 1),
-        "delivered": delivered,
-        "per_week": _r(delivered / (days / 7.0), 2) if days >= 1 else None,
+        "from": _iso(rate.start),
+        "to": _iso(rate.end),
+        "days": _r(rate.days, 1),
+        "delivered": rate.delivered,
+        "per_week": _r(rate.per_week, 2),
     }
 
 
-def _throughput(
-    records: Sequence[CardRecord], start: datetime, end: datetime, change: datetime | None
-) -> dict[str, Any]:
+def _throughput(figures: _ind.Impact) -> dict[str, Any]:
     """Throughput over the period and, with a change date, before against after it."""
-    whole = _weekly(records, start, end)
-    out: dict[str, Any] = {"per_week": whole["per_week"], "delivered": whole["delivered"]}
-    if change is None or not (start < change < end):
-        out["change_date"] = _iso(change)
-        out["before"] = out["after"] = None
-        out["change_pct"] = None
-        return out
-    before = _weekly(records, start, change)
-    after = _weekly(records, change, end)
-    change_pct = None
-    if before["per_week"] and after["per_week"] is not None:
-        change_pct = _r((after["per_week"] - before["per_week"]) / before["per_week"] * 100.0, 1)
-    out.update(
-        {"change_date": _iso(change), "before": before, "after": after, "change_pct": change_pct}
-    )
+    whole = figures.rate
+    out: dict[str, Any] = {
+        "per_week": _r(whole.per_week, 2),
+        "delivered": whole.delivered,
+        "change_date": _iso(figures.change),
+        "before": None,
+        "after": None,
+        "change_pct": None,
+    }
+    if figures.before_after is not None:
+        before, after = (_rate(rate) for rate in figures.before_after)
+        out["before"], out["after"] = before, after
+        if before["per_week"] and after["per_week"] is not None:
+            change = (after["per_week"] - before["per_week"]) / before["per_week"]
+            out["change_pct"] = _pct(change)
     return out
 
 
-def _wip(ctx: MetricsContext, bulk: BulkMinutes, as_of: datetime) -> dict[str, Any]:
-    """The work in progress at ``as_of``: how much, how old, how much past the SLE.
+def _wip(figures: _ind.Impact) -> dict[str, Any]:
+    """The work in progress at the end: how much, how old, how much past the SLE.
 
     Ages are measured from the commitment; a card whose commitment fell in a bulk minute
     is counted in the WIP but kept out of the ages (its commitment date is the load's).
     """
-    in_flight = [r for r in ctx.records if r.in_flight_at(as_of)]
-    trusted = [
-        r
-        for r in in_flight
-        if r.id in bulk.corrected
-        or r.committed_at is None
-        or _minute(r.committed_at) not in bulk.excluding
-    ]
-    ages = [a for a in (r.age_days(as_of) for r in trusted) if a is not None]
-    sle_days = ctx.board.get("sle_days")
-    over = sum(1 for a in ages if sle_days and a > float(sle_days))
+    ages = figures.wip.ages
     return {
-        "as_of": _iso(as_of),
-        "count": len(in_flight),
+        "as_of": _iso(figures.end),
+        "count": figures.wip.count,
         "aged": len(ages),
-        "oldest_days": _r(max(ages), 1) if ages else None,
-        "p50_age_days": _r(percentile(ages, 50), 1),
-        "p85_age_days": _r(percentile(ages, 85), 1),
-        "over_sle": over if sle_days else None,
+        "oldest_days": _r(max(ages, default=None), 1),
+        "p50_age_days": _r(_st.percentile(ages, 50), 1),
+        "p85_age_days": _r(_st.percentile(ages, 85), 1),
+        "over_sle": figures.wip.over_sle,
+    }
+
+
+def _failure(figures: _ind.Impact) -> dict[str, Any]:
+    return {
+        "failure": figures.failure,
+        "of": len(figures.counted),
+        "pct": _pct(figures.failure_share),
     }
 
 
@@ -240,118 +174,90 @@ def board_impact(
     change: datetime | None = None,
     bulk_threshold: int = DEFAULT_BULK_THRESHOLD,
     now: datetime | None = None,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """One board's impact numbers, and the raw values :func:`combine` pools.
+) -> tuple[dict[str, Any], _ind.Impact]:
+    """One board's impact numbers, and the Kawa's figures :func:`combine` pools.
 
     ``start``/``end`` bound the delivery dates; the WIP is read at ``min(end, now)``.
     """
     from . import adapter  # only whoever has a session needs the database layer
 
-    now = now or datetime.now(UTC)
-    ctx = MetricsContext(db, board, frm=start, to=end, now=now)
-    bulk = bulk_minutes(
-        adapter.load_move_instants(db, ctx.board_id) if bulk_threshold > 0 else (),
-        adapter.load_corrected_cards(db, ctx.board_id),
-        bulk_threshold,
-    )
-    delivered = [r for r in ctx.delivered_between(start, end) if r.committed_at is not None]
-    counted = [r for r in delivered if bulk.trusted(r)]
-    left_out: Counter[str] = Counter()
-    for record in delivered:
-        if not bulk.trusted(record):
-            left_out[bulk.reason(record) or "?"] += 1
-
-    system = [r.lead.system_days for r in counted if r.lead.system_days is not None]
-    customer = [r.lead.customer_days for r in counted if r.lead.customer_days is not None]
+    board_id = str(board["id"])
     sle_days = board.get("sle_days")
+    snapshot, _cards, columns, _blockers = adapter.board_snapshot(
+        db,
+        board_id,
+        calendar=Calendar(adapter.workspace_zone(db)),
+        frm=start,
+        to=end,
+        now=now or datetime.now(UTC),
+        include_envelope=bool(board.get("count_envelope_in_metrics")),
+    )
+    bulk = _ind.bulk_minutes(
+        adapter.load_move_instants(db, board_id) if bulk_threshold > 0 else (),
+        threshold=bulk_threshold,
+        confirmed=adapter.load_corrected_cards(db, board_id),
+    )
+    figures = _ind.impact(
+        snapshot, sle_days=float(sle_days) if sle_days else None, change=change, bulk=bulk
+    )
     sle_percentile = board.get("sle_percentile") or 85
-    within = sum(1 for v in system if sle_days and v <= float(sle_days))
-    sle_pct = _r(within / len(system) * 100.0, 1) if (sle_days and system) else None
-    failure = sum(1 for r in counted if r.card.get("demand_type") == "failure")
-    as_of = min(end, now)
-    period_end = min(end, now)
-
+    sle_pct = _pct(figures.sle_share)
     numbers = {
-        "board_id": ctx.board_id,
+        "board_id": board_id,
         "board_name": board.get("name"),
         "deliveries": {
-            "total": len(delivered),
-            "counted": len(counted),
-            "left_out": len(delivered) - len(counted),
-            "corrected_cards": sum(1 for r in counted if r.id in bulk.corrected),
+            "total": figures.total,
+            "counted": len(figures.counted),
+            "left_out": figures.total - len(figures.counted),
+            "corrected_cards": len(bulk.confirmed.intersection(figures.counted)),
             "bulk_minutes": [
-                {"minute": key, "movements": bulk.excluding[key], "deliveries": left_out[key]}
-                for key in sorted(left_out)
-                if key in bulk.excluding
+                {
+                    "minute": _minute(minute),
+                    "movements": bulk.excluding[minute],
+                    "deliveries": figures.left_out[minute],
+                }
+                for minute in sorted(figures.left_out)
             ],
             "round_minutes_kept": len(bulk.round_minutes),
         },
         "sle": {
             "days": sle_days,
             "percentile": sle_percentile,
-            "within": within if sle_days else None,
-            "of": len(system) if sle_days else None,
+            "within": figures.sle_within if sle_days else None,
+            "of": figures.sle_of if sle_days else None,
             "pct": sle_pct,
             "met": (sle_pct >= float(sle_percentile)) if sle_pct is not None else None,
         },
-        "lead_time": {"system": _stats(system), "customer": _stats(customer)},
-        "time_in_column": _time_in_columns(ctx, counted),
-        "throughput": _throughput(counted, start, period_end, change),
-        "wip": _wip(ctx, bulk, as_of),
-        "failure_demand": {
-            "failure": failure,
-            "of": len(counted),
-            "pct": _r(failure / len(counted) * 100.0, 1) if counted else None,
-        },
+        "lead_time": {"system": _stats(figures.system), "customer": _stats(figures.customer)},
+        "time_in_column": _time_in_columns(figures, columns),
+        "throughput": _throughput(figures),
+        "wip": _wip(figures),
+        "failure_demand": _failure(figures),
     }
-    raw = {
-        "system": system,
-        "customer": customer,
-        "within": within if sle_days else 0,
-        "sle_of": len(system) if sle_days else 0,
-        "counted": counted,
-        "total": len(delivered),
-        "failure": failure,
-    }
-    return numbers, raw
+    return numbers, figures
 
 
 def combine(
-    boards: Sequence[tuple[dict[str, Any], dict[str, Any]]],
-    start: datetime,
-    end: datetime,
-    change: datetime | None,
+    boards: Sequence[_ind.Impact], start: datetime, end: datetime, change: datetime | None
 ) -> dict[str, Any]:
     """The pooled numbers of every board: each delivery against its own board's SLE."""
-    system = [v for _, raw in boards for v in raw["system"]]
-    customer = [v for _, raw in boards for v in raw["customer"]]
-    counted = [r for _, raw in boards for r in raw["counted"]]
-    within = sum(raw["within"] for _, raw in boards)
-    sle_of = sum(raw["sle_of"] for _, raw in boards)
-    failure = sum(raw["failure"] for _, raw in boards)
-    total = sum(raw["total"] for _, raw in boards)
-    wip = [numbers["wip"] for numbers, _ in boards]
-    oldest = [w["oldest_days"] for w in wip if w["oldest_days"] is not None]
-    over = [w["over_sle"] for w in wip if w["over_sle"] is not None]
+    figures = _ind.pool(boards, start=start, end=end, change=change)
+    wip = _wip(figures)
     return {
-        "deliveries": {"total": total, "counted": len(counted), "left_out": total - len(counted)},
+        "deliveries": {
+            "total": figures.total,
+            "counted": len(figures.counted),
+            "left_out": figures.total - len(figures.counted),
+        },
         "sle": {
-            "within": within,
-            "of": sle_of,
-            "pct": _r(within / sle_of * 100.0, 1) if sle_of else None,
+            "within": figures.sle_within,
+            "of": figures.sle_of,
+            "pct": _pct(figures.sle_share),
         },
-        "lead_time": {"system": _stats(system), "customer": _stats(customer)},
-        "throughput": _throughput(counted, start, end, change),
-        "wip": {
-            "count": sum(w["count"] for w in wip),
-            "oldest_days": max(oldest) if oldest else None,
-            "over_sle": sum(over) if over else None,
-        },
-        "failure_demand": {
-            "failure": failure,
-            "of": len(counted),
-            "pct": _r(failure / len(counted) * 100.0, 1) if counted else None,
-        },
+        "lead_time": {"system": _stats(figures.system), "customer": _stats(figures.customer)},
+        "throughput": _throughput(figures),
+        "wip": {key: wip[key] for key in ("count", "oldest_days", "over_sle")},
+        "failure_demand": _failure(figures),
     }
 
 
@@ -404,6 +310,6 @@ def impact_report(
             "round minutes and corrected timelines count",
         },
         "boards": [numbers for numbers, _ in per_board],
-        "all": combine(per_board, start, end, change),
+        "all": combine([figures for _, figures in per_board], start, end, change),
         "generated_at": _iso(now),
     }

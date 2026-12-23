@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from kawa import indicators as _ind
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -271,13 +272,15 @@ def agents(ctx: MetricsContext, data: AgentData) -> dict[str, Any]:
         by_type[change.kind][change.author_kind] += 1
 
     groups_of = card_groups(data)
+    returns = ctx.returns
     delivered = ctx.delivered_between(start, end)
     wip = ctx.in_flight_at(as_of)
     groups: list[dict[str, Any]] = []
     for group in GROUPS:
         done = [r for r in delivered if groups_of.get(r.id) == group]
-        leads = [r.lead.system_days for r in done if r.lead.system_days is not None]
-        reworked = sum(1 for r in done if ctx.reworked_before(r, r.delivered_at))
+        flow = ctx.snapshot.only(r.flow for r in done)
+        leads = _ind.lead_time(flow, basis="system").values
+        reworked = _ind.rework(flow, returns).reworked
         groups.append(
             {
                 "key": group,
