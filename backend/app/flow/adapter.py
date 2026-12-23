@@ -11,7 +11,10 @@ from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from kawa.model import Move
+from kawa.flow import FlowSnapshot
+from kawa.flow import intervals as visits
+from kawa.model import Block, Item, Move
+from kawa.time import Calendar
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -40,6 +43,7 @@ from .intervals import (
 
 __all__ = [
     "board_flows",
+    "board_snapshot",
     "load_blockers",
     "load_cards",
     "load_columns",
@@ -49,6 +53,7 @@ __all__ = [
     "load_operational_board_count",
     "load_projects",
     "load_reworks",
+    "load_stays",
     "load_wip_experiment_count",
     "workspace_zone",
 ]
@@ -161,6 +166,67 @@ def board_flows(
         for card in resolved_cards
     ]
     return flows, resolved_columns
+
+
+def board_snapshot(
+    db: Session,
+    board_id: str,
+    *,
+    calendar: Calendar,
+    frm: datetime,
+    to: datetime,
+    now: datetime,
+    include_envelope: bool = False,
+    project_id: str | None = None,
+    service_class: str | None = None,
+) -> tuple[FlowSnapshot, list[dict[str, Any]], dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """The board's flow in a period as the Kawa's snapshot (KAWA-106), plus the rows the
+    screens name things with: ``(snapshot, cards, columns by id, blockers)``.
+
+    The cards come in the order of ``snapshot.flows``. ``infer=False``: the commitment and the
+    delivery are the ones stamped on the card, never guessed from the movements (a card sent
+    back from the delivery column is not delivered).
+    """
+    columns = load_columns(db, board_id)
+    cards = load_cards(db, board_id, project_id=project_id, service_class=service_class)
+    blockers = load_blockers(db, board_id, project_id=project_id, service_class=service_class)
+    movements = load_movements(db, board_id, [str(card["id"]) for card in cards])
+    snapshot = FlowSnapshot.build(
+        to_stages(columns).values(),
+        [to_item(card, include_envelope) for card in cards],
+        (move for card in cards for move in movements.get(str(card["id"])) or to_moves(card, ())),
+        (
+            Block(
+                str(row["card_id"]),
+                started,
+                parse_iso(row.get("ended_at")),
+                row.get("category") or "other",
+                str(row["id"]),
+            )
+            for row in blockers
+            if (started := parse_iso(row.get("started_at"))) is not None
+        ),
+        [left for card in cards if (left := to_exit(card)) is not None],
+        calendar=calendar,
+        frm=frm,
+        to=to,
+        now=now,
+        infer=False,
+    )
+    return snapshot, cards, columns, blockers
+
+
+def load_stays(db: Session, board_id: str) -> list[tuple[str, datetime, float]]:
+    """Every finished stay on the board (archived cards too): ``(column, when it ended,
+    seconds)``, from the dates of the movements, like every other panel (KAWA-106)."""
+    stages = to_stages(load_columns(db, board_id))
+    out: list[tuple[str, datetime, float]] = []
+    for card_id, moves in load_movements(db, board_id).items():
+        item = Item(card_id, moves[0].at)
+        for visit in visits(item, moves, stages, now=moves[-1].at):
+            if visit.exited_at is not None and not visit.is_terminal:
+                out.append((visit.stage_id, visit.exited_at, visit.seconds))
+    return out
 
 
 # ---------------------------------------------------------------------------

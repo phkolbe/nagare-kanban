@@ -780,8 +780,8 @@ wheels = [
 
 [[package]]
 name = "kawa"
-version = "0.2.0"
-source = { git = "https://github.com/phkolbe/kawa?tag=v0.2.0#b633b7621e61fba92e12cf2069df6f0440a08f1b" }
+version = "0.4.0"
+source = { git = "https://github.com/phkolbe/kawa?tag=v0.4.0#dc65a2ecf6b9c330b194969b55869dc64fcac377" }
 
 [[package]]
 name = "mako"
@@ -938,7 +938,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.118" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "httpx2", marker = "extra == 'dev'", specifier = ">=2.18" },
-    { name = "kawa", git = "https://github.com/phkolbe/kawa?tag=v0.2.0" },
+    { name = "kawa", git = "https://github.com/phkolbe/kawa?tag=v0.4.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.30" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.60b0" },

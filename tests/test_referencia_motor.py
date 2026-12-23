@@ -40,7 +40,7 @@ from backend.app import upstream
 from backend.app.db import Database as AppDatabase
 from backend.app.db import iso, migrate_sync
 from backend.app.flow import forecast, xmr
-from backend.app.flow.adapter import board_flows
+from backend.app.flow.adapter import board_flows, load_stays
 from backend.app.flow.impact import anonymise, impact_report
 from backend.app.flow.intervals import (
     card_intervals,
@@ -369,9 +369,9 @@ def test_amostra_baixa_e_semana_vazia(contextos: dict[str, MetricsContext]) -> N
     assert pontos["2026-11-02"] == 1
     assert pontos["2026-11-09"] == 0
     assert pontos["2026-11-16"] == 1
-    # sem SLE no quadro, o atendimento sai 0,0 % (e não "sem SLE"): comportamento de hoje
+    # sem SLE no quadro não há atendimento: a tela mostra "—", não 0,0 % (KAWA-D22)
     assert scatter(ctx)["meta"]["sle_days"] is None
-    assert scatter(ctx)["meta"]["sle_attainment_pct"] == 0.0
+    assert scatter(ctx)["meta"]["sle_attainment_pct"] is None
     # o quadro vazio responde sem quebrar e sem inventar número
     vazio = contextos["vazio"]
     assert summary(vazio)["sample_size"] == 0
@@ -415,6 +415,35 @@ def test_os_dois_percentis() -> None:
     assert forecast.percentiles(dez)["p95"] == 15.81
     # o "mais próximo" do forecast não interpola
     assert forecast.percentile(dez, 85, interpolate=False) == 11.0
+
+
+def test_tempo_por_coluna_sai_das_datas(referencia: tuple[str, dict[str, Quadro]]) -> None:
+    """A Previsão e o REP-11 leem as datas dos movimentos, não os segundos gravados (KAWA-D23)."""
+    from sqlalchemy import text
+
+    url, quadros = referencia
+    quadro = quadros["referencia"].id
+
+    def ler(s: Any) -> tuple[Any, Any, Any]:
+        antes = (load_stays(s, quadro), forecast.board_history(s, quadro)["observed_service_days"])
+        s.execute(text("UPDATE card_movements SET seconds_in_from_column = NULL"))
+        depois = (load_stays(s, quadro), forecast.board_history(s, quadro)["observed_service_days"])
+        s.rollback()
+        fluxos, _colunas = board_flows(s, quadro, now=AGORA)
+        return antes, depois, fluxos
+
+    antes, depois, fluxos = sincrono(url, ler)
+    assert antes == depois
+    assert antes[1]
+    # e batem com as visitas terminadas de cada cartão no quadro
+    esperado = {
+        (i.column_id, i.exited, i.seconds)
+        for fluxo in fluxos
+        for i in fluxo.intervals
+        if i.exited is not None and not i.is_terminal and fluxo.card.get("exit_kind") is None
+    }
+    assert esperado
+    assert esperado <= set(antes[0])
 
 
 def test_a_semana_e_uma_so(contextos: dict[str, MetricsContext]) -> None:

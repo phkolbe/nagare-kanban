@@ -23,6 +23,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from kawa import indicators as _ind
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -596,7 +597,7 @@ def _late_cohort(
 ) -> tuple[list[CardRecord], float | None, str, list[CardRecord]]:
     """``(delivered, threshold, basis, late)``: basis is ``p85``, ``sle`` or ``none``."""
     delivered = [r for r in ctx.delivered_between() if r.lead.customer_days is not None]
-    leads = [float(r.lead.customer_days or 0) for r in delivered]
+    leads = _ind.lead_time(ctx.snapshot, basis="customer").values
     if len(delivered) >= LATE_MIN_SAMPLE:
         threshold, basis = percentile(leads, 85), "p85"
     elif sle_days:
@@ -604,7 +605,7 @@ def _late_cohort(
     else:
         threshold, basis = None, "none"
     late = (
-        [r for r in delivered if float(r.lead.customer_days or 0) > threshold]
+        [r for r in delivered if (r.flow.lead.customer or 0.0) / DAY > threshold]
         if threshold is not None
         else []
     )
