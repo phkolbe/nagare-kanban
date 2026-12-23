@@ -54,7 +54,7 @@ nagare = "backend.app.cli:main"
 # { path = "../pampufa-sdk", editable = true } e NAO commite essa troca.
 pampufa-sdk = { git = "https://github.com/phkolbe/pampufa-sdk", tag = "v0.15.0" }
 # Kawa fixado por tag, como o SDK (privado; o mesmo token de leitura no CI e na imagem).
-kawa = { git = "https://github.com/phkolbe/kawa", rev = "f75ae66dcaba06264ccf22628e3c75c375a6fcc2" }
+kawa = { git = "https://github.com/phkolbe/kawa", tag = "v0.4.0" }
 
 [build-system]
 requires = ["hatchling"]
