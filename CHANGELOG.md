@@ -16,6 +16,17 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.31] — 2026-12-24
+
+- **Todo cartão com prazo mostra a data no quadro, em qualquer classe** (PPLAT-562), com o amarelo de
+  "vence em até 3 dias" e o vermelho de "prazo vencido". Antes só a classe Data fixa mostrava, e um cartão
+  Padrão com prazo vencido passava em branco. Vale para o cartão completo, o compacto, o envelope lacrado e o
+  leitor de tela.
+- **O cartão entregue mostra só a data, sem aviso**, também na Data fixa: o vermelho fica para o prazo que
+  ainda pede ação (PPLAT-562).
+- **No cartão compacto a data do prazo não é mais cortada na borda** (PPLAT-562): quando os selos não cabem numa
+  linha, a data, o tempo e o responsável descem para uma segunda.
+
 ## [2.0.0-rc.30] — 2026-12-23
 
 - **A coerência com a Lei de Little só aparece com 8 entregas ou mais no período** (KAWA-110). Com menos, a tela diz que

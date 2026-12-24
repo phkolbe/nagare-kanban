@@ -333,6 +333,18 @@ export function situacaoDoPrazo(prazo: string | null, hoje: string): 'vencido' |
   return dia <= limite.toISOString().slice(0, 10) ? 'proximo' : 'em_dia'
 }
 
+/**
+ * O prazo que o cartao mostra no quadro, em qualquer classe de servico (PPLAT-562). O entregue
+ * mostra so a data, sem aviso: o vermelho e de quem ainda pede acao (decisao do Paulo, 23/12/2026).
+ */
+export function prazoNoCartao(
+  cartao: Pick<Cartao, 'due_date' | 'delivered_at'>,
+  hoje: string,
+): ReturnType<typeof situacaoDoPrazo> | 'entregue' {
+  const situacao = situacaoDoPrazo(cartao.due_date, hoje)
+  return situacao && cartao.delivered_at ? 'entregue' : situacao
+}
+
 /** O vinculo do cartao com uma providencia da Pampufa (`custom_fields.pampufa`, NG8). */
 export function providenciaDo(
   cartao: Pick<Cartao, 'custom_fields' | 'tags'>,

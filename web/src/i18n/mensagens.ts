@@ -89,6 +89,7 @@ const ptBase = {
   'prazo.vencido': 'Prazo vencido',
   'prazo.proximo': 'Vence em até 3 dias',
   'prazo.em_dia': 'No prazo',
+  'prazo.entregue': 'Prazo',
 
   'servico.financeiro': 'Financeiro',
   'servico.sradv': 'Escritório',
@@ -554,6 +555,7 @@ const enBase: Record<keyof typeof ptBase, string> = {
   'prazo.vencido': 'Overdue',
   'prazo.proximo': 'Due within 3 days',
   'prazo.em_dia': 'On time',
+  'prazo.entregue': 'Due date',
 
   'servico.financeiro': 'Finance',
   'servico.sradv': 'Law office',
