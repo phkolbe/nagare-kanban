@@ -8,7 +8,9 @@ cancelling needs no plan nor switch; in the standalone Nagare nothing changes.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -280,6 +282,9 @@ def test_opening_again_creates_another_card_that_explains_itself(nagare) -> None
 
     old = nagare.card(card["id"])
     assert old["archived"] is True and old["exit"]["reason"] == "opened_by_mistake"
+    left = datetime.fromisoformat(old["exit"]["at"].replace("Z", "+00:00"))
+    brasilia = left.astimezone(ZoneInfo("America/Sao_Paulo"))
+    assert f"cancelada em {brasilia:%d/%m/%Y, às %H:%M}" in new["description"], "Brasília time"
     assert old["next_card"]["key"] == new["key"]
     again = nagare.reopen(card["id"])
     assert again.status_code == 200 and again.json()["id"] == new["id"], "never two"

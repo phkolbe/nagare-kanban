@@ -21,6 +21,7 @@ from datetime import UTC
 from typing import Any
 
 from kawa.model import exit_kind
+from pampufa_sdk.calendario import FUSO
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -382,6 +383,9 @@ async def _when(s: AsyncSession, instant: str | None) -> str:
     if moment is None:
         return "data não registrada"
     zone = await s.run_sync(settings_zone)
+    if zone.key == "UTC":
+        # Nobody configured one: the products say the time as the rest of the Pampufa does.
+        zone = FUSO
     local = (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).astimezone(zone)
     return f"{local:%d/%m/%Y}, às {local:%H:%M}"
 

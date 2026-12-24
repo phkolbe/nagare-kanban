@@ -120,6 +120,7 @@ function LinkDoCartao({ cartao }: { cartao: CartaoLigado }) {
 export function FaixaDeCancelada({ cartao, podeEditar }: { cartao: CartaoDetalhe; podeEditar: boolean }) {
   const { t, dataHora } = useT()
   const noProduto = useNoProduto()
+  const [abrindo, setAbrindo] = useState(false)
   if (!noProduto) return null
   const { exit: saida, previous_card: anterior, next_card: seguinte } = cartao
   const fora = podeAbrirDeNovo(cartao, noProduto)
@@ -139,6 +140,7 @@ export function FaixaDeCancelada({ cartao, podeEditar }: { cartao: CartaoDetalhe
               {'. '}
               {t('cancelar.motivo_foi', { motivo: saida.reason_name })}
               {saida.note && `: ${saida.note}`}
+              {/[.!?…]$/.test(saida.note?.trim() ?? '') ? '' : '.'}
             </>
           ) : (
             t('cancelar.arquivada')
@@ -148,23 +150,16 @@ export function FaixaDeCancelada({ cartao, podeEditar }: { cartao: CartaoDetalhe
               {t('cancelar.seguinte')} <LinkDoCartao cartao={seguinte} />
             </>
           ) : (
-            podeEditar && <BotaoAbrirDeNovo cartao={cartao} />
+            podeEditar && (
+              <button type="button" className="btn sm sec" aria-haspopup="dialog" onClick={() => setAbrindo(true)}>
+                {t('cancelar.abrir_de_novo')}
+              </button>
+            )
           )}
         </Aviso>
       )}
-    </>
-  )
-}
-
-function BotaoAbrirDeNovo({ cartao }: { cartao: CartaoDetalhe }) {
-  const { t } = useT()
-  const [aberto, setAberto] = useState(false)
-  return (
-    <>
-      <button type="button" className="btn sm sec" aria-haspopup="dialog" onClick={() => setAberto(true)}>
-        {t('cancelar.abrir_de_novo')}
-      </button>
-      {aberto && <JanelaAbrirDeNovo cartao={cartao} fechar={() => setAberto(false)} />}
+      {/* Fora do aviso, para a janela nao herdar a cor dele. */}
+      {abrindo && <JanelaAbrirDeNovo cartao={cartao} fechar={() => setAbrindo(false)} />}
     </>
   )
 }
