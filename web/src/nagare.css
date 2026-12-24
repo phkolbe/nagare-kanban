@@ -1644,15 +1644,24 @@ input[type='color']::-moz-color-swatch {
   color: var(--muted);
 }
 
-/* Cartoes compactos: titulo numa linha, o resto na linha de cima. */
+/* Cartoes compactos: titulo numa linha, o resto na linha de cima. Se nao couber, o fim (prazo, tempo e
+   responsavel) desce para uma segunda linha em vez de ser cortado (decisao do Paulo, 24/12/2026). */
 .ng-cartao.compacto {
   gap: 3px;
   padding: 5px 8px;
 }
 .ng-cartao.compacto .ng-cartao-topo {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  row-gap: 3px;
   white-space: nowrap;
   min-width: 0;
+}
+.ng-compacto-fim {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 .ng-cartao.compacto .ng-chave,
 .ng-cartao.compacto .ng-projeto,

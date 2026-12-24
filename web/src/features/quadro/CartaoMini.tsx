@@ -14,7 +14,7 @@ import { useNagare } from '../../app/contexto'
 import type { Cartao, ClasseServico, MarcaDaClasse, Proposta } from '../../api/tipos'
 import { useT } from '../../i18n'
 import { ambienteAtual, seloDaProposta, seloDoAmbiente } from '../devops/entrega'
-import { ICONE_DA_CLASSE, providenciaDo, situacaoDoPrazo, type Direcao } from './regras'
+import { ICONE_DA_CLASSE, prazoNoCartao, providenciaDo, type Direcao } from './regras'
 import { BarraDoTempo, SeloDoTempo, useTempoDoCartao } from './TempoDoCartao'
 import type { OpcaoDaTriagem } from '../upstream/consultas'
 import { SeloCd3 } from '../upstream/CustoNoCartao'
@@ -105,7 +105,8 @@ export function CartaoMini({
     data: { colunaId: cartao.column_id, cartaoId: cartao.id, classe: cartao.service_class },
     disabled: !podeArrastar,
   })
-  const prazo = cartao.service_class === 'fixed_date' ? situacaoDoPrazo(cartao.due_date, hoje) : null
+  // Em qualquer classe (PPLAT-562): um prazo que nao aparece no quadro vira prazo perdido.
+  const prazo = prazoNoCartao(cartao, hoje)
   const tempo = useTempoDoCartao(cartao.age_days, sleDias)
   const providencia = providenciaDo(cartao)
   // O nome do link e so "Cartao chave: titulo"; os estados que a tela mostra por simbolo, cor e
@@ -242,18 +243,20 @@ export function CartaoMini({
               ☑ {cartao.task_done ?? 0}/{cartao.task_total}
             </span>
           ) : null}
-          <span className="ng-espaco" />
-          {prazo && (
-            <span className={`ng-prazo ${prazo}`} title={t(`prazo.${prazo}`)}>
-              {data(cartao.due_date)}
-            </span>
-          )}
-          {tempo && <SeloDoTempo {...tempo} />}
-          {cartao.assignee_name && (
-            <span className="ng-avatar" title={cartao.assignee_name} aria-hidden="true">
-              {iniciaisDe(cartao.assignee_name)}
-            </span>
-          )}
+          {/* Juntos: sem espaco na linha, descem os tres (a data nunca e cortada, PPLAT-562). */}
+          <span className="ng-compacto-fim">
+            {prazo && (
+              <span className={`ng-prazo ${prazo}`} title={t(`prazo.${prazo}`)}>
+                {data(cartao.due_date)}
+              </span>
+            )}
+            {tempo && <SeloDoTempo {...tempo} />}
+            {cartao.assignee_name && (
+              <span className="ng-avatar" title={cartao.assignee_name} aria-hidden="true">
+                {iniciaisDe(cartao.assignee_name)}
+              </span>
+            )}
+          </span>
         </div>
       ) : (
         <div className="ng-cartao-topo">

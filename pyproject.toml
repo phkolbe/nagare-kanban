@@ -3,7 +3,7 @@ name = "nagare-kanban"
 # A versao do Nagare, numa fonte so (NGK-146, 13/12/2026): o backend le daqui, o
 # web/package.json acompanha (na forma semver) e o imagem.yml recusa a tag v* que nao bata
 # (tools/conferir_versao.py). O devops tem versao e tag proprias (devops-v*).
-version = "2.0.0rc30"
+version = "2.0.0rc31"
 description = "Nagare Kanban: gestao de fluxo (upstream/downstream, WIP, metricas, previsao), integrado a plataforma Pampufa por API"
 readme = "README.md"
 requires-python = ">=3.13"

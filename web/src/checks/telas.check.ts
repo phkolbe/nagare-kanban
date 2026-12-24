@@ -5,11 +5,17 @@
  * CHAMADAS com dados no formato real da API do Nagare.
  */
 
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Router } from 'react-router-dom'
+
 import { horasEmTexto, minutosDeTexto } from '../features/cartao/horas'
 import { periodoPadrao, textoNoPrazo } from '../features/metricas/PainelPessoas'
-import { baseDoSozinho, exemploDeChave, modoDoCaminho, montarRota, rotaDoCartao } from '../app/contexto'
+import { baseDoSozinho, exemploDeChave, modoDoCaminho, montarRota, ProvedorNagare, rotaDoCartao } from '../app/contexto'
+import { CartaoMini } from '../features/quadro/CartaoMini'
+import { ProvedorIdiomaFixo } from '../i18n'
 import { ehSoDoNagare } from '../componentes/Atalhos'
-import type { Cartao, Coluna, SituacaoWip } from '../api/tipos'
+import { CLASSES, type Cartao, type Coluna, type SituacaoWip } from '../api/tipos'
 import { travaDoUsuario } from '../features/admin/travas'
 import { eficienciaDosTotais } from '../features/cartao/eficiencia'
 import { soAlterados } from '../features/cartao/edicao'
@@ -659,6 +665,70 @@ confere(
   ],
   ['vencido', 'proximo', 'em_dia', null],
 )
+// O cartao de verdade, desenhado (PPLAT-562): todo cartao com prazo mostra a data e o aviso, em
+// qualquer classe e formato; ate a rc.30 so a "Data fixa" mostrava, e um prazo real passou batido.
+{
+  const HOJE = '2026-12-23'
+  const NAVEGADOR = { createHref: String, go: () => undefined, push: () => undefined, replace: () => undefined }
+  const FORMATOS = { completo: {}, compacto: { compacto: true }, lacrado: {} } as const
+  type Formato = keyof typeof FORMATOS
+  /** O que quem ve e quem ouve recebem: a cor e a dica do selo, a data, e o trecho lido pelo leitor de tela. */
+  const prazoDesenhado = (extra: Partial<Cartao>, formato: Formato = 'completo') => {
+    const dados = cartao({
+      id: 'c1',
+      key: 'TST-1',
+      title: 'Contestar',
+      due_date: null,
+      ...(formato === 'lacrado' ? { envelope_state: 'sealed' as const } : {}),
+      ...extra,
+    })
+    const mini = createElement(CartaoMini, {
+      cartao: dados,
+      sleDias: null,
+      hoje: HOJE,
+      podeArrastar: false,
+      abrir: () => undefined,
+      menuMover: () => undefined,
+      ...FORMATOS[formato],
+    })
+    const idioma = createElement(ProvedorIdiomaFixo, { idioma: 'pt-BR', children: mini })
+    const nagare = createElement(ProvedorNagare, { modo: 'sozinho', produto: 'nagare', nomeProduto: 'Nagare', children: idioma })
+    const html = renderToStaticMarkup(createElement(Router, { location: '/', navigator: NAVEGADOR, children: nagare }))
+    const selo = /<span class="ng-prazo ([^"]*)" title="([^"]*)">([^<]*)<\/span>/.exec(html)
+    const lido = /class="visualmente-oculto">([^<]*)</.exec(html)?.[1] ?? ''
+    return { selo: selo ? selo.slice(1, 4) : null, lido: /(?:Prazo vencido|Vence em até 3 dias|No prazo|Prazo): [\d/]+/.exec(lido)?.[0] ?? null }
+  }
+  const casos = {
+    vencido: ['2026-12-22', { selo: ['vencido', 'Prazo vencido', '22/12/2026'], lido: 'Prazo vencido: 22/12/2026' }],
+    'vence hoje': ['2026-12-23', { selo: ['proximo', 'Vence em até 3 dias', '23/12/2026'], lido: 'Vence em até 3 dias: 23/12/2026' }],
+    'vence em 3 dias': ['2026-12-26T00:00:00Z', { selo: ['proximo', 'Vence em até 3 dias', '26/12/2026'], lido: 'Vence em até 3 dias: 26/12/2026' }],
+    'em dia': ['2026-12-27', { selo: ['em_dia', 'No prazo', '27/12/2026'], lido: 'No prazo: 27/12/2026' }],
+    'sem prazo': [null, { selo: null, lido: null }],
+  } as const
+  for (const service_class of CLASSES)
+    for (const formato of Object.keys(FORMATOS) as Formato[])
+      for (const [nome, [due_date, esperado]] of Object.entries(casos))
+        confere(`prazo no cartao: ${service_class}, ${formato}, ${nome} (PPLAT-562)`, prazoDesenhado({ service_class, due_date }, formato), esperado)
+  // No compacto a linha quebra em vez de cortar a data na borda (decisao do Paulo, 24/12/2026).
+  confere(
+    'compacto: a linha quebra quando nao cabe (PPLAT-562)',
+    /\.ng-cartao\.compacto \.ng-cartao-topo \{[^}]*flex-wrap: (\w+)/.exec(CSS_DO_NAGARE)?.[1],
+    'wrap',
+  )
+  // O entregue mostra so a data, sem aviso, em toda classe (decisao do Paulo, 23/12/2026).
+  const delivered_at = '2026-12-21T10:00:00Z'
+  for (const service_class of CLASSES)
+    for (const formato of ['completo', 'compacto'] as const) {
+      for (const due_date of ['2026-12-22', '2026-12-24', '2027-01-30']) {
+        const dia = due_date.split('-').reverse().join('/')
+        confere(`prazo do entregue: ${service_class}, ${formato}, ${due_date} (PPLAT-562)`, prazoDesenhado({ service_class, due_date, delivered_at }, formato), {
+          selo: ['entregue', 'Prazo', dia],
+          lido: `Prazo: ${dia}`,
+        })
+      }
+      confere(`entregue sem prazo: ${service_class}, ${formato} (PPLAT-562)`, prazoDesenhado({ service_class, delivered_at }, formato), { selo: null, lido: null })
+    }
+}
 const daProvidencia = cartao({
   tags: ['providencia', 'resolvido-na-origem'],
   custom_fields: { pampufa: { providencia_id: 'p', servico: 'financeiro', tipo: 'extrato_atrasado', url: 'http://gw/x' } },
