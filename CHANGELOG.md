@@ -16,6 +16,8 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.30] — 2026-12-23
+
 - **A coerência com a Lei de Little só aparece com 8 entregas ou mais no período** (KAWA-110). Com menos, a tela diz que
   houve pouco trabalho entregue. Antes, um quadro com uma única entrega mostrava milhões. Nesses quadros, a maturidade
   (KMM) deixa de contar essa medida como coletada.

@@ -780,8 +780,8 @@ wheels = [
 
 [[package]]
 name = "kawa"
-version = "0.4.0"
-source = { git = "https://github.com/phkolbe/kawa?tag=v0.4.0#dc65a2ecf6b9c330b194969b55869dc64fcac377" }
+version = "0.5.0"
+source = { git = "https://github.com/phkolbe/kawa?tag=v0.5.0#aa7b3465289622283a342389976b2189a7a85679" }
 
 [[package]]
 name = "mako"
@@ -895,7 +895,7 @@ wheels = [
 
 [[package]]
 name = "nagare-kanban"
-version = "2.0.0rc29"
+version = "2.0.0rc30"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -938,7 +938,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.118" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "httpx2", marker = "extra == 'dev'", specifier = ">=2.18" },
-    { name = "kawa", git = "https://github.com/phkolbe/kawa?tag=v0.4.0" },
+    { name = "kawa", git = "https://github.com/phkolbe/kawa?tag=v0.5.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.30" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.60b0" },
