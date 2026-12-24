@@ -395,6 +395,7 @@ class Card(Base):
         Index("idx_cards_envelope", "board_id", "envelope_state"),
         Index("idx_cards_case", "product_id", "case_id"),
         Index("idx_cards_exit", "board_id", "exit_kind", "exited_at"),
+        Index("idx_cards_previous", "previous_card_id"),
     )
 
     id: Mapped[str] = _id()
@@ -451,6 +452,10 @@ class Card(Base):
     exit_reason: Mapped[str | None] = mapped_column(String(20))
     exit_note: Mapped[str | None] = mapped_column(String(500))
     exited_at: Mapped[str | None] = mapped_column(Instant)
+    #: PPLAT-568 (ng_0026): who took it off the board, and the cancelled card this one
+    #: continues (a card never goes back: opening again creates another).
+    exited_by: Mapped[str | None] = mapped_column(Id)
+    previous_card_id: Mapped[str | None] = mapped_column(Id)
 
 
 class CardType(Base):

@@ -471,15 +471,14 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "default_enabled": False,
     },
     # NGK-150 (UP9, 18/12/2026): cost of delay (CD3), the triage panel and discard with a
-    # reason. Business, on in the standalone Nagare, off in the Pampufa products until the
-    # product switches it on.
+    # reason. Business, on in the standalone Nagare and, since PPLAT-568 (24/12/2026), in the
+    # Pampufa products, where cancelling a card works even with the flag off.
     {
         "key": "cost_of_delay",
         "name": "Cost of delay and discard",
         "description": "Cost of delay on the upstream options, ranked by CD3 (cost of delay ÷ duration) on the board and in a triage panel, and discard with a reason, with the discard and abort rates in the metrics.",
         "min_plan": "business",
         "category": "metrics",
-        "off_in_products": True,
     },
     # NGK-151 (SP5, 19/12/2026): the projects' forecast health. Business, like the Monte
     # Carlo (PR9), sold to Team as the "Metrics and forecast" add-on (PR6). On in the

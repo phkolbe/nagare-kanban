@@ -19,6 +19,8 @@ import { CaixaDeLista } from '../../componentes/CaixaDeLista'
 import { Janela } from '../../componentes/Sobreposicao'
 import { mensagemDeErro, useT } from '../../i18n'
 import { SEM_CASO, vinculoDoCartao, type VinculoDoCaso } from '../cartao/casos'
+import { confirmaSempre, useNoProduto } from '../cartao/cancelar'
+import { PainelCanceladas } from '../cartao/CancelarTarefa'
 import { GavetaCartao } from '../cartao/GavetaCartao'
 import { ABAS_IA_DO_QUADRO, PainelIaDoQuadro, useAbasIaDoQuadro, type AbaIaDoQuadro } from '../ia/PainelIaDoQuadro'
 import { usePedirProposta } from '../devops/AceitarProposta'
@@ -45,7 +47,17 @@ import { NovoCartao } from './NovoCartao'
 import { SeloAtualizado } from './SeloAtualizado'
 import { DevolverCartao } from './DevolverCartao'
 import { criteriosDaSaida } from './politicas'
-import { destinosDoMenu, FILTROS_VAZIOS, filtrarNaTela, gravarFiltros, lerFiltros, ordenarColunas, regrasDo, validarDestino } from './regras'
+import {
+  destinosDoMenu,
+  FILTROS_VAZIOS,
+  filtrarNaTela,
+  gravarFiltros,
+  lerFiltros,
+  ordenarColunas,
+  providenciaDo,
+  regrasDo,
+  validarDestino,
+} from './regras'
 import {
   useFormatoFerramentas,
   useLigadoNoNavegador,
@@ -165,6 +177,19 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       },
       { replace: true },
     )
+  // PPLAT-568: as tarefas canceladas do quadro, so nos produtos da Pampufa.
+  const noProduto = useNoProduto()
+  const canceladasAbertas = noProduto && busca.get('canceladas') === '1'
+  const abrirCanceladas = (abertas: boolean) =>
+    setBusca(
+      (b) => {
+        const nova = new URLSearchParams(b)
+        if (abertas) nova.set('canceladas', '1')
+        else nova.delete('canceladas')
+        return nova
+      },
+      { replace: true },
+    )
   // A IA do quadro (NGK-193 a 198): aberta pelo botao ou pelo link do sino (`?ia=semana`).
   const abasIa = useAbasIaDoQuadro()
   const abaIa = busca.get('ia') as AbaIaDoQuadro | null
@@ -270,7 +295,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
     // NGK-159 (PE3): saindo de uma coluna com criterios, a confirmacao aparece para marca-los.
     const criterios = criteriosDaSaida(q, todasColunas, cartao, destinoId)
     if (veredito.devolucao) setDevolver({ cartao, destino })
-    else if (q.confirm_moves || criterios.length > 0) setConfirmar({ cartao, destino, criterios })
+    else if (q.confirm_moves || criterios.length > 0 || confirmaSempre(noProduto, destino)) setConfirmar({ cartao, destino, criterios })
     else mover.mutate({ cartao, destino: destinoId })
   }
 
@@ -433,6 +458,21 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
               >
                 <span>
                   ⇅ <span className="ng-so-largo">{t('triagem.botao')}</span>
+                </span>
+              </button>
+            )}
+            {noProduto && (
+              <button
+                type="button"
+                className={`btn sm ${canceladasAbertas ? '' : 'ghost'}`}
+                aria-haspopup="dialog"
+                aria-expanded={canceladasAbertas}
+                aria-label={t('canceladas.titulo')}
+                title={t('canceladas.dica')}
+                onClick={() => abrirCanceladas(!canceladasAbertas)}
+              >
+                <span>
+                  ⊘ <span className="ng-so-largo">{t('canceladas.botao')}</span>
                 </span>
               </button>
             )}
@@ -621,6 +661,14 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
         />
       )}
 
+      {canceladasAbertas && (
+        <PainelCanceladas
+          quadroId={quadroId}
+          fechar={() => abrirCanceladas(false)}
+          abrirCartao={(id) => trocarBusca((b) => b.set('cartao', id))}
+        />
+      )}
+
       {painelIa && (
         <PainelIaDoQuadro
           quadroId={quadroId}
@@ -671,7 +719,9 @@ export function ConfirmarMovimento({
   origem?: Coluna
   criterios?: string[]
 }) {
-  const { t } = useT()
+  const { t, data } = useT()
+  // PPLAT-568: nas tarefas da Pampufa, entregar fecha e nao volta: a pergunta diz isso e nao some.
+  const entrega = confirmaSempre(useNoProduto(), destino)
   const [naoPerguntar, setNaoPerguntar] = useState(false)
   const [marcados, setMarcados] = useState<string[]>([])
   const comPolitica = criterios.length > 0
@@ -680,7 +730,7 @@ export function ConfirmarMovimento({
     setMarcados((atual) => (ligado ? [...atual, criterio] : atual.filter((c) => c !== criterio)))
   return (
     <Janela
-      titulo={t('mover.confirmar_titulo')}
+      titulo={entrega ? t('mover.entregar_titulo', { chave: cartao.key }) : t('mover.confirmar_titulo')}
       fechar={fechar}
       largura={440}
       rodape={
@@ -691,7 +741,7 @@ export function ConfirmarMovimento({
             autoFocus={!comPolitica}
             onClick={() => (comPolitica ? confirmar(false, marcados) : confirmar(naoPerguntar))}
           >
-            {comPolitica && faltam > 0 ? t('politica.mover_mesmo') : t('mover.confirmar')}
+            {comPolitica && faltam > 0 ? t('politica.mover_mesmo') : t(entrega ? 'mover.entregar' : 'mover.confirmar')}
           </button>
           <button className="btn ghost" type="button" onClick={fechar}>
             {t('comum.cancelar')}
@@ -699,7 +749,9 @@ export function ConfirmarMovimento({
         </>
       }
     >
-      <p>{t('mover.confirmar_texto', { chave: cartao.key, coluna: destino.name })}</p>
+      <p>{t(entrega ? 'mover.entregar_texto' : 'mover.confirmar_texto', { chave: cartao.key, coluna: destino.name })}</p>
+      {entrega && cartao.due_date && <p>{t('mover.entregar_prazo', { prazo: data(cartao.due_date) })}</p>}
+      {entrega && providenciaDo(cartao) && <p>{t('mover.entregar_providencia')}</p>}
       {comPolitica ? (
         <fieldset className="ng-politica-marcar">
           <legend>{t('politica.marque', { coluna: origem?.name ?? '' })}</legend>
@@ -718,7 +770,7 @@ export function ConfirmarMovimento({
             {faltam > 0 ? t('politica.excecao_aviso') : '\u00a0'}
           </p>
         </fieldset>
-      ) : (
+      ) : entrega ? null : (
         <label className="ng-alternar">
           <input type="checkbox" checked={naoPerguntar} onChange={(e) => setNaoPerguntar(e.target.checked)} />
           {t('mover.nao_perguntar')}

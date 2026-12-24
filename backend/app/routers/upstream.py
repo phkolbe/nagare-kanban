@@ -1,15 +1,13 @@
 """Cost of delay, triage and discard with a reason (NGK-150, UP1–UP9) — the routes.
 
 * ``GET /boards/{id}/triage`` — the upstream options ranked by CD3 (UP3);
-* ``POST /cards/{id}/discard`` — ``{reason, note}``: the card leaves the board, *discarded*
-  before the commitment point and *aborted* after it (UP5); ``PATCH archived: false`` brings
-  it back and clears the exit;
 * ``GET /boards/{id}/metrics/discard`` — the discard and abort rates of the window (UP7);
-* ``/discard-reasons`` — the product's list (UP4), edited like the card types;
+* ``/discard-reasons`` — the product's list (UP4), edited like the card types; reading it and
+  discarding a card live in :mod:`.cancel` (PPLAT-568);
 * ``/cost-of-delay/settings`` — scale or money, and the days per size (UP1, UP2).
 
-Reading needs ``read_boards_metrics``; discarding, the same right as archiving a card;
-the list and the settings, ``manage_boards``. Every route sits behind the flag (UP9).
+Reading needs ``read_boards_metrics``; the list and the settings, ``manage_boards``. Every
+route sits behind the flag (UP9).
 """
 
 from __future__ import annotations
@@ -18,10 +16,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, status
-from kawa.model import exit_kind
 from kawa.time import Calendar
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import ROLE_CAPABILITIES
@@ -29,20 +26,18 @@ from ..db import new_id, utcnow
 from ..deps import (
     CurrentUser,
     get_board_or_404,
-    get_current_user,
     get_session,
     require_capability,
     require_flag,
 )
 from ..errors import BadRequest, Conflict, NotFound
 from ..flow.metrics import DEFAULT_WINDOW_DAYS, _parse_bound
-from ..integration import close_card
 from ..models import Card, DiscardReason, ProductSettings
 from ..settings import zone as settings_zone
 from ..tenancy import product_for_new_rows
 from ..upstream import (
-    DEFAULT_REASONS,
     FLAG,
+    REASON_LABELS,
     SIZES,
     cod_settings,
     discard_stats,
@@ -51,12 +46,11 @@ from ..upstream import (
     reason_key_from_name,
     triage,
 )
-from .cards import _bool, card_payload, fetch_card, record_event, require_card_write
 from .metrics import common_filters
 
 router = APIRouter(tags=["upstream"], dependencies=[Depends(require_flag(FLAG))])
 
-__all__ = ["router"]
+__all__ = ["reasons_out", "router"]
 
 
 # ---------------------------------------------------------------------------
@@ -98,80 +92,6 @@ async def get_discard_rate(
 
 
 # ---------------------------------------------------------------------------
-# discard / abort
-# ---------------------------------------------------------------------------
-
-
-class DiscardIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    reason: str = Field(min_length=1, max_length=20)
-    note: str | None = Field(default=None, max_length=500)
-
-
-@router.post("/cards/{card_id}/discard", summary="Discard (or abort) a card with a reason")
-async def discard_card(
-    card_id: str,
-    body: DiscardIn,
-    s: AsyncSession = Depends(get_session),
-    user: CurrentUser = Depends(get_current_user),
-) -> dict[str, Any]:
-    """UP5: before the commitment point the card is *discarded*, after it *aborted*.
-
-    Both archive the card and keep the reason; the history says who and why.
-    """
-    row = await fetch_card(s, card_id)
-    board = await require_card_write(s, user, row)
-    if _bool(row.get("archived")):
-        raise Conflict("card_archived", "The card is already out of the board.", {"id": row["id"]})
-    if row.get("delivered_at"):
-        raise Conflict(
-            "card_delivered",
-            "A delivered card is not discarded: archive it instead.",
-            {"id": row["id"]},
-        )
-    reasons = {r["key"]: r for r in await product_reasons(s, str(row["product_id"]))}
-    reason = reasons.get(body.reason)
-    if reason is None or reason["archived"]:
-        raise BadRequest(
-            f"“{body.reason}” is not a discard reason of this product.",
-            code="invalid_discard_reason",
-            details={
-                "reason": body.reason,
-                "allowed": [k for k, r in reasons.items() if not r["archived"]],
-            },
-        )
-    note = " ".join((body.note or "").split()) or None
-    if body.reason == "other" and not note:
-        raise BadRequest("Say why in a few words.", code="discard_note_required")
-    kind = exit_kind(committed=bool(row.get("committed_at")))
-    now = utcnow()
-    await s.execute(
-        update(Card)
-        .where(Card.id == row["id"])
-        .values(
-            archived=True,
-            exit_kind=kind,
-            exit_reason=body.reason,
-            exit_note=note,
-            exited_at=now,
-        )
-    )
-    record_event(
-        s,
-        row,
-        "archived",
-        actor_id=user["id"],
-        field=kind,
-        old_value=body.reason,
-        new_value=note,
-        at=now,
-    )
-    await close_card(s, row, delivered=False)
-    await s.commit()
-    return card_payload(await fetch_card(s, row["id"]), board=board)
-
-
-# ---------------------------------------------------------------------------
 # the product's reasons (UP4)
 # ---------------------------------------------------------------------------
 
@@ -190,7 +110,7 @@ class ReasonOrder(BaseModel):
     keys: list[str] = Field(min_length=1, max_length=100)
 
 
-async def _reasons(s: AsyncSession, user: CurrentUser) -> dict[str, Any]:
+async def reasons_out(s: AsyncSession, user: CurrentUser) -> dict[str, Any]:
     product = product_for_new_rows()
     return {
         "product_id": product,
@@ -242,14 +162,6 @@ async def _name_taken(s: AsyncSession, name: str, key: str | None = None) -> Non
             )
 
 
-@router.get("/discard-reasons", summary="The product's discard reasons (archived ones included)")
-async def list_reasons(
-    s: AsyncSession = Depends(get_session),
-    user: CurrentUser = Depends(require_capability("read_boards_metrics")),
-) -> dict[str, Any]:
-    return await _reasons(s, user)
-
-
 @router.post(
     "/discard-reasons", status_code=status.HTTP_201_CREATED, summary="Add a discard reason"
 )
@@ -277,7 +189,7 @@ async def create_reason(
         )
     )
     await s.commit()
-    return await _reasons(s, user)
+    return await reasons_out(s, user)
 
 
 @router.patch("/discard-reasons/{key}", summary="Rename, archive or bring back a discard reason")
@@ -292,7 +204,7 @@ async def update_reason(
     changes = payload.model_dump(exclude_unset=True)
     if "name" in changes:
         name = _clean(changes["name"])
-        if name is None and key not in DEFAULT_REASONS:
+        if name is None and key not in REASON_LABELS:
             raise BadRequest("Give the reason a name.", code="discard_reason_name_required")
         if name is not None:
             await _name_taken(s, name, key)
@@ -308,7 +220,7 @@ async def update_reason(
     elif changes.get("archived") is False:
         row.archived = False
     await s.commit()
-    return await _reasons(s, user)
+    return await reasons_out(s, user)
 
 
 @router.post("/discard-reasons/order", summary="Put the product's discard reasons in a new order")
@@ -332,7 +244,7 @@ async def order_reasons(
     for position, key in enumerate(payload.keys):
         rows[key].position = position
     await s.commit()
-    return await _reasons(s, user)
+    return await reasons_out(s, user)
 
 
 @router.delete("/discard-reasons/{key}", summary="Remove a discard reason no card has")
@@ -366,7 +278,7 @@ async def delete_reason(
         )
     await s.delete(row)
     await s.commit()
-    return await _reasons(s, user)
+    return await reasons_out(s, user)
 
 
 # ---------------------------------------------------------------------------

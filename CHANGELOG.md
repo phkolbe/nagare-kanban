@@ -16,6 +16,18 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.32] — 2026-12-24
+
+- **Nas Tarefas da Pampufa dá para cancelar uma tarefa, com o motivo** (PPLAT-568), em qualquer coluna antes de
+  Entregue. Quem move a tarefa pode cancelar. O motivo sai de uma lista, e o texto só é obrigatório em "Outro" e
+  nas tarefas de prazo judicial, que também mostram o prazo e pedem uma confirmação. A tarefa sai do quadro, não
+  conta como entregue e fica em **Canceladas**, com quem cancelou, quando e por quê.
+- **Uma tarefa cancelada não volta: abre-se uma nova a partir dela** (PPLAT-568). A nova leva o texto, o
+  responsável, o prazo e as tarefas da primeira e conta por que a primeira foi cancelada.
+- **Cancelar a tarefa cancela a providência, e cancelar a providência cancela a tarefa** (PPLAT-568).
+- **Entregar uma tarefa da Pampufa sempre pede confirmação** (PPLAT-568), mesmo com "não perguntar de novo".
+- **O custo do atraso e a triagem passam a valer nos produtos da Pampufa** (PPLAT-568). No Nagare sozinho nada muda.
+
 ## [2.0.0-rc.31] — 2026-12-24
 
 - **Todo cartão com prazo mostra a data no quadro, em qualquer classe** (PPLAT-562), com o amarelo de

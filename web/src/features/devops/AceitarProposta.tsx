@@ -8,6 +8,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { Cartao, Coluna, Proposta, Quadro } from '../../api/tipos'
+import { confirmaSempre, useNoProduto } from '../cartao/cancelar'
 import { useAlterarQuadro } from '../quadro/consultas'
 import { DevolverCartao } from '../quadro/DevolverCartao'
 import { ConfirmarMovimento } from '../quadro/TelaQuadro'
@@ -26,6 +27,7 @@ export function usePedirProposta(
 ): { pedir: (cartao: Cartao, proposta: Proposta) => void; janela: ReactNode; ocupado: boolean } {
   const aceitar = useAceitarProposta(quadroId)
   const alterarQuadro = useAlterarQuadro(quadroId)
+  const noProduto = useNoProduto()
   const [confirmar, setConfirmar] = useState<{ cartao: Cartao; proposta: Proposta; criterios: string[] } | null>(null)
   const [devolver, setDevolver] = useState<{ cartao: Cartao; proposta: Proposta } | null>(null)
 
@@ -34,7 +36,7 @@ export function usePedirProposta(
     // NGK-159 (PE3): saindo de uma coluna com criterios, a confirmacao aparece para marca-los.
     const criterios = proposta.kind === 'rework' ? [] : criteriosDaSaida(quadro, colunas, cartao, proposta.to_column_id)
     if (proposta.kind === 'rework') setDevolver({ cartao, proposta })
-    else if (quadro?.confirm_moves || criterios.length > 0) setConfirmar({ cartao, proposta, criterios })
+    else if (quadro?.confirm_moves || criterios.length > 0 || confirmaSempre(noProduto, colunaDaProposta(proposta, colunas))) setConfirmar({ cartao, proposta, criterios })
     else aceitar.mutate({ proposta })
   }
 

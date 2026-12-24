@@ -21,7 +21,7 @@ The arithmetic (cost, typical durations, CD3 and rates) is the Kawa's (:mod:`kaw
 KAWA-106); the scales, the table, the rounding and the names are the product's.
 
 Everything here sits behind the flag :data:`FLAG` (Business, on in the standalone Nagare and
-off in the Pampufa products until they switch it on, UP9).
+in the Pampufa products, PPLAT-568).
 """
 
 from __future__ import annotations
@@ -39,7 +39,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .db import iso, new_id, parse_iso, utcnow
 from .errors import BadRequest
-from .models import BoardColumn, Card, DiscardReason, ProductSettings, as_dict
+from .models import (
+    PRODUCT_STANDALONE,
+    BoardColumn,
+    Card,
+    DiscardReason,
+    ProductSettings,
+    as_dict,
+)
 from .texts import N_, _
 
 __all__ = [
@@ -50,8 +57,12 @@ __all__ = [
     "DEFAULT_SIZE_DAYS",
     "FLAG",
     "MIN_SAMPLE",
+    "OTHER",
+    "PRODUCT_REASONS",
+    "REASON_LABELS",
     "check_reason",
     "cod_settings",
+    "default_reasons",
     "discard_stats",
     "materialise_reasons",
     "product_reasons",
@@ -86,7 +97,21 @@ DEFAULT_REASONS: tuple[str, ...] = (
     "missed_window",
     "other",
 )
+#: PPLAT-568: the list a Pampufa product starts with (Paulo, 24/12/2026).
+PRODUCT_REASONS: tuple[str, ...] = (
+    "not_needed",
+    "duplicate",
+    "solved_elsewhere",
+    "opened_by_mistake",
+    "client_gave_up",
+    "other",
+)
+#: The reason that asks for a text.
+OTHER = "other"
 REASON_LABELS: dict[str, str] = {
+    "not_needed": N_("Not needed anymore"),
+    "opened_by_mistake": N_("Opened by mistake"),
+    "client_gave_up": N_("The client gave up"),
     "no_value": N_("Not enough value"),
     "duplicate": N_("Duplicate"),
     "solved_elsewhere": N_("Solved another way"),
@@ -131,6 +156,11 @@ def reason_label(key: str | None, name: str | None = None) -> str:
     return key or "—"
 
 
+def default_reasons(product_id: str) -> tuple[str, ...]:
+    """The list before the product changes it: its own in the Pampufa products."""
+    return DEFAULT_REASONS if product_id == PRODUCT_STANDALONE else PRODUCT_REASONS
+
+
 async def product_reasons(s: AsyncSession, product_id: str) -> list[dict[str, Any]]:
     """The product's reasons in order, archived ones included (``builtin``: the default list)."""
     rows = (
@@ -143,7 +173,7 @@ async def product_reasons(s: AsyncSession, product_id: str) -> list[dict[str, An
     if not rows:
         return [
             {"key": key, "name": None, "position": i, "archived": False, "builtin": True}
-            for i, key in enumerate(DEFAULT_REASONS)
+            for i, key in enumerate(default_reasons(product_id))
         ]
     return [
         {
@@ -179,7 +209,7 @@ async def materialise_reasons(s: AsyncSession, product_id: str) -> None:
     if exists:
         return
     now = utcnow()
-    for position, key in enumerate(DEFAULT_REASONS):
+    for position, key in enumerate(default_reasons(product_id)):
         s.add(
             DiscardReason(
                 id=new_id(),

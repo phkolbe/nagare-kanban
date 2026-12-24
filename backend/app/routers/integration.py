@@ -9,6 +9,8 @@ Called by the Pampufa with its service token (role ``system``) and the product i
     Where that card stands.
 ``POST /integration/providencias/{id}/resolved-at-origin``
     The cause vanished in the owning service: comment and tag the card (NG11).
+``POST /integration/providencias/{id}/cancel``
+    The providência was cancelled in the Pampufa: its card is cancelled too (PPLAT-568).
 
 And by people who administer a product's board:
 
@@ -37,6 +39,7 @@ from ..deps import CurrentUser, get_current_user, get_session, require_capabilit
 from ..errors import NotFound
 from ..integration import (
     _visible_products,
+    cancel_from_pampufa,
     card_for_providencia,
     card_url,
     ensure_product_link,
@@ -93,6 +96,19 @@ class ProvidenciaIn(BaseModel):
     #: the same.
     entidade: str | None = Field(default=None, max_length=80)
     entidade_id: str | None = Field(default=None, max_length=64)
+    #: PPLAT-568: it guards a court deadline (cancelling asks for confirmation and a text).
+    prazo_judicial: bool | None = None
+    #: PPLAT-568: the cancelled providência this one continues, and what to say about it.
+    anterior_id: str | None = Field(default=None, max_length=80)
+    contexto: str | None = Field(default=None, max_length=20000)
+
+
+class CancelIn(BaseModel):
+    #: The key of the reason, and its name in the Pampufa (used when the key is unknown here).
+    motivo: str = Field(min_length=1, max_length=40)
+    motivo_nome: str | None = Field(default=None, max_length=80)
+    nota: str | None = Field(default=None, max_length=500)
+    por: Person | None = None
 
 
 class ResolvedIn(BaseModel):
@@ -187,6 +203,35 @@ async def resolved_at_origin(
         raise NotFound("Providência", providencia_id, code="providencia_not_found")
     result = await resolve_at_origin(
         s, providencia_id, resolved_at=payload.em, origin=payload.origem, actor_id=user["id"]
+    )
+    await s.commit()
+    summary = await _summary(s, result["card"])
+    return {"changed": result["changed"], "state": result["ref"]["state"], "card": summary}
+
+
+@router.post(
+    "/providencias/{providencia_id}/cancel",
+    summary="The providência was cancelled in the Pampufa: cancel its card (idempotent)",
+)
+async def cancel_providencia(
+    providencia_id: str,
+    payload: CancelIn,
+    s: AsyncSession = Depends(get_session),
+    user: CurrentUser = Depends(system_only),
+) -> dict[str, Any]:
+    """PPLAT-568: the card leaves the board with the same reason and author. Delivered or
+    already out, nothing changes (``changed: false``); no webhook goes back."""
+    ref = await find_ref(s, providencia_id)
+    if ref is None or ref["product_id"] != user["product_id"]:
+        raise NotFound("Providência", providencia_id, code="providencia_not_found")
+    result = await cancel_from_pampufa(
+        s,
+        providencia_id,
+        reason=payload.motivo,
+        reason_text=payload.motivo_nome,
+        note=payload.nota,
+        person=payload.por.model_dump() if payload.por else None,
+        actor_id=user["id"],
     )
     await s.commit()
     summary = await _summary(s, result["card"])

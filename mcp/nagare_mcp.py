@@ -2646,6 +2646,8 @@ def tool_discard_card(client: NagareClient, args: dict[str, Any]) -> dict[str, A
     body = {"reason": _require(args, "reason")}
     if args.get("note"):
         body["note"] = args["note"]
+    if args.get("confirm"):
+        body["confirm"] = True
     card = client.post(f"/cards/{_q(card_id)}/discard", body)
     return {
         "exit": card.get("exit_kind"),
@@ -3708,11 +3710,17 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         "Take a card off the board with a reason (NGK-150): before the commitment point it is "
         "discarded (a good, cheap decision), after it aborted. The card is archived and the "
         "reason feeds the discard and abort rates. Reasons from list_discard_reasons; "
-        "'other' needs a note. Undo with archive_card restore.",
+        "'other' needs a note. Undo with archive_card restore on the standalone Nagare; in a "
+        "Pampufa product a card never goes back, and one that guards a court deadline also "
+        "needs a note and confirm=true, given only when the person said so.",
         {
             "card_id": _CARD_ID,
             "reason": {"type": "string", "description": "Reason key (list_discard_reasons)."},
             "note": {"type": "string", "maxLength": 500, "description": "A few words on why."},
+            "confirm": {
+                "type": "boolean",
+                "description": "The person confirmed cancelling a card with a court deadline.",
+            },
         },
         ["card_id", "reason"],
         tool_discard_card,

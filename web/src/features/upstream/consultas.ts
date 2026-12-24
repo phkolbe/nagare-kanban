@@ -5,7 +5,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 
-import { useNagare } from '../../app/contexto'
+import { PRODUTO_SOZINHO, useNagare } from '../../app/contexto'
 import { chaves, nagare } from '../../api/nagare'
 import type { Cartao, Tamanho } from '../../api/tipos'
 import { useT, type Traducao } from '../../i18n'
@@ -16,7 +16,18 @@ export type ValorDoCusto = (typeof VALORES)[number]
 export type UrgenciaDoCusto = (typeof URGENCIAS)[number]
 export type ModoDoCusto = 'scale' | 'money'
 export type Faltando = 'cost' | 'size' | null
-export const MOTIVOS_PADRAO = ['no_value', 'duplicate', 'solved_elsewhere', 'too_costly', 'missed_window', 'other'] as const
+export const MOTIVOS_PADRAO = [
+  'no_value',
+  'duplicate',
+  'solved_elsewhere',
+  'too_costly',
+  'missed_window',
+  'other',
+  // PPLAT-568: os da lista padrao dos produtos da Pampufa.
+  'not_needed',
+  'opened_by_mistake',
+  'client_gave_up',
+] as const
 export type MotivoPadrao = (typeof MOTIVOS_PADRAO)[number]
 
 export interface OpcaoDaTriagem {
@@ -121,7 +132,8 @@ export function useMotivos() {
   return useQuery({
     queryKey: ['nagare', produto, 'motivos-de-descarte'],
     queryFn: () => nagare<ListaDeMotivos>(produto, '/discard-reasons'),
-    enabled: flag,
+    // Nos produtos cancelar independe da flag (PPLAT-568).
+    enabled: flag || produto !== PRODUTO_SOZINHO,
     staleTime: 60_000,
   })
 }

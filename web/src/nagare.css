@@ -2970,6 +2970,20 @@ a.ng-pilula.ng-sem-cartao:hover {
 .ng-triagem td button.link {
   text-align: left;
 }
+/* PPLAT-568: as tarefas canceladas do quadro. */
+.ng-canceladas-lista {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.ng-canceladas-lista li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft, var(--line));
+  overflow-wrap: anywhere;
+}
+.ng-canceladas-lista button.link {
+  text-align: left;
+}
 
 /* NGK-159 (PE4): o i discreto no cabecalho das colunas com politica e a lista ao passar o mouse. */
 .ng-politica-icone {

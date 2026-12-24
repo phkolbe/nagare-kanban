@@ -5,6 +5,7 @@
  * CHAMADAS com dados no formato real da API do Nagare.
  */
 
+import { confirmaSempre, filtrarCancelados, podeAbrirDeNovo, podeCancelar, type CartaoCancelado } from '../features/cartao/cancelar'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Router } from 'react-router-dom'
@@ -2317,6 +2318,49 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
       .filter((r) => !/ng-fechar-gaveta/.test(r.seletor))
       .map((r) => r.seletor),
     [],
+  )
+}
+
+// PPLAT-568: cancelar com motivo e confirmar o fechamento, so nas tarefas da Pampufa.
+{
+  const entregue = { kind: 'done' as const }
+  const fazendo = { kind: 'activity' as const }
+  confere(
+    'entregar sempre confirma no produto; no Nagare sozinho e nas outras colunas vale o quadro (PPLAT-568)',
+    [confirmaSempre(true, entregue), confirmaSempre(true, fazendo), confirmaSempre(false, entregue), confirmaSempre(true, undefined)],
+    [true, false, false, false],
+  )
+  const pede = (motivo: string, nota: string, confirmo: boolean, judicial: boolean) => podeCancelar({ motivo, nota, confirmo }, judicial)
+  confere(
+    'cancelar pede motivo; texto so com Outro e em prazo judicial, que ainda pede a confirmacao (PPLAT-568)',
+    [
+      pede('', 'texto', true, false),
+      pede('duplicate', '', false, false),
+      pede('other', '  ', false, false),
+      pede('other', 'virou outra', false, false),
+      pede('duplicate', '', true, true),
+      pede('duplicate', 'ja respondida', false, true),
+      pede('duplicate', 'ja respondida', true, true),
+    ],
+    [false, true, false, true, false, false, true],
+  )
+  confere(
+    'abrir de novo so para a tarefa que saiu sem ser entregue, e so no produto (PPLAT-568)',
+    [
+      podeAbrirDeNovo({ archived: true, delivered_at: null }, true),
+      podeAbrirDeNovo({ archived: true, delivered_at: '2026-12-24T00:00:00Z' }, true),
+      podeAbrirDeNovo({ archived: false, delivered_at: null }, true),
+      podeAbrirDeNovo({ archived: true, delivered_at: null }, false),
+    ],
+    [true, false, false, false],
+  )
+  const item = (key: string, title: string, note: string | null) =>
+    ({ id: key, key, title, note, reason_name: 'Duplicada', by: 'Joana', column_name: 'Entrada', due_date: null, exit_kind: 'discarded', reason: 'duplicate', at: null, next_card: null }) as CartaoCancelado
+  const lista = [item('SRADV-1', 'Petição inicial', null), item('SRADV-2', 'Contrato', 'já está na outra')]
+  confere(
+    'a busca das canceladas ignora acento e olha titulo, motivo, texto e pessoa (PPLAT-568)',
+    ['peticao', 'duplicada joana', 'JA ESTA', 'nada disso', ''].map((b) => filtrarCancelados(lista, b).map((i) => i.key)),
+    [['SRADV-1'], ['SRADV-1', 'SRADV-2'], ['SRADV-2'], [], ['SRADV-1', 'SRADV-2']],
   )
 }
 

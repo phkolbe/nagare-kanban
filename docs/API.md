@@ -1285,7 +1285,18 @@ POST {NAGARE_PAMPUFA_URL}/api/v1/integracao/nagare/eventos
 |---|---|---|
 | `cartao.entregue` | The card enters the delivery column (`POST /cards/{id}/move`) | `providencia_id, cartao_id, cartao_chave, resolvido_na_origem, em` |
 | `cartao.arquivado` | The card is archived (`DELETE /cards/{id}` or `PATCH archived: true`): the providência is discarded | same as above |
+| `cartao.reaberto` | A new card was opened from a cancelled one (`POST /cards/{id}/reopen`): the Pampufa records a new providência, with the id given here | `providencia_id` (the cancelled one), `nova_providencia_id, cartao_id, cartao_chave, cartao_url, cartao_anterior_chave, contexto, por, em` |
 | `cartao.movido` | A flow swap recreated the card on the new board (§14.4) | `providencia_id, cartao_id, cartao_chave, cartao_url, cartao_anterior_chave, em` |
+
+When the card was cancelled with a reason, `cartao.arquivado` also carries `cancelado: {motivo,
+motivo_nome, nota, por: {sub, nome}}` (PPLAT-568). The event keeps its name so that an older Pampufa
+still discards the providência.
+
+The other way round, `POST /integration/providencias/{id}/cancel {motivo, motivo_nome, nota, por}`
+cancels the card of a providência cancelled in the Pampufa: idempotent, never refuses (`changed:
+false` for a card delivered or already out) and sends no webhook back. `POST
+/integration/providencias` also takes `prazo_judicial`, and `anterior_id` with `contexto` when the
+providência continues a cancelled one.
 
 Delivery rounds run every **`NAGARE_WEBHOOK_INTERVALO`** seconds (default 5), up to 50
 notifications per round. A notification the Pampufa does not accept is retried with
@@ -2471,8 +2482,9 @@ so no daily limit; the month's caps still apply.
 
 ## 20. Cost of delay (CD3) and discard with a reason (NGK-150, 18/12/2026, decisoes-nagare §26)
 
-Flag `cost_of_delay` (Business; off in the Pampufa products). Without it every route below answers
-403 and the KMM leaves the discard rate out.
+Flag `cost_of_delay` (Business; on in the Pampufa products since PPLAT-568). Without it every route
+below answers 403 and the KMM leaves the discard rate out, except leaving the board with a reason,
+which the products always have (§20.1).
 
 **On the card.** `POST /cards` and `PATCH /cards/{id}` take `cod_value` (`low`, `medium`, `high`,
 `very_high`), `cod_urgency` (`can_wait`, `decays`, `fixed_date`, `now`) and `cod_weekly` (money per
@@ -2489,7 +2501,7 @@ the last 365 days, when there are five or more; otherwise the product's table.
 |---|---|---|---|
 | `GET` | `/boards/{id}/triage` | who reads the board | `{mode, durations: {xs..xl: {days, source: history\|table, sample}}, items, with_cd3}`; `items` are the open, non-archived cards of the upstream columns, best CD3 first (`rank`), then those without CD3 with `missing` = `size` or `cost` |
 | `GET` | `/boards/{id}/metrics/discard` | `read_boards_metrics` | the metric filters (`from`, `to`, `project_id`); `{discarded, committed, aborted, delivered, discard_rate_pct, abort_rate_pct, decided, low_confidence, reasons, cards}`. Discard rate = discarded ÷ (discarded + committed); abort rate = aborted ÷ (aborted + delivered); `low_confidence` under 8 decided |
-| `POST` | `/cards/{id}/discard` | who edits cards | `{reason, note}`: archives the card as `discarded` (no commitment yet) or `aborted` (after the commitment point), with a history line. 409 `card_archived` or `card_delivered`; 400 `invalid_discard_reason`; 400 `discard_note_required` with the reason `other`. Restoring the card (`PATCH archived=false`) clears the exit |
+| `POST` | `/cards/{id}/discard` | who edits cards | `{reason, note}`: archives the card as `discarded` (no commitment yet) or `aborted` (after the commitment point), with a history line. 409 `card_archived` or `card_delivered`; 400 `invalid_discard_reason`; 400 `discard_note_required` with the reason `other`. In the standalone Nagare, restoring the card (`PATCH archived=false`) clears the exit |
 | `GET` | `/discard-reasons` | signed in | the product's list (`{items, customised}`); the default six until the first change: `no_value`, `duplicate`, `solved_elsewhere`, `too_costly`, `missed_window`, `other` |
 | `POST` | `/discard-reasons` | administrator | `{name}` → 201 |
 | `PATCH` | `/discard-reasons/{key}` | administrator | `{name?, archived?}` |
@@ -2502,6 +2514,23 @@ the last 365 days, when there are five or more; otherwise the product's table.
 the rates against the previous period, the reasons, the cards that left and the top 20 of the
 triage. The MCP server adds `get_triage`, `discard_card`, `list_discard_reasons` and
 `get_discard_rate`, and `update_card` takes the three cost fields.
+
+### 20.1 Cancelling in the Pampufa products (PPLAT-568, 24/12/2026, decisoes-nagare §34)
+
+In a product a card **never goes back**. Cancelling is the discard above, whatever the plan and the
+flags say, with the product's own default reasons (`not_needed`, `duplicate`, `solved_elsewhere`,
+`opened_by_mistake`, `client_gave_up`, `other`). The standalone Nagare is unchanged.
+
+| Method | Route | Who | Notes |
+|---|---|---|---|
+| `POST` | `/cards/{id}/discard` | who edits cards | also takes `confirm`. A card that guards a court deadline (`judicial` in `GET /cards/{id}`) needs a `note` (400 `discard_note_required`) and `confirm: true` (409 `judicial_confirmation_required`) |
+| `POST` | `/cards/{id}/reopen` | who edits cards | a **new** card in the first column, from one that left undelivered: same title, assignee, class, due date, size, tags, case and checklist, and a description that says when, by whom and why the first left. 201; asking again answers the same card with 200 and `created: false`. 409 `card_not_cancelled`, `card_was_recreated` (swap of flow) or, in the standalone Nagare, `restore_instead` |
+| `GET` | `/boards/{id}/cancelled` | who reads the board | `{items, total}`, newest first (up to 300): `key, title, column_name, reason, reason_name, note, at, by, next_card` |
+
+`GET /cards/{id}` gains `judicial`, `exit` (`{kind, reason, reason_name, note, at, by}`),
+`previous_card` and `next_card`. In a product, `PATCH archived=false` of an undelivered card answers
+409 `card_never_goes_back`, and archiving an open card with a court deadline 409
+`judicial_needs_cancel`.
 
 ## 21. Explicit column policies (NGK-159, 18/12/2026, decisoes-nagare §27)
 

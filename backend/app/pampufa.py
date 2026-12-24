@@ -54,6 +54,8 @@ EVENT_DELIVERED = "cartao.entregue"
 EVENT_ARCHIVED = "cartao.arquivado"
 #: A swap of flow (NG14) recreated the card on the new board: new key and link.
 EVENT_MOVED = "cartao.movido"
+#: PPLAT-568: a new card was opened from a cancelled one, with a new providência.
+EVENT_REOPENED = "cartao.reaberto"
 
 _MAX_BACKOFF = timedelta(minutes=10)
 
