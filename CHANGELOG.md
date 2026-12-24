@@ -16,6 +16,14 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.30] — 2026-12-23
+
+- **A coerência com a Lei de Little só aparece com 8 entregas ou mais no período** (KAWA-110). Com menos, a tela diz que
+  houve pouco trabalho entregue. Antes, um quadro com uma única entrega mostrava milhões. Nesses quadros, a maturidade
+  (KMM) deixa de contar essa medida como coletada.
+- **Num período passado, o cartão que ainda não tinha começado mostra a idade desde a chegada ao quadro,** e não 0
+  (KAWA-110). A média e a mediana de idade desses períodos sobem. O período até hoje não muda.
+
 ## [2.0.0-rc.29] — 2026-12-23
 
 - **Na Pampufa, o menu de Tarefas mostra o grupo CRM · Deai** para quem tem papel do CRM no produto (DEAI-119).
