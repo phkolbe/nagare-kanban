@@ -20,6 +20,7 @@ import { useAlterarQuadro, useMover, useQuadro, useVisao } from '../quadro/consu
 import { DevolverCartao } from '../quadro/DevolverCartao'
 import { FILTROS_VAZIOS, ordenarColunas, regrasDo, validarDestino } from '../quadro/regras'
 import { ConfirmarMovimento } from '../quadro/TelaQuadro'
+import { confirmaSempre, useNoProduto } from './cancelar'
 import { criteriosDaSaida } from '../quadro/politicas'
 import { useCartao } from './acoes'
 import { useEdicaoDoCartao } from './edicao'
@@ -76,6 +77,7 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
   const mover = useMover(c.board_id)
   const alterarQuadro = useAlterarQuadro(c.board_id)
   const [confirmar, setConfirmar] = useState<{ cartao: Cartao; destino: Coluna; criterios: string[] } | null>(null)
+  const noProduto = useNoProduto()
   const [devolver, setDevolver] = useState<{ cartao: Cartao; destino: Coluna } | null>(null)
 
   useEffect(() => {
@@ -109,7 +111,7 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
     // NGK-159 (PE3): saindo de uma coluna com criterios, a confirmacao aparece para marca-los.
     const criterios = criteriosDaSaida(q, colunas, alvo, destinoId)
     if (veredito.devolucao) setDevolver({ cartao: alvo, destino })
-    else if (q.confirm_moves || criterios.length > 0) setConfirmar({ cartao: alvo, destino, criterios })
+    else if (q.confirm_moves || criterios.length > 0 || confirmaSempre(noProduto, destino)) setConfirmar({ cartao: alvo, destino, criterios })
     else mover.mutate({ cartao: alvo, destino: destinoId })
   }
 

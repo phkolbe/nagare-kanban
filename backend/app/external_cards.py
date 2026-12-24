@@ -8,7 +8,7 @@ The service owns the step and the card mirrors it, both ways (decision of Paulo,
   assignee, case and client, tags, the *stage* and ``archived``). The stage is read the same
   way on any flow (:func:`~backend.app.integration.stages_of`): ``a_fazer``, ``fazendo``,
   ``aguardando`` or ``entregue``; the card goes to the first column of that stage. A
-  delivered card is never sent back: when the service reopens the step, a new card is
+  delivered or cancelled card is never sent back: when the service reopens the step, a new card is
   opened for it and the reference moves there (the old one stays delivered).
 * :func:`cards_state` — ``POST /integration/cards/{source}/state``: where each card stands
   (stage, archived, due date, assignee, title), so the service brings back what people
@@ -378,6 +378,12 @@ async def upsert_card(
         # keeps its delivery in the metrics).
         card = None
         reopened = True
+    if card is not None and card.get("exit_kind") and not archived:
+        # PPLAT-568: neither does a cancelled one. The new card takes the reference.
+        from .cancel import reopen_card
+
+        card, reopened = await reopen_card(s, card, user)
+        created = reopened
     if card is None:
         card = await _new_card(
             s,

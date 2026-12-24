@@ -41,6 +41,8 @@ import { AbaEntrega } from './AbaEntrega'
 import { AbaHoras } from './AbaHoras'
 import { AbaHistorico } from './AbaHistorico'
 import { AbaTarefas } from './AbaTarefas'
+import { useNoProduto } from './cancelar'
+import { FaixaDeCancelada } from './CancelarTarefa'
 import { IconeDoCartao } from './IconeDoCartao'
 
 type Aba = 'detalhes' | 'tarefas' | 'horas' | 'historico' | 'entrega' | 'bloqueios' | 'comentarios' | 'ia'
@@ -182,6 +184,7 @@ export function ConteudoDoCartao({
   const tempo = useTempoDoCartao(idadeDias !== undefined ? idadeDias : c.age_days, quadro.sle_days)
   const lacrado = c.envelope_state === 'sealed'
   const providencia = providenciaDo(c)
+  const noProduto = useNoProduto()
   const editavel = podeEditar && !c.archived
   // Os campos da aba Detalhes abrem pelo Editar (ED1); o envelope lacrado nao se edita.
   const editaDetalhes = editavel && !lacrado
@@ -216,7 +219,7 @@ export function ConteudoDoCartao({
           {c.column_name && <Tag cor="azul">{c.column_name}</Tag>}
           {lacrado && <Tag cor="ouro">{t('cartao.lacrado')}</Tag>}
           {bloqueio && <Tag cor="vermelho">{t('cartao.bloqueado')}</Tag>}
-          {c.archived && <Tag>{t('cartao.arquivado')}</Tag>}
+          {c.archived && (noProduto && c.exit_kind ? <Tag cor="vermelho">{t('cancelar.marca')}</Tag> : <Tag>{t('cartao.arquivado')}</Tag>)}
           {tempo && !c.delivered_at && <SeloDoTempo {...tempo} />}
         </div>
         {tempo && !c.delivered_at && !lacrado && tempo.tempo.fracao != null && (
@@ -258,7 +261,8 @@ export function ConteudoDoCartao({
               </button>
             )}
             {editavel && lacrado && eu?.flags.envelope !== false && <AbrirEnvelope cartao={c} />}
-            {editavel && (
+            {/* PPLAT-568: prazo judicial nao sai do quadro sem motivo; so pelo Cancelar. */}
+            {editavel && !(c.judicial && !c.delivered_at) && (
               <button type="button" className="btn sm ghost" onClick={() => setArquivar(true)}>
                 <IconeDoCartao nome="arquivar" />
                 {t('cartao.arquivar')}
@@ -270,7 +274,9 @@ export function ConteudoDoCartao({
         )}
       </header>
 
-      {providencia && (
+      <FaixaDeCancelada cartao={c} podeEditar={podeEditar} />
+
+      {providencia && !c.archived && (
         <Aviso tipo={providencia.resolvidaNaOrigem ? 'alerta' : 'info'}>
           <b>{t('cartao.providencia_titulo')}</b>{' '}
           {providencia.resolvidaNaOrigem ? t('cartao.providencia_resolvida') : t('cartao.providencia_texto')}

@@ -13,6 +13,7 @@ import { comEsteira, eficienciaDosTotais } from './eficiencia'
 import { useEsteira } from '../devops/consultas'
 import { useT, type Chave } from '../../i18n'
 import { nomeDoMotivo, useMotivos } from '../upstream/consultas'
+import { useNoProduto } from './cancelar'
 
 const EVENTOS = new Set([
   'created',
@@ -48,6 +49,7 @@ export function AbaHistorico({ cartao }: { cartao: CartaoDetalhe }) {
   const { t, dataHora, numero, eu } = useT()
   const produto = useNagare().produto
   const motivos = useMotivos()
+  const noProduto = useNoProduto()
   const historico = useQuery({
     queryKey: chaves.historico(produto, cartao.id),
     queryFn: () => nagare<Historico>(produto, `/cards/${cartao.id}/history`),
@@ -82,9 +84,16 @@ export function AbaHistorico({ cartao }: { cartao: CartaoDetalhe }) {
       const chave = e.old_value ?? ''
       const motivo = motivos.data?.items.find((m) => m.key === chave) ?? { key: chave, name: null }
       const nome = nomeDoMotivo(motivo, t)
+      if (noProduto) {
+        return e.new_value ? t('historico.cancelada_com_nota', { motivo: nome, nota: e.new_value }) : t('historico.cancelada', { motivo: nome })
+      }
       return e.new_value
         ? t(`historico.${e.field}_com_nota`, { motivo: nome, nota: e.new_value })
         : t(`historico.${e.field}`, { motivo: nome })
+    }
+    // PPLAT-568: aberta de novo num cartao novo (nos dois, um aponta para o outro).
+    if (e.event_type === 'updated' && (e.field === 'opened_from' || e.field === 'opened_again')) {
+      return t(`historico.${e.field}`, { chave: e.new_value ?? '' })
     }
     // IA9 (NGK-190): a pessoa aplicou uma proposta da IA (o valor e a funcao).
     if (e.event_type === 'updated' && e.field === 'ai_assist') {

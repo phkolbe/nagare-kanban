@@ -31,6 +31,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from .. import avisos
+from ..cancel import (
+    exit_details,
+    is_judicial,
+    previous_and_next,
+    refuse_archive,
+    refuse_restore,
+)
 from ..card_types import check_type, default_type, product_types
 from ..cases import CASE_FIELDS, case_values
 from ..config import (
@@ -1429,6 +1436,9 @@ async def get_card(
                 "sle_percentile": board.get("sle_percentile"),
             },
             "can_edit": can_write_board(user, board),
+            "judicial": is_judicial(row),
+            "exit": await exit_details(s, row),
+            **await previous_and_next(s, row),
         }
     )
     return data
@@ -1579,9 +1589,14 @@ async def update_card(
             )
             applied.append({"field": "case", "old": old_case, "new": new_case})
 
+    if values.get("archived") is True:
+        refuse_archive(row)
     if values.get("archived") is False:
+        refuse_restore(row)
         # NGK-150 (UP5): a restored card is no longer discarded nor aborted.
-        values.update(exit_kind=None, exit_reason=None, exit_note=None, exited_at=None)
+        values.update(
+            exit_kind=None, exit_reason=None, exit_note=None, exited_at=None, exited_by=None
+        )
         # Restoring a card puts it back in its column: it has to fit there.
         column = next(
             (c for c in await board_columns(s, board["id"]) if c["id"] == row["column_id"]), None
@@ -1633,6 +1648,7 @@ async def delete_card(
     await require_card_write(s, user, row)
     if _bool(row.get("archived")):
         return {"ok": True, "id": row["id"], "message": "Card was already archived."}
+    refuse_archive(row)
     await s.execute(update(Card).where(Card.id == row["id"]).values(archived=True))
     record_event(
         s,

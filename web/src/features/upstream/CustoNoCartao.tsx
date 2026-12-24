@@ -10,6 +10,8 @@ import type { Cartao, CartaoDetalhe } from '../../api/tipos'
 import { Janela } from '../../componentes/Sobreposicao'
 import { useT, type Traducao } from '../../i18n'
 import { useAcaoNoCartao } from '../cartao/acoes'
+import { useNoProduto } from '../cartao/cancelar'
+import { BotaoCancelarTarefa } from '../cartao/CancelarTarefa'
 import { IconeDoCartao } from '../cartao/IconeDoCartao'
 import {
   URGENCIAS,
@@ -170,7 +172,10 @@ export function CampoCustoDoAtraso({
 export function BotaoDescartar({ cartao, feito }: { cartao: CartaoDetalhe; feito: () => void }) {
   const { t } = useT()
   const ligado = useCustoLigado()
+  const noProduto = useNoProduto()
   const [aberto, setAberto] = useState(false)
+  // PPLAT-568: nas tarefas da Pampufa o mesmo descarte se chama "Cancelar tarefa".
+  if (noProduto) return <BotaoCancelarTarefa cartao={cartao} feito={feito} />
   if (!ligado || cartao.delivered_at || cartao.archived) return null
   const saida = saidaDo(cartao)
   return (

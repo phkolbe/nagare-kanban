@@ -55,6 +55,7 @@ from .tenancy import local_role_in, project_key_for, role_from_pampufa
 __all__ = [
     "STAGES",
     "TAG_RESOLVED_AT_ORIGIN",
+    "cancel_from_pampufa",
     "card_for_providencia",
     "card_url",
     "close_card",
@@ -488,14 +489,17 @@ async def _insert_card(
     s: AsyncSession,
     *,
     board: dict[str, Any],
-    project: dict[str, Any],
+    project: dict[str, Any] | None,
     column: dict[str, Any],
     fields: dict[str, Any],
     actor_id: str | None,
     note: str,
     at: str,
+    key_prefix: str | None = None,
 ) -> dict[str, Any]:
-    """A card in ``column`` with its creation movement and event (no commit)."""
+    """A card in ``column`` with its creation movement and event (no commit). A card without
+    a project says its ``key_prefix``."""
+    prefix = project["key"] if project else key_prefix
     position = await s.scalar(
         select(func.coalesce(func.max(Card.position), -1)).where(Card.column_id == column["id"])
     )
@@ -504,8 +508,8 @@ async def _insert_card(
         product_id=board["product_id"],
         board_id=board["id"],
         column_id=column["id"],
-        project_id=project["id"],
-        key=await next_card_key(s, project["key"], board["product_id"]),
+        project_id=project["id"] if project else None,
+        key=await next_card_key(s, str(prefix), board["product_id"]),
         position=int(position if position is not None else -1) + 1,
         envelope_state="opened",
         is_blocked=False,
@@ -582,13 +586,21 @@ async def card_for_providencia(
         )
 
     now = utcnow()
+    # PPLAT-568: the providência continues a cancelled one. If the card was already opened
+    # again on the board, that card is this providência's.
+    previous = await _card_of(s, payload.get("anterior_id"), product_id)
+    if previous is not None:
+        await advisory_lock(s, "reopen-card", previous["id"])
+        adopted = await _adopt_reopened(s, previous, providencia_id)
+        if adopted is not None:
+            return adopted, False
     servico = str(payload.get("servico") or "")
     tipo = str(payload.get("tipo") or "")
     url = payload.get("url")
     motivo = str(payload.get("motivo") or "")
-    description = motivo
-    if url:
-        description = f"{motivo}\n\nResolver em: {url}" if motivo else f"Resolver em: {url}"
+    # ``contexto``: what the new card says about the cancelled one it continues.
+    texts = [str(payload.get("contexto") or "").strip(), motivo]
+    description = "\n\n".join([t for t in texts if t] + ([f"Resolver em: {url}"] if url else []))
     tags = [tag for tag in (TAG_PROVIDENCIA, servico, tipo) if tag]
     # PPLAT-310: a providência about one SR Adv case (its link is the case page, or it says
     # so in ``entidade``) is a card about that case, found by the case's "Tarefas" filter.
@@ -626,8 +638,14 @@ async def card_for_providencia(
                     "servico": servico,
                     "tipo": tipo,
                     "url": url,
+                    **(
+                        {"prazo_judicial": bool(payload["prazo_judicial"])}
+                        if payload.get("prazo_judicial") is not None
+                        else {}
+                    ),
                 }
             },
+            "previous_card_id": previous["id"] if previous else None,
             **case,
         },
         actor_id=actor_id,
@@ -650,6 +668,92 @@ async def card_for_providencia(
     )
     await s.flush()
     return card, True
+
+
+async def _card_of(
+    s: AsyncSession, providencia_id: str | None, product_id: str
+) -> dict[str, Any] | None:
+    ref = await find_ref(s, str(providencia_id)) if providencia_id else None
+    if ref is None or ref["product_id"] != product_id:
+        return None
+    return as_dict(await s.get(Card, ref["card_id"]))
+
+
+async def _adopt_reopened(
+    s: AsyncSession, previous: dict[str, Any], providencia_id: str
+) -> dict[str, Any] | None:
+    """The open card already opened from ``previous`` on the board, now of this providência
+    (someone opened it again in both places at the same time)."""
+    row = await s.execute(
+        select(Card, ExternalRef)
+        .join(ExternalRef, ExternalRef.card_id == Card.id)
+        .where(
+            Card.previous_card_id == previous["id"],
+            Card.archived.is_(False),
+            Card.delivered_at.is_(None),
+            ExternalRef.source == SOURCE,
+            ExternalRef.state.in_(("open", "resolved_at_origin")),
+        )
+        .order_by(Card.created_at, Card.id)
+        .limit(1)
+    )
+    found = row.first()
+    if found is None:
+        return None
+    card, ref = found
+    custom = dict(card.custom_fields or {})
+    custom["pampufa"] = {**(custom.get("pampufa") or {}), "providencia_id": providencia_id}
+    card.custom_fields = custom
+    ref.external_id = providencia_id
+    await s.flush()
+    return as_dict(card)
+
+
+async def cancel_from_pampufa(
+    s: AsyncSession,
+    providencia_id: str,
+    *,
+    reason: str,
+    reason_text: str | None,
+    note: str | None,
+    person: dict[str, Any] | None,
+    actor_id: str | None,
+) -> dict[str, Any]:
+    """The providência was cancelled in the Pampufa (PPLAT-568): its card leaves too.
+
+    Idempotent, and never refuses: a card already delivered or out of the board stays as it
+    is (``changed: false``). A reason this product does not have becomes ``other``.
+    """
+    from .cancel import cancel_card
+    from .routers.cards import fetch_card
+    from .upstream import OTHER, product_reasons
+
+    await advisory_lock(s, "providencia", providencia_id)
+    ref = await find_ref(s, providencia_id)
+    if ref is None:
+        raise NotFound("Providência", providencia_id, code="providencia_not_found")
+    card = await fetch_card(s, ref["card_id"])
+    if card.get("archived") or card.get("delivered_at"):
+        return {"card": card, "ref": ref, "changed": False}
+    known = {r["key"] for r in await product_reasons(s, str(card["product_id"]))}
+    if reason not in known:
+        note = ": ".join(t for t in (reason_text or reason, note) if t)
+        reason = OTHER
+    user = await person_user(s, person)
+    await cancel_card(
+        s,
+        card,
+        reason=reason,
+        note=note,
+        actor_id=user.id if user is not None else actor_id,
+        from_pampufa=True,
+    )
+    await s.flush()
+    return {
+        "card": await fetch_card(s, card["id"]),
+        "ref": as_dict(await s.get(ExternalRef, ref["id"], populate_existing=True)) or ref,
+        "changed": True,
+    }
 
 
 async def resolve_at_origin(
@@ -710,8 +814,18 @@ def _dump(value: Any) -> str:
     return json_dumps(value)
 
 
-async def close_card(s: AsyncSession, card: dict[str, Any], *, delivered: bool) -> None:
+async def close_card(
+    s: AsyncSession,
+    card: dict[str, Any],
+    *,
+    delivered: bool,
+    cancelled: dict[str, Any] | None = None,
+    notify: bool = True,
+) -> None:
     """A card was delivered (or archived): close its reference and tell the Pampufa.
+
+    ``cancelled`` (PPLAT-568) goes along with why and who; ``notify`` is off when the
+    Pampufa itself cancelled it.
 
     Runs in the transaction of the move or the archive, so the webhook exists if and
     only if the change does. Cards without a Pampufa reference are untouched.
@@ -734,6 +848,8 @@ async def close_card(s: AsyncSession, card: dict[str, Any], *, delivered: bool) 
     if ref["source"] != SOURCE:
         # A card kept by another service (CONS-2): that service reads the state back itself.
         return
+    if not notify:
+        return
     await enqueue_webhook(
         s,
         EVENT_DELIVERED if delivered else EVENT_ARCHIVED,
@@ -744,6 +860,7 @@ async def close_card(s: AsyncSession, card: dict[str, Any], *, delivered: bool) 
             "cartao_chave": card.get("key"),
             "resolvido_na_origem": ref["state"] == "resolved_at_origin",
             "em": now,
+            **({"cancelado": cancelled} if cancelled else {}),
         },
     )
 
@@ -830,6 +947,7 @@ async def swap_product_project(
                         "due_date",
                         "tags",
                         "custom_fields",
+                        "previous_card_id",
                         *CASE_FIELDS,
                     )
                 },

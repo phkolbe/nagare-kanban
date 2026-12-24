@@ -313,6 +313,22 @@ export interface CartaoDetalhe extends Cartao {
   movements: Movimento[]
   column_name: string | null
   column_kind: TipoColuna | null
+  /** PPLAT-568: guarda um prazo judicial (cancelar pede texto e confirmacao). */
+  judicial?: boolean
+  /** PPLAT-568: por que saiu do quadro, quem e quando. */
+  exit?: { kind: 'discarded' | 'aborted'; reason: string | null; reason_name: string; note: string | null; at: string | null; by: string | null } | null
+  /** PPLAT-568: o cartao cancelado que este continua, e o que nasceu deste. */
+  previous_card?: CartaoLigado | null
+  next_card?: CartaoLigado | null
+}
+
+export interface CartaoLigado {
+  id: string
+  key: string
+  title: string
+  archived: boolean
+  exit_kind: 'discarded' | 'aborted' | null
+  delivered_at: string | null
 }
 
 /** O tempo do cartao no fluxo, pelas regras das Metricas (o Kawa, KAWA-104). */
