@@ -2195,6 +2195,8 @@ def littles_law(ctx: MetricsContext) -> dict[str, Any]:
 def _littles_law_verdict(coherence: float | None, conservation: int, delivered: int) -> str:
     if delivered == 0:
         return _("Nothing was delivered in this window, so Little's Law cannot be evaluated.")
+    if delivered < LOW_CONFIDENCE_SAMPLE:
+        return _("Too few deliveries in this window to check Little's Law.")
     if coherence is None:
         return _("Not enough committed work in flight to compare observed and predicted WIP.")
     if 0.75 <= coherence <= 1.35:

@@ -87,8 +87,8 @@
     "to": "2026-09-01T02:59:59Z",
     "window_days": 62.0
    },
-   "mean_age_days": 3.1,
-   "median_age_days": 0.28,
+   "mean_age_days": 5.69,
+   "median_age_days": 4.86,
    "oldest": {
     "assignee_id": null,
     "band": "p70",
@@ -144,7 +144,7 @@
       "column_name": "Opções",
       "committed": false,
       "days_in_column": 4.65,
-      "days_in_flight": 0.0,
+      "days_in_flight": 4.65,
       "is_blocked": false,
       "key": "REF-110",
       "over_sle": false,
@@ -156,7 +156,7 @@
       "service_class": "standard",
       "title": "Cartão REF-110",
       "x": "00000000-0000-7000-8201-000000000002",
-      "y": 0.0
+      "y": 4.65
      },
      {
       "assignee_id": null,
@@ -169,7 +169,7 @@
       "column_name": "Opções",
       "committed": false,
       "days_in_column": 3.88,
-      "days_in_flight": 0.0,
+      "days_in_flight": 3.88,
       "is_blocked": false,
       "key": "REF-109",
       "over_sle": false,
@@ -181,7 +181,7 @@
       "service_class": "standard",
       "title": "Cartão REF-109",
       "x": "00000000-0000-7000-8201-000000000002",
-      "y": 0.0
+      "y": 3.88
      },
      {
       "assignee_id": null,
@@ -194,7 +194,7 @@
       "column_name": "Opções",
       "committed": false,
       "days_in_column": 1.91,
-      "days_in_flight": 0.0,
+      "days_in_flight": 1.91,
       "is_blocked": false,
       "key": "REF-107",
       "over_sle": false,
@@ -206,7 +206,7 @@
       "service_class": "standard",
       "title": "Cartão REF-107",
       "x": "00000000-0000-7000-8201-000000000002",
-      "y": 0.0
+      "y": 1.91
      },
      {
       "assignee_id": null,
@@ -219,7 +219,7 @@
       "column_name": "Refinando",
       "committed": false,
       "days_in_column": 1.51,
-      "days_in_flight": 0.0,
+      "days_in_flight": 10.44,
       "is_blocked": false,
       "key": "REF-102",
       "over_sle": false,
@@ -231,7 +231,7 @@
       "service_class": "standard",
       "title": "Cartão REF-102",
       "x": "00000000-0000-7000-8201-000000000003",
-      "y": 0.0
+      "y": 10.44
      },
      {
       "assignee_id": null,
@@ -244,7 +244,7 @@
       "column_name": "Refinando",
       "committed": false,
       "days_in_column": 0.98,
-      "days_in_flight": 0.0,
+      "days_in_flight": 7.58,
       "is_blocked": false,
       "key": "REF-108",
       "over_sle": false,
@@ -256,7 +256,7 @@
       "service_class": "standard",
       "title": "Cartão REF-108",
       "x": "00000000-0000-7000-8201-000000000003",
-      "y": 0.0
+      "y": 7.58
      },
      {
       "assignee_id": null,

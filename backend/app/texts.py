@@ -531,6 +531,9 @@ PT: dict[str, str] = {
     "Nothing was delivered in this window, so Little's Law cannot be evaluated.": (
         "Nada foi entregue nesta janela, então a Lei de Little não pode ser avaliada."
     ),
+    "Too few deliveries in this window to check Little's Law.": (
+        "Poucas entregas nesta janela para conferir a Lei de Little."
+    ),
     "Not enough committed work in flight to compare observed and predicted WIP.": (
         "Trabalho comprometido em andamento insuficiente para comparar o WIP observado com o "
         "previsto."

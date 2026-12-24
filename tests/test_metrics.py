@@ -911,3 +911,13 @@ def test_due_day_is_on_time_until_it_ends_in_the_workspace_zone() -> None:
     fim = end_of_day("2026-11-30", ZoneInfo("America/Sao_Paulo"))
     assert fim is not None and fim.isoformat() == "2026-12-01T03:00:00+00:00"
     assert end_of_day(None, ZoneInfo("UTC")) is None
+
+
+def test_littles_law_needs_eight_deliveries_for_the_ratio():
+    """KAWA-110: one 6-second delivery used to read as a ratio in the millions."""
+    from backend.app.flow.metrics import _littles_law_verdict
+
+    assert "Too few deliveries" in _littles_law_verdict(None, 0, 1)
+    assert "Too few deliveries" in _littles_law_verdict(None, 0, 7)
+    assert "Not enough committed work" in _littles_law_verdict(None, 0, 8)
+    assert "stable queue" in _littles_law_verdict(1.0, 0, 8)

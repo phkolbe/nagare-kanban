@@ -12323,15 +12323,15 @@
       "why": "Measuring upstream discovery lead time alongside delivery lead time is Anderson's Quantitatively Managed step toward managing the whole value stream, not just the build phase."
      },
      {
-      "available": true,
+      "available": false,
       "key": "littles_law_coherence",
       "label": "Little's Law coherence",
-      "value": 1.378,
+      "value": null,
       "why": "Checking that observed WIP, throughput and lead time agree via Little's Law is the statistical proof Anderson demands before anyone trusts a forecast built on top of them."
      }
     ],
     "name": "Quantitatively Managed",
-    "readiness_pct": 50.0
+    "readiness_pct": 33.3
    },
    {
     "focus": "End-to-end lead time, bottleneck analysis and controlled experiments.",
@@ -12415,7 +12415,7 @@
    "[ML3] Flow efficiency: Deliver at least 8 cards through activity and queue columns so the touch/wait split is trustworthy."
   ],
   "next_level": "ML3",
-  "overall_readiness_pct": 57.1
+  "overall_readiness_pct": 54.8
  },
  "littles_law": {
   "board_id": "00000000-0000-7000-8100-000000000002",
@@ -12429,7 +12429,7 @@
    "avg_customer_lead_time_days": 9.3,
    "avg_system_lead_time_days": 8.3,
    "avg_wip": 0.12,
-   "coherence_ratio": 1.378,
+   "coherence_ratio": null,
    "conservation_gap": 2,
    "departures": 2,
    "filters": {
@@ -12447,7 +12447,7 @@
    "stable": false,
    "throughput_per_day": 0.0109,
    "throughput_per_week": 0.08,
-   "verdict": "Observed WIP is well above throughput × cycle time — work is entering faster than it leaves, so lead times will keep growing. Arrivals and departures are balanced.",
+   "verdict": "Too few deliveries in this window to check Little's Law.",
    "wip_now": 1
   },
   "percentiles": {
@@ -14067,7 +14067,7 @@
     "sample_size": 2,
     "trend_pct": null,
     "unit": "ratio",
-    "value": 1.38
+    "value": null
    },
    "net_flow": {
     "description": "Arrivals minus departures. Sustained positive net flow grows the queue.",
