@@ -62,7 +62,8 @@ document follows the code. The decisions behind that work are in the Obsidian va
 20. [Cost of delay (CD3) and discard with a reason (NGK-150)](#20-cost-of-delay-cd3-and-discard-with-a-reason-ngk-150-18122026-decisoes-nagare-26)
 21. [Explicit column policies (NGK-159)](#21-explicit-column-policies-ngk-159-18122026-decisoes-nagare-27)
 22. [Project forecast health](#22-project-forecast-health-ngk-151-19122026-decisoes-nagare-28)
-23. [Appendix: implementation notes](#23-appendix-implementation-notes)
+23. [Projects on hold (NGK-245)](#23-projects-on-hold-ngk-245-28122026-decisoes-nagare-37)
+24. [Appendix: implementation notes](#24-appendix-implementation-notes)
 
 ---
 
@@ -304,6 +305,7 @@ Found by searching every `code=` / `Conflict(...)` / `ApiError(...)` in `backend
 | 409 | `rework_after_delivery` | `movements.py` | A delivered card (or one in the delivery column) sent back as rework |
 | 409 | `rework_not_allowed` | `movements.py` | `rework_category`/`rework_reason` on a board without `allow_rework` |
 | 409 | `envelope_sealed` / `envelope_already_opened` / `envelope_column_missing` | `movements.py`, `projects.py` | Envelope state conflicts |
+| 409 | `project_on_hold` | `on_hold.py` | The card's project is on hold: it does not move, leave the project or be created past the board's entrance (§23) |
 | 409 | `card_archived` / `card_moved_elsewhere` / `same_column_move` / `reorder_neighbor_elsewhere` | `movements.py`, `boards.py`, `horas.py` | Move and reorder preconditions; hours on an archived card |
 | 409 | `card_type_name_taken` / `card_type_last_active` / `card_type_in_use` | `card_types.py` | Card type guardrails (§9.1) |
 | 409 | `board_linked_to_product` / `board_has_link_history` | `boards.py` | Archiving the board that receives a product's providências (link another flow first, §14.4); hard-deleting a board that ever received them (archive it instead) |
@@ -559,7 +561,7 @@ A board created inside a product (`X-Produto`) belongs to that product.
 board of a Pampufa product), `flow_locked` (§7.1), `read_only` (§14.4), `card_count`, and
 — on `GET /boards/{id}` — its `groups` and `columns`. `GET /boards/{id}/view` returns
 `{board, segment, groups, columns, cards, wip, commitment_column_id, delivery_column_id,
-total_cards, generated_at}`. `GET /boards/{id}/wip`:
+total_cards, projects_on_hold, generated_at}` (`projects_on_hold`: §23). `GET /boards/{id}/wip`:
 
 ```json
 {"board_id": "eea60bad-...",
@@ -623,7 +625,7 @@ boards are never locked.
 | Method & path | Query / body | RBAC | Flag |
 |---|---|---|---|
 | `GET /projects` | `?status=&q=&archived=` | any | — |
-| `POST /projects` | `{name, key, color?, description?, status?, owner_id?, started_at?, target_date?}` | master/administrator | `multi_project` |
+| `POST /projects` | `{name, key, color?, description?, status?, on_hold_reason?, owner_id?, started_at?, target_date?}` | master/administrator | `multi_project` |
 | `GET /projects/{id}` | — | any | — |
 | `PATCH /projects/{id}` | any subset | master/administrator | `multi_project` |
 | `DELETE /projects/{id}` | — | master/administrator | `multi_project` (archives) |
@@ -742,6 +744,7 @@ in `GET /boards/{id}/version` (§7) and in the Hours and Project status reports 
 | Entering the commitment column | Stamps `committed_at` once |
 | Entering the delivery column | Stamps `delivered_at` once; a providência card queues the delivery webhook in the same transaction (§14.3) |
 | Sealed envelope | `409 envelope_sealed` |
+| Project on hold (NGK-245) | `409 project_on_hold`, whatever the direction and even with `force` (§23) |
 | Leaving a column with exit criteria, board with `policies_active` (NGK-159) | The move **passes**; the criteria missing from `policy_checked` go to `policy_unmet` on the movement and the result, with a `moved`/`policy_exception` event and a line in REP-13 (§21) |
 | Column / group / flow WIP maximum, `wip_policy: signal` (default, DV4) | The move **passes**. The card is marked `over_wip` (shown while that column, group or flow is still over), the movement keeps `wip_override: true` and `wip_breaches: [{scope, id, name, count, max}]`, the history gets an `updated`/`wip_exceeded` event per limit (`old_value` = scope, `new_value` = `Name (count/max)`), REP-13 counts it, `warnings[]` says which limit, and the bell notifies the board's masters/administrators and the assignee (`wip_exceeded`) once per episode — when the limit goes from within to over, not again while it stays over. The same applies to new cards, demands, opened envelopes and unarchiving |
 | Column / group / flow WIP maximum, `wip_policy: block` | Checked inside the write transaction → `409 wip_limit_exceeded` (`details.policy`) |
@@ -1231,7 +1234,7 @@ All of them work in both modes; the product is the one of the request (§1.3).
 | `GET /integration/product` | — | `{product_id, link, history, projects_new_url}` |
 | `POST /integration/product/board` | `{produto_nome?}` | Creates the product's project and `providencias` board now, without waiting for a providência (SR GJ 4.3: the team writes tasks first) — the same board the providências will land on. `201` with the `GET /integration/product` shape; `200` when it already existed (idempotent) |
 | `PUT /integration/product` | `{project_id, board_id, motivo}` | `{product_id, link, history, projects_new_url, moved_cards}` |
-| `PUT /integration/projects/{source}/{external_id}` | `{name, key (2–8 letters/digits), color?, status? (discovery\|active\|on_hold\|done\|cancelled), client_name?, description?, started_at?, target_date?, url?, novo_url?}` | GJ-1: creates or updates the project another service keeps (the SR GJ's Projeto), found by `(source, external_id)` in the product; `cancelled` archives it. `url` is where a person opens it (`external_url`); `novo_url` is where "Novo projeto" goes in this product (`projects_new_url`). `{project_id, key}`; a key used by another project → `409 project_key_taken`. Retries are serialised by an advisory lock |
+| `PUT /integration/projects/{source}/{external_id}` | `{name, key (2–8 letters/digits), color?, status? (discovery\|active\|on_hold\|done\|cancelled), on_hold_reason?, client_name?, description?, started_at?, target_date?, url?, novo_url?}` | GJ-1: creates or updates the project another service keeps (the SR GJ's Projeto), found by `(source, external_id)` in the product; `cancelled` archives it. `url` is where a person opens it (`external_url`); `novo_url` is where "Novo projeto" goes in this product (`projects_new_url`). `{project_id, key}`; a key used by another project → `409 project_key_taken`. Retries are serialised by an advisory lock |
 | `GET /integration/time` | `?from=&to=` (required) `&project_id=` and/or `&case_id=` (repeatable) `&limit=&offset=` (optional, §1.4) | GJ-4 billing: the hour entries of those projects, and (CONS-3) of the cards linked to those cases, in the period, oldest first, with the card and the person's `user_sub` (`{items: [entry as in §9.3 + user_sub], total, has_more, total_minutes}`); without `limit` every entry comes back and `total_minutes` is always the period's |
 | `GET /integration/time/by-external` | `?source=` (required) `&from=&to=` | GJ-6, for the Financeiro reports: `{items: [{external_id, minutes}]}` — minutes logged on each project kept by `source`, keyed by the source's id |
 
@@ -1563,6 +1566,7 @@ products' boards never notify):
 |---|---|---|
 | `card_blocked` | `POST /cards/{id}/block` | The assignee; with none (or an inactive one), every active master and administrator. Never the person who blocked |
 | `card_over_sle` | A background round (every `NAGARE_SLE_INTERVALO` seconds, default 600) finds a committed, undelivered, non-archived card whose age since its first commitment (`committed_at`, NGK-132) passed the board's `sle_days` | As above. Once per card (table `card_sle_notices`, `ng_0010`); the cards already past the SLE when `ng_0010` ran were marked without a notice |
+| `project_resumed` | A project leaves `on_hold` with cards past the SLE (§23) | The project's owner and every active master and administrator, one notice with the list |
 | `wip_exceeded` | A write passes a column, group or flow WIP maximum under `wip_policy: signal` (NGK-132) | The board's active masters and administrators plus the assignee; never the person who moved. Once per episode (the limit went from within to over) |
 | `comment_mention` | `POST /cards/{id}/comments` with `mentions: [user ids]` | Each listed active person whose `@Name` is in the comment's text; never the author |
 | `report_scheduled` | A report schedule issued its report (§15.3) | The schedule's owner; the menu's Reports item counts these |
@@ -2612,7 +2616,50 @@ one row per project; no row means "on, never computed". The MCP server adds
 `get_project_forecast_health` (with `refresh`) and `set_project_forecast_health` (91 tools), and
 `list_projects` returns each project's `forecast_health`.
 
-## 23. Appendix: implementation notes
+## 23. Projects on hold (NGK-245, 28/12/2026, decisoes-nagare §37)
+
+A project with `status: on_hold` really stops (`backend/app/on_hold.py`). It holds in the standalone
+Nagare and in the Pampufa products, in every plan, with no flag. Simulator boards are out of it.
+
+**What is refused**, with `409 project_on_hold` — `details`: `{project_id, project_key, project_name,
+on_hold_since, on_hold_reason, cards?, card_count?}` — for every role and even with `force`:
+
+- `POST /cards/{id}/move`, in any direction, and accepting a move proposal (§17);
+- `POST /cards/{id}/open-envelope`;
+- `POST /columns/{id}/drain` when the column holds a card of such a project (nothing is moved);
+- `PATCH /cards/{id}` that takes the card **out** of the project (a card may enter one, and then it
+  is still), and the flow swap `PUT /integration/product` (§14.4) with open cards of such a project;
+- creating a card anywhere but the entrance of the board: the envelope columns and the first column
+  after them. Work that is born by itself (a providência, a production failure, a step of another
+  service) lands on that first column instead of being refused.
+
+The lock follows the card's project, not the board: the other cards of the board keep moving. Reading,
+editing, commenting, tasks, hours, blocking, the order inside a column, archiving, discarding,
+cancelling and restoring stay free.
+
+**Automatic moves do not move either.** The caller is not refused: an event is `accepted`, the step of
+another service answers 200 with `warning: "project_on_hold"`, and the card's history gets one
+`updated` event with `field: not_moved_on_hold`, `new_value` = the column it would have gone to and
+`old_value` = what asked for it (once per cause and column in the same hold). A card waiting for a WIP
+slot leaves the queue and the slot goes to the next one. Nothing moves by itself when the project
+comes back.
+
+**Time keeps counting**: SLE, age and lead time do not change (§11).
+
+**Notices** (standalone bell, §16): during the hold no `card_over_sle` goes out for its cards. When the
+status leaves `on_hold`, one `project_resumed` goes to the project's owner and to the active masters
+and administrators, with the cards that passed the SLE; those cards are marked as notified, so neither
+`card_over_sle` nor the `sle_breached` webhook goes out for them later. With no such card, no notice.
+
+**Reading it.** `ProjectOut` carries `on_hold_since` and `on_hold_reason` (ng_0027; both null in any
+other status). `on_hold_since` is also null for a project that was already on hold before this
+version: nobody recorded the day. `GET /boards/{id}/view` adds `projects_on_hold: [{id, key, name,
+since, reason}]`, the ones with cards on the board, and `GET /cards/{id}` adds `project_on_hold` (the
+same object, or null). `on_hold_reason` (optional, up to 300 characters) is written by `POST /projects`,
+`PATCH /projects/{id}` and `PUT /integration/projects/{source}/{external_id}`, and only counts with
+`status: on_hold`; leaving the hold clears both.
+
+## 24. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 

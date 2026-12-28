@@ -16,6 +16,21 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.33] — 2026-12-28
+
+- **Projeto em espera pausa de verdade** (NGK-245). Enquanto a situação for Em espera, nenhum cartão do projeto
+  muda de coluna, em nenhuma direção: nem arrastando, nem pelo menu Mover, nem pela API, nem pelo Claude. Ao tentar,
+  a tela explica que é preciso voltar o projeto para Ativo. Vale também nas Tarefas da Pampufa. Os cartões dos
+  outros projetos do mesmo quadro seguem andando.
+- **O que continua livre na pausa** (NGK-245): criar demanda na primeira coluna do quadro, editar, comentar, mudar a
+  ordem dentro da coluna, arquivar, descartar e cancelar. O cartão só não troca de projeto. O tempo segue contando.
+- **O quadro mostra desde quando e por que o projeto está em espera** (NGK-245), numa faixa discreta. O motivo é
+  opcional e se escreve ao pôr o projeto em espera. Projetos que já estavam assim aparecem sem a data.
+- **Merge, implantação e outros eventos não movem cartão de projeto em espera** (NGK-245). O histórico do cartão conta
+  "Não moveu: projeto em espera".
+- **Na pausa o sino não avisa prazo** (NGK-245). Quando o projeto volta, sai um aviso só, com os cartões que passaram
+  do prazo, para o dono do projeto e os administradores.
+
 ## [2.0.0-rc.32] — 2026-12-24
 
 - **Nas Tarefas da Pampufa dá para cancelar uma tarefa, com o motivo** (PPLAT-568), em qualquer coluna antes de
