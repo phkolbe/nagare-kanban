@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import on_hold
 from ..db import advisory_lock, new_id, utcnow
 from ..deps import CurrentUser, get_current_user, get_session, require_capability, require_roles
 from ..errors import NotFound
@@ -506,6 +507,9 @@ class ExternalProjectIn(BaseModel):
     description: str | None = None
     started_at: str | None = None
     target_date: str | None = None
+    #: NGK-245 (OH6): why it is on hold, when the service says it; left out, the reason
+    #: already here stays while the project is on hold.
+    on_hold_reason: str | None = Field(default=None, max_length=300)
     #: Where a person opens the project (the Projeto in the SR GJ).
     url: str | None = Field(default=None, max_length=300)
     #: Where "Novo projeto" goes in this product.
@@ -556,6 +560,14 @@ async def upsert_external_project(
         "target_date": payload.target_date,
         "external_url": payload.url,
     }
+    # NGK-245 (OH7): on hold there, the project's tasks here stop.
+    values.update(
+        on_hold.hold_values(
+            as_dict(project),
+            {**payload.model_dump(exclude_unset=True), "status": payload.status},
+            utcnow(),
+        )
+    )
     if project is None:
         project = Project(
             id=new_id(),

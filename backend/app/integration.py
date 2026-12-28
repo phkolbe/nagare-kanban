@@ -23,6 +23,7 @@ from urllib.parse import quote
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import on_hold
 from .card_types import PROVIDENCIA_TYPES, default_type
 from .cases import CASE_FIELDS, case_from_url, case_page_url
 from .config import SERVICE_CLASSES, settings
@@ -926,6 +927,8 @@ async def swap_product_project(
                 .order_by(Card.created_at, Card.id)
             )
         ).all()
+        # NGK-245 (OH9): the new flow takes the cards out of their project.
+        await on_hold.assert_not_on_hold(s, [as_dict(c) or {} for c in open_cards])
         for old in open_cards:
             data = as_dict(old) or {}
             new_card = await _insert_card(

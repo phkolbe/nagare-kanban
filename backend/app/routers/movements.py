@@ -36,7 +36,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import policies
+from .. import on_hold, policies
 from ..config import REWORK_CATEGORIES
 from ..db import new_id, seconds_between, utcnow
 from ..deps import CurrentUser, get_current_user, get_session, require_flag
@@ -167,6 +167,7 @@ async def move_card(
     event_id: str | None = None,
     policy_checked: list[str] | None = None,
     automatic: bool = False,
+    cause: str | None = None,
 ) -> dict[str, Any]:
     """Move one card forward through the flow, enforcing every SPEC §6 rule.
 
@@ -177,6 +178,10 @@ async def move_card(
     person ticked. On a board with explicit policies, a forward move that leaves any of them
     unticked is a policy exception — recorded, never refused. ``automatic`` marks a move
     nobody confirmed (an event rule, a service bringing its card along): it never counts.
+
+    A card of a project on hold does not move (NGK-245, OH1): ``project_on_hold``. When the
+    move is ``automatic`` the refusal is first written in the card's history and committed
+    (OH3), with ``cause`` saying in a few words what asked for the move.
 
     Returns the :class:`~backend.app.schemas.MoveResult` payload: the updated
     card, the movement row that was written, the recomputed WIP status for the
@@ -213,6 +218,11 @@ async def move_card(
             f"{card['key']} is archived; restore it before moving it.",
             {"card_id": card["id"]},
         )
+    paused = await on_hold.project_on_hold(s, card.get("project_id"), board)
+    if paused is not None and target["id"] != origin["id"]:
+        if automatic and await on_hold.record_not_moved(s, card, paused, target["name"], cause):
+            await s.commit()
+        raise on_hold.refusal(paused, "its cards do not move.", [card["key"]])
     if card.get("envelope_state") == "sealed":
         raise Conflict(
             "envelope_sealed",
@@ -796,6 +806,10 @@ def _event_label(event: dict[str, Any]) -> str:
         asked = ("created_at", "movement")
         count = len([c for c in content.get("changes") or [] if c.get("what") in asked])
         return f"Dates corrected ({count}) — {content.get('reason') or ''}".rstrip(" —")
+    if kind == "updated" and field == on_hold.FIELD_NOT_MOVED:
+        # NGK-245 (OH3): an automatic move the hold did not let through.
+        tail = f" ({old})" if old else ""
+        return f"Did not move to {_quote(new)}: project on hold{tail}"
     if kind == "updated" and field == "ai_assist":
         # NGK-190 (IA9): the person applied a proposal of an AI function.
         return f"Applied an AI proposal ({new})"

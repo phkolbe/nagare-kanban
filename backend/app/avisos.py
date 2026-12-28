@@ -20,6 +20,12 @@ sino existe; os quadros dos produtos da Pampufa (modulo Tarefas) nao geram aviso
     signal`` (DV4, NGK-132): avisa o master, os administradores e o responsavel pelo cartao,
     nunca quem moveu (Paulo, 06/12/2026). Um aviso por episodio: so o movimento que tira o
     limite do normal avisa; os seguintes, com o limite ainda estourado, nao.
+``project_resumed``
+    O projeto saiu da espera (NGK-245, OH5, 28/12/2026). Durante a espera os cartoes dele nao
+    geram ``card_over_sle``; na volta sai um aviso so, com os que passaram do SLE nesse tempo,
+    para o dono do projeto, o master e os administradores. Eles ficam marcados como avisados e
+    nao geram depois o aviso individual (nem o ``sle_breached`` das assinaturas). Sem nenhum
+    atrasado, nao ha aviso. O link e a pagina do projeto.
 
 O titulo e o texto saem na lingua de quem recebe (a escolhida, senao o padrao do login local).
 O link e a pagina do cartao no Nagare sozinho (``/card/<chave>``, sob ``/nagare``).
@@ -38,14 +44,24 @@ from collections.abc import Callable, Iterable
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import Select, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from . import heartbeat, texts
 from .db import iso, parse_iso, seconds_between, utcnow
 from .devops import outbound
-from .models import PRODUCT_STANDALONE, Board, Card, CardSleNotice, Notification, User, as_dict
-from .texts import _
+from .models import (
+    PRODUCT_STANDALONE,
+    Board,
+    Card,
+    CardSleNotice,
+    Notification,
+    Project,
+    User,
+    as_dict,
+)
+from .on_hold import ON_HOLD
+from .texts import _, _n
 
 #: Under ``nagare``: the console format and the OTLP export to the collector (NGK-147).
 log = logging.getLogger("nagare.avisos")
@@ -54,10 +70,12 @@ __all__ = [
     "KIND_BLOCKED",
     "KIND_MENTION",
     "KIND_OVER_SLE",
+    "KIND_PROJECT_RESUMED",
     "KIND_WIP_EXCEEDED",
     "check_sle",
     "notify_blocked",
     "notify_mentions",
+    "notify_project_resumed",
     "notify_wip_exceeded",
     "purge_loop",
     "purge_read",
@@ -68,6 +86,10 @@ KIND_BLOCKED = "card_blocked"
 KIND_OVER_SLE = "card_over_sle"
 KIND_MENTION = "comment_mention"
 KIND_WIP_EXCEEDED = "wip_exceeded"
+KIND_PROJECT_RESUMED = "project_resumed"
+
+#: Quantas chaves de cartao cabem no texto do aviso da volta; o resto vira "e mais N".
+RESUMED_KEYS = 12
 
 #: Quem gerencia o quadro do Nagare sozinho e recebe o aviso do cartao sem responsavel (R28).
 MANAGER_ROLES = ("master", "administrator")
@@ -127,10 +149,11 @@ def _send(
     recipients: Iterable[dict[str, Any]],
     *,
     kind: str,
-    card: dict[str, Any],
+    card: dict[str, Any] | None = None,
     title: Callable[[], str],
     body: Callable[[], str] | None = None,
     skip: str | None = None,
+    link: str | None = None,
 ) -> int:
     sent: set[str] = set()
     for person in recipients:
@@ -145,7 +168,7 @@ def _send(
                 kind=kind,
                 title=_in_locale(person, title)[:300],
                 body=_in_locale(person, body)[:500] if body else None,
-                link=_link(card),
+                link=link or (_link(card) if card else None),
                 created_at=utcnow(),
             )
         )
@@ -253,48 +276,102 @@ async def notify_wip_exceeded(
     )
 
 
+def _unnoticed() -> Select[Any]:
+    """Os cartoes comprometidos e abertos que ainda nao tiveram aviso de SLE."""
+    return (
+        select(
+            Card.id,
+            Card.key,
+            Card.title,
+            Card.committed_at,
+            Card.assignee_id,
+            Card.board_id,
+            Card.project_id,
+            Card.product_id,
+            Card.service_class,
+            Board.name.label("board_name"),
+            Board.sle_days,
+        )
+        .join(Board, Board.id == Card.board_id)
+        .outerjoin(CardSleNotice, CardSleNotice.card_id == Card.id)
+        .where(
+            Card.product_id == PRODUCT_STANDALONE,
+            Board.kind == "operational",
+            Board.archived.is_(False),
+            Card.archived.is_(False),
+            Card.committed_at.is_not(None),
+            Card.delivered_at.is_(None),
+            Board.sle_days.is_not(None),
+            CardSleNotice.card_id.is_(None),
+        )
+    )
+
+
+def _over_sle(row: Any, moment: str) -> bool:
+    # NGK-132: from the first commitment (never rewritten), like the badge.
+    age = seconds_between(row.committed_at, moment)
+    return age is not None and age > int(row.sle_days) * 86_400
+
+
+async def notify_project_resumed(s: AsyncSession, project: dict[str, Any], moment: str) -> int:
+    """O projeto saiu da espera (OH5): um aviso com os que passaram do SLE nela. Na transacao
+    de quem mudou a situacao; devolve quantos cartoes entraram no resumo."""
+    if project.get("product_id", PRODUCT_STANDALONE) != PRODUCT_STANDALONE:
+        return 0
+    rows = (
+        await s.execute(
+            _unnoticed()
+            .where(Card.project_id == project["id"])
+            .order_by(Card.committed_at, Card.key)
+        )
+    ).all()
+    late = [row for row in rows if _over_sle(row, moment)]
+    if not late:
+        return 0
+    for row in late:
+        s.add(CardSleNotice(card_id=row.id, notified_at=moment))
+    owner_id = project.get("owner_id")
+    recipients = await _people(s, [owner_id] if owner_id else []) + await _managers(s)
+    keys = ", ".join(row.key for row in late[:RESUMED_KEYS])
+    rest = len(late) - RESUMED_KEYS
+
+    def body() -> str:
+        return _("{keys} and {n} more", keys=keys, n=rest) if rest > 0 else keys
+
+    _send(
+        s,
+        recipients,
+        kind=KIND_PROJECT_RESUMED,
+        title=lambda: _n(
+            "{name} is off hold: {n} card passed the board's SLE meanwhile",
+            "{name} is off hold: {n} cards passed the board's SLE meanwhile",
+            len(late),
+        ).format(name=project["name"], n=len(late)),
+        body=body,
+        link=f"/projects/{project['id']}",
+    )
+    return len(late)
+
+
 async def check_sle(sessions: async_sessionmaker[AsyncSession], now: str | None = None) -> int:
     """Uma rodada: avisa cada cartao que passou do SLE desde a ultima (R26, R30, R31).
 
+    Os de projeto em espera ficam de fora ate ele voltar (:func:`notify_project_resumed`).
     Devolve quantos cartoes foram avisados. ``now`` existe para os testes.
     """
     moment = now or utcnow()
     async with sessions() as s:
         rows = (
             await s.execute(
-                select(
-                    Card.id,
-                    Card.key,
-                    Card.title,
-                    Card.committed_at,
-                    Card.assignee_id,
-                    Card.board_id,
-                    Card.project_id,
-                    Card.product_id,
-                    Card.service_class,
-                    Board.name.label("board_name"),
-                    Board.sle_days,
-                )
-                .join(Board, Board.id == Card.board_id)
-                .outerjoin(CardSleNotice, CardSleNotice.card_id == Card.id)
-                .where(
-                    Card.product_id == PRODUCT_STANDALONE,
-                    Board.kind == "operational",
-                    Board.archived.is_(False),
-                    Card.archived.is_(False),
-                    Card.committed_at.is_not(None),
-                    Card.delivered_at.is_(None),
-                    Board.sle_days.is_not(None),
-                    CardSleNotice.card_id.is_(None),
-                )
+                _unnoticed()
+                .outerjoin(Project, Project.id == Card.project_id)
+                .where(or_(Card.project_id.is_(None), Project.status != ON_HOLD))
             )
         ).all()
         noticed = 0
         managers: list[dict[str, Any]] | None = None
         for row in rows:
-            # NGK-132: from the first commitment (never rewritten), like the badge.
-            age = seconds_between(row.committed_at, moment)
-            if age is None or age <= int(row.sle_days) * 86_400:
+            if not _over_sle(row, moment):
                 continue
             s.add(CardSleNotice(card_id=row.id, notified_at=moment))
             card = {"key": row.key, "title": row.title}

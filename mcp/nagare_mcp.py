@@ -129,7 +129,9 @@ INSTRUCTIONS = (
     "passes, comes back with wip_breaches and is signalled to the people who run "
     "the board — prefer finishing work to starting more. Only when the product's "
     "wip_policy is block is it refused with wip_limit_exceeded. Sealed envelope demands must be "
-    "opened with open_envelope before they can move. Prefer the probabilistic "
+    "opened with open_envelope before they can move. While a project is on_hold none "
+    "of its cards moves, in any direction: the call is refused with project_on_hold. "
+    "Do not reactivate a project on your own; ask the person. Prefer the probabilistic "
     "answers from get_metrics_summary and run_forecast over estimates."
 )
 
@@ -355,6 +357,12 @@ _HINTS: dict[str, str] = {
     "rework_after_delivery": "A delivered card is not sent back: create a new card instead.",
     "rework_not_allowed": "This board does not allow rework; the move back is not possible.",
     "envelope_sealed": "Call open_envelope on this card before moving it.",
+    "project_on_hold": (
+        "The card's project is on hold, so none of its cards moves until someone sets the "
+        "project back to active. Tell the person which project it is (details.project_key, "
+        "on_hold_since, on_hold_reason) and let them decide; do not change its status to get "
+        "the card through. New demand is still welcome in the board's first column."
+    ),
     "feature_disabled": "A workspace administrator has switched this feature off.",
     "plan_upgrade_required": "This capability belongs to a higher plan tier.",
     "forbidden": "The authenticated role may not do this. Check GET /users/roles for the matrix.",
@@ -689,6 +697,8 @@ def tool_list_projects(client: NagareClient, args: dict[str, Any]) -> dict[str, 
             "key",
             "name",
             "status",
+            "on_hold_since",
+            "on_hold_reason",
             "description",
             "owner_name",
             "target_date",
@@ -1250,7 +1260,9 @@ TOOLS: list[dict[str, Any]] = [
             "Create a card on a board. Without column_id the card lands in the first "
             "column of the board. Choose service_class deliberately: 'expedite' "
             "bypasses column WIP limits and should stay rare, 'fixed_date' needs a "
-            "due_date, 'intangible' is improvement work with no external deadline."
+            "due_date, 'intangible' is improvement work with no external deadline. For a "
+            "project on hold only the board's entry (its first column or the envelope "
+            "column) takes new cards; any other column is refused with project_on_hold."
         ),
         "inputSchema": _schema(
             {
@@ -1315,7 +1327,9 @@ TOOLS: list[dict[str, Any]] = [
             "the column being left may have exit_criteria: pass the ones that are met in "
             "policy_checked, or policy_all_met when all are. The move is never refused; "
             "what is not stated is a policy exception (policy_unmet), in the card's "
-            "history and in the policy exceptions report (REP-13)."
+            "history and in the policy exceptions report (REP-13). While the card's "
+            "project is on_hold the move is refused with project_on_hold, whatever the "
+            "direction and even with force."
         ),
         "inputSchema": _schema(
             {
@@ -1372,7 +1386,8 @@ TOOLS: list[dict[str, Any]] = [
             "Unseal a sealed-envelope demand: reveals it, stamps opened_at and pulls "
             "it into the first real upstream column. Sealed demands cannot be moved "
             "or worked until this is called — that is the point, it keeps unstarted "
-            "demand from looking like committed work."
+            "demand from looking like committed work. Refused with project_on_hold "
+            "while the project is on hold."
         ),
         "inputSchema": _schema(
             {"card_id": {"type": "string", "description": "Sealed demand card id."}},
@@ -1383,7 +1398,8 @@ TOOLS: list[dict[str, Any]] = [
         "name": "list_projects",
         "description": (
             "List projects with their demand roll-up (sealed, opened, in flight, "
-            "delivered). Use the returned project id when creating demands or "
+            "delivered) and, for a project on hold, since when and why (on_hold_since, "
+            "on_hold_reason). Use the returned project id when creating demands or "
             "filtering cards and metrics."
         ),
         "inputSchema": _schema(
@@ -2165,6 +2181,7 @@ _PROJECT_FIELDS = (
     "key",
     "description",
     "status",
+    "on_hold_reason",
     "owner_id",
     "started_at",
     "target_date",
@@ -2739,7 +2756,8 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
         "update_card",
         "Edit a card's fields (title, description, project, class of service, assignee, "
         "size, type, demand type, due date, tags, custom fields). Only the fields passed "
-        "change. To move it use move_card; to block it, block_card.",
+        "change. To move it use move_card; to block it, block_card. A card does not leave "
+        "a project that is on hold (project_on_hold); it may enter one, and then it stops.",
         {
             "card_id": _CARD_ID,
             "title": {"type": "string"},
@@ -3171,7 +3189,8 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
     ),
     (
         "create_project",
-        "Create a project. The key becomes the prefix of its card keys.",
+        "Create a project. The key becomes the prefix of its card keys. on_hold_reason only "
+        "counts with status on_hold.",
         {
             "name": {"type": "string"},
             "key": {"type": "string", "description": "2-10 capital letters or digits."},
@@ -3179,6 +3198,10 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
             "status": {
                 "type": "string",
                 "enum": ["discovery", "active", "on_hold", "done", "cancelled"],
+            },
+            "on_hold_reason": {
+                "type": "string",
+                "description": "Why the project is on hold (optional, up to 300 characters).",
             },
             "owner_id": {"type": "string"},
             "started_at": {"type": "string"},
@@ -3191,7 +3214,10 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
     (
         "update_project",
         "Change a project (name, description, status, owner, dates, colour), or archive "
-        "it with archive true.",
+        "it with archive true. Status on_hold really pauses it: none of its cards moves until "
+        "the status changes again, time keeps counting, and the due-date alerts are held; on "
+        "the way back the owner and the administrators get one summary of what went past its "
+        "SLE. Pass on_hold_reason to say why. Change the status only when the person asked.",
         {
             "project_id": _ID,
             "name": {"type": "string"},
@@ -3199,6 +3225,10 @@ NEW_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] 
             "status": {
                 "type": "string",
                 "enum": ["discovery", "active", "on_hold", "done", "cancelled"],
+            },
+            "on_hold_reason": {
+                "type": "string",
+                "description": "Why the project is on hold (optional, up to 300 characters).",
             },
             "owner_id": {"type": "string"},
             "started_at": {"type": "string"},
