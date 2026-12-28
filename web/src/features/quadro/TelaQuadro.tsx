@@ -27,6 +27,7 @@ import { usePedirProposta } from '../devops/AceitarProposta'
 import { ContadorSemCartao } from '../devops/ContadorSemCartao'
 import { useCd3DoQuadro, useCustoLigado } from '../upstream/consultas'
 import { PainelTriagem } from '../upstream/PainelTriagem'
+import { FaixaEmEspera } from '../projetos/EmEspera'
 import { itensDoTrocadorDeQuadro } from '../projetos/listas'
 import { EditorEstrutura } from '../../app/telasSobDemanda'
 import { SeletorDaMarca } from './SeletorDaMarca'
@@ -54,6 +55,7 @@ import {
   gravarFiltros,
   lerFiltros,
   ordenarColunas,
+  paradoPelaEspera,
   providenciaDo,
   regrasDo,
   validarDestino,
@@ -277,7 +279,8 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
   const podeMover = Boolean(capacidades.manage_cards) && !q.read_only && q.kind === 'operational'
   const podePoliticas = Boolean(capacidades.manage_boards) && !q.read_only
   const todasColunas = ordenarColunas(q.columns ?? v.columns)
-  const regras = regrasDo(q)
+  const emEspera = v.projects_on_hold ?? []
+  const regras = regrasDo(q, emEspera)
 
   const pedirMovimento = (cartao: Cartao, destinoId: string) => {
     const destino = todasColunas.find((c) => c.id === destinoId)
@@ -534,6 +537,8 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
       {!q.read_only && q.product_board && q.flow_locked && podePoliticas && (
         <Aviso tipo="info">{t('quadro.aviso_travado')}</Aviso>
       )}
+      {/* OH6 (NGK-245): com o quadro filtrado por um projeto, so a espera dele. */}
+      <FaixaEmEspera projetos={filtros.projeto ? emEspera.filter((p) => p.id === filtros.projeto) : emEspera} />
       {avisoMotivo && (
         <Aviso tipo="alerta">
           {avisoMotivo}{' '}
@@ -576,6 +581,7 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
         <NovoCartao
           quadroId={quadroId}
           coluna={novo.coluna}
+          colunas={todasColunas}
           classe={novo.classe}
           // Quadro filtrado por caso ("Tarefas deste caso"): o cartao novo ja nasce dele.
           caso={casoDoFiltro(filtros.caso, cartoes)}
@@ -589,9 +595,13 @@ function QuadroDoProduto({ quadroId }: { quadroId: string }) {
 
       {menu && (
         <Janela titulo={t('mover.titulo', { chave: menu.key })} fechar={() => setMenu(null)} largura={420}>
-          <p className="mini">{t(regras.volta ? 'mover.para_frente_ou_devolver' : 'mover.so_para_frente')}</p>
+          {paradoPelaEspera(menu, regras) ? (
+            <Aviso tipo="alerta">{t('mover.projeto_em_espera')}</Aviso>
+          ) : (
+            <p className="mini">{t(regras.volta ? 'mover.para_frente_ou_devolver' : 'mover.so_para_frente')}</p>
+          )}
           <ul className="ng-lista-destinos">
-            {destinosDoMenu(menu, todasColunas, regras).map((coluna) => {
+            {(paradoPelaEspera(menu, regras) ? [] : destinosDoMenu(menu, todasColunas, regras)).map((coluna) => {
               const veredito = validarDestino(menu, coluna.id, todasColunas, v.wip, regras)
               return (
                 <li key={coluna.id}>

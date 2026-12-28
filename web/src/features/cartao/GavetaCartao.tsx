@@ -29,7 +29,7 @@ import { Gaveta, Janela } from '../../componentes/Sobreposicao'
 import { useT } from '../../i18n'
 import { AbaIa, FUNCOES_DO_CARTAO } from '../ia/AbaIa'
 import { useIa } from '../ia/ia'
-import { destinosDoMenu, providenciaDo, regrasDo, validarDestino } from '../quadro/regras'
+import { destinosDoMenu, paradoPelaEspera, providenciaDo, regrasDo, validarDestino } from '../quadro/regras'
 import { BarraDoTempo, SeloDoTempo, useTempoDoCartao } from '../quadro/TempoDoCartao'
 import { AbaBloqueios } from './AbaBloqueios'
 import { useAcaoNoCartao, useCartao } from './acoes'
@@ -186,6 +186,8 @@ export function ConteudoDoCartao({
   const providencia = providenciaDo(c)
   const noProduto = useNoProduto()
   const editavel = podeEditar && !c.archived
+  const regras = regrasDo(quadro, c.project_on_hold ? [c.project_on_hold] : [])
+  const emEspera = paradoPelaEspera(c, regras)
   // Os campos da aba Detalhes abrem pelo Editar (ED1); o envelope lacrado nao se edita.
   const editaDetalhes = editavel && !lacrado
   // A aba da IA (NGK-190 a NGK-197) so aparece com alguma funcao do cartao ligada (PS3).
@@ -344,10 +346,14 @@ export function ConteudoDoCartao({
 
       {menu && (
         <Janela titulo={t('mover.titulo', { chave: c.key })} fechar={() => setMenu(false)} largura={420}>
-          <p className="mini">{t(regrasDo(quadro).volta ? 'mover.para_frente_ou_devolver' : 'mover.so_para_frente')}</p>
+          {emEspera ? (
+            <Aviso tipo="alerta">{t('mover.projeto_em_espera')}</Aviso>
+          ) : (
+            <p className="mini">{t(regras.volta ? 'mover.para_frente_ou_devolver' : 'mover.so_para_frente')}</p>
+          )}
           <ul className="ng-lista-destinos">
-            {destinosDoMenu(c, colunas, regrasDo(quadro)).map((coluna) => {
-              const veredito = validarDestino(c, coluna.id, colunas, wip, regrasDo(quadro))
+            {(emEspera ? [] : destinosDoMenu(c, colunas, regras)).map((coluna) => {
+              const veredito = validarDestino(c, coluna.id, colunas, wip, regras)
               return (
                 <li key={coluna.id}>
                   <button

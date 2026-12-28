@@ -79,10 +79,11 @@ export function AbaDetalhes({ quadro, edicao }: { quadro: Quadro; edicao: Edicao
             rotulo={t('cartao.campo.projeto')}
             itens={itensDeProjetos(projetos.data?.items ?? [], cartao.project_id ?? '')}
             valor={cartao.project_id ?? ''}
-            desabilitado={!editavel}
+            // OH9 (NGK-245): o cartao nao sai do projeto em espera.
+            desabilitado={!editavel || Boolean(cartao.project_on_hold)}
             vazio={t('cartao.sem_projeto')}
             aoMudar={(v) => gravar({ project_id: v || null })}
-            aoIncluir={editavel && podeCriarProjeto(eu, vinculo.data) ? setNovoProjeto : undefined}
+            aoIncluir={editavel && !cartao.project_on_hold && podeCriarProjeto(eu, vinculo.data) ? setNovoProjeto : undefined}
             rotuloIncluir={t('projetos.novo')}
           />
         )}
@@ -96,6 +97,7 @@ export function AbaDetalhes({ quadro, edicao }: { quadro: Quadro; edicao: Edicao
           aoMudar={(v) => gravar({ assignee_id: v || null })}
         />
       </div>
+      {editavel && cartao.project_on_hold && <p className="mini">{t('espera.nao_sai')}</p>}
       <div className="ng-linha-campos">
         {flags.service_classes !== false && (
           <CampoLista

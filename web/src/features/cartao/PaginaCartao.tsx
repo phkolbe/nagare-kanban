@@ -101,7 +101,7 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
   const pedirMovimento = (alvo: Cartao, destinoId: string) => {
     const destino = colunas.find((x) => x.id === destinoId)
     if (!destino) return
-    const veredito = validarDestino(alvo, destinoId, colunas, v.wip, regrasDo(q))
+    const veredito = validarDestino(alvo, destinoId, colunas, v.wip, regrasDo(q, v.projects_on_hold))
     // Como no quadro: WIP cheio vai ao servidor (a vaga pode ter liberado); o resto a tela ja barra.
     const doWip = veredito.motivo === 'mover.coluna_cheia' || veredito.motivo === 'mover.grupo_cheio'
     if (veredito.estado === 'invalido' && veredito.motivo && !doWip) {

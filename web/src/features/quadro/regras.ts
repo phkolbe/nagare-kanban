@@ -4,9 +4,10 @@
  * fica marcado (DV4, NGK-132). Sob a politica `block` do produto (DV5) a coluna (ou o grupo)
  * cheia recusa o cartao e o `expedite` passa pela coluna cheia com aviso (SPEC §6). Com a volta
  * liberada no quadro (DV6), o movimento para tras vira devolucao com categoria e motivo.
+ * Cartao de projeto em espera nao muda de coluna, em nenhuma direcao (OH1, NGK-245).
  */
 
-import type { Cartao, ClasseServico, Coluna, LugarNaColuna, PoliticaWip, Quadro, SituacaoWip, TipoDemanda } from '../../api/tipos'
+import type { Cartao, ClasseServico, Coluna, LugarNaColuna, PoliticaWip, ProjetoEmEspera, Quadro, SituacaoWip, TipoDemanda } from '../../api/tipos'
 import type { Chave } from '../../i18n/mensagens'
 
 /** Ordem do fluxo: montante antes de jusante, depois a posicao. */
@@ -26,15 +27,36 @@ export interface Destino {
 export interface RegrasDoQuadro {
   politica: PoliticaWip
   volta: boolean
+  /** Os projetos em espera do quadro (OH1, NGK-245): os cartoes deles nao se movem. */
+  emEspera?: readonly string[]
 }
 
 export const REGRAS_PADRAO: RegrasDoQuadro = { politica: 'signal', volta: false }
 
-export function regrasDo(quadro: Pick<Quadro, 'wip_policy' | 'allow_rework'> | null | undefined): RegrasDoQuadro {
-  return { politica: quadro?.wip_policy === 'block' ? 'block' : 'signal', volta: Boolean(quadro?.allow_rework) }
+export function regrasDo(
+  quadro: Pick<Quadro, 'wip_policy' | 'allow_rework'> | null | undefined,
+  emEspera: readonly Pick<ProjetoEmEspera, 'id'>[] = [],
+): RegrasDoQuadro {
+  return {
+    politica: quadro?.wip_policy === 'block' ? 'block' : 'signal',
+    volta: Boolean(quadro?.allow_rework),
+    ...(emEspera.length > 0 ? { emEspera: emEspera.map((p) => p.id) } : {}),
+  }
 }
 
-type CartaoQueMove = Pick<Cartao, 'column_id' | 'envelope_state' | 'service_class'> & Partial<Pick<Cartao, 'delivered_at'>>
+/** Onde o projeto em espera ainda recebe cartao novo (OH12): os envelopes e a primeira coluna depois deles. */
+export function colunasDeEntrada(colunas: readonly Coluna[]): Coluna[] {
+  const ordem = ordenarColunas(colunas)
+  const primeira = ordem.find((c) => c.kind !== 'envelope')
+  return [...ordem.filter((c) => c.kind === 'envelope'), ...(primeira ? [primeira] : [])]
+}
+
+type CartaoQueMove = Pick<Cartao, 'column_id' | 'envelope_state' | 'service_class'> & Partial<Pick<Cartao, 'delivered_at' | 'project_id'>>
+
+/** O projeto do cartao esta em espera (OH1). */
+export function paradoPelaEspera(cartao: Partial<Pick<Cartao, 'project_id'>>, regras: RegrasDoQuadro): boolean {
+  return Boolean(cartao.project_id && regras.emEspera?.includes(cartao.project_id))
+}
 
 /** Cartao entregue (ou parado na coluna de entrega) nao volta (decisao do Paulo, 06/12/2026). */
 function entregue(cartao: CartaoQueMove, colunas: readonly Coluna[]): boolean {
@@ -50,6 +72,7 @@ export function validarDestino(
 ): Destino {
   // A propria coluna recebe o cartao para mudar a ordem (NGK-129), lacrado inclusive: ele nao sai dela.
   if (destinoId === cartao.column_id) return { estado: 'ok', motivo: 'mover.reordenar' }
+  if (paradoPelaEspera(cartao, regras)) return { estado: 'invalido', motivo: 'mover.projeto_em_espera' }
   if (cartao.envelope_state === 'sealed') return { estado: 'invalido', motivo: 'mover.lacrado' }
   const ordem = ordenarColunas(colunas).map((c) => c.id)
   const de = ordem.indexOf(cartao.column_id)
