@@ -10,6 +10,8 @@ import { Aviso, Cabecalho, Carregando, ErroDeApi, Tag, Vazio } from '@pampufa/ui
 import { useNagare } from '../../app/contexto'
 import { SITUACOES_PROJETO, type Projeto, type SituacaoProjeto } from '../../api/tipos'
 import { useT } from '../../i18n'
+import { usePortfolioNosProjetos } from '../portfolio/consultas'
+import { LigarPortfolio } from '../portfolio/LigarPortfolio'
 import { useProjetos, useQuadros, useVinculo } from '../quadro/consultas'
 import { FormProjeto } from './FormProjeto'
 import { JanelaSaude, SeloSaude } from './SaudeDaPrevisao'
@@ -22,6 +24,12 @@ export function TelaProjetos() {
   const projetos = useProjetos()
   const vinculo = useVinculo()
   const quadros = useQuadros()
+  // NGK-149: a fase de cada projeto, so com o portfolio ligado.
+  const portfolio = usePortfolioNosProjetos()
+  const faseDo = (id: string) => {
+    const noPortfolio = portfolio?.projects.find((x) => x.id === id)
+    return portfolio?.phases.find((f) => f.id === noPortfolio?.phase_id)?.label
+  }
   const [situacao, setSituacao] = useState<SituacaoProjeto | ''>('')
   const [editando, setEditando] = useState<Projeto | 'novo' | null>(null)
   const [trocar, setTrocar] = useState(false)
@@ -43,6 +51,7 @@ export function TelaProjetos() {
         descricao={t('projetos.descricao')}
         acoes={
           <>
+            <LigarPortfolio />
             {podeGerir && eu?.flags.multi_project !== false && (
               <button type="button" className="btn sm" onClick={() => {
                 // GJ-1: os projetos deste produto sao cadastrados no modulo do escritorio.
@@ -127,6 +136,11 @@ export function TelaProjetos() {
                 <Tag cor={p.status === 'active' ? 'verde' : p.status === 'on_hold' ? 'amarelo' : 'cinza'}>
                   {t(`projeto.situacao.${p.status}`)}
                 </Tag>
+                {faseDo(p.id) && (
+                  <Link className="link mini" title={t('portfolio.ver_historia')} to={`${rota('portfolio')}?projeto=${p.id}`}>
+                    {faseDo(p.id)}
+                  </Link>
+                )}
                 {link?.project_id === p.id && <Tag cor="azul">{t('vinculo.recebe')}</Tag>}
                 <SeloSaude saude={p.forecast_health} abrir={() => setSaude(p)} />
               </div>

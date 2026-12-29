@@ -17,6 +17,8 @@ import { anunciar } from '../../componentes/anunciar'
 import { mensagemDeErro, useT } from '../../i18n'
 import { useRecarregarQuadro } from '../quadro/consultas'
 import { ordenarColunas } from '../quadro/regras'
+import { portfolioLigado } from '../portfolio/regras'
+import { ColunasQueEsperam } from './ColunasQueEsperam'
 import { PoliticasDasColunas } from './PoliticasDasColunas'
 
 type Metodo = 'POST' | 'PATCH' | 'DELETE'
@@ -176,6 +178,8 @@ export function EditorEstrutura({ quadro: inicial, fechar }: { quadro: Quadro; f
           }
         />
       )}
+
+      {portfolioLigado(flags) && <ColunasQueEsperam quadro={q} />}
 
       <section className="ng-secao">
         <h3 className="ng-subtitulo">{t('estrutura.colunas')}</h3>

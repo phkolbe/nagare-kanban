@@ -3210,3 +3210,280 @@ a.ng-pilula.ng-sem-cartao:hover {
 .ng-saude-desligada {
   margin-left: 4px;
 }
+
+/* NGK-149: o portfolio. As fases lado a lado, com rolagem quando nao cabem; no celular, empilhadas. */
+.ng-pf-quadro {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(148px, 1fr);
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 10px;
+}
+.ng-pf-fase {
+  min-height: 220px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.ng-pf-fase.acima {
+  border-top-color: var(--red);
+}
+.ng-pf-fase.alvo {
+  outline: 2px solid var(--navy);
+  outline-offset: -1px;
+}
+.ng-pf-fase > header {
+  margin-bottom: 8px;
+}
+.ng-pf-fase h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.ng-pf-fase p {
+  margin: 2px 0 0;
+}
+.ng-pf-fase ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ng-pf-vazia {
+  padding: 8px 0;
+}
+.ng-pf-projeto {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-left: 4px solid var(--line);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 35%, var(--card));
+}
+.ng-pf-projeto.movel {
+  cursor: grab;
+}
+.ng-pf-projeto.em-espera {
+  border-style: dashed;
+  border-left-style: solid;
+}
+.ng-pf-projeto.arrastando {
+  opacity: 0.4;
+}
+.ng-pf-nome {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ng-pf-nome:hover {
+  text-decoration: underline;
+}
+.ng-pf-pe,
+.ng-pf-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ng-pf-pe .link {
+  margin-left: auto;
+  font-size: 13px;
+}
+.ng-pf-sem-fase {
+  margin-bottom: 14px;
+}
+.ng-pf-sem-fase ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 0 20px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ng-pf-sem-fase li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.ng-pf-sem-fase li .ng-pf-nome {
+  flex: 1;
+  min-width: 0;
+}
+.ng-pf-cartoes {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.ng-pf-cartoes li {
+  display: grid;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+.ng-pf-fim,
+.ng-pf-datas {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.ng-pf-fim {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.ng-pf-fim legend,
+.ng-pf-datas legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ng-pf-datas label {
+  display: grid;
+  grid-template-columns: 1fr 170px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.ng-pf-datas input {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+.ng-pf-datas input[aria-invalid] {
+  border-color: var(--red);
+}
+.ng-pf-datas-lidas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 14px 0 8px;
+}
+.ng-pf-datas-lidas dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ng-pf-datas-lidas dd {
+  margin: 0;
+  font-weight: 600;
+}
+.ng-pf-gaveta-titulo {
+  margin: 0 40px 8px 0;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.ng-pf-editor {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.ng-pf-editor > li {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.4fr) minmax(130px, 1.2fr) 70px auto auto;
+  align-items: end;
+  gap: 8px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.ng-pf-editor label > span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ng-pf-editor input:not([type='radio']),
+.ng-pf-editor select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+.ng-pf-ed-pontos {
+  display: grid;
+  gap: 2px;
+}
+.ng-pf-ed-acoes {
+  display: flex;
+  gap: 4px;
+}
+.ng-pf-politica {
+  margin-top: 14px;
+}
+.ng-pf-fila-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.ng-pf-fila {
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.ng-pf-fila > li {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.ng-pf-fila-tempo,
+.ng-pf-fila-cartao {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.ng-pf-colunas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+@media (max-width: 720px) {
+  .ng-pf-quadro {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    overflow-x: visible;
+  }
+  .ng-pf-fase {
+    min-height: 0;
+  }
+  .ng-pf-sem-fase ul {
+    grid-template-columns: 1fr;
+  }
+  .ng-pf-editor > li {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ng-pf-ed-nome {
+    grid-column: 1 / -1;
+  }
+  .ng-pf-fila > li {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .ng-pf-fila-tempo {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+}

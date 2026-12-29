@@ -23,7 +23,7 @@ import { useProdutoSozinho, type ProdutoDisponivel } from './produto'
 import { relatoriosNaoLidos, Sino, useAvisosDoSino } from './Sino'
 import { useSessao } from './sessao'
 import { aplicarTema, temaGuardado, type Tema } from './tema'
-import { TRILHO, bloqueioDoItem } from './trilho'
+import { bloqueioDoItem, itensDoTrilho } from './trilho'
 import { setasNoGrupo, tabDoGrupo } from '../componentes/setasNoGrupo'
 import { anunciar } from '../componentes/anunciar'
 import { usePopoverPeloTeclado } from '../componentes/popoverPeloTeclado'
@@ -93,7 +93,7 @@ export function ShellSozinho() {
       <aside className="side" id="ng-menu-principal" ref={lateral} aria-label={t('menu.principal')}>
         <SeletorProduto nomeEspaco={espaco.data?.name ?? t('menu.kanban')} />
         <nav>
-          {TRILHO.map((item) => {
+          {itensDoTrilho(flags).map((item) => {
             const bloqueio = bloqueioDoItem(item, flags, capacidades)
             const conteudo: ReactNode = (
               <>

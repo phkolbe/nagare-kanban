@@ -11,6 +11,9 @@ import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
 import { useDicaDoCampo } from '../../componentes/dicaDoCampo'
 import { mensagemDeErro, useT } from '../../i18n'
+import { usePortfolio, usePortfolioLigado } from '../portfolio/consultas'
+import { OpcoesDeFase } from '../portfolio/partes'
+import { passaDoLimite } from '../portfolio/regras'
 
 export function FormProjeto({
   projeto,
@@ -39,13 +42,26 @@ export function FormProjeto({
   const [descricao, setDescricao] = useState(projeto?.description ?? '')
   const [inicio, setInicio] = useState(projeto?.started_at?.slice(0, 10) ?? '')
   const [alvo, setAlvo] = useState(projeto?.target_date?.slice(0, 10) ?? '')
+  // NGK-149: com o portfolio ligado a fase manda na situacao. O projeto novo nasce na primeira
+  // fase, ou na escolhida; o que ja existe muda de fase na tela Portfolio.
+  const porFase = usePortfolioLigado() && !projeto?.managed_elsewhere
+  const portfolio = usePortfolio()
+  const [faseId, setFaseId] = useState('')
+  const [motivoDaFase, setMotivoDaFase] = useState('')
+  const fases = (portfolio.data?.phases ?? []).filter((f) => f.status !== 'closed')
+  const fase = fases.find((f) => f.id === faseId) ?? fases[0]
+  const acima = porFase && !projeto && fase !== undefined && passaDoLimite(fase)
+  const bloqueado = acima && portfolio.data?.limit_policy === 'block'
   const gravar = useMutation({
     mutationFn: () => {
       const corpo = {
         name: nome.trim(),
         color: cor,
-        status: situacao,
-        ...(situacao === 'on_hold' ? { on_hold_reason: motivo.trim() || null } : {}),
+        ...(porFase
+          ? projeto
+            ? {}
+            : { phase_id: fase?.id, phase_reason: motivoDaFase.trim() || null }
+          : { status: situacao, ...(situacao === 'on_hold' ? { on_hold_reason: motivo.trim() || null } : {}) }),
         description: descricao.trim() || null,
         started_at: inicio || null,
         target_date: alvo || null,
@@ -55,6 +71,7 @@ export function FormProjeto({
         : nagare<Projeto>(produto, '/projects', { metodo: 'POST', corpo: { ...corpo, key: chave.trim().toUpperCase() } })
     },
     onSuccess: (salvo) => {
+      if (porFase) void queryClient.invalidateQueries({ queryKey: ['nagare', produto, 'portfolio'] })
       void queryClient.invalidateQueries({ queryKey: chaves.projetos(produto) })
       void queryClient.invalidateQueries({ queryKey: chaves.projeto(produto, salvo.id) })
       criado?.(salvo)
@@ -69,7 +86,7 @@ export function FormProjeto({
       fechar={fechar}
       rodape={
         <>
-          <button className="btn" type="submit" form="form-projeto" disabled={gravar.isPending}>
+          <button className="btn" type="submit" form="form-projeto" disabled={gravar.isPending || bloqueado || (porFase && !portfolio.data)}>
             {t('comum.salvar')}
           </button>
           <button className="btn ghost" type="button" onClick={fechar}>
@@ -114,16 +131,27 @@ export function FormProjeto({
               </small>
             )}
           </label>
-          <label className="campo">
-            <span>{t('projeto.situacao')}</span>
-            <select value={situacao} onChange={(e) => setSituacao(e.target.value as SituacaoProjeto)}>
-              {SITUACOES_PROJETO.map((s) => (
-                <option key={s} value={s}>
-                  {t(`projeto.situacao.${s}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {porFase ? (
+            !projeto && (
+              <label className="campo">
+                <span>{t('portfolio.fase')}</span>
+                <select value={fase?.id ?? ''} onChange={(e) => setFaseId(e.target.value)}>
+                  <OpcoesDeFase fases={fases} />
+                </select>
+              </label>
+            )
+          ) : (
+            <label className="campo">
+              <span>{t('projeto.situacao')}</span>
+              <select value={situacao} onChange={(e) => setSituacao(e.target.value as SituacaoProjeto)}>
+                {SITUACOES_PROJETO.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`projeto.situacao.${s}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="campo">
             <span>{t('estrutura.cor')}</span>
             <input type="color" {...dicaCor.campo} value={cor} onChange={(e) => setCor(e.target.value)} />
@@ -132,7 +160,28 @@ export function FormProjeto({
             </small>
           </label>
         </div>
-        {situacao === 'on_hold' && (
+        {porFase && projeto && <p className="mini">{t('portfolio.fase_muda')}</p>}
+        {acima && fase && (
+          <>
+            <Aviso tipo={bloqueado ? 'erro' : 'alerta'}>
+              {t(bloqueado ? 'portfolio.porque.bloqueado' : 'portfolio.porque.limite', {
+                fase: fase.label,
+                n: fase.count,
+                limite: fase.limit_max ?? 0,
+              })}
+            </Aviso>
+            {!bloqueado && (
+              <label className="campo">
+                <span>
+                  {t('portfolio.motivo')}
+                  <Obrigatorio />
+                </span>
+                <input value={motivoDaFase} maxLength={500} required pattern=".*\S.*" onChange={(e) => setMotivoDaFase(e.target.value)} />
+              </label>
+            )}
+          </>
+        )}
+        {!porFase && situacao === 'on_hold' && (
           <label className="campo">
             <span>{t('espera.motivo')}</span>
             <input {...dicaMotivo.campo} value={motivo} maxLength={300} onChange={(e) => setMotivo(e.target.value)} />

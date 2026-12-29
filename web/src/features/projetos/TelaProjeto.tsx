@@ -10,6 +10,7 @@ import { chaves, nagare } from '../../api/nagare'
 import type { Cartao, ProjetoDetalhe } from '../../api/tipos'
 import { useT, type Chave } from '../../i18n'
 import { useAcaoNoCartao } from '../cartao/acoes'
+import { usePortfolioNosProjetos } from '../portfolio/consultas'
 import { TextoDaEspera } from './EmEspera'
 import { FormProjeto } from './FormProjeto'
 import { NovaDemanda } from './NovaDemanda'
@@ -35,6 +36,8 @@ export function TelaProjeto() {
       },
       { replace: true },
     )
+  // NGK-149: a fase, so com o portfolio ligado (fora dele ficam os projetos de outro modulo).
+  const portfolio = usePortfolioNosProjetos()
   const projeto = useQuery({
     queryKey: chaves.projeto(produto, projetoId),
     queryFn: () => nagare<ProjetoDetalhe>(produto, `/projects/${encodeURIComponent(projetoId)}`),
@@ -43,6 +46,8 @@ export function TelaProjeto() {
   if (projeto.isError) return <ErroDeApi erro={projeto.error} />
   const p = projeto.data
   const capacidades = eu?.capabilities ?? {}
+  const noPortfolio = [...(portfolio?.projects ?? []), ...(portfolio?.to_place ?? [])].find((x) => x.id === p.id)
+  const fase = portfolio?.phases.find((f) => f.id === noPortfolio?.phase_id && portfolio.projects.includes(noPortfolio))
   const porFase = new Map<Fase, Cartao[]>(FASES.map((f) => [f, []]))
   for (const cartao of p.cards) porFase.get(faseDoCartao(cartao))!.push(cartao)
 
@@ -83,6 +88,11 @@ export function TelaProjeto() {
           </>
         ) : (
           <Tag>{t(`projeto.situacao.${p.status}`)}</Tag>
+        )}{' '}
+        {noPortfolio && (
+          <Link className="link" title={t('portfolio.ver_historia')} to={`${rota('portfolio')}?projeto=${p.id}`}>
+            {t('portfolio.fase')}: {fase?.label ?? t('portfolio.sem_fase')}
+          </Link>
         )}{' '}
         {p.started_at && t('projeto.iniciado', { quando: data(p.started_at) })}{' '}
         {p.target_date && t('projeto.alvo_em', { quando: data(p.target_date) })}{' '}

@@ -87,7 +87,25 @@ import {
   quadrosEscolhidos,
   rascunhoPronto,
 } from '../features/relatorios/impacto'
-import { TRILHO, bloqueioDoItem } from '../sozinho/trilho'
+import { TRILHO, bloqueioDoItem, itensDoTrilho } from '../sozinho/trilho'
+import {
+  dataErrada,
+  datasInformadas,
+  diasDesde,
+  erroDasFases,
+  fasePosicionada,
+  fasesComData,
+  motivosDoMovimento,
+  mudarDeLugar,
+  paraEditar,
+  paraGravar,
+  passaDoLimite,
+  portfolioLigado,
+  projetosDaFase,
+  type FaseDoPortfolio,
+  type MudancaDeFase,
+  type ProjetoNoPortfolio,
+} from '../features/portfolio/regras'
 import { indiceDaSeta, tabDoGrupo } from '../componentes/setasNoGrupo'
 import {
   CHAVES_MONTADAS as CHAVES_DO_STATUS,
@@ -851,7 +869,16 @@ confere(
   ['plano', 'papel', null],
 )
 confere('simulador e admin so no Nagare sozinho', ['g s', 'g a', 'g m', 'g b', '/', 'Enter'].map(ehSoDoNagare), [true, true, false, false, false, false])
-confere('o trilho tem as seis telas (Reports desde 24/11/2026)', TRILHO.map((i) => i.caminho), ['quadro', 'projetos', 'metricas', 'relatorios', 'simulador', 'admin'])
+// NGK-149: o Portfolio so aparece com a flag ligada; desligado, o menu e o de sempre, sem cadeado.
+confere(
+  'o trilho tem as seis telas (Reports desde 24/11/2026), e o portfolio so ligado (NGK-149)',
+  ([{}, { project_portfolio: false }, { project_portfolio: true }] as Record<string, boolean>[]).map((flags) => itensDoTrilho(flags).map((i) => i.caminho)),
+  [
+    ['quadro', 'projetos', 'metricas', 'relatorios', 'simulador', 'admin'],
+    ['quadro', 'projetos', 'metricas', 'relatorios', 'simulador', 'admin'],
+    ['quadro', 'projetos', 'portfolio', 'metricas', 'relatorios', 'simulador', 'admin'],
+  ],
+)
 
 // ----------------------------------------------------------------- N3: metricas
 confere('janela de 90 dias', janela('90d', '2026-10-17', null), { from: '2026-07-19', to: '2026-10-17' })
@@ -2381,6 +2408,121 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     ['peticao', 'duplicada joana', 'JA ESTA', 'nada disso', ''].map((b) => filtrarCancelados(lista, b).map((i) => i.key)),
     [['SRADV-1'], ['SRADV-1', 'SRADV-2'], ['SRADV-2'], [], ['SRADV-1', 'SRADV-2']],
   )
+}
+
+// ----------------------------------------------------------------- NGK-149: o portfolio
+{
+  const fase = (id: string, position: number, extra: Partial<FaseDoPortfolio> = {}): FaseDoPortfolio => ({
+    id,
+    key: id,
+    name: null,
+    label: id,
+    status: 'active',
+    position,
+    limit_max: null,
+    is_commitment: false,
+    is_delivery: false,
+    count: 0,
+    on_hold_count: 0,
+    over: false,
+    ...extra,
+  })
+  const ideia = fase('ideia', 0, { status: 'discovery' })
+  const validacao = fase('validacao', 1, { status: 'discovery', limit_max: 3, count: 3 })
+  const construcao = fase('construcao', 2, { is_commitment: true, limit_max: 5, count: 4 })
+  const noAr = fase('no-ar', 3, { is_delivery: true })
+  const encerrado = fase('encerrado', 4, { status: 'closed' })
+  const fases = [ideia, validacao, construcao, noAr, encerrado]
+
+  confere('portfolio so com a flag na resposta (NGK-149)', ([undefined, null, {}, { project_portfolio: false }, { project_portfolio: true }] as (Record<string, boolean> | null | undefined)[]).map((f) => portfolioLigado(f)), [
+    false,
+    false,
+    false,
+    false,
+    true,
+  ])
+  confere('o limite conta o projeto que chega (NGK-149)', fases.map(passaDoLimite), [false, true, false, false, false])
+  confere(
+    'o motivo: encerrar, voltar e passar do limite (NGK-149)',
+    [
+      motivosDoMovimento(ideia, validacao),
+      motivosDoMovimento(ideia, construcao),
+      motivosDoMovimento(noAr, construcao),
+      motivosDoMovimento(noAr, validacao),
+      motivosDoMovimento(noAr, encerrado),
+      motivosDoMovimento(encerrado, noAr),
+    ],
+    [['limite'], [], ['voltar'], ['voltar', 'limite'], ['fechar'], ['voltar']],
+  )
+  const projeto = (id: string, status: string, phase_id: string) => ({ id, status, phase_id }) as ProjetoNoPortfolio
+  confere(
+    'na fase, quem espera vai para o fim (NGK-149)',
+    projetosDaFase([projeto('a', 'on_hold', 'ideia'), projeto('b', 'discovery', 'ideia'), projeto('c', 'active', 'no-ar')], 'ideia').map((p) => p.id),
+    ['b', 'a'],
+  )
+  confere(
+    'dias pelo calendario (NGK-149)',
+    [new Date(2026, 11, 27, 23, 50), new Date(2026, 11, 28, 0, 10), new Date(2026, 11, 29)].map((d) => diasDesde(d.toISOString(), new Date(2026, 11, 28, 0, 20))),
+    [1, 0, 0],
+  )
+  const encerrado2 = fase('outro-fim', 5, { status: 'closed' })
+  confere(
+    'datas ate a fase do projeto, sem os outros encerramentos (NGK-149)',
+    [fasesComData(fases, 'validacao'), fasesComData([...fases, encerrado2], 'outro-fim')].map((l) => l.map((f) => f.id)),
+    [
+      ['ideia', 'validacao'],
+      ['ideia', 'validacao', 'construcao', 'no-ar', 'outro-fim'],
+    ],
+  )
+  confere(
+    'data errada: no futuro ou antes da fase anterior; a que falta nao conta (NGK-149)',
+    [
+      dataErrada(fases, { ideia: '2026-10-01', construcao: '2026-11-01' }, '2026-12-28'),
+      dataErrada(fases, { ideia: '2026-11-02', construcao: '2026-11-01' }, '2026-12-28'),
+      dataErrada(fases, { ideia: '2026-12-29' }, '2026-12-28'),
+      dataErrada(fases, { ideia: '', construcao: '2026-12-28' }, '2026-12-28'),
+    ],
+    [null, { fase: 'construcao', erro: 'ordem' }, { fase: 'ideia', erro: 'futuro' }, null],
+  )
+  const linha = (kind: string, to_phase_id: string, at: string, recorded_at: string, informed: boolean) =>
+    ({ kind, to_phase_id, at, recorded_at, informed }) as MudancaDeFase
+  const historia = [
+    linha('moved', 'no-ar', '2026-12-20', '2026-12-20', false),
+    linha('positioned', 'construcao', '2026-12-10', '2026-12-10', false),
+    linha('positioned', 'ideia', '2026-10-01', '2026-12-10', true),
+  ]
+  confere('datas informadas e a fase posicionada saem da historia (NGK-149)', [datasInformadas(historia, (i) => i), fasePosicionada(historia), fasePosicionada([])], [
+    { ideia: '2026-10-01' },
+    'construcao',
+    null,
+  ])
+  const editadas = paraEditar(fases)
+  confere('fases: gravar sem mexer nao renomeia a de partida (NGK-149)', paraGravar(editadas).map((f) => [f.name, f.limit_max]), [
+    [null, null],
+    [null, 3],
+    [null, 5],
+    [null, null],
+    [null, null],
+  ])
+  const com = (i: number, campos: object) => editadas.map((f, j) => (j === i ? { ...f, ...campos } : f))
+  confere(
+    'fases: o que impede gravar (NGK-149)',
+    [
+      erroDasFases(editadas),
+      erroDasFases(com(0, { nome: ' ' })),
+      erroDasFases(com(0, { nome: 'Validacao' })),
+      erroDasFases(editadas.slice(0, 4)),
+      erroDasFases(mudarDeLugar(editadas, 4, 0)),
+      erroDasFases(com(2, { compromisso: false })),
+      erroDasFases(com(3, { entrega: false })),
+      erroDasFases(mudarDeLugar(editadas, 2, 3)),
+    ],
+    [null, 'nome', 'repetido', 'encerrar', 'ordem', 'compromisso', 'entrega', 'entrega_antes'],
+  )
+  confere('mudar de lugar nao sai da lista (NGK-149)', [mudarDeLugar([1, 2, 3], 0, -1), mudarDeLugar([1, 2, 3], 2, 1)], [
+    [1, 2, 3],
+    [1, 3, 2],
+  ])
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)
