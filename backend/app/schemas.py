@@ -975,6 +975,16 @@ class ReorderResult(OpenSchema):
     order: list[str] = Field(default_factory=list)
 
 
+class ProjectOnHoldOut(Schema):
+    """A project on hold, for the board's strip and the card (NGK-245, OH6)."""
+
+    id: str
+    key: str
+    name: str
+    since: str | None = None
+    reason: str | None = None
+
+
 class BoardViewOut(Schema):
     """``GET /boards/{id}/view`` — everything one board render needs."""
 
@@ -988,6 +998,8 @@ class BoardViewOut(Schema):
     delivery_column_id: str | None = None
     total_cards: int = 0
     generated_at: str | None = None
+    #: NGK-245: the projects on hold with cards on this board; those cards do not move.
+    projects_on_hold: list[ProjectOnHoldOut] = Field(default_factory=list)
 
 
 class BoardVersionOut(Schema):
@@ -1037,6 +1049,10 @@ class ProjectOut(Schema):
     client_name: str | None = None
     external_url: str | None = None
     managed_elsewhere: bool = False
+    #: NGK-245 (OH6): since when and why it is on hold; the date is empty when nobody
+    #: recorded it (on hold before ng_0027).
+    on_hold_since: str | None = None
+    on_hold_reason: str | None = None
     card_count: int | None = None
     sealed_count: int | None = None
     opened_count: int | None = None
@@ -1058,6 +1074,8 @@ class ProjectCreate(Schema):
     owner_id: str | None = None
     started_at: DayText | None = None
     target_date: DayText | None = None
+    #: NGK-245 (OH6): optional, kept only while the project is on hold.
+    on_hold_reason: str | None = Field(default=None, max_length=300)
 
 
 class ProjectUpdate(Schema):
@@ -1069,6 +1087,8 @@ class ProjectUpdate(Schema):
     started_at: DayText | None = None
     target_date: DayText | None = None
     archived: bool | None = None
+    #: NGK-245 (OH6): optional, kept only while the project is on hold.
+    on_hold_reason: str | None = Field(default=None, max_length=300)
 
 
 class ProjectDetailOut(ProjectOut):

@@ -26,6 +26,7 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import on_hold
 from .card_types import PROVIDENCIA_TYPES, default_type
 from .cases import CASE_FIELDS, case_values
 from .db import advisory_lock, new_id, utcnow
@@ -208,6 +209,9 @@ async def _new_card(
     # Born where it can be born: the first column of a stage before delivery; the move to
     # the stage asked (``entregue`` included) comes after, as any move.
     first = _column_for(columns, "a_fazer") or columns[0]
+    if project.get("status") == on_hold.ON_HOLD:
+        # NGK-245 (OH12): on hold, demand only comes in through the board's entrance.
+        first = on_hold.entry_columns(columns)[-1]
     card = await _insert_card(
         s,
         board=board,
@@ -326,8 +330,9 @@ async def _move_to(
             force=True,
             source="api",
             automatic=True,
+            cause="Situação da etapa mudou no SR Adv",
         )
-    except ApiError as erro:  # WIP policy that blocks, a board turned read-only...
+    except ApiError as erro:  # WIP policy that blocks, a project on hold, a read-only board...
         await s.rollback()
         return False, erro.code
     return True, None

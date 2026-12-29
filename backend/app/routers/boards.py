@@ -37,7 +37,7 @@ from sqlalchemy import String, case, cast, delete, func, insert, or_, select, ty
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import policies
+from .. import on_hold, policies
 from ..db import advisory_lock, new_id, seconds_between, utcnow
 from ..deps import (
     CurrentUser,
@@ -1988,6 +1988,7 @@ async def board_view(
         "delivery_column_id": delivery,
         "total_cards": len(cards),
         "generated_at": utcnow(),
+        "projects_on_hold": await on_hold.board_projects_on_hold(s, board),
     }
 
 
@@ -2030,6 +2031,8 @@ async def board_version(s: AsyncSession, board: dict[str, Any]) -> str:
         [as_dict(g) for g in await s.scalars(groups)],
         [as_dict(c) for c in await s.scalars(columns)],
         [as_dict(c) for c in await s.scalars(cards)],
+        # NGK-245: pausing or resuming a project changes what the board shows.
+        await on_hold.board_projects_on_hold(s, board),
     ]
     aggregates = [
         select(func.count(), func.max(CardEvent.created_at)).where(CardEvent.board_id == board_id),
@@ -2365,6 +2368,9 @@ async def drain_column(
     Crossing the commitment point or landing on the delivery point stamps
     ``committed_at`` / ``delivered_at`` the same way a move does — otherwise the
     board would show work downstream that the flow metrics cannot see.
+
+    NGK-245 (OH1): draining is moving, so one card of a project on hold refuses the whole
+    drain (``project_on_hold``) and nothing changes.
     """
     column = await _get_column_or_404(s, id)
     board = await get_board_or_404(s, column["board_id"])
@@ -2409,6 +2415,7 @@ async def drain_column(
             .order_by(Card.position, Card.created_at)
         )
     ]
+    await on_hold.assert_not_on_hold(s, cards, board)
     if cards:
         last_moved = {
             card_id: moved_at

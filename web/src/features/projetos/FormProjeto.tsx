@@ -27,12 +27,15 @@ export function FormProjeto({
   const { t } = useT()
   const dicaChave = useDicaDoCampo(t('projeto.chave'), !projeto)
   const dicaCor = useDicaDoCampo(t('estrutura.cor'))
+  const dicaMotivo = useDicaDoCampo(t('espera.motivo'))
   const produto = useNagare().produto
   const queryClient = useQueryClient()
   const [nome, setNome] = useState(projeto?.name ?? nomeSugerido.trim().slice(0, 200))
   const [chave, setChave] = useState(projeto?.key ?? '')
   const [cor, setCor] = useState(projeto?.color ?? '#24548f')
   const [situacao, setSituacao] = useState<SituacaoProjeto>(projeto?.status ?? 'active')
+  // OH6 (NGK-245): por que o projeto parou; so existe com a situacao "Em espera".
+  const [motivo, setMotivo] = useState(projeto?.on_hold_reason ?? '')
   const [descricao, setDescricao] = useState(projeto?.description ?? '')
   const [inicio, setInicio] = useState(projeto?.started_at?.slice(0, 10) ?? '')
   const [alvo, setAlvo] = useState(projeto?.target_date?.slice(0, 10) ?? '')
@@ -42,6 +45,7 @@ export function FormProjeto({
         name: nome.trim(),
         color: cor,
         status: situacao,
+        ...(situacao === 'on_hold' ? { on_hold_reason: motivo.trim() || null } : {}),
         description: descricao.trim() || null,
         started_at: inicio || null,
         target_date: alvo || null,
@@ -128,6 +132,15 @@ export function FormProjeto({
             </small>
           </label>
         </div>
+        {situacao === 'on_hold' && (
+          <label className="campo">
+            <span>{t('espera.motivo')}</span>
+            <input {...dicaMotivo.campo} value={motivo} maxLength={300} onChange={(e) => setMotivo(e.target.value)} />
+            <small className="mini" {...dicaMotivo.dica}>
+              {t('espera.motivo_dica')}
+            </small>
+          </label>
+        )}
         <label className="campo">
           <span>{t('cartao.campo.descricao')}</span>
           <textarea rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} />

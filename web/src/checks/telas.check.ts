@@ -132,6 +132,7 @@ import {
   situacaoDoPrazo,
   temMarcaDaClasse,
   tempoDoCartao,
+  colunasDeEntrada,
   regrasDo,
   validarDestino,
 } from '../features/quadro/regras'
@@ -539,6 +540,24 @@ confere(
   validarDestino(cartao({ envelope_state: 'sealed' }), 'a-fazer', colunas, wip({})).motivo,
   'mover.lacrado',
 )
+// OH1 (NGK-245): cartao de projeto em espera nao muda de coluna; so de ordem na propria.
+{
+  const espera = regrasDo({ allow_rework: true }, [{ id: 'p-parado' }])
+  const parado = (extra: Partial<Cartao> = {}) => cartao({ column_id: 'a-fazer', project_id: 'p-parado', ...extra })
+  const motivo = (c: Cartao, destino: string) => validarDestino(c, destino, colunas, wip({}), espera).motivo
+  confere('em espera: nem para frente', motivo(parado(), 'fazendo'), 'mover.projeto_em_espera')
+  confere('em espera: nem para tras', motivo(parado(), 'entrada'), 'mover.projeto_em_espera')
+  confere('em espera: nem o lacrado', motivo(parado({ envelope_state: 'sealed' }), 'fazendo'), 'mover.projeto_em_espera')
+  confere('em espera: a ordem na coluna segue livre', motivo(parado(), 'a-fazer'), 'mover.reordenar')
+  confere('em espera: o cartao de outro projeto anda', validarDestino(cartao({ project_id: 'p-ativo' }), 'a-fazer', colunas, wip({}), espera), {
+    estado: 'ok',
+  })
+  confere('em espera: o cartao sem projeto anda', validarDestino(cartao(), 'a-fazer', colunas, wip({}), espera), { estado: 'ok' })
+  confere('em espera: a entrada e a primeira coluna', colunasDeEntrada(colunas).map((c) => c.id), ['entrada'])
+  const comEnvelope = [coluna('lacrados', -1, 'upstream', 'envelope'), ...colunas]
+  confere('em espera: a entrada inclui os envelopes', colunasDeEntrada(comEnvelope).map((c) => c.id), ['lacrados', 'entrada'])
+  confere('em espera: o erro da API tem texto', chaveDoErro('project_on_hold', 409), 'erro.project_on_hold')
+}
 // DV5 (NGK-132): sob a politica `block` do produto vale a regra de antes.
 const barrar = { politica: 'block' as const, volta: false }
 confere('coluna cheia recusa (block)', validarDestino(cartao({ column_id: 'a-fazer' }), 'fazendo', colunas, wip({ fazendo: 3 }), barrar), {

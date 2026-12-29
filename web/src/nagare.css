@@ -928,6 +928,23 @@ html.ng-pagina-parada {
   gap: 8px;
 }
 
+/* NGK-245 (OH6): a faixa discreta dos projetos em espera, no alto do quadro. */
+.ng-em-espera {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-left: 3px solid var(--amber);
+  font-size: 13px;
+}
+.ng-em-espera-linha {
+  overflow-wrap: anywhere;
+}
+.ng-em-espera summary {
+  cursor: pointer;
+}
+
 /* A pagina propria do cartao (24/11/2026): o mesmo conteudo da gaveta, numa coluna central. */
 .ng-pagina-cartao {
   max-width: 980px;

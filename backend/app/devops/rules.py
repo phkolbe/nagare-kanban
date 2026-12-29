@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import on_hold
 from ..db import new_id, utcnow
 from ..deps import CurrentUser
 from ..errors import ApiError, BadRequest, Conflict
@@ -204,6 +205,7 @@ async def apply_event(
                 source="api",
                 event_id=event_row_id,
                 automatic=True,
+                cause=detail,
             )
         except Conflict as error:
             await s.rollback()
@@ -266,42 +268,51 @@ async def after_move(
         )
         await s.commit()
 
-    waiting = await s.scalar(
-        select(EventProposal)
-        .join(Card, Card.id == EventProposal.card_id)
-        .where(
-            EventProposal.to_column_id == freed_column_id,
-            EventProposal.kind == "wait_slot",
-            EventProposal.state == "open",
-            Card.board_id == board["id"],
+    # Plain values, oldest first: a move below commits and expires the ORM objects.
+    waiting = (
+        await s.execute(
+            select(EventProposal.id, EventProposal.event_id, EventProposal.card_id)
+            .join(Card, Card.id == EventProposal.card_id)
+            .where(
+                EventProposal.to_column_id == freed_column_id,
+                EventProposal.kind == "wait_slot",
+                EventProposal.state == "open",
+                Card.board_id == board["id"],
+            )
+            .order_by(EventProposal.created_at, EventProposal.id)
         )
-        .order_by(EventProposal.created_at)
-        .limit(1)
-    )
-    if waiting is None:
-        return
-    waiting_id, event_id, target = waiting.id, waiting.event_id, waiting.to_column_id
+    ).all()
     actor = system_user(board["product_id"], "Nagare")
-    try:
-        await move_card(
-            s,
-            actor,
-            waiting.card_id,
-            target,
-            note=_("Moved when a slot opened (event rule)"),
-            source="api",
-            event_id=event_id,
-            automatic=True,
+    for waiting_id, event_id, waiting_card in waiting:
+        state = "accepted"
+        try:
+            await move_card(
+                s,
+                actor,
+                waiting_card,
+                freed_column_id,
+                note=_("Moved when a slot opened (event rule)"),
+                source="api",
+                event_id=event_id,
+                automatic=True,
+                cause=_("a slot opened"),
+            )
+        except ApiError as error:
+            await s.rollback()
+            if error.code != on_hold.CODE:
+                return
+            # NGK-245 (OH3): its turn came during the hold. The history has it, the proposal
+            # leaves the queue (a person moves the card on the way back) and the slot goes to
+            # the next one waiting.
+            state = "obsolete"
+        await s.execute(
+            update(EventProposal)
+            .where(EventProposal.id == waiting_id)
+            .values(state=state, resolved_at=utcnow())
         )
-    except ApiError:
-        await s.rollback()
-        return
-    await s.execute(
-        update(EventProposal)
-        .where(EventProposal.id == waiting_id)
-        .values(state="accepted", resolved_at=utcnow())
-    )
-    await s.commit()
+        await s.commit()
+        if state == "accepted":
+            return
 
 
 def suggested_rules(

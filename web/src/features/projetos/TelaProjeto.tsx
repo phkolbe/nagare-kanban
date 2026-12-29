@@ -10,6 +10,7 @@ import { chaves, nagare } from '../../api/nagare'
 import type { Cartao, ProjetoDetalhe } from '../../api/tipos'
 import { useT, type Chave } from '../../i18n'
 import { useAcaoNoCartao } from '../cartao/acoes'
+import { TextoDaEspera } from './EmEspera'
 import { FormProjeto } from './FormProjeto'
 import { NovaDemanda } from './NovaDemanda'
 import { JanelaSaude, LigarSaude, SeloSaude } from './SaudeDaPrevisao'
@@ -70,7 +71,19 @@ export function TelaProjeto() {
         }
       />
       <p className="mini">
-        <Tag>{t(`projeto.situacao.${p.status}`)}</Tag>{' '}
+        {p.status === 'on_hold' ? (
+          <>
+            <Tag cor="amarelo">{t('projeto.situacao.on_hold')}</Tag>{' '}
+            {(p.on_hold_since || p.on_hold_reason) && (
+              <>
+                <TextoDaEspera desde={p.on_hold_since} motivo={p.on_hold_reason} />
+                {(p.started_at || p.target_date) && ' ·'}
+              </>
+            )}
+          </>
+        ) : (
+          <Tag>{t(`projeto.situacao.${p.status}`)}</Tag>
+        )}{' '}
         {p.started_at && t('projeto.iniciado', { quando: data(p.started_at) })}{' '}
         {p.target_date && t('projeto.alvo_em', { quando: data(p.target_date) })}{' '}
         <SeloSaude saude={p.forecast_health} abrir={() => abrirSaude(true)} />

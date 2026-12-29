@@ -58,3 +58,9 @@ export function projetoInicial(
 export function podeCriarProjeto(eu: Pick<Eu, 'capabilities' | 'flags'> | null | undefined, vinculo: Pick<Vinculo, 'projects_new_url'> | null | undefined): boolean {
   return Boolean(eu?.capabilities.manage_boards) && eu?.flags.multi_project !== false && !vinculo?.projects_new_url
 }
+
+/** O dia de um instante no fuso de quem olha (`2026-12-28T01:00Z` no Brasil ainda e 27/12). */
+export function diaLocal(instante: string): string {
+  const d = new Date(instante)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}

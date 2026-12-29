@@ -228,6 +228,15 @@ export interface Cartao {
   delivery?: EntregaNoQuadro | null
 }
 
+/** NGK-245 (OH6): um projeto em espera. `since` vazio: ja estava assim antes de a data ser guardada. */
+export interface ProjetoEmEspera {
+  id: string
+  key: string
+  name: string
+  since: string | null
+  reason: string | null
+}
+
 export interface VisaoQuadro {
   board: Quadro
   segment: SegmentoVisao
@@ -238,6 +247,8 @@ export interface VisaoQuadro {
   commitment_column_id: string | null
   delivery_column_id: string | null
   total_cards: number
+  /** NGK-245: os projetos em espera com cartao neste quadro (os cartoes deles nao se movem). */
+  projects_on_hold?: ProjetoEmEspera[]
 }
 
 export interface Tarefa {
@@ -320,6 +331,8 @@ export interface CartaoDetalhe extends Cartao {
   /** PPLAT-568: o cartao cancelado que este continua, e o que nasceu deste. */
   previous_card?: CartaoLigado | null
   next_card?: CartaoLigado | null
+  /** NGK-245: o projeto do cartao, quando esta em espera; senao `null`. */
+  project_on_hold?: ProjetoEmEspera | null
 }
 
 export interface CartaoLigado {
@@ -377,6 +390,9 @@ export interface Projeto {
   color: string | null
   description: string | null
   status: SituacaoProjeto
+  /** NGK-245 (OH6): desde quando e por que esta em espera. */
+  on_hold_since?: string | null
+  on_hold_reason?: string | null
   owner_id: string | null
   owner_name: string | null
   started_at: string | null

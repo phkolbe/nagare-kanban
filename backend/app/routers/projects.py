@@ -20,9 +20,9 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import forecast_health
+from .. import avisos, forecast_health, on_hold
 from ..card_types import check_type, default_type
-from ..db import new_id, seconds_between, utcnow
+from ..db import advisory_lock, new_id, seconds_between, utcnow
 from ..deps import (
     CurrentUser,
     assert_board_writable,
@@ -295,6 +295,7 @@ async def create_project(
         target_date=payload.target_date,
         created_at=utcnow(),
         archived=False,
+        **on_hold.hold_values(None, payload.model_dump(), utcnow()),
     )
     s.add(project)
     await s.commit()
@@ -369,11 +370,23 @@ async def update_project(
     user: CurrentUser = Depends(require_capability("read_boards_metrics")),
     _: None = Depends(require_flag("multi_project")),
 ) -> dict[str, Any]:
-    """Change a project's name, colour, status, owner or dates."""
+    """Change a project's name, colour, status, owner or dates.
+
+    Putting it on hold stops its cards (NGK-245, ``on_hold``): ``on_hold_since`` is stamped
+    and ``on_hold_reason`` may say why. Leaving the hold clears both and, in the standalone
+    Nagare, one notice sums up the cards that passed the SLE meanwhile.
+    """
     project = await _get_project_or_404(s, id)
     _require_project_write(user)
     fields = payload.model_dump(exclude_unset=True)
-    kept_elsewhere = {"name", "status", "started_at", "target_date", "archived"} & set(fields)
+    kept_elsewhere = {
+        "name",
+        "status",
+        "started_at",
+        "target_date",
+        "archived",
+        "on_hold_reason",
+    } & set(fields)
     if project.get("external_source") and kept_elsewhere and user.get("role") != "system":
         # GJ-1: the SR GJ keeps these; change them there (the link opens it).
         raise Conflict(
@@ -388,6 +401,20 @@ async def update_project(
                 code="owner_not_found",
                 details={"owner_id": fields["owner_id"]},
             )
+        if {"status", "on_hold_reason"} & set(fields):
+            now = utcnow()
+            # Two people resuming at once: the second waits and sees it already resumed.
+            await advisory_lock(s, "project-status", project["id"])
+            project = {
+                **project,
+                **(as_dict(await s.get(Project, project["id"], populate_existing=True)) or {}),
+            }
+            fields.update(on_hold.hold_values(project, fields, now))
+            if (
+                project["status"] == on_hold.ON_HOLD
+                and fields.get("status", "on_hold") != "on_hold"
+            ):
+                await avisos.notify_project_resumed(s, {**project, **fields}, now)
         await s.execute(update(Project).where(Project.id == project["id"]).values(**fields))
         await s.commit()
     changed = await _get_project_or_404(s, project["id"])
@@ -617,6 +644,8 @@ async def open_envelope(
     board = await get_board_or_404(s, card["board_id"])
     require_board_write(user, board)
     assert_board_writable(board)
+    # NGK-245 (OH1): opening is a move.
+    await on_hold.assert_not_on_hold(s, [card], board)
     columns = await canonical_columns(s, board["id"])
     source = next((c for c in columns if c["id"] == card["column_id"]), None)
     target = _first_open_column(columns)

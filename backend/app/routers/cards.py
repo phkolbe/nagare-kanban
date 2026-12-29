@@ -30,7 +30,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from .. import avisos
+from .. import avisos, on_hold
 from ..cancel import (
     exit_details,
     is_judicial,
@@ -1271,6 +1271,9 @@ async def create_card(
     delivered_at = now if delivery is not None and target["id"] == delivery["id"] else None
     opened_at = None if payload.envelope_state == "sealed" else now
 
+    # NGK-245 (OH12): in a project on hold, only at the entrance of the board.
+    await on_hold.assert_can_enter(s, project, board, columns, target["id"])
+
     # A new card enters its column like a move does: same WIP policies, same lock.
     await lock_board(s, board["id"])
     check = await assert_wip_room(
@@ -1409,6 +1412,7 @@ async def get_card(
     # one visit per movement, in order; a card without history has one visit and no movement
     movement_ids = [move["id"] for move in movements] or [None] * len(intervals)
     data = card_payload(row, now=now, board=board)
+    paused = await on_hold.project_on_hold(s, row.get("project_id"), board)
     if await is_flag_effective(s, "devops_events"):
         data["delivery"] = (
             await devops_core.card_delivery_badges(s, row["product_id"], [row["id"]])
@@ -1436,6 +1440,7 @@ async def get_card(
                 "sle_percentile": board.get("sle_percentile"),
             },
             "can_edit": can_write_board(user, board),
+            "project_on_hold": on_hold.hold_out(paused) if paused is not None else None,
             "judicial": is_judicial(row),
             "exit": await exit_details(s, row),
             **await previous_and_next(s, row),
@@ -1524,6 +1529,11 @@ async def update_card(
 
     if changes.get("project_id") and not await _project_exists(s, changes["project_id"]):
         raise NotFound("Project", changes["project_id"], code="project_not_found")
+    if "project_id" in changes and changes["project_id"] != row.get("project_id"):
+        # NGK-245 (OH9): leaving the project would walk around its hold; coming in is free.
+        paused = await on_hold.project_on_hold(s, row.get("project_id"), board)
+        if paused is not None:
+            raise on_hold.refusal(paused, "its cards do not change project.", [row["key"]])
     if changes.get("assignee_id"):
         changes["assignee_id"] = await _assignee(
             s, request, row["product_id"], changes["assignee_id"]

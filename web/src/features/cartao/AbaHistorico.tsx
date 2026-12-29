@@ -74,6 +74,10 @@ export function AbaHistorico({ cartao }: { cartao: CartaoDetalhe }) {
       const escopo = e.old_value === 'group' || e.old_value === 'flow' ? e.old_value : 'column'
       return t('historico.acima_do_wip', { onde: `${t(`historico.wip.${escopo}`)} ${e.new_value ?? ''}` })
     }
+    // OH3 (NGK-245): um movimento automatico que nao aconteceu (a causa vai no detalhe).
+    if (e.event_type === 'updated' && e.field === 'not_moved_on_hold') {
+      return t('historico.nao_moveu_espera', { coluna: e.new_value ?? '?' })
+    }
     // NGK-144: correcao das datas reais (o motivo e quantas datas mudaram).
     if (e.event_type === 'updated' && e.field === 'timeline') {
       const correcao = lerCorrecao(e.new_value)
@@ -106,6 +110,7 @@ export function AbaHistorico({ cartao }: { cartao: CartaoDetalhe }) {
 
   /** NGK-144: o antes e o depois da criacao e de cada movimento corrigido. */
   const detalheDoEvento = (e: Historico['events'][number]) => {
+    if (e.event_type === 'updated' && e.field === 'not_moved_on_hold') return e.old_value
     if (e.event_type !== 'updated' || e.field !== 'timeline') return null
     return (
       datasPedidas(lerCorrecao(e.new_value))

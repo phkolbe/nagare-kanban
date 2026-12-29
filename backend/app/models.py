@@ -325,6 +325,10 @@ class Project(Base):
     external_source: Mapped[str | None] = mapped_column(String(40))
     external_id: Mapped[str | None] = mapped_column(String(64))
     external_url: Mapped[str | None] = mapped_column(String(300))
+    #: NGK-245 (ng_0027, OH6): when the project went on hold and, if the person said it, why.
+    #: Empty outside ``on_hold``, and the date also for who was on hold before ng_0027.
+    on_hold_since: Mapped[str | None] = mapped_column(Instant)
+    on_hold_reason: Mapped[str | None] = mapped_column(String(300))
 
 
 class ProjectForecastHealth(Base):

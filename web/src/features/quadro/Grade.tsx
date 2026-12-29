@@ -176,9 +176,9 @@ export function Grade({
   const destino: Record<string, Destino> = useMemo(() => {
     if (!arrastado) return {}
     return Object.fromEntries(
-      colunas.map((c) => [c.id, validarDestino(arrastado, c.id, todasColunas, visao.wip, regrasDo(quadro))]),
+      colunas.map((c) => [c.id, validarDestino(arrastado, c.id, todasColunas, visao.wip, regrasDo(quadro, visao.projects_on_hold))]),
     )
-  }, [arrastado, colunas, todasColunas, visao.wip, quadro])
+  }, [arrastado, colunas, todasColunas, visao.wip, visao.projects_on_hold, quadro])
 
   const porColuna = useMemo(() => {
     const mapa = new Map<string, Cartao[]>()

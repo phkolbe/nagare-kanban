@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import on_hold
 from ..db import utcnow
 from ..models import (
     SEVERITIES,
@@ -253,11 +254,14 @@ async def make_card(
     person (key, history, WIP signal, outbound); an expedite one at the top of its column."""
     from ..card_types import product_types
     from ..errors import ApiError
-    from ..routers.cards import create_card
+    from ..routers.cards import board_columns, create_card
     from ..schemas import CardCreate
     from ..tenancy import current_product, set_current_product
     from .rules import system_user
 
+    if await on_hold.project_on_hold(s, project_id, board) is not None:
+        # NGK-245 (OH12): on hold, the demand waits at the entrance instead of being lost.
+        column = on_hold.entry_columns(await board_columns(s, board["id"]))[-1]
     types = {t["key"] for t in await product_types(s, product) if not t.get("archived")}
     value_area = next((key for key in value_area_choices if key in types), None)
     previous = current_product()

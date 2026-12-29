@@ -1655,6 +1655,15 @@ PT: dict[str, str] = {
     "{title} — reason: {reason}": "{title} — motivo: {reason}",
     "{name} mentioned you on {key}": "{name} mencionou você em {key}",
     "{key} passed the board's SLE ({days} days)": "{key} passou do SLE do quadro ({days} dias)",
+    # NGK-245: o projeto saiu da espera
+    "{name} is off hold: {n} card passed the board's SLE meanwhile": (
+        "{name} saiu da espera: {n} cartão passou do SLE do quadro nesse tempo"
+    ),
+    "{name} is off hold: {n} cards passed the board's SLE meanwhile": (
+        "{name} saiu da espera: {n} cartões passaram do SLE do quadro nesse tempo"
+    ),
+    "{keys} and {n} more": "{keys} e mais {n}",
+    "a slot opened": "abriu uma vaga",
     # NGK-121: aviso do relatorio agendado
     "{code} {title} was issued": "{code} {title} foi emitido",
     "Scheduled report · {period}": "Relatório agendado · {period}",

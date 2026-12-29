@@ -30,10 +30,12 @@ import { ListaDeParecidos, useParecidos } from '../ia/ParecidosComIa'
 import { FormProjeto } from '../projetos/FormProjeto'
 import { itensDeProjetos, podeCriarProjeto, projetoInicial } from '../projetos/listas'
 import { useProjetos, useRecarregarQuadro, useTiposDeCartao, useVinculo } from './consultas'
+import { colunasDeEntrada } from './regras'
 
 export function NovoCartao({
   quadroId,
   coluna,
+  colunas,
   classe,
   caso: casoInicial,
   fechar,
@@ -41,6 +43,8 @@ export function NovoCartao({
 }: {
   quadroId: string
   coluna: Coluna
+  /** As colunas do quadro: o projeto em espera so recebe cartao na entrada (OH12, NGK-245). */
+  colunas: readonly Coluna[]
   classe?: ClasseServico
   caso?: VinculoDoCaso
   fechar: () => void
@@ -73,6 +77,9 @@ export function NovoCartao({
   const ia = useIa()
   const tipoMostrado = tipo || tipoInicial(tipos.data?.items)
   const projetoMostrado = projeto ?? projetoInicial(eu, vinculo.data, projetos.data?.items)
+  const entradas = colunasDeEntrada(colunas)
+  const foraDaEntrada =
+    projetos.data?.items.find((p) => p.id === projetoMostrado)?.status === 'on_hold' && !entradas.some((c) => c.id === coluna.id)
   // Quadro filtrado por um caso que ainda nao tem cartao: o nome e o cliente vem do SR Adv.
   const doFiltro = useCaso(caso.case_id, Boolean(caso.case_id && !caso.case_label))
   useEffect(() => {
@@ -125,7 +132,7 @@ export function NovoCartao({
       fechar={fechar}
       rodape={
         <>
-          <button className="btn" type="submit" form="novo-cartao" disabled={criar.isPending || parecidos.isPending}>
+          <button className="btn" type="submit" form="novo-cartao" disabled={criar.isPending || parecidos.isPending || foraDaEntrada}>
             {parecidos.isPending ? t('ia.parecidos.conferindo') : t(temDuplicado ? 'ia.parecidos.criar_assim' : 'novo.criar')}
           </button>
           <button className="btn ghost" type="button" onClick={fechar}>
@@ -208,6 +215,7 @@ export function NovoCartao({
             rotuloIncluir={t('projetos.novo')}
           />
         )}
+        {foraDaEntrada && <Aviso tipo="alerta">{t('espera.criar_na_entrada', { coluna: entradas.at(-1)?.name ?? '?' })}</Aviso>}
         <label className="campo">
           <span>{t('cartao.campo.area')}</span>
           <select value={tipoMostrado} onChange={(e) => setTipo(e.target.value)}>
