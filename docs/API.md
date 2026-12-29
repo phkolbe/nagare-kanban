@@ -63,7 +63,8 @@ document follows the code. The decisions behind that work are in the Obsidian va
 21. [Explicit column policies (NGK-159)](#21-explicit-column-policies-ngk-159-18122026-decisoes-nagare-27)
 22. [Project forecast health](#22-project-forecast-health-ngk-151-19122026-decisoes-nagare-28)
 23. [Projects on hold (NGK-245)](#23-projects-on-hold-ngk-245-28122026-decisoes-nagare-37)
-24. [Appendix: implementation notes](#24-appendix-implementation-notes)
+24. [Project portfolio](#24-project-portfolio-ngk-149-28122026-decisoes-nagare-38)
+25. [Appendix: implementation notes](#25-appendix-implementation-notes)
 
 ---
 
@@ -2659,7 +2660,68 @@ same object, or null). `on_hold_reason` (optional, up to 300 characters) is writ
 `PATCH /projects/{id}` and `PUT /integration/projects/{source}/{external_id}`, and only counts with
 `status: on_hold`; leaving the hold clears both.
 
-## 24. Appendix: implementation notes
+## 24. Project portfolio (NGK-149, 28/12/2026, decisoes-nagare §38)
+
+The projects themselves walk through phases (`backend/app/portfolio.py`), and one list gathers what
+waits for a person. Flag `project_portfolio` (Enterprise; add-on `portfolio_dependencies`), **off by
+default** and **standalone only**: in the Pampufa products it is always off, and `PUT /flags` there
+answers 409 `flag_standalone_only`. Off, nothing changes in the API, the screens or the MCP, and every
+route below but the first two answers 403 `feature_disabled`. Projects registered in another module
+(`external_source`) and archived ones stay out.
+
+| Method | Route | Who | What |
+|---|---|---|---|
+| `GET` | `/portfolio/status` | who reads the boards | `{available, enabled, can_switch, min_plan}`; works while it is off |
+| `PUT` | `/portfolio/enabled` | master, administrator | `{"enabled": bool}`. Off keeps the phases, dates and history |
+| `GET` | `/portfolio` | who reads the boards | `phases` (with `count`, `on_hold_count`, `over`), `projects`, `to_place` (no phase yet, with `suggested_phase_id`), `limit_policy`, `can_edit` |
+| `PUT` | `/portfolio/phases` | master, administrator | The whole list, in order: `{phases: [{id?, name, status, limit_max, is_commitment, is_delivery}]}`; a phase left out is removed, `name: null` is the starting name in the reader's language |
+| `PATCH` | `/portfolio/settings` | master, administrator | `{"limit_policy": "signal" \| "block"}` |
+| `POST` | `/projects/{id}/position` | master, administrator | Places a project that already existed: `{phase_id, dates?: {phase id: YYYY-MM-DD}, outcome?}`. No reason asked and never blocked by the limit |
+| `PUT` | `/projects/{id}/phase-dates` | master, administrator | `{dates}`: corrects the informed dates |
+| `POST` | `/projects/{id}/phase` | master, administrator | Moves: `{phase_id, reason?, outcome?}` |
+| `GET` | `/projects/{id}/phase-history` | who reads the boards | `{project, phase, in_portfolio, history, cards_in_progress}`, the history newest first |
+| `GET` | `/portfolio/waiting` | who reads the boards | What waits for a person: `?project_id&board_id&limit&offset` |
+| `GET` `PUT` | `/boards/{id}/waiting-columns` | read: who reads the boards; write: who edits the structure | `{"column_ids": [...]}`: the columns where a card waits for a person |
+
+**Phases.** Six to start with: Idea, Validation (limit 3), Building (limit 5, commitment), Live
+(delivery), Evolution and Closed; at most 12. Each gives the project a status: `discovery`, `active` or
+`closed` (`done` or `cancelled`, the `outcome`), in that order. There is always one commitment phase,
+one delivery phase after it, both active, and at least one closing phase, which has no limit. Anything
+else is 400 `invalid_phases` with `details.why`; removing a phase with projects, or changing its status,
+is 409 `phase_in_use`.
+
+**The phase rules the status.** Moving a project changes its `status`. The other way round,
+`PATCH /projects/{id}` with a `status` moves the project to the first phase of that status (nothing
+changes if its phase already gives it); `phase_reason` carries the reason. `POST /projects` accepts
+`phase_id` and `phase_reason`, and without them the project is born in the first phase.
+
+**A reason** is asked (400 `phase_reason_required`, `details.why`) to go back, to close and to go over
+the limit. With `limit_policy: block` going over is 409 `phase_limit_exceeded`. **Closing** needs an
+`outcome` (400 `phase_outcome_required`) and is refused with 409 `project_has_cards_in_progress`
+(`details.cards`, `card_count`) while a card is between the commitment and the delivery of its board;
+the backlog may stay.
+
+**On hold** (§23) the project keeps its phase, takes no slot of the limit and can only be closed;
+`status: active` takes it back to the phase it kept.
+
+**Dates.** `phase_committed_at` and `phase_delivered_at` are the first commitment and the first
+delivery, and going back never erases them. Dates informed when placing are marked (`informed: true`);
+a date nobody knows stays null and is never made up. They must be in the order of the phases, not in
+the future and not after the current phase.
+
+**What waits for a person** is every open card in a marked column plus every blocked one, on the
+operational boards, oldest first. `waiting_since` is when the card entered the column or was blocked,
+whichever came first. Cards of a project on hold stay in the list, with `project.on_hold: true`. Only
+the columns between the envelope and the delivery can be marked (`column_cannot_wait`).
+
+Tables `project_phases` and `project_phase_changes`, new columns on `projects`, `board_columns` and
+`product_settings` (ng_0028, additive). While the flag is on, the MCP server lists 10 more tools:
+`get_portfolio`, `move_project_phase`, `place_project`, `set_project_phase_dates`,
+`get_project_phase_history`, `set_portfolio_phases`, `set_portfolio_limit_policy`,
+`list_waiting_cards`, `get_waiting_columns` and `set_waiting_columns`; `create_project` and
+`update_project` also take `phase` and `phase_reason`.
+
+## 25. Appendix: implementation notes
 
 Things an integrator should know, found while writing this document from the code.
 
