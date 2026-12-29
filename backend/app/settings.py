@@ -32,12 +32,17 @@ async def product_row(s: AsyncSession) -> dict[str, Any] | None:
 
 async def flag_overrides(s: AsyncSession) -> dict[str, bool]:
     """The product's own switches. A flag marked ``off_in_products`` (the DevOps ones, DV11)
-    starts off in a Pampufa product until the product switches it on."""
+    starts off in a Pampufa product until the product switches it on; one marked
+    ``standalone_only`` (the portfolio, PF9) never works there."""
     row = await product_row(s)
     own = {str(k): bool(v) for k, v in ((row or {}).get("flags") or {}).items()}
     if own_product() is None:
         return own
-    return {**{f["key"]: False for f in FEATURE_FLAGS if f.get("off_in_products")}, **own}
+    return {
+        **{f["key"]: False for f in FEATURE_FLAGS if f.get("off_in_products")},
+        **own,
+        **{f["key"]: False for f in FEATURE_FLAGS if f.get("standalone_only")},
+    }
 
 
 async def wip_policy(s: AsyncSession, product: str | None) -> str:

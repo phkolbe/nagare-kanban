@@ -451,6 +451,21 @@ FEATURE_FLAGS: list[dict[str, Any]] = [
         "min_plan": "enterprise",
         "category": "metrics",
     },
+    # NGK-149 (PF1-PF15, 28/12/2026): the project walks through phases, and the list of what
+    # waits for a person. Enterprise, sold to Business as the add-on of PR6. Born off: the
+    # master (here) or an administrator (``PUT /portfolio/enabled``) switches it on. Only the
+    # standalone Nagare has it (PF9): ``standalone_only`` keeps it off in every product.
+    {
+        "key": "project_portfolio",
+        "name": "Project portfolio",
+        "description": "The projects themselves walk through phases (idea, validation, building, live, evolution, closed), with a limit per phase, the history of each change and its real dates; closing waits for the cards in progress. One list with everything that waits for a person, across the boards.",
+        "min_plan": "enterprise",
+        "category": "work",
+        "addon": "portfolio_dependencies",
+        "default_enabled": False,
+        "off_in_products": True,
+        "standalone_only": True,
+    },
     # NGK-201 and 202 (EC6, EC12, EC13 of 18/12/2026). ``addon`` names the add-on that sells
     # the flag below its plan (PR6): the plans showcase (NGK-173) reads it when add-ons exist.
     {

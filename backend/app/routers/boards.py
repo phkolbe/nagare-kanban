@@ -1798,6 +1798,7 @@ async def clone_board(
                 color=column["color"],
                 description=column["description"],
                 exit_criteria=column.get("exit_criteria"),
+                waits_for_person=bool(column.get("waits_for_person")),
             )
         )
     await s.flush()

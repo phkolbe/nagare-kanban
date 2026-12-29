@@ -14,6 +14,7 @@ ROUTER_MODULES: tuple[str, ...] = (
     "flags",
     "boards",
     "projects",
+    "portfolio",
     "cards",
     "card_types",
     "cancel",

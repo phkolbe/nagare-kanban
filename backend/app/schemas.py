@@ -1076,6 +1076,10 @@ class ProjectCreate(Schema):
     target_date: DayText | None = None
     #: NGK-245 (OH6): optional, kept only while the project is on hold.
     on_hold_reason: str | None = Field(default=None, max_length=300)
+    #: NGK-149: the phase it is born in (id or key) and why it passes the phase's limit; read
+    #: only while the portfolio is on.
+    phase_id: str | None = Field(default=None, max_length=40)
+    phase_reason: str | None = Field(default=None, max_length=500)
 
 
 class ProjectUpdate(Schema):
@@ -1089,6 +1093,8 @@ class ProjectUpdate(Schema):
     archived: bool | None = None
     #: NGK-245 (OH6): optional, kept only while the project is on hold.
     on_hold_reason: str | None = Field(default=None, max_length=300)
+    #: NGK-149: why the status changes, when the portfolio is on and the phase asks for it.
+    phase_reason: str | None = Field(default=None, max_length=500)
 
 
 class ProjectDetailOut(ProjectOut):

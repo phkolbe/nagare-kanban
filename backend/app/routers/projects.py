@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import avisos, forecast_health, on_hold
+from .. import avisos, forecast_health, on_hold, portfolio
 from ..card_types import check_type, default_type
 from ..db import advisory_lock, new_id, seconds_between, utcnow
 from ..deps import (
@@ -282,22 +282,45 @@ async def create_project(
             details={"owner_id": payload.owner_id},
         )
 
+    now = utcnow()
+    values = payload.model_dump()
+    project_id = new_id()
+    # NGK-149: with the portfolio on, a project is born in a phase, and the phase gives the
+    # status; off, ``phase_id`` and ``phase_reason`` are ignored, as any unknown field.
+    line: dict[str, Any] | None = None
+    phase: dict[str, Any] = {}
+    if await portfolio.is_on(s):
+        await portfolio.lock(s)
+        phase, line = await portfolio.born(
+            s,
+            user,
+            project_id,
+            phase_id=payload.phase_id,
+            status=payload.status if "status" in payload.model_fields_set else None,
+            hold_reason=payload.on_hold_reason,
+            reason=payload.phase_reason,
+            now=now,
+        )
+        values["status"] = phase["status"]
     project = Project(
-        id=new_id(),
+        id=project_id,
         product_id=product_id,
         name=payload.name,
         key=payload.key,
         color=payload.color,
         description=payload.description,
-        status=payload.status,
         owner_id=payload.owner_id,
         started_at=payload.started_at,
         target_date=payload.target_date,
-        created_at=utcnow(),
+        created_at=now,
         archived=False,
-        **on_hold.hold_values(None, payload.model_dump(), utcnow()),
+        **{"status": payload.status, **phase},
+        **on_hold.hold_values(None, values, now),
     )
     s.add(project)
+    if line is not None:
+        await s.flush()
+        portfolio.record_birth(s, project_id, user, now, line)
     await s.commit()
     created = as_dict(project) or {}
     # NGK-151 (SP7): a target date computes the forecast health at once.
@@ -375,10 +398,14 @@ async def update_project(
     Putting it on hold stops its cards (NGK-245, ``on_hold``): ``on_hold_since`` is stamped
     and ``on_hold_reason`` may say why. Leaving the hold clears both and, in the standalone
     Nagare, one notice sums up the cards that passed the SLE meanwhile.
+
+    With the portfolio on (NGK-149) the phase rules the status: a new one moves the project to
+    the first phase of that status, with the rules (and the ``phase_reason``) of moving it.
     """
     project = await _get_project_or_404(s, id)
     _require_project_write(user)
     fields = payload.model_dump(exclude_unset=True)
+    phase_reason = fields.pop("phase_reason", None)
     kept_elsewhere = {
         "name",
         "status",
@@ -403,12 +430,22 @@ async def update_project(
             )
         if {"status", "on_hold_reason"} & set(fields):
             now = utcnow()
+            by_phase = "status" in fields and portfolio.kept_here(project)
+            by_phase = by_phase and await portfolio.is_on(s)
+            if by_phase:
+                await portfolio.lock(s)
             # Two people resuming at once: the second waits and sees it already resumed.
             await advisory_lock(s, "project-status", project["id"])
             project = {
                 **project,
                 **(as_dict(await s.get(Project, project["id"], populate_existing=True)) or {}),
             }
+            if by_phase:
+                fields.update(
+                    await portfolio.change_status(
+                        s, user, project, fields, reason=phase_reason, now=now
+                    )
+                )
             fields.update(on_hold.hold_values(project, fields, now))
             if (
                 project["status"] == on_hold.ON_HOLD

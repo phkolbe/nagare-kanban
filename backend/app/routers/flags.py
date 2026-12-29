@@ -359,6 +359,13 @@ async def update_flag(
 
     changes: dict[str, Any] = {}
     product = own_product()
+    if payload.is_enabled and product and FLAG_BY_KEY.get(key, {}).get("standalone_only"):
+        # NGK-149 (PF9): the portfolio exists only in the standalone Nagare.
+        raise Conflict(
+            "flag_standalone_only",
+            "This feature only exists in the standalone Nagare.",
+            {"flag": key, "product_id": product},
+        )
     if payload.is_enabled is not None and product:
         # D46: in a product, the switch is that product's; the workspace default stays.
         own = await _product_settings(s, product)
