@@ -71,6 +71,8 @@ export const SEGMENTOS_SOZINHO: Record<string, string> = {
   entrar: 'sign-in',
   cartao: 'card',
   'sem-cartao': 'no-card',
+  portfolio: 'portfolio',
+  espera: 'waiting',
 }
 const DO_INGLES: Record<string, string> = Object.fromEntries(Object.entries(SEGMENTOS_SOZINHO).map(([pt, en]) => [en, pt]))
 

@@ -2203,7 +2203,10 @@ def tool_get_project(client: NagareClient, args: dict[str, Any]) -> dict[str, An
 def tool_create_project(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
     _require(args, "name")
     _require(args, "key")
-    return {"created": True, "project": client.post("/projects", _body(args, _PROJECT_FIELDS))}
+    body = _body(args, (*_PROJECT_FIELDS, "phase_reason"))
+    if args.get("phase"):
+        body["phase_id"] = _phase_ref(client, str(args["phase"]))
+    return {"created": True, "project": client.post("/projects", body)}
 
 
 def tool_update_project(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
@@ -2211,7 +2214,7 @@ def tool_update_project(client: NagareClient, args: dict[str, Any]) -> dict[str,
     if args.get("archive"):
         client.delete(f"/projects/{_q(project_id)}")
         return {"archived": True, "project_id": project_id}
-    fields = (*(f for f in _PROJECT_FIELDS if f != "key"), "archived")
+    fields = (*(f for f in _PROJECT_FIELDS if f != "key"), "archived", "phase_reason")
     body = _require_some(_body(args, fields), "project")
     return {"updated": True, "project": client.patch(f"/projects/{_q(project_id)}", body)}
 
@@ -3819,6 +3822,410 @@ assert {t["name"] for t in TOOLS} == set(HANDLERS), "tool catalogue and handlers
 
 
 # ---------------------------------------------------------------------------
+# NGK-149: the portfolio (PF1–PF15). These tools are listed only while the workspace has
+# the `project_portfolio` flag on; off, the catalogue is exactly TOOLS.
+# ---------------------------------------------------------------------------
+
+PORTFOLIO_FLAG = "project_portfolio"
+
+
+def _phase_line(phase: dict[str, Any]) -> dict[str, Any]:
+    out = _pick(phase, "id", "key", "label", "status", "limit_max", "count", "on_hold_count")
+    for mark in ("is_commitment", "is_delivery", "over"):
+        if phase.get(mark):
+            out[mark] = True
+    return out
+
+
+def _portfolio_project(project: dict[str, Any], phases: dict[str, str]) -> dict[str, Any]:
+    out = _pick(
+        project,
+        "id",
+        "key",
+        "name",
+        "status",
+        "phase_since",
+        "phase_committed_at",
+        "phase_delivered_at",
+        "on_hold_since",
+        "on_hold_reason",
+        "owner_name",
+        "target_date",
+        "card_count",
+        "in_flight_count",
+        "delivered_count",
+    )
+    for field, name in (("phase_id", "phase"), ("suggested_phase_id", "suggested_phase")):
+        if project.get(field) in phases:
+            out[name] = phases[project[field]]
+    return out
+
+
+def _portfolio_out(data: dict[str, Any]) -> dict[str, Any]:
+    names = {p["id"]: p["label"] for p in data["phases"]}
+    placed = [{k: v for k, v in p.items() if k != "suggested_phase_id"} for p in data["projects"]]
+    waiting = [{k: v for k, v in p.items() if k != "phase_id"} for p in data["to_place"]]
+    return {
+        "phases": [_phase_line(p) for p in data["phases"]],
+        "projects": [_portfolio_project(p, names) for p in placed],
+        "to_place": [_portfolio_project(p, names) for p in waiting],
+        "limit_policy": data["limit_policy"],
+    }
+
+
+def _phase_detail(data: dict[str, Any]) -> dict[str, Any]:
+    phase = data.get("phase")
+    return {
+        "project": _portfolio_project(data["project"], {phase["id"]: phase["label"]})
+        if phase
+        else _portfolio_project(data["project"], {}),
+        "history": [
+            _pick(
+                h,
+                "kind",
+                "from_phase",
+                "to_phase",
+                "status",
+                "at",
+                "informed",
+                "recorded_at",
+                "actor_name",
+                "reason",
+                "is_backward",
+                "over_limit",
+            )
+            for h in data["history"]
+        ],
+        "cards_in_progress": [
+            _pick(c, "key", "title", "board_name", "column_name", "committed_at")
+            for c in data["cards_in_progress"]
+        ],
+    }
+
+
+def _phase_ref(client: NagareClient, wanted: str) -> str:
+    """A phase by id, key or the name people see."""
+    phases = client.get("/portfolio")["phases"]
+    text = wanted.strip().casefold()
+    for phase in phases:
+        if text in (phase["id"], phase["key"].casefold(), phase["label"].casefold()):
+            return str(phase["id"])
+    known = ", ".join(f"{p['label']} ({p['key']})" for p in phases)
+    raise ToolError(f"There is no phase `{wanted}`. Phases: {known}.")
+
+
+def _phase_dates(client: NagareClient, dates: Any) -> dict[str, Any]:
+    if not isinstance(dates, dict):
+        raise ToolError("`dates` must be an object: {phase: YYYY-MM-DD}.")
+    return {_phase_ref(client, str(phase)): day for phase, day in dates.items() if day}
+
+
+def tool_get_portfolio(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    return _portfolio_out(client.get("/portfolio"))
+
+
+def tool_move_project_phase(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    project_id = _require(args, "project_id")
+    body = {
+        "phase_id": _phase_ref(client, _require(args, "phase")),
+        **_body(args, ("reason", "outcome")),
+    }
+    return {
+        "moved": True,
+        **_phase_detail(client.post(f"/projects/{_q(project_id)}/phase", body)),
+    }
+
+
+def tool_place_project(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    project_id = _require(args, "project_id")
+    body = {
+        "phase_id": _phase_ref(client, _require(args, "phase")),
+        "dates": _phase_dates(client, args.get("dates") or {}),
+        **_body(args, ("outcome",)),
+    }
+    return {
+        "placed": True,
+        **_phase_detail(client.post(f"/projects/{_q(project_id)}/position", body)),
+    }
+
+
+def tool_set_project_phase_dates(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    project_id = _require(args, "project_id")
+    body = {"dates": _phase_dates(client, args.get("dates"))}
+    return {
+        "updated": True,
+        **_phase_detail(client.put(f"/projects/{_q(project_id)}/phase-dates", body)),
+    }
+
+
+def tool_get_project_phase_history(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    project_id = _require(args, "project_id")
+    return _phase_detail(client.get(f"/projects/{_q(project_id)}/phase-history"))
+
+
+def tool_set_portfolio_phases(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    phases = args.get("phases")
+    if not isinstance(phases, list) or not phases:
+        raise ToolError("Missing required argument `phases` (the whole list, in order).")
+    known = {p["id"]: p for p in client.get("/portfolio")["phases"]}
+    by_key = {p["key"]: p["id"] for p in known.values()}
+    body = []
+    for phase in phases:
+        if not isinstance(phase, dict):
+            raise ToolError("Each phase must be an object.")
+        ref = phase.get("id")
+        ref = by_key.get(ref, ref)
+        # What is left out of a phase that exists stays as it is.
+        old = _pick(known.get(ref), "name", "status", "limit_max", "is_commitment", "is_delivery")
+        body.append({**old, **{k: v for k, v in phase.items() if k != "id"}, "id": ref})
+    return _portfolio_out(client.put("/portfolio/phases", {"phases": body}))
+
+
+def tool_set_portfolio_limit_policy(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    return client.patch("/portfolio/settings", {"limit_policy": _require(args, "limit_policy")})
+
+
+def tool_list_waiting_cards(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    payload = client.get(
+        "/portfolio/waiting",
+        {"project_id": args.get("project_id"), "board_id": args.get("board_id")}
+        | _page_params(args),
+    )
+
+    def shape(card: dict[str, Any]) -> dict[str, Any]:
+        out = _pick(
+            card,
+            "key",
+            "title",
+            "board_name",
+            "column_name",
+            "waiting_since",
+            "assignee_name",
+            "service_class",
+            "due_date",
+            "is_blocked",
+            "blocked_reason",
+        )
+        if card.get("envelope_state") == "sealed":
+            out["title"] = "(sealed envelope)"
+        project = card.get("project")
+        if project:
+            out["project"] = project["key"]
+            if project.get("on_hold"):
+                out["project_on_hold"] = True
+        return out
+
+    return {**_page(payload, "cards", shape), "marked_columns": payload.get("marked_columns", 0)}
+
+
+def tool_get_waiting_columns(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    data = client.get(f"/boards/{_q(_require(args, 'board_id'))}/waiting-columns")
+    return {"board": data["board_name"], "columns": data["items"]}
+
+
+def tool_set_waiting_columns(client: NagareClient, args: dict[str, Any]) -> dict[str, Any]:
+    url = f"/boards/{_q(_require(args, 'board_id'))}/waiting-columns"
+    wanted = args.get("columns")
+    if not isinstance(wanted, list):
+        raise ToolError("Missing required argument `columns` (ids or names; [] unmarks all).")
+    items = client.get(url)["items"]
+    ids = []
+    for ref in wanted:
+        text = str(ref).strip().casefold()
+        found = [c["id"] for c in items if text in (c["id"], c["name"].casefold())]
+        if len(found) != 1:
+            names = ", ".join(c["name"] for c in items if c["can_wait"])
+            problem = "is not a column of the board" if not found else "names two columns: pass ids"
+            raise ToolError(f"`{ref}` {problem}. Columns: {names}.")
+        ids.append(found[0])
+    data = client.put(url, {"column_ids": ids})
+    return {"updated": True, "board": data["board_name"], "columns": data["items"]}
+
+
+_PHASE = {"type": "string", "description": "The phase: its name, key or id."}
+_PROJECT_REF = {"type": "string", "description": "Project id or key."}
+_BOARD_REF = {"type": "string", "description": "Board id."}
+_OUTCOME = {
+    "type": "string",
+    "enum": ["done", "cancelled"],
+    "description": "How the project ended; required for a closing phase.",
+}
+_DATES = {
+    "type": "object",
+    "additionalProperties": {"type": "string"},
+    "description": "The real day each phase started, {phase: YYYY-MM-DD}. Leave out what "
+    "nobody knows; never guess a date.",
+}
+
+PORTFOLIO_TOOLS: list[tuple[str, str, dict[str, Any], list[str], Callable[..., Any]]] = [
+    (
+        "get_portfolio",
+        "The portfolio: the phases the projects walk through (with limit, how many projects "
+        "each holds and which is the commitment and the delivery), the projects with their "
+        "phase and dates, and to_place, the ones that still need a phase.",
+        {},
+        [],
+        tool_get_portfolio,
+    ),
+    (
+        "move_project_phase",
+        "Move a project to another phase; the phase decides its status. Going back, closing "
+        "and passing a phase's limit need a reason. Closing also needs the outcome and is "
+        "refused while the project has cards in progress (the error lists them). A project on "
+        "hold keeps its phase: use update_project with status active to resume it. Move it "
+        "only when the person asked, with their reason, not one of yours.",
+        {
+            "project_id": _PROJECT_REF,
+            "phase": _PHASE,
+            "reason": {"type": "string", "maxLength": 500},
+            "outcome": _OUTCOME,
+        },
+        ["project_id", "phase"],
+        tool_move_project_phase,
+    ),
+    (
+        "place_project",
+        "Say which phase a project of to_place is already in, with the real dates when they "
+        "are known (kept as informed). It asks for no reason and no limit stops it.",
+        {
+            "project_id": _PROJECT_REF,
+            "phase": _PHASE,
+            "dates": _DATES,
+            "outcome": _OUTCOME,
+        },
+        ["project_id", "phase"],
+        tool_place_project,
+    ),
+    (
+        "set_project_phase_dates",
+        "Correct the informed dates of a project placed by hand: send the whole set again (a "
+        "phase left out becomes unknown). What the Nagare recorded by itself does not change.",
+        {"project_id": _PROJECT_REF, "dates": _DATES},
+        ["project_id", "dates"],
+        tool_set_project_phase_dates,
+    ),
+    (
+        "get_project_phase_history",
+        "A project's changes of phase (when, who, why, informed or recorded), the newest "
+        "first, and its cards in progress, which are what closing it waits for.",
+        {"project_id": _PROJECT_REF},
+        ["project_id"],
+        tool_get_project_phase_history,
+    ),
+    (
+        "set_portfolio_phases",
+        "Replace the list of phases, in order: rename, add, remove, reorder or change limits. "
+        "Send every phase (call get_portfolio first); one without id is new. Phases in "
+        "discovery come first, then the active ones, then the closing ones. Exactly one active "
+        "phase is the commitment and a later one the delivery. A phase with projects cannot be "
+        "removed. Master or administrator.",
+        {
+            "phases": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "Id or key; empty for a new one."},
+                        "name": {"type": "string", "maxLength": 80},
+                        "status": {"type": "string", "enum": ["discovery", "active", "closed"]},
+                        "limit_max": {
+                            "type": ["integer", "null"],
+                            "minimum": 1,
+                            "description": "How many projects at once; null for no limit.",
+                        },
+                        "is_commitment": {"type": "boolean"},
+                        "is_delivery": {"type": "boolean"},
+                    },
+                    "additionalProperties": False,
+                },
+            }
+        },
+        ["phases"],
+        tool_set_portfolio_phases,
+    ),
+    (
+        "set_portfolio_limit_policy",
+        "What a phase over its limit does: signal (the project goes in with a reason) or block "
+        "(it does not). Master or administrator.",
+        {"limit_policy": {"type": "string", "enum": ["signal", "block"]}},
+        ["limit_policy"],
+        tool_set_portfolio_limit_policy,
+    ),
+    (
+        "list_waiting_cards",
+        "Everything that waits for a person, across the boards: the cards in the columns "
+        "marked for it and the blocked ones, who waits longest first. If marked_columns is 0, "
+        "no column was marked yet and only the blocked cards appear.",
+        {"project_id": _PROJECT_REF, "board_id": _BOARD_REF, **_PAGE_PROPS},
+        [],
+        tool_list_waiting_cards,
+    ),
+    (
+        "get_waiting_columns",
+        "Which columns of a board are marked 'here the card waits for a person'.",
+        {"board_id": _BOARD_REF},
+        ["board_id"],
+        tool_get_waiting_columns,
+    ),
+    (
+        "set_waiting_columns",
+        "Mark the columns of a board where the card waits for a person: the whole set, by name "
+        "or id (one left out is unmarked). Master or administrator.",
+        {"board_id": _BOARD_REF, "columns": {"type": "array", "items": {"type": "string"}}},
+        ["board_id", "columns"],
+        tool_set_waiting_columns,
+    ),
+]
+PORTFOLIO_HANDLERS = {name: handler for name, _d, _p, _r, handler in PORTFOLIO_TOOLS}
+
+#: With the portfolio on, creating and changing a project take the phase's fields too.
+_PHASE_REASON = {
+    "type": "string",
+    "maxLength": 500,
+    "description": "Why, when the phase asks for it (closing, going back, over the limit).",
+}
+_PROJECT_EXTRA: dict[str, dict[str, Any]] = {
+    "create_project": {
+        "phase": {
+            "type": "string",
+            "description": "The phase it is born in (name, key or id); the first one if empty.",
+        },
+        "phase_reason": _PHASE_REASON,
+    },
+    "update_project": {"phase_reason": _PHASE_REASON},
+}
+
+
+def _catalogue(portfolio: bool) -> list[dict[str, Any]]:
+    """The tools this workspace has: TOOLS, plus the portfolio's while it is on."""
+    if not portfolio:
+        return TOOLS
+    listed = []
+    for tool in TOOLS:
+        extra = _PROJECT_EXTRA.get(tool["name"])
+        if extra:
+            schema = tool["inputSchema"]
+            tool = {
+                **tool,
+                "description": f"{tool['description']} The portfolio is on: the phase rules the "
+                "status, so a new status moves the project to the first phase of that status.",
+                "inputSchema": {**schema, "properties": {**schema["properties"], **extra}},
+            }
+        listed.append(tool)
+    return [
+        *listed,
+        *(
+            {
+                "name": name,
+                "description": description,
+                "inputSchema": _schema(properties, required),
+            }
+            for name, description, properties, required, _handler in PORTFOLIO_TOOLS
+        ),
+    ]
+
+
+# ---------------------------------------------------------------------------
 # JSON-RPC dispatch
 # ---------------------------------------------------------------------------
 
@@ -3890,7 +4297,7 @@ class MCPServer:
             elif method == "ping":
                 result = {}
             elif method == "tools/list":
-                result = {"tools": TOOLS}
+                result = {"tools": _catalogue(self.portfolio_on())}
             elif method == "tools/call":
                 result = self.on_tools_call(params)
             elif method in {"resources/list", "prompts/list"}:
@@ -3933,11 +4340,22 @@ class MCPServer:
             "instructions": INSTRUCTIONS,
         }
 
+    def portfolio_on(self) -> bool:
+        """Whether this workspace has the portfolio on; when in doubt, no."""
+        try:
+            return bool(self.client.get("/flags/effective").get(PORTFOLIO_FLAG))
+        except Exception:
+            # No server, no login, an older API: the catalogue is the usual one.
+            return False
+
     def on_tools_call(self, params: dict[str, Any]) -> dict[str, Any]:
         """Run one tool, mapping API failures onto ``isError`` tool results."""
         name = params.get("name")
         arguments = params.get("arguments") or {}
-        if not isinstance(name, str) or name not in HANDLERS:
+        handler = (HANDLERS.get(name) or PORTFOLIO_HANDLERS.get(name)) if name else None
+        if name in PORTFOLIO_HANDLERS and not self.portfolio_on():
+            handler = None
+        if not isinstance(name, str) or handler is None:
             known = ", ".join(sorted(HANDLERS))
             return self._tool_result(
                 f"Unknown tool `{name}`. Available tools: {known}.", is_error=True
@@ -3946,7 +4364,7 @@ class MCPServer:
             return self._tool_result("`arguments` must be an object.", is_error=True)
 
         try:
-            payload = HANDLERS[name](self.client, arguments)
+            payload = handler(self.client, arguments)
         except ToolError as exc:
             if self.verbose:
                 _log(f"[nagare-mcp] {name} failed: {exc.message}")

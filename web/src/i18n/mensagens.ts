@@ -25,6 +25,7 @@ import { enSp, ptSp } from './mensagens_sp'
 import { enRi, ptRi } from './mensagens_ri'
 import { enEd, ptEd } from './mensagens_ed'
 import { enOh, ptOh } from './mensagens_oh'
+import { enPf, ptPf } from './mensagens_pf'
 
 const ptBase = {
   // ------------------------------------------------------------------ comum
@@ -491,7 +492,7 @@ const ptBase = {
   'erro.auth.sem_permissao': 'Você não tem permissão para esta ação.',
 } as const
 
-export const pt = { ...ptBase, ...ptN3, ...ptR5, ...ptRel, ...ptRm5, ...ptF0, ...ptDevops, ...ptF2, ...ptF3, ...ptF4, ...ptMt, ...ptF5, ...ptStatus, ...ptA11y, ...ptIa, ...ptUp, ...ptPe, ...ptSp, ...ptRi, ...ptEd, ...ptOh } as const
+export const pt = { ...ptBase, ...ptN3, ...ptR5, ...ptRel, ...ptRm5, ...ptF0, ...ptDevops, ...ptF2, ...ptF3, ...ptF4, ...ptMt, ...ptF5, ...ptStatus, ...ptA11y, ...ptIa, ...ptUp, ...ptPe, ...ptSp, ...ptRi, ...ptEd, ...ptOh, ...ptPf } as const
 
 export type Chave = keyof typeof pt
 
@@ -950,6 +951,6 @@ const enBase: Record<keyof typeof ptBase, string> = {
   'erro.auth.sem_permissao': 'You are not allowed to perform this action.',
 }
 
-const en: Record<Chave, string> = { ...enBase, ...enN3, ...enR5, ...enRel, ...enRm5, ...enF0, ...enDevops, ...enF2, ...enF3, ...enF4, ...enMt, ...enF5, ...enStatus, ...enA11y, ...enIa, ...enUp, ...enPe, ...enSp, ...enRi, ...enEd, ...enOh }
+const en: Record<Chave, string> = { ...enBase, ...enN3, ...enR5, ...enRel, ...enRm5, ...enF0, ...enDevops, ...enF2, ...enF3, ...enF4, ...enMt, ...enF5, ...enStatus, ...enA11y, ...enIa, ...enUp, ...enPe, ...enSp, ...enRi, ...enEd, ...enOh, ...enPf }
 
 export const CATALOGOS: Record<Idioma, Record<Chave, string>> = { 'pt-BR': pt, en }

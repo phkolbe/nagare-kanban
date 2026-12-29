@@ -27,6 +27,8 @@ export const PaginaDoCliente = sobDemanda(() => import('../features/relatorios/P
 export const TelaAdmin = sobDemanda(() => import('../features/admin/TelaAdmin').then((m) => m.TelaAdmin))
 export const TelaProjetos = sobDemanda(() => import('../features/projetos/TelaProjetos').then((m) => m.TelaProjetos))
 export const TelaProjeto = sobDemanda(() => import('../features/projetos/TelaProjeto').then((m) => m.TelaProjeto))
+// NGK-149: so com o portfolio ligado.
+export const TelaPortfolio = sobDemanda(() => import('../features/portfolio/TelaPortfolio').then((m) => m.TelaPortfolio))
 export const TelaRegras = sobDemanda(() => import('../features/regras/TelaRegras').then((m) => m.TelaRegras))
 export const TelaConsolidado = sobDemanda(() => import('../features/consolidado/TelaConsolidado').then((m) => m.TelaConsolidado))
 // F2 DevOps (NGK-134): a caixa Sem cartao, aberta pelo contador da barra do quadro.

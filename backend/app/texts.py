@@ -2051,6 +2051,12 @@ PT: dict[str, str] = {
     "Build": "Construção",
     "Waiting for publication": "Espera de publicação",
     "Validation": "Validação",
+    # NGK-149: as fases do portfólio
+    "Idea": "Ideia",
+    "Building": "Construção",
+    "Live": "No ar",
+    "Evolution": "Evolução",
+    "Closed": "Encerrado",
     "Release": "Liberação",
     "Elite": "Elite",
     "High": "Alto",

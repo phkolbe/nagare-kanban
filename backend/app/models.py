@@ -78,6 +78,8 @@ __all__ = [
     "ProductLinkHistory",
     "Project",
     "ProjectForecastHealth",
+    "ProjectPhase",
+    "ProjectPhaseChange",
     "ReportIssue",
     "ReportLink",
     "ReportSchedule",
@@ -287,6 +289,11 @@ class BoardColumn(Base):
     #: NGK-159 (ng_0024, PE1): up to 5 short sentences of what must be done for a card to
     #: leave the column. Empty: no policy, and moving out of it asks nothing more.
     exit_criteria: Mapped[list[Any] | None] = mapped_column(Json)
+    #: NGK-149 (ng_0028, PF13): "here the card waits for a person": its cards enter the
+    #: portfolio's waiting list. Read and written only by the portfolio's routes.
+    waits_for_person: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -329,6 +336,87 @@ class Project(Base):
     #: Empty outside ``on_hold``, and the date also for who was on hold before ng_0027.
     on_hold_since: Mapped[str | None] = mapped_column(Instant)
     on_hold_reason: Mapped[str | None] = mapped_column(String(300))
+    #: NGK-149 (ng_0028): the project's phase in the portfolio (no foreign key: phases are
+    #: archived, never deleted), since when (empty: nobody informed it), and its first
+    #: commitment and first delivery, which nothing erases. Empty until somebody places it.
+    phase_id: Mapped[str | None] = mapped_column(Id)
+    phase_since: Mapped[str | None] = mapped_column(Instant)
+    phase_committed_at: Mapped[str | None] = mapped_column(Instant)
+    phase_delivered_at: Mapped[str | None] = mapped_column(Instant)
+
+
+class ProjectPhase(Base):
+    """A phase of the portfolio (NGK-149, PF5): the project itself walks through them.
+
+    ``status`` is what the phase gives the project (PF8): ``discovery``, ``active`` or
+    ``closed`` (``done`` or ``cancelled``, as the person chooses). An empty ``name`` is the
+    built-in label of ``key``, translated on reading. A removed phase is archived, so the
+    history keeps its name.
+    """
+
+    __tablename__ = "project_phases"
+    __table_args__ = (
+        UniqueConstraint("product_id", "key"),
+        CheckConstraint("status IN ('discovery','active','closed')", name="status"),
+        CheckConstraint("limit_max IS NULL OR limit_max > 0", name="limit_max"),
+        Index("idx_project_phases_product", "product_id", "position"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    key: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str | None] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    limit_max: Mapped[int | None] = mapped_column(Integer)
+    is_commitment: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    is_delivery: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    archived: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    created_at: Mapped[str] = mapped_column(Instant, nullable=False)
+
+
+class ProjectPhaseChange(Base):
+    """One line of a project's history in the portfolio (NGK-149): when, who and why.
+
+    ``at`` is when it happened and ``recorded_at`` when it was written: they differ only when
+    a person informed the real date of a phase (``informed``, PF11).
+    """
+
+    __tablename__ = "project_phase_changes"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('created','positioned','moved','outcome','hold','resumed')", name="kind"
+        ),
+        Index("idx_phase_changes_project", "project_id", "at"),
+    )
+
+    id: Mapped[str] = _id()
+    product_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    project_id: Mapped[str] = _fk("projects.id", "CASCADE", nullable=False)
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    from_phase_id: Mapped[str | None] = mapped_column(Id)
+    to_phase_id: Mapped[str | None] = mapped_column(Id)
+    #: The project's status after the change.
+    status: Mapped[str | None] = mapped_column(String(20))
+    at: Mapped[str] = mapped_column(Instant, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(Instant, nullable=False)
+    actor_id: Mapped[str | None] = _fk("users.id", "SET NULL")
+    reason: Mapped[str | None] = mapped_column(String(500))
+    informed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    is_backward: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    over_limit: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 class ProjectForecastHealth(Base):
@@ -961,6 +1049,9 @@ class ProductSettings(Base):
     #: size used while a board has too few delivered cards of that size.
     cod_mode: Mapped[str | None] = mapped_column(String(10))
     size_days: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    #: NGK-149 (ng_0028, PF6): what a phase over its limit does: ``signal`` (empty) passes
+    #: with a reason, ``block`` refuses.
+    portfolio_limit_policy: Mapped[str | None] = mapped_column(String(10))
     updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 

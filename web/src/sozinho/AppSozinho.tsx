@@ -14,6 +14,7 @@ import {
   TelaAgendamentos,
   TelaEmitidos,
   TelaMetricas,
+  TelaPortfolio,
   TelaProjeto,
   TelaProjetos,
   TelaRelatorios,
@@ -100,6 +101,9 @@ function Rotas() {
             <Route path="board/:quadroId" element={<TelaQuadro />} />
             <Route path="projects" element={<TelaProjetos />} />
             <Route path="projects/:projetoId" element={<TelaProjeto />} />
+            {/* NGK-149: o portfolio, so com a flag ligada. */}
+            <Route path="portfolio" element={<TelaPortfolio />} />
+            <Route path="portfolio/waiting" element={<TelaPortfolio fila />} />
             <Route path="metrics" element={<TelaMetricas />} />
             <Route path="metrics/:quadroId" element={<TelaMetricas />} />
             <Route path="reports" element={<TelaRelatorios />} />

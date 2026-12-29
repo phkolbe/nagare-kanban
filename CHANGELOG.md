@@ -16,6 +16,22 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.34] — 2026-12-28
+
+- **Portfólio: os próprios projetos andam por fases** (NGK-149), de Ideia a Encerrado, numa tela nova. O administrador
+  muda os nomes, a ordem, o limite de cada fase e onde ficam o compromisso e a entrega. A fase decide a situação do
+  projeto. Só no Nagare sozinho, no plano Enterprise ou no add-on Portfólio e dependências.
+- **Nasce desligado, e o administrador liga em Projetos** (NGK-149). Ao ligar, a tela ajuda a dizer em que fase cada
+  projeto está, com as datas reais de quem souber; elas ficam marcadas como informadas. Desligado, nada muda.
+- **Passar do limite de uma fase pede um motivo e marca a fase** (NGK-149). O administrador pode trocar para não deixar
+  passar. Voltar de fase e encerrar também pedem motivo.
+- **Encerrar um projeto só sem cartão em andamento** (NGK-149): a janela lista os que faltam. O backlog pode ficar.
+- **Projeto em espera guarda a fase e libera a vaga** (NGK-149), e volta para a mesma fase.
+- **Cada projeto tem a história das fases** (NGK-149): quando, quem e por quê.
+- **O que espera uma pessoa, numa fila só** (NGK-149): os cartões das colunas marcadas em Estrutura do quadro e os
+  bloqueados, de todos os projetos, do que espera há mais tempo ao mais novo.
+- **O Claude faz o mesmo pelo MCP** (NGK-149): dez ferramentas novas, que só aparecem com o portfólio ligado.
+
 ## [2.0.0-rc.33] — 2026-12-28
 
 - **Projeto em espera pausa de verdade** (NGK-245). Enquanto a situação for Em espera, nenhum cartão do projeto
