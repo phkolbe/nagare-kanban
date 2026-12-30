@@ -131,6 +131,8 @@ export function TelaAdmin() {
             </span>
           ),
         )}
+        {/* NCI-113: a guarda de senhas da suite e outra pagina, com o mesmo login */}
+        {eu?.passwords_url && <a href={eu.passwords_url}>{t('admin.senhas')}</a>}
       </nav>
       {!atual.pode ? (
         <Aviso tipo="alerta">{t(atual.motivo ?? 'menu.bloqueado_papel')}</Aviso>

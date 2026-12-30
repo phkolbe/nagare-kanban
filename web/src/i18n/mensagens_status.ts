@@ -5,6 +5,7 @@
 
 export const ptStatus = {
   'admin.status': 'Status',
+  'admin.senhas': 'Senhas',
   'capacidade.status_page': 'Ver a status page e registrar incidentes',
 
   // a faixa
@@ -131,6 +132,7 @@ export const ptStatus = {
 
 export const enStatus: Record<keyof typeof ptStatus, string> = {
   'admin.status': 'Status',
+  'admin.senhas': 'Passwords',
   'capacidade.status_page': 'See the status page and record incidents',
 
   'status.geral.operational': 'All systems operational',

@@ -49,6 +49,7 @@ from ..config import (
     ROLE_CAPABILITIES,
     ROLE_DESCRIPTIONS,
     ROLE_LABELS,
+    settings,
 )
 from ..deps import (
     CurrentUser,
@@ -195,6 +196,8 @@ class MeOut(UserOut):
     via: str
     #: the product this request acts on
     product_id: str
+    #: the suite's password vault, for whoever may use it (NCI-113)
+    passwords_url: str | None = None
 
 
 class MePatch(BaseModel):
@@ -535,6 +538,10 @@ async def _me(s: AsyncSession, user: CurrentUser) -> dict[str, Any]:
         "preferences": Preferences(**(user.get("preferences") or {})).model_dump(),
         "via": via,
         "product_id": str(user.get("product_id") or ""),
+        # The vault only takes the Nagare's own sign-in, never the platform's.
+        "passwords_url": (settings.passwords_url or None)
+        if capabilities.get("manage_users") and via == "local"
+        else None,
     }
 
 

@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
-from backend.app.config import ROLE_CAPABILITIES, ROLES
+from backend.app.config import ROLE_CAPABILITIES, ROLES, settings
 from backend.app.routers.auth import MAX_FAILURES, reset_login_throttle
 from backend.app.security import encode_token
 
@@ -437,6 +437,17 @@ def test_me_reports_the_capability_matrix_for_every_role(client, auth, role: str
     assert set(body["granted"]) == {c for c, holders in SPEC_MATRIX.items() if role in holders}
     assert body["flags"]["metrics_basic"] is True
     assert "password_hash" not in body
+    assert body["passwords_url"] is None
+
+
+def test_the_password_vault_is_offered_only_to_who_may_use_it(client, auth, monkeypatch) -> None:
+    """NCI-113: the link shows in the Admin of an environment that has the vault."""
+    monkeypatch.setattr(settings, "passwords_url", "/senhas/")
+    offered = {r: client.get(f"{API}/auth/me", headers=auth(r)).json() for r in ROLES}
+    assert {r for r, body in offered.items() if body["passwords_url"] == "/senhas/"} == {
+        "master",
+        "administrator",
+    }
 
 
 # ---------------------------------------------------------------------------
