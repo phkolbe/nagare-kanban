@@ -16,6 +16,13 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.35] — 2026-12-30
+
+- **O cartão que só existia para decidir se conclui sozinho** (PPLAT-593): quando a decisão é tomada na Pampufa,
+  ele vai para Entregue com um comentário dizendo o que foi decidido, por quem e por quê. Cartão de trabalho continua
+  como antes: ganha o aviso e espera alguém entregar.
+- **Link Senhas no Admin** (NCI-113), para a guarda de senhas da suíte.
+
 ## [2.0.0-rc.34] — 2026-12-28
 
 - **Portfólio: os próprios projetos andam por fases** (NGK-149), de Ideia a Encerrado, numa tela nova. O administrador
