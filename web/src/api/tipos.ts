@@ -81,6 +81,8 @@ export interface Eu {
   locale_chosen: Idioma | null
   via: 'pampufa' | 'local'
   product_id: string
+  /** A guarda de senhas da suite (NCI-113), para quem pode usa-la. */
+  passwords_url?: string | null
   /** Preferencias da tela, da pessoa (18/10/2026); os filtros salvos da lista livre de cartoes
    * (REP-07, NGK-122, R39) tambem. */
   preferences?: {

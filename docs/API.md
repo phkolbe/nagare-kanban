@@ -1348,6 +1348,7 @@ its history and metrics stay. Each link and unlink is kept in `history`
 | `NAGARE_SAUDE_PREVISAO_INTERVALO` | `1800` | Seconds between the rounds of the projects' forecast health (§22, NGK-151) |
 | `NAGARE_SAUDE_PREVISAO_HORA` | `2` | Hour, in the product's time zone, from which each day's forecast health runs |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`), for `card_url` |
+| `NAGARE_URL_SENHAS` | empty | The suite's password vault (`/senhas/`): `passwords_url` in `GET /auth/me`, only for a local sign-in that manages users |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for `card_url` |
 
 `.env.example` has the development values.
