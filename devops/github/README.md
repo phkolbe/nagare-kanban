@@ -27,7 +27,7 @@ jobs:
 
       - name: O Nagare deixa publicar?
         id: pronto
-        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1
         with:
           command: readiness
           cards: NGK-12,NGK-13
@@ -38,7 +38,7 @@ jobs:
 
       - name: Avisa o Nagare do deploy
         if: always()
-        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1
         with:
           command: deploy
           env: hml
@@ -50,10 +50,10 @@ jobs:
 Esteira:
 
 ```yaml
-      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1
         with: { command: pipeline, pipeline: ci, status: started }
       # … build e testes …
-      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1
         if: always()
         with:
           command: pipeline
@@ -74,7 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with: { command: pr-status }
@@ -82,7 +82,7 @@ jobs:
 
 ```yaml
       - id: notas
-        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+        uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1
         with: { command: notes, env: prod, out: notas.md }
       - run: gh release edit "$GITHUB_REF_NAME" --notes-file "${{ steps.notas.outputs.notes-file }}"
 ```
@@ -90,12 +90,12 @@ jobs:
 Incidentes, achados de segurança e flags também vão pela action (F3 e F4):
 
 ```yaml
-      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1
         with:
           command: native
           tool: trivy
           file: trivy-results.json
-      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0
+      - uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1
         with: { command: feature, flag: ngk-12-checkout, env: prod, state: released }
 ```
 

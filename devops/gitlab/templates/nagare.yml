@@ -12,7 +12,7 @@ spec:
       default: deploy
     image:
       description: Imagem com a CLI
-      default: ghcr.io/phkolbe/nagare-devops:0.2.0
+      default: ghcr.io/phkolbe/nagare-devops:0.2.1
     command:
       description: git, deploy, pipeline, send, readiness, pr-status, notes, feature, incident, vulnerability ou native
       options: [git, deploy, pipeline, send, readiness, pr-status, notes, feature, incident, vulnerability, native]

@@ -8,7 +8,7 @@ Dois invólucros finos da CLI [`devops/nagare.py`](../README.md), à escolha:
 - **Modelo de passo** [`nagare-step.yml`](nagare-step.yml): o mesmo com um passo
   `PythonScript@0`, sem subir nada na organização.
 
-Os dois baixam `nagare.py` e `nagare_ci.py` da tag `devops-v0.2.0` do GitHub (ou de
+Os dois baixam `nagare.py` e `nagare_ci.py` da tag `devops-v0.2.1` do GitHub (ou de
 `cliUrl`, um espelho interno). Na tarefa, se os dois arquivos estiverem na pasta `task/`
 antes do upload, ela não baixa nada.
 
@@ -73,7 +73,7 @@ resources:
       type: github
       endpoint: github # uma service connection do GitHub
       name: phkolbe/nagare-kanban
-      ref: refs/tags/devops-v0.2.0
+      ref: refs/tags/devops-v0.2.1
 
 steps:
   - checkout: self
