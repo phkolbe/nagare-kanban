@@ -565,6 +565,14 @@ def test_espera_cresce_ate_o_maximo_e_respeita_retry_after(tmp_path: Path, nagar
     assert ponte.backoff() >= 5.0
 
 
+def test_queda_longa_nao_derruba_o_relay(tmp_path: Path, nagare: _Nagare) -> None:
+    # NGK-249: depois de 1.024 falhas seguidas, 2 ** n não cabia num float e o relay caía.
+    ponte = relay.Relay(_config(tmp_path, nagare.url, backoff_base=2.0, backoff_max=300.0))
+    for falhas in (1_024, 1_025, 1_026, 100_000):
+        ponte.failures = falhas
+        assert 300.0 * 0.8 <= ponte.backoff() <= 300.0 * 1.2
+
+
 def test_lote_recusado_vai_um_a_um_e_so_o_ruim_vai_para_dead(
     tmp_path: Path, nagare: _Nagare
 ) -> None:

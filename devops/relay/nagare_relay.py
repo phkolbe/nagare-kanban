@@ -62,6 +62,7 @@ SPECVERSION = "1.0"
 CDEVENTS_VERSION = "0.4.1"
 BATCH_MAX = 100
 BODY_MAX = 1_000_000
+BACKOFF_MAX_EXPONENT = 30
 CT_BATCH = "application/cloudevents-batch+json"
 CARD_KEY = re.compile(r"\b[A-Z][A-Z0-9]{1,9}-\d+\b")
 
@@ -1826,7 +1827,9 @@ class Relay:
     def backoff(self) -> float:
         if not self.failures:
             return self.config.send_interval
-        delay = min(self.config.backoff_max, self.config.backoff_base * 2 ** (self.failures - 1))
+        # O expoente tem teto: numa queda longa, 2 ** n deixa de caber num float (NGK-249).
+        growth = 2 ** min(self.failures - 1, BACKOFF_MAX_EXPONENT)
+        delay = min(self.config.backoff_max, self.config.backoff_base * growth)
         delay *= random.uniform(0.8, 1.2)
         if self.retry_after:
             delay = max(delay, min(self.retry_after, self.config.backoff_max))
