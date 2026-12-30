@@ -388,6 +388,93 @@ def test_cause_resolved_at_origin_comments_and_tags_but_never_moves(client, pamp
     assert again.json()["changed"] is False
 
 
+DECIDED = {
+    "em": "2026-12-30T10:00:00Z",
+    "origem": "batoom",
+    "concluir": True,
+    "comentario": "Decidido: Textos aprovados.\nQuem decidiu: Pessoa de Teste.",
+}
+
+
+def _decision_card(client, service: str, **overrides: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    body = providencia(servico="batoom", tipo="decisao_textos_produto", **overrides)
+    card = client.post(
+        f"{API}/integration/providencias", json=body, headers=headers(service)
+    ).json()["card"]
+    return body, card
+
+
+def _resolve(client, service: str, body: dict[str, Any], payload: dict[str, Any]):
+    return client.post(
+        f"{API}/integration/providencias/{body['providencia_id']}/resolved-at-origin",
+        json=payload,
+        headers=headers(service),
+    )
+
+
+def test_a_decision_taken_at_origin_delivers_its_card(client, app, pampufa) -> None:
+    """PPLAT-593: the card only existed for the decision; from Entrada straight to Entregue."""
+    service = pampufa.service()
+    body, card = _decision_card(client, service)
+    resolved = _resolve(client, service, body, DECIDED)
+    assert resolved.status_code == 200, resolved.text
+    out = resolved.json()
+    assert out["changed"] is True and out["state"] == "delivered"
+    assert out["card"]["column"] == "Entregue" and out["card"]["delivered_at"]
+    assert "resolvido-na-origem" not in out["card"]["tags"]
+    comments = client.get(f"{API}/cards/{card['id']}/comments", headers=headers(service)).json()
+    assert [c["body"] for c in comments["items"]] == [DECIDED["comentario"]]
+    history = client.get(f"{API}/cards/{card['id']}/history", headers=headers(service)).json()
+    assert history["movements"][-1]["note"] == "Concluído sozinho: a decisão foi tomada"
+
+    pampufa.events.clear()
+    deliver(app)
+    sent = [p for event, p in pampufa.events if event == "cartao.entregue"]
+    mine = [p for p in sent if p["providencia_id"] == body["providencia_id"]]
+    assert len(mine) == 1 and mine[0]["resolvido_na_origem"] is True
+
+    again = _resolve(client, service, body, DECIDED).json()
+    assert again["changed"] is False and again["state"] == "delivered"
+    comments = client.get(f"{API}/cards/{card['id']}/comments", headers=headers(service)).json()
+    assert len(comments["items"]) == 1
+
+
+def test_a_decided_card_that_cannot_move_is_only_marked(client, pampufa, db: Database) -> None:
+    """PPLAT-593: with the project on hold nothing moves; what was decided is still written."""
+    service = pampufa.service()
+    body, card = _decision_card(client, service)
+    project_id = db.q1("SELECT project_id FROM cards WHERE id = ?", card["id"])["project_id"]
+    before = db.q1("SELECT status FROM projects WHERE id = ?", project_id)["status"]
+    db.ex("UPDATE projects SET status = 'on_hold' WHERE id = ?", project_id)
+    try:
+        out = _resolve(client, service, body, DECIDED).json()
+    finally:
+        db.ex("UPDATE projects SET status = ? WHERE id = ?", before, project_id)
+    assert out["changed"] is True and out["state"] == "resolved_at_origin"
+    assert out["card"]["column"] == "Entrada" and "resolvido-na-origem" in out["card"]["tags"]
+    comments = client.get(f"{API}/cards/{card['id']}/comments", headers=headers(service)).json()
+    [text] = [c["body"] for c in comments["items"]]
+    assert text.startswith("Decidido: Textos aprovados.") and "Confira e entregue" in text
+
+
+def test_an_undone_decision_opens_a_card_linked_to_the_delivered_one(client, pampufa) -> None:
+    """PPLAT-593: a delivered card never comes back; the new one says what it continues."""
+    service = pampufa.service()
+    body, card = _decision_card(client, service)
+    _resolve(client, service, body, DECIDED)
+    _, new = _decision_card(
+        client,
+        service,
+        anterior_id=body["providencia_id"],
+        contexto="A decisão anterior foi desfeita, e o caso espera de novo.",
+    )
+    assert new["id"] != card["id"] and new["column"] == "Entrada"
+    full = client.get(f"{API}/cards/{new['id']}", headers=headers(service)).json()
+    full = full.get("card", full)
+    assert full["previous_card_id"] == card["id"]
+    assert full["description"].startswith("A decisão anterior foi desfeita")
+
+
 def test_archiving_the_card_discards_the_providencia(client, app, pampufa) -> None:
     service = pampufa.service()
     body = providencia()

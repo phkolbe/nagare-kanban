@@ -1227,7 +1227,7 @@ All of them work in both modes; the product is the one of the request (§1.3).
 |---|---|---|
 | `POST /integration/providencias` | `{providencia_id, servico, tipo, titulo?, motivo?, url?, produto_nome?, responsavel?: {sub?, email?, nome?}, prazo?, classe_servico?, entidade?, entidade_id?}` | A `url` that is a case page of the product (`/grupo-sr/<product>/processos/<id>`), or `entidade: sa_caso` with `entidade_id`, links the card to that case. `201 {created: true, card}`; the same `providencia_id` again → `200 {created: false, card}` (idempotent, never a second card) |
 | `GET /integration/providencias/{providencia_id}` | — | `{state, card}`; `state ∈ {open, resolved_at_origin, delivered, discarded}` |
-| `POST /integration/providencias/{providencia_id}/resolved-at-origin` | `{em?, origem?}` | `{changed, state, card}` |
+| `POST /integration/providencias/{providencia_id}/resolved-at-origin` | `{em?, origem?, concluir?, comentario?}` | `{changed, state, card}` |
 | `GET /integration/overview` | — | `{stages, delivered_window_days, products: [...]}` |
 | `GET /integration/overview/metrics` | `?from=&to=` (days, inclusive; default the last 30 days) | `{products: [{product_id, delivered, on_time, late, wip, minutes, from, to}]}` — one row per linked product the caller can read, each the sum of its `GET /metrics/people` (§11.2) |
 | `GET /integration/products` | — | `{items: [{id, role, project: {id, key, name} \| null, board: {id, name} \| null}]}` — the products the caller can open and the role held in each: on the local login `nagare` first, then every linked product the local role reaches (§1.3); through the Pampufa, the linked products where the token holds a role |
@@ -1258,6 +1258,14 @@ comment ("Resolvido na origem em <date> (<origem>). Confira e entregue o cartão
 the tag `resolvido-na-origem`, and the reference goes to `resolved_at_origin`. **The card
 never moves by itself**: whoever owns it confirms and delivers it. Repeating the call, or
 calling after the card closed, answers `changed: false`.
+
+**A decision taken at origin** (PPLAT-593). The one exception: with `concluir: true` the card
+only existed for someone to decide, and the decision was taken in the owning service. The card
+gets `comentario` (what was decided, by whom and why) and is delivered from wherever it stands,
+as an automatic move; `state` answers `delivered`. If the board does not let it go (project on
+hold, a WIP limit that blocks), it is treated as resolved at origin, with `comentario` in the
+comment. Delivered cards never come back: when the decision is undone, the Pampufa opens a new
+providência with `anterior_id`, and its card is linked to the delivered one.
 
 **Overview** — the PO's consolidated board. Every linked product's board read in five
 stages — `entrada` (upstream), `a_fazer` (downstream queues before the first activity),

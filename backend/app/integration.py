@@ -9,6 +9,8 @@ holds what those calls do, in the caller's transaction:
   (idempotent by ``providencia_id``) in the board's first column;
 * :func:`resolve_at_origin` — the cause disappeared in the owning service: the card
   gets a comment and the ``resolvido-na-origem`` tag, and never moves by itself;
+* :func:`deliver_decided` — the exception (PPLAT-593): the card only existed for a decision,
+  which was taken in the owning service, so it is delivered with what was decided;
 * :func:`close_card` — called when a card is delivered or archived: the reference
   closes and a webhook is queued for the Pampufa;
 * :func:`swap_product_project` — a new flow is a new project: open cards are
@@ -60,6 +62,7 @@ __all__ = [
     "card_for_providencia",
     "card_url",
     "close_card",
+    "deliver_decided",
     "ensure_product_link",
     "find_ref",
     "overview",
@@ -757,6 +760,62 @@ async def cancel_from_pampufa(
     }
 
 
+async def deliver_decided(
+    s: AsyncSession,
+    providencia_id: str,
+    *,
+    resolved_at: str | None,
+    comment: str | None,
+    user: dict[str, Any],
+) -> dict[str, Any] | None:
+    """The decision this card existed for was taken in the owning service (PPLAT-593): comment
+    what was decided and deliver the card, in one transaction. Commits (it is a move).
+
+    ``None`` when the board does not let the card go (project on hold, a WIP limit that blocks,
+    a sealed envelope): nothing was written, and the caller falls back to
+    :func:`resolve_at_origin`. Idempotent: a closed card stays as it is.
+    """
+    from .errors import ApiError
+    from .routers.cards import board_columns, delivery_column
+    from .routers.movements import move_card
+
+    await advisory_lock(s, "providencia", providencia_id)
+    ref = await find_ref(s, providencia_id)
+    if ref is None:
+        raise NotFound("Providência", providencia_id, code="providencia_not_found")
+    card = as_dict(await s.get(Card, ref["card_id"])) or {}
+    if ref["state"] != "open":
+        return {"card": card, "ref": ref, "changed": False}
+    target = delivery_column(await board_columns(s, card["board_id"]))
+    if target is None or await on_hold.project_on_hold(s, card.get("project_id")):
+        return None
+
+    now = utcnow()
+    text = (comment or "").strip() or "A decisão foi tomada no serviço de origem."
+    s.add(Comment(id=new_id(), card_id=card["id"], author_id=user["id"], body=text, created_at=now))
+    _event(
+        s, card["id"], card["board_id"], user["id"], "commented", "comment", None, text[:200], now
+    )
+    await s.execute(
+        update(ExternalRef)
+        .where(ExternalRef.id == ref["id"])
+        .values(state="resolved_at_origin", resolved_at_origin=resolved_at or now)
+    )
+    note = "Concluído sozinho: a decisão foi tomada"
+    try:
+        await move_card(
+            s, user, card["id"], target["id"], note=note, source="api", automatic=True, cause=note
+        )
+    except ApiError:
+        await s.rollback()
+        return None
+    return {
+        "card": as_dict(await s.get(Card, card["id"], populate_existing=True)) or card,
+        "ref": as_dict(await s.get(ExternalRef, ref["id"], populate_existing=True)) or ref,
+        "changed": True,
+    }
+
+
 async def resolve_at_origin(
     s: AsyncSession,
     providencia_id: str,
@@ -764,8 +823,11 @@ async def resolve_at_origin(
     resolved_at: str | None,
     origin: str | None,
     actor_id: str | None,
+    comment: str | None = None,
 ) -> dict[str, Any]:
-    """The cause vanished in the owning service (NG11): comment and tag, never move."""
+    """The cause vanished in the owning service (NG11): comment and tag, never move.
+
+    ``comment`` (PPLAT-593): what was decided there, when the card could not be delivered."""
     ref = await find_ref(s, providencia_id)
     if ref is None:
         raise NotFound("Providência", providencia_id, code="providencia_not_found")
@@ -779,6 +841,8 @@ async def resolve_at_origin(
     if origin:
         text += f" ({origin})"
     text += ". Confira e entregue o cartão para concluir a providência."
+    if (comment or "").strip():
+        text = f"{(comment or '').strip()}\n\n{text}"
     s.add(Comment(id=new_id(), card_id=card["id"], author_id=actor_id, body=text, created_at=now))
     _event(s, card["id"], card["board_id"], actor_id, "commented", "comment", None, text[:200], now)
     tags = list(card.get("tags") or [])

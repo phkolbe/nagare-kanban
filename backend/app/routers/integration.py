@@ -8,7 +8,8 @@ Called by the Pampufa with its service token (role ``system``) and the product i
 ``GET /integration/providencias/{id}``
     Where that card stands.
 ``POST /integration/providencias/{id}/resolved-at-origin``
-    The cause vanished in the owning service: comment and tag the card (NG11).
+    The cause vanished in the owning service: comment and tag the card (NG11). A card that
+    only existed for a decision is delivered instead (``concluir``, PPLAT-593).
 ``POST /integration/providencias/{id}/cancel``
     The providência was cancelled in the Pampufa: its card is cancelled too (PPLAT-568).
 
@@ -43,6 +44,7 @@ from ..integration import (
     cancel_from_pampufa,
     card_for_providencia,
     card_url,
+    deliver_decided,
     ensure_product_link,
     find_ref,
     overview,
@@ -115,6 +117,10 @@ class CancelIn(BaseModel):
 class ResolvedIn(BaseModel):
     em: InstantText | None = None
     origem: str | None = Field(default=None, max_length=200)
+    #: PPLAT-593: the card only existed for someone to decide; deliver it. Optional.
+    concluir: bool = False
+    #: What was decided, by whom and why, as the comment says it.
+    comentario: str | None = Field(default=None, max_length=5000)
 
 
 class LinkIn(BaseModel):
@@ -190,7 +196,7 @@ async def get_providencia(
 
 @router.post(
     "/providencias/{providencia_id}/resolved-at-origin",
-    summary="The cause vanished in the owning service (comment and tag, never move)",
+    summary="The cause vanished in the owning service (comment and tag; deliver if decided)",
 )
 async def resolved_at_origin(
     providencia_id: str,
@@ -198,13 +204,28 @@ async def resolved_at_origin(
     s: AsyncSession = Depends(get_session),
     user: CurrentUser = Depends(system_only),
 ) -> dict[str, Any]:
-    """NG11: the card stays where it is; whoever owns it confirms and delivers it."""
+    """NG11: the card stays where it is; whoever owns it confirms and delivers it.
+
+    With ``concluir`` (PPLAT-593) the card only existed for a decision that was taken: it is
+    delivered, and ``state`` answers ``delivered``. If the board does not let it (its project
+    is on hold, for example), it is treated as any other: ``resolved_at_origin``."""
     ref = await find_ref(s, providencia_id)
     if ref is None or ref["product_id"] != user["product_id"]:
         raise NotFound("Providência", providencia_id, code="providencia_not_found")
-    result = await resolve_at_origin(
-        s, providencia_id, resolved_at=payload.em, origin=payload.origem, actor_id=user["id"]
-    )
+    result = None
+    if payload.concluir:
+        result = await deliver_decided(
+            s, providencia_id, resolved_at=payload.em, comment=payload.comentario, user=dict(user)
+        )
+    if result is None:
+        result = await resolve_at_origin(
+            s,
+            providencia_id,
+            resolved_at=payload.em,
+            origin=payload.origem,
+            actor_id=user["id"],
+            comment=payload.comentario,
+        )
     await s.commit()
     summary = await _summary(s, result["card"])
     return {"changed": result["changed"], "state": result["ref"]["state"], "card": summary}
