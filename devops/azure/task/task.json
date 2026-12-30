@@ -7,7 +7,7 @@
   "helpMarkDown": "[Uso](https://github.com/phkolbe/nagare-kanban/tree/main/devops/azure)",
   "category": "Deploy",
   "author": "Paulo Kolbe",
-  "version": { "Major": 0, "Minor": 2, "Patch": 0 },
+  "version": { "Major": 0, "Minor": 2, "Patch": 1 },
   "minimumAgentVersion": "3.232.0",
   "instanceNameFormat": "Nagare $(command)",
   "groups": [
@@ -114,7 +114,7 @@
     { "name": "prSha", "type": "string", "label": "Commit do PR, para o modo check (pr-status)", "required": false, "defaultValue": "", "visibleRule": "command = pr-status" },
     { "name": "format", "type": "string", "label": "Formato: markdown (padrão) ou json (notes)", "required": false, "defaultValue": "", "visibleRule": "command = notes" },
     { "name": "out", "type": "string", "label": "Arquivo onde gravar as notas (notes)", "required": false, "defaultValue": "", "visibleRule": "command = notes" },
-    { "name": "cliRef", "type": "string", "label": "Tag da CLI", "required": false, "defaultValue": "devops-v0.2.0", "groupName": "advanced" },
+    { "name": "cliRef", "type": "string", "label": "Tag da CLI", "required": false, "defaultValue": "devops-v0.2.1", "groupName": "advanced" },
     { "name": "cliUrl", "type": "string", "label": "Outra base para baixar a CLI (espelho interno)", "required": false, "defaultValue": "", "groupName": "advanced" },
     { "name": "python", "type": "string", "label": "Executável do Python (padrão python3 ou python)", "required": false, "defaultValue": "", "groupName": "advanced" }
   ],

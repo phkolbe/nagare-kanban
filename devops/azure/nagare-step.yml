@@ -53,7 +53,7 @@ parameters:
   - { name: prSha, type: string, default: "" }
   - { name: format, type: string, default: "" }
   - { name: out, type: string, default: "" }
-  - { name: cliRef, type: string, default: "devops-v0.2.0" }
+  - { name: cliRef, type: string, default: "devops-v0.2.1" }
   - { name: cliUrl, type: string, default: "" }
 
 steps:

@@ -116,7 +116,7 @@ async function cliFolder() {
   if (FILES.every((name) => fs.existsSync(path.join(__dirname, name)))) {
     return __dirname;
   }
-  const ref = input('cliRef') || 'devops-v0.2.0';
+  const ref = input('cliRef') || 'devops-v0.2.1';
   const base = (input('cliUrl') || CLI_BASE + '/' + ref + '/devops').replace(/\/+$/, '');
   const temp = process.env.AGENT_TEMPDIRECTORY || os.tmpdir();
   const folder = path.join(temp, 'nagare-cli-' + ref.replace(/[^\w.-]/g, '_'));

@@ -23,7 +23,7 @@ pipelines:
             depth: full # --cards auto lê o git log desde o último deploy
           script:
             - ./implantar.sh hml
-            - pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.0
+            - pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.1
               variables:
                 NAGARE_URL: $NAGARE_URL
                 NAGARE_TOKEN: $NAGARE_TOKEN
@@ -42,7 +42,7 @@ Esteira (o `after-script` roda mesmo quando o passo falha):
             - make test
           after-script:
             - if [ "$BITBUCKET_EXIT_CODE" = 0 ]; then export RESULTADO=success; else export RESULTADO=failure; fi
-            - pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.0
+            - pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.1
               variables:
                 NAGARE_URL: $NAGARE_URL
                 NAGARE_TOKEN: $NAGARE_TOKEN
@@ -54,7 +54,7 @@ Esteira (o `after-script` roda mesmo quando o passo falha):
 Prontidão antes de publicar:
 
 ```yaml
-            - pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.0
+            - pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.1
               variables:
                 NAGARE_URL: $NAGARE_URL
                 NAGARE_TOKEN: $NAGARE_TOKEN

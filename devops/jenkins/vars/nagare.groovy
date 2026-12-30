@@ -10,7 +10,7 @@
 
 import groovy.transform.Field
 
-@Field static final String CLI_REF = 'devops-v0.2.0'
+@Field static final String CLI_REF = 'devops-v0.2.1'
 @Field static final String CLI_BASE = 'https://raw.githubusercontent.com/phkolbe/nagare-kanban'
 
 // Parâmetro do passo → variável que o nagare_ci.py lê.

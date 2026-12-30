@@ -2,7 +2,7 @@
 # nagare-devops, cujo ponto de entrada lê as variáveis NAGARE_* (devops/nagare_ci.py) e
 # chama a CLI devops/nagare.py. Uso e variáveis no README.md desta pasta.
 name: Nagare Kanban
-image: ghcr.io/phkolbe/nagare-devops:0.2.0
+image: ghcr.io/phkolbe/nagare-devops:0.2.1
 category: Monitoring
 description: Manda deploys, esteiras, commits, flags, incidentes e achados ao Nagare Kanban, consulta a prontidão, mostra o fluxo no PR e gera as notas de versão.
 repository: https://github.com/phkolbe/nagare-kanban/tree/main/devops/bitbucket

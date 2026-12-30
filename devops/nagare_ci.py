@@ -64,7 +64,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 EVENTS = ("git", "deploy", "pipeline", "send", "feature", "incident", "vulnerability", "native")
 COMMANDS = (*EVENTS, "readiness", "pr-status", "notes")
 

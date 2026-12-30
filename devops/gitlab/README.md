@@ -21,7 +21,7 @@ O código mora no GitHub. Dois jeitos:
 
   ```yaml
   include:
-    - component: $CI_SERVER_FQDN/acme/nagare-ci/nagare@0.2.0
+    - component: $CI_SERVER_FQDN/acme/nagare-ci/nagare@0.2.1
       inputs: { command: deploy, env: hml, version: $CI_COMMIT_TAG, cards: auto }
   ```
 
@@ -29,7 +29,7 @@ O código mora no GitHub. Dois jeitos:
 
   ```yaml
   include:
-    - remote: https://raw.githubusercontent.com/phkolbe/nagare-kanban/devops-v0.2.0/devops/gitlab/templates/nagare.yml
+    - remote: https://raw.githubusercontent.com/phkolbe/nagare-kanban/devops-v0.2.1/devops/gitlab/templates/nagare.yml
       inputs:
         job: nagare-deploy-hml
         stage: deploy
@@ -38,7 +38,7 @@ O código mora no GitHub. Dois jeitos:
         version: $CI_COMMIT_TAG
         cards: auto
 
-    - remote: https://raw.githubusercontent.com/phkolbe/nagare-kanban/devops-v0.2.0/devops/gitlab/templates/nagare.yml
+    - remote: https://raw.githubusercontent.com/phkolbe/nagare-kanban/devops-v0.2.1/devops/gitlab/templates/nagare.yml
       inputs:
         job: nagare-pronto
         stage: .pre
@@ -52,7 +52,7 @@ Cada inclusão vira um job com o nome de `job`. Para ligar a outro job, use `nee
 ## Entradas
 
 `job` (nome do job, padrão `nagare`), `stage` (padrão `deploy`), `image` (padrão
-`ghcr.io/phkolbe/nagare-devops:0.2.0`) e as mesmas da
+`ghcr.io/phkolbe/nagare-devops:0.2.1`) e as mesmas da
 [GitHub Action](../github/README.md#entradas) em `snake_case`: `command`, `env`,
 `version`, `service`, `result`, `cards`, `since`, `pipeline`, `status`, `outcome`,
 `run_id`, `branch`, `link`, `file`, `deployment`, `repo`, `actor_kind`, `insecure`,

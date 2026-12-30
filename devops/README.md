@@ -8,10 +8,10 @@ CloudEvents 1.0 com tipo e corpo CDEvents; o Nagare liga cada evento ao cartão 
 | Peça | Onde | Para quê |
 |---|---|---|
 | CLI `nagare.py` | esta pasta (abaixo) | o runner ou a máquina manda o evento |
-| GitHub Action | [`github/`](github/README.md) | `uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.0` |
+| GitHub Action | [`github/`](github/README.md) | `uses: phkolbe/nagare-kanban/devops/github@devops-v0.2.1` |
 | Componente de GitLab CI | [`gitlab/`](gitlab/README.md) | `include: component` ou `remote` |
 | Tarefa e modelo do Azure Pipelines | [`azure/`](azure/README.md) | `NagareKanban@0` ou `template:` |
-| Pipe do Bitbucket | [`bitbucket/`](bitbucket/README.md) | `pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.0` |
+| Pipe do Bitbucket | [`bitbucket/`](bitbucket/README.md) | `pipe: docker://ghcr.io/phkolbe/nagare-devops:0.2.1` |
 | Passo de Jenkins | [`jenkins/`](jenkins/README.md) | shared library, `nagare command: 'deploy', …` |
 | `nagare-relay` | [`relay/`](relay/README.md) | rede fechada: recebe webhooks (Jenkins, Alertmanager) e lê GitHub/GitLab e o flagd |
 
