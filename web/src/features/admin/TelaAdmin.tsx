@@ -2,6 +2,7 @@
  * Administracao do Nagare sozinho (paridade com a tela antiga; na plataforma, pessoas e papeis
  * sao da Pampufa): usuarios, matriz de papeis (`rbac_advanced`), flags e planos (so o master).
  * Desde o F1 DevOps (NGK-133), a aba DevOps: integracoes, ambientes, regras e assinaturas.
+ * Desde o NGK-251, a aba Integracoes: os outros Nagares, ligados e desligados.
  * Desde o NGK-146, a aba Status: a status page do Nagare sozinho (master e administradores).
  */
 
@@ -18,6 +19,7 @@ import { Janela } from '../../componentes/Sobreposicao'
 import { Obrigatorio, conferirObrigatorios } from '../../componentes/Obrigatorio'
 import { mensagemDeErro, useT, type Chave } from '../../i18n'
 import { AdminDevops } from './AdminDevops'
+import { AdminIntegracoes } from './AdminIntegracoes'
 import { AdminStatus } from './AdminStatus'
 import { AdminIa } from '../ia/AdminIa'
 import { RegrasDoUpstream } from '../upstream/MotivosDeDescarte'
@@ -77,7 +79,7 @@ interface Espaco {
   plans: Plano[]
 }
 
-type Aba = 'usuarios' | 'papeis' | 'flags' | 'planos' | 'devops' | 'status' | 'ia' | 'upstream'
+type Aba = 'usuarios' | 'papeis' | 'flags' | 'planos' | 'devops' | 'status' | 'ia' | 'upstream' | 'integracoes'
 
 export function TelaAdmin() {
   // Na URL o nome vem em ingles (`users`, `roles`, `plans`, 19/10/2026).
@@ -97,6 +99,8 @@ export function TelaAdmin() {
       pode: Boolean(capacidades.manage_boards) && devopsLigada,
       motivo: capacidades.manage_boards && !devopsLigada ? 'devops.flag_desligada' : undefined,
     },
+    // NGK-251: os outros Nagares, para o master e os administradores
+    { chave: 'integracoes', pode: Boolean(capacidades.manage_users) },
     // NGK-146: a status page, para o master e os administradores
     { chave: 'status', pode: Boolean(capacidades.status_page) },
     // NGK-189: a IA com a chave do cliente, para o master e os administradores (flag `ai`)
@@ -144,6 +148,8 @@ export function TelaAdmin() {
         <Flags />
       ) : aba === 'devops' ? (
         <AdminDevops />
+      ) : aba === 'integracoes' ? (
+        <AdminIntegracoes />
       ) : aba === 'status' ? (
         <AdminStatus />
       ) : aba === 'ia' ? (

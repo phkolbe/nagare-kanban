@@ -68,6 +68,7 @@ export const SEGMENTOS_SOZINHO: Record<string, string> = {
   flags: 'flags',
   planos: 'plans',
   ia: 'ai',
+  integracoes: 'integrations',
   entrar: 'sign-in',
   cartao: 'card',
   'sem-cartao': 'no-card',

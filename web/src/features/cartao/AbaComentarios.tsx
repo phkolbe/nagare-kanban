@@ -12,6 +12,7 @@ import { PRODUTO_SOZINHO, useNagare } from '../../app/contexto'
 import type { CartaoDetalhe } from '../../api/tipos'
 import { anunciar } from '../../componentes/anunciar'
 import { useT } from '../../i18n'
+import { alvoDoLink, partesComLinks } from '../../sozinho/suite'
 import { usePessoas } from '../quadro/consultas'
 import { useAcaoNoCartao } from './acoes'
 import {
@@ -25,7 +26,7 @@ import {
 
 export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe; podeComentar: boolean }) {
   const { t, dataHora } = useT()
-  const { produto } = useNagare()
+  const { modo, produto } = useNagare()
   const pessoas = usePessoas()
   const [texto, setTexto] = useState('')
   const [cursor, setCursor] = useState(0)
@@ -183,6 +184,17 @@ export function AbaComentarios({ cartao, podeComentar }: { cartao: CartaoDetalhe
                     <span key={i} className="ng-mencao">
                       {parte.texto}
                     </span>
+                  ) : modo === 'sozinho' ? (
+                    // NGK-251: a decisao e o teste citados no comentario abrem com um clique.
+                    partesComLinks(parte.texto).map((p, j) =>
+                      p.url ? (
+                        <a key={`${i}-${j}`} href={p.url} {...alvoDoLink(p.url)}>
+                          {p.texto}
+                        </a>
+                      ) : (
+                        p.texto
+                      ),
+                    )
                   ) : (
                     parte.texto
                   ),

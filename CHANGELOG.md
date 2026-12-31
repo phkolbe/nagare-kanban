@@ -16,6 +16,17 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.36] — 2026-12-31
+
+- **O canto superior esquerdo troca de ferramenta** (NGK-251): Kanban, CI, Decisions e Senhas, com o mesmo menu em
+  todas. Aparece o que está instalado, ligado e que a pessoa pode abrir, e cada uma volta na tela em que se estava.
+- **Os dados da Pampufa passam para a barra de cima** (NGK-251), ao lado da busca, só para quem abre mais de um.
+- **Admin, Integrações** (NGK-251): os outros Nagares, o que cada um troca com o Kanban, e ligar e desligar. A do CI
+  vale nos dois lados: a chave é a mesma da tela dele.
+- **Endereço num comentário vira link** (NGK-251), e o que é desta casa abre na mesma aba.
+- **O tema é um só** (NGK-251): escolhido aqui, vale nas outras ferramentas.
+- **No celular, a barra de cima cabe na tela** (NGK-251).
+
 ## [2.0.0-rc.35] — 2026-12-30
 
 - **O cartão que só existia para decidir se conclui sozinho** (PPLAT-593): quando a decisão é tomada na Pampufa,

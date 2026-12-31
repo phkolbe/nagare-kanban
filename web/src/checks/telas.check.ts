@@ -54,6 +54,9 @@ import { tokenVencido, vencimentoDoToken } from '../api/sessaoLocal'
 import { ErroApi } from '@pampufa/ui'
 import { ehFalhaDeRede, JANELA_DA_RECARGA_MS, lerMarca, passoDaFalha, textoDaMarca } from '../sozinho/conexao'
 import { temaEfetivo } from '../sozinho/tema'
+import { alvoDoLink, destino, partesComLinks } from '../sozinho/suite'
+import { nomeDosDados } from '../sozinho/SeletorDeDados'
+import { NAGARES } from '../features/admin/AdminIntegracoes'
 import { enderecoDoSino, proximaPaginaDoSino, relatoriosNaoLidos } from '../sozinho/Sino'
 import {
   buscaDosParametros,
@@ -2523,6 +2526,42 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     [1, 2, 3],
     [1, 3, 2],
   ])
+}
+
+// NGK-251: a suite no canto, os dados na barra de cima e os links entre as ferramentas.
+{
+  const ci = { id: 'ci', url: '/ci/' }
+  confere(
+    'suite: volta para onde a pessoa estava, e so dentro da ferramenta',
+    [
+      destino(ci, {}),
+      destino(ci, { ci: '/ci/#/t/1-34' }),
+      destino(ci, { ci: 'https://evil.test/' }),
+      destino(ci, { ci: '//evil.test/' }),
+      destino(ci, { ci: 7 }),
+      destino({ id: 'd', url: 'https://d.example/' }, { d: 'https://d.example/x' }),
+    ],
+    ['/ci/', '/ci/#/t/1-34', '/ci/', '/ci/', '/ci/', 'https://d.example/'],
+  )
+  const casa = 'https://sr03:8443'
+  const fora = { target: '_blank', rel: 'noreferrer' }
+  confere(
+    'suite: link da casa na mesma aba, de fora em outra',
+    [alvoDoLink(`${casa}/ci/#/t/1`, casa), alvoDoLink('/ci/', casa), alvoDoLink('https://github.com/x', casa), alvoDoLink('https://sr03/ci/', casa), alvoDoLink('http://[', casa)],
+    [{}, {}, fora, fora, fora],
+  )
+  const links = (texto: string) => partesComLinks(texto).flatMap((p) => p.url ?? [])
+  confere('comentario: os enderecos viram link, sem a pontuacao', links(`Decidido.\n${casa}/decisoes/D-12\nVer [o PR](https://github.com/a/b/pull/4), e (https://x.test/a_(b)).`), [
+    `${casa}/decisoes/D-12`,
+    'https://github.com/a/b/pull/4',
+    'https://x.test/a_(b)',
+  ])
+  confere('comentario: so http vira link', links('javascript:alert(1) ftp://x https:// http://'), [])
+  const texto = `a ${casa}/b, **c**`
+  confere('comentario: nada do texto se perde', partesComLinks(texto).map((p) => p.texto).join(''), texto)
+  const dado = (id: string, name?: string) => nomeDosDados({ id, project: name ? { id: '1', key: 'K', name } : null }, 'Nagare')
+  confere('dados: de quem sao, sem o nome do projeto', [dado('nagare'), dado('sr-adv', 'Providências · SR Adv'), dado('batoom', 'Loja'), dado('x')], ['Nagare', 'SR Adv', 'Loja', 'x'])
+  confere('integracoes: todo Nagare tem nome, o que traz e o que recebe', NAGARES.filter((id) => ['nome', 'traz', 'recebe'].some((c) => !(`integ.${id}.${c}` in pt))), [])
 }
 
 if (falhas > 0) throw new Error(`${falhas} de ${total} verificacoes falharam.`)
