@@ -335,6 +335,160 @@ html[data-theme='dark'] .ng-melhor {
 .ng-busca-global {
   position: relative;
 }
+
+/* NGK-251: o canto que troca de ferramenta, os dados na barra de cima e Admin, Integracoes */
+.seletor-botao img,
+.ng-suite-lista img {
+  flex: none;
+  border-radius: 23%;
+}
+.ng-suite-lista a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 14px;
+  font-size: 13.5px;
+  color: var(--text);
+  text-decoration: none;
+}
+.ng-suite-lista a:hover,
+.ng-suite-lista a:focus-visible {
+  background: var(--line-soft);
+}
+html[data-theme='dark'] .ng-suite-lista a:hover,
+html[data-theme='dark'] .ng-suite-lista a:focus-visible {
+  background: var(--ng-suave);
+}
+.ng-dados {
+  position: relative;
+  margin-right: auto;
+  flex: none;
+}
+.ng-dados > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.ng-dados > button b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* dados de um produto da Pampufa: fica claro que o quadro nao e o do Nagare */
+.ng-dados > button.ng-dados-de-fora {
+  border-color: var(--gold);
+}
+.ng-dados-lista {
+  left: 0;
+  right: auto;
+  top: calc(100% + 4px);
+}
+@media (max-width: 1100px) {
+  .ng-dados-rotulo {
+    display: none;
+  }
+}
+/* no celular a barra quebra em duas linhas em vez de passar da largura da tela */
+@media (max-width: 760px) {
+  .ng-sozinho .topbar {
+    flex-wrap: wrap;
+  }
+  .ng-sozinho .topbar .ng-busca-global {
+    flex: 1;
+    min-width: 0;
+  }
+  .ng-sozinho .topbar .ng-busca-global input {
+    width: 100%;
+    min-width: 0;
+  }
+  .ng-sozinho .topbar .ng-topo-acoes {
+    flex: 1 0 auto;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+  .ng-sozinho .topbar .ng-idioma select {
+    max-width: 92px;
+  }
+}
+.ng-integ {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 28px;
+}
+.ng-integ-lista h3 {
+  margin-top: 0;
+}
+.ng-integ-lista > div + div {
+  margin-top: 16px;
+}
+.ng-integ-lista button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ng-integ-lista button > b {
+  flex: 1;
+  font-weight: 500;
+}
+.ng-integ-lista button:hover,
+.ng-integ-lista button[aria-pressed='true'] {
+  background: var(--line-soft);
+}
+html[data-theme='dark'] .ng-integ-lista button:hover,
+html[data-theme='dark'] .ng-integ-lista button[aria-pressed='true'] {
+  background: var(--ng-suave);
+}
+.ng-integ-detalhe {
+  max-width: 60ch;
+}
+.ng-integ-detalhe h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.ng-integ-detalhe h4 {
+  margin: 16px 0 4px;
+}
+.ng-integ-detalhe p {
+  margin: 0 0 6px;
+}
+.ng-integ-detalhe h4 + p + p,
+.ng-integ-detalhe label + p {
+  margin-top: 16px;
+}
+.ng-integ-parte {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.ng-integ-parte input {
+  width: auto;
+  margin-top: 3px;
+}
+.ng-integ-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .ng-integ {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .ng-busca-pop {
   position: absolute;
   z-index: 40;

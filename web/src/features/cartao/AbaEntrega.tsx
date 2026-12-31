@@ -18,6 +18,7 @@ import { Carregando, ErroDeApi, Tag } from '@pampufa/ui'
 import { useNagare } from '../../app/contexto'
 import type { CartaoDetalhe, Coluna, EventoDeEntrega, Quadro, TipoDeVinculo } from '../../api/tipos'
 import { useT } from '../../i18n'
+import { alvoDoLink } from '../../sozinho/suite'
 import { usePedirProposta } from '../devops/AceitarProposta'
 import { useDescartarProposta, useEntrega } from '../devops/consultas'
 import {
@@ -236,7 +237,7 @@ export function AbaEntrega({
                   <span className="ng-vinculo-tipo">{nomeDoTipo ? t(nomeDoTipo) : v.kind}</span>
                   <span className="ng-vinculo-nome">
                     {v.url ? (
-                      <a href={v.url} target="_blank" rel="noreferrer">
+                      <a href={v.url} {...alvoDoLink(v.url)}>
                         {rotulo}
                       </a>
                     ) : (
@@ -269,7 +270,7 @@ export function AbaEntrega({
                   </time>
                   <div>
                     {e.url ? (
-                      <a href={e.url} target="_blank" rel="noreferrer">
+                      <a href={e.url} {...alvoDoLink(e.url)}>
                         {e.title}
                       </a>
                     ) : (

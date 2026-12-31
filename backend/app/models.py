@@ -1052,6 +1052,8 @@ class ProductSettings(Base):
     #: NGK-149 (ng_0028, PF6): what a phase over its limit does: ``signal`` (empty) passes
     #: with a reason, ``block`` refuses.
     portfolio_limit_policy: Mapped[str | None] = mapped_column(String(10))
+    #: NGK-251 (ng_0029): the suite's tools switched off in Admin › Integrações (row ``nagare``).
+    suite_off: Mapped[list[Any] | None] = mapped_column(Json)
     updated_at: Mapped[str] = mapped_column(Instant, nullable=False)
 
 

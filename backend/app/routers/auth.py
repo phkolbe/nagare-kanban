@@ -43,13 +43,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import texts
+from .. import suite, texts
 from ..config import (
     NON_INTERACTIVE_ROLES,
     ROLE_CAPABILITIES,
     ROLE_DESCRIPTIONS,
     ROLE_LABELS,
-    settings,
 )
 from ..deps import (
     CurrentUser,
@@ -525,6 +524,7 @@ async def _me(s: AsyncSession, user: CurrentUser) -> dict[str, Any]:
     capabilities = _capabilities_for(role)
     via = str(user.get("via") or "local")
     chosen = user.get("locale")
+    tools = {t["id"]: t["url"] for t in await suite.tools_for(s, {**user, "via": via})}
     return {
         **_public_user(dict(user)),
         "role_label": ROLE_LABELS.get(role, role.title()),
@@ -538,10 +538,9 @@ async def _me(s: AsyncSession, user: CurrentUser) -> dict[str, Any]:
         "preferences": Preferences(**(user.get("preferences") or {})).model_dump(),
         "via": via,
         "product_id": str(user.get("product_id") or ""),
-        # The vault only takes the Nagare's own sign-in, never the platform's.
-        "passwords_url": (settings.passwords_url or None)
-        if capabilities.get("manage_users") and via == "local"
-        else None,
+        # The vault only takes the Nagare's own sign-in, never the platform's; switched off
+        # in Admin › Integrações, the link goes with it (NGK-251).
+        "passwords_url": tools.get("passwords"),
     }
 
 

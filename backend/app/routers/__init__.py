@@ -41,6 +41,7 @@ ROUTER_MODULES: tuple[str, ...] = (
     "devops_audit",
     "public",
     "status",
+    "suite",
 )
 
 __all__ = ["ROUTER_MODULES"]

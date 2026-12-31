@@ -2,13 +2,13 @@
  * Shell do Nagare fora da plataforma: o trilho (Quadro, Projetos, Metricas, Simulador, Admin),
  * a barra de cima com a busca de quadros, tema, lingua, atalhos e o menu da pessoa. Usa as
  * mesmas classes do Shell da Pampufa, para as telas serem as mesmas nos dois modos. No alto do
- * trilho, o seletor de produto para quem tambem abre os produtos da Pampufa (18/10/2026).
+ * trilho, a troca entre as ferramentas da suite; na barra de cima, a dos dados da Pampufa (NGK-251).
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent as TeclaDoReact, type ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Icone, MarcaProduto, Tag } from '@pampufa/ui'
+import { Icone, Tag } from '@pampufa/ui'
 
 import { montarRota, PRODUTO_SOZINHO, useNagare } from '../app/contexto'
 import { chaves, nagare } from '../api/nagare'
@@ -19,7 +19,9 @@ import { useFormatoFerramentas, useLigadoNoNavegador, useMarcaDaClasse } from '.
 import { useT, type Chave } from '../i18n'
 import { AjudaDeAtalhos, useAtalhos } from '../componentes/Atalhos'
 import { SeletorIdioma } from '../componentes/SeletorIdioma'
-import { useProdutoSozinho, type ProdutoDisponivel } from './produto'
+import { CantoDaSuite } from './CantoDaSuite'
+import { useProdutoSozinho } from './produto'
+import { SeletorDeDados } from './SeletorDeDados'
 import { relatoriosNaoLidos, Sino, useAvisosDoSino } from './Sino'
 import { useSessao } from './sessao'
 import { aplicarTema, temaGuardado, type Tema } from './tema'
@@ -29,21 +31,11 @@ import { anunciar } from '../componentes/anunciar'
 import { usePopoverPeloTeclado } from '../componentes/popoverPeloTeclado'
 import { useTituloPeloH1 } from '../componentes/tituloDaPagina'
 import { useMenuMovel } from './menuMovel'
+import { useFecharFora } from './useFecharFora'
 
 interface Espaco {
   name: string
   plan?: { name: string; slug: string } | null
-}
-
-function useFecharFora<T extends HTMLElement>(aberto: boolean, fechar: () => void) {
-  const ref = useRef<T>(null)
-  useEffect(() => {
-    if (!aberto) return
-    const clique = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && fechar()
-    document.addEventListener('mousedown', clique)
-    return () => document.removeEventListener('mousedown', clique)
-  }, [aberto, fechar])
-  return ref
 }
 
 export function ShellSozinho() {
@@ -54,7 +46,8 @@ export function ShellSozinho() {
   const [menu, setMenu] = useState(false)
   const [tema, setTema] = useState<Tema>(temaGuardado)
   const [ajuda, setAjuda] = useState(false)
-  const refMenu = useFecharFora<HTMLDivElement>(menu, () => setMenu(false))
+  const refMenu = useRef<HTMLDivElement>(null)
+  useFecharFora(refMenu, menu, () => setMenu(false))
   usePopoverPeloTeclado(menu, () => setMenu(false), refMenu)
   // Os itens do menu da pessoa levam a outra tela: o menu fecha (NGK-168).
   const irPara = (caminho: string) => {
@@ -74,6 +67,7 @@ export function ShellSozinho() {
     queryFn: () => nagare<Espaco>(PRODUTO_SOZINHO, '/workspace'),
     staleTime: 60_000,
   })
+  const nomeEspaco = espaco.data?.name ?? t('menu.kanban')
   useAtalhos({ abrirAjuda: () => setAjuda(true) })
   const conteudo = useRef<HTMLElement>(null)
   useTituloPeloH1(conteudo, 'Nagare Kanban')
@@ -91,7 +85,7 @@ export function ShellSozinho() {
   return (
     <div className={`shell ng-sozinho${recolhido ? ' recolhido' : ''}${menuMovel.aberto ? ' menu-aberto' : ''}`}>
       <aside className="side" id="ng-menu-principal" ref={lateral} aria-label={t('menu.principal')}>
-        <SeletorProduto nomeEspaco={espaco.data?.name ?? t('menu.kanban')} />
+        <CantoDaSuite nomeEspaco={nomeEspaco} />
         <nav>
           {itensDoTrilho(flags).map((item) => {
             const bloqueio = bloqueioDoItem(item, flags, capacidades)
@@ -167,6 +161,7 @@ export function ShellSozinho() {
             <Icone nome="menu" />
           </button>
           <BuscaDeQuadros />
+          <SeletorDeDados nomeEspaco={nomeEspaco} />
           <div className="direita ng-topo-acoes">
             <Sino />
             <label className="ng-idioma">
@@ -353,104 +348,6 @@ function BuscaDeQuadros() {
             </li>
           ))}
         </ul>
-      )}
-    </div>
-  )
-}
-
-/**
- * O alto do trilho: a marca do Nagare e, quando ha mais de um produto que a pessoa abre, a troca
- * de produto. Num produto da Pampufa o administrator e o viewer so leem (o selo diz).
- */
-function SeletorProduto({ nomeEspaco }: { nomeEspaco: string }) {
-  const { t } = useT()
-  const navegar = useNavigate()
-  const { produto, trocar } = useProdutoSozinho()
-  const [aberto, setAberto] = useState(false)
-  const ref = useFecharFora<HTMLDivElement>(aberto, () => setAberto(false))
-  usePopoverPeloTeclado(aberto, () => setAberto(false), ref, true)
-  const produtos = useQuery({
-    queryKey: ['nagare', 'produtos'],
-    queryFn: () => nagare<{ items: ProdutoDisponivel[] }>(PRODUTO_SOZINHO, '/integration/products'),
-    staleTime: 60_000,
-  })
-  const lista = produtos.data?.items ?? []
-  const atual = lista.find((p) => p.id === produto)
-
-  // Produto guardado que a pessoa nao abre mais (outra conta, papel trocado): volta ao Nagare.
-  useEffect(() => {
-    if (produtos.isSuccess && !atual && produto !== PRODUTO_SOZINHO) trocar(PRODUTO_SOZINHO)
-  }, [produtos.isSuccess, atual, produto, trocar])
-
-  const nomeDe = (p: ProdutoDisponivel) => (p.id === PRODUTO_SOZINHO ? nomeEspaco : (p.project?.name ?? p.id))
-  const escolher = (id: string) => {
-    setAberto(false)
-    if (id === produto) return
-    trocar(id)
-    navegar(montarRota('sozinho', PRODUTO_SOZINHO, 'quadro'))
-  }
-  const marca = (id: string, tamanho: number) =>
-    id === PRODUTO_SOZINHO ? (
-      <span className="mark ng-marca-glifo" style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.55 }} aria-hidden="true">
-        流
-      </span>
-    ) : (
-      <MarcaProduto produto={id} tamanho={tamanho} />
-    )
-  const somenteLeitura = produto !== PRODUTO_SOZINHO && atual?.role === 'viewer'
-
-  if (lista.length <= 1) {
-    return (
-      <div className="seletor">
-        <div className="seletor-botao ng-marca-trilho">
-          {marca(PRODUTO_SOZINHO, 40)}
-          <span className="rotulo">
-            <b>Nagare</b>
-            <span>{nomeEspaco}</span>
-          </span>
-        </div>
-      </div>
-    )
-  }
-  return (
-    <div className="seletor" ref={ref}>
-      <button
-        type="button"
-        className="seletor-botao"
-        aria-label={t('produto.trocar_rotulo', { nome: atual ? nomeDe(atual) : nomeEspaco })}
-        aria-haspopup="menu"
-        aria-expanded={aberto}
-        onClick={() => setAberto(!aberto)}
-      >
-        {marca(produto, 40)}
-        <span className="rotulo">
-          <b>{produto === PRODUTO_SOZINHO ? 'Nagare' : (atual?.project?.name ?? produto)}</b>
-          <span>{produto === PRODUTO_SOZINHO ? nomeEspaco : somenteLeitura ? t('produto.so_leitura') : t('produto.da_pampufa')}</span>
-        </span>
-        <span className="rotulo seta">
-          <Icone nome="trocar" tamanho={16} />
-        </span>
-      </button>
-      {aberto && (
-        <div className="popover seletor-lista" role="menu" aria-label={t('produto.trocar')}>
-          <div className="popover-titulo" aria-hidden="true">
-            {t('produto.trocar')}
-          </div>
-          {lista.map((p) => (
-            <button key={p.id} type="button" role="menuitemradio" aria-checked={p.id === produto} onClick={() => escolher(p.id)}>
-              {marca(p.id, 24)}
-              <span>
-                {nomeDe(p)}
-                {p.id !== PRODUTO_SOZINHO && p.role === 'viewer' && <span className="mini"> · {t('produto.so_leitura')}</span>}
-              </span>
-              {p.id === produto && (
-                <span className="marcado">
-                  <Icone nome="check" tamanho={16} />
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
       )}
     </div>
   )

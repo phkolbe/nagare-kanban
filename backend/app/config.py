@@ -178,6 +178,8 @@ class Settings:
 
     #: The suite's password vault (NCI-113), linked from the Admin. Empty: no link.
     passwords_url: str = field(default_factory=lambda: os.environ.get("NAGARE_URL_SENHAS", ""))
+    #: The Nagare tools installed beside this one (NGK-251): ``ci=/ci/,decisions=/decisoes/``.
+    suite: str = field(default_factory=lambda: os.environ.get("NAGARE_SUITE", ""))
 
     @property
     def pampufa_enabled(self) -> bool:
