@@ -1,8 +1,8 @@
 /**
  * Relatórios emitidos (Reports, onda 2, 25/11/2026; plano no cofre, §4.3):
  *
- * - `/nagare/reports/issued`: o histórico dos emitidos do produto, mais novos primeiro.
- * - `/nagare/reports/issued/<id>`: o emitido congelado, com a faixa "Emitido em … por …",
+ * - `/nagare/kanban/reports/issued`: o histórico dos emitidos do produto, mais novos primeiro.
+ * - `/nagare/kanban/reports/issued/<id>`: o emitido congelado, com a faixa "Emitido em … por …",
  *   imprimir, a planilha do emitido e, para quem pode (`share_reports`), os links de cliente:
  *   criar (o endereço aparece uma vez só), ver acessos e revogar.
  *

@@ -134,13 +134,13 @@ function Rotas() {
   )
 }
 
-/** `/nagare/sr-adv/card/SRADV-101`: abre o cartao no produto do endereco. */
+/** `/nagare/kanban/sr-adv/card/SRADV-101`: abre o cartao no produto do endereco. */
 function CartaoDoProduto() {
   const { produto, trocar } = useProdutoSozinho()
   return <PaginaCartaoDoProduto produtoAtual={produto} trocar={trocar} />
 }
 
-/** Um endereco com o nome antigo (`/nagare/quadro/1`) vai para o novo (`/nagare/board/1`). */
+/** Um endereco com o nome antigo (`/nagare/kanban/quadro/1`) vai para o novo (`/nagare/kanban/board/1`). */
 function RotaAntiga() {
   const local = useLocation()
   return <Navigate to={`${caminhoEmIngles(local.pathname)}${local.search}${local.hash}`} replace />

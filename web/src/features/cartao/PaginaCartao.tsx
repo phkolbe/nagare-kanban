@@ -1,6 +1,6 @@
 /**
  * A pagina propria do cartao (decisao de 24/11/2026), pelo endereco da chave:
- * `/nagare/card/PPLAT-404`, `/nagare/sr-adv/card/SRADV-101` (produto da Pampufa aberto pelo
+ * `/nagare/kanban/card/PPLAT-404`, `/nagare/kanban/sr-adv/card/SRADV-101` (produto da Pampufa aberto pelo
  * Nagare sozinho) e `/grupo-sr/sr-adv/tarefas/cartao/SRADV-101` (modulo Tarefas).
  *
  * O conteudo e o mesmo da gaveta (`ConteudoDoCartao`), numa tela inteira com o quadro de origem
@@ -172,7 +172,7 @@ function CartaoNaPagina({ inicial }: { inicial: CartaoDetalhe }) {
 }
 
 /**
- * Nagare sozinho, `/nagare/<produto>/card/<chave>`: o link leva o produto, para abrir no produto
+ * Nagare sozinho, `/nagare/kanban/<produto>/card/<chave>`: o link leva o produto, para abrir no produto
  * certo mesmo com outro escolhido no seletor. Troca o produto uma vez; se a pessoa nao abre esse
  * produto (o trilho volta ao `nagare`), diz isso em vez de procurar a chave no produto errado.
  */

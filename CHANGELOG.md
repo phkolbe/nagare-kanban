@@ -16,6 +16,12 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.37] — 2026-12-31
+
+- **Um endereço só para a suíte** (NGK-252): `/nagare/<ferramenta>/`. O Kanban passa para `/nagare/kanban/`, com a API em
+  `/nagare/kanban/api/v1` e o MCP em `/nagare/kanban/mcp`. Os links dos avisos, dos relatórios e dos cartões já saem com o
+  endereço novo. Se o antigo ainda abre, quem decide é cada ambiente.
+
 ## [2.0.0-rc.36] — 2026-12-31
 
 - **O canto superior esquerdo troca de ferramenta** (NGK-251): Kanban, CI, Decisions e Senhas, com o mesmo menu em

@@ -12,9 +12,9 @@ app generates (`app.openapi()`) and checked against every router in
 
 - **Base path.** Every endpoint below is mounted under `/api/v1` (e.g.
   `POST /api/v1/auth/login`). Standalone: `http://127.0.0.1:8770/api/v1` (also
-  `http://127.0.0.1:8770/nagare/api/v1`, where the standalone screens call it). Inside the
+  `http://127.0.0.1:8770/nagare/kanban/api/v1`, where the standalone screens call it). Inside the
   Pampufa the screens reach the same API through the platform's gateway at
-  `/nagare/api/v1`.
+  `/nagare/kanban/api/v1`.
 - **Discovery.** Swagger UI at `/docs`, ReDoc at `/redoc`, the raw OpenAPI document at
   `/openapi.json` (none of these under `/api/v1`). The OpenAPI document is the ground
   truth for the route table: `curl -s :8770/openapi.json | jq '.paths | keys'`.
@@ -676,8 +676,8 @@ Inside a product, assignees come from `GET /integration/people` (§14.2). Unarch
 card (`PATCH archived: false`) checks the WIP maxima of its column again.
 
 **The card's own page (24/11/2026).** Every card has a page addressed by its key, which is
-born with the card and never changes: `/nagare/card/<KEY>` on the standalone Nagare
-(`/nagare/<product>/card/<KEY>` for a Pampufa product's card, which switches the product
+born with the card and never changes: `/nagare/kanban/card/<KEY>` on the standalone Nagare
+(`/nagare/kanban/<product>/card/<KEY>` for a Pampufa product's card, which switches the product
 picker), and `/grupo-sr/<product>/tarefas/cartao/<KEY>` in the Tarefas module. The page
 reads `GET /cards/{key}` like the drawer does; the board's old drawer links
 (`/board/<board id>?cartao=<card id>`) still open. This is the `card_url` the API hands out
@@ -1162,17 +1162,17 @@ process itself only needs a token whose role allows each call.
 
 ### 13.1 The remote MCP with an OAuth login (NGK-188, 18/12/2026)
 
-The standalone Nagare also serves the same MCP over the network at **`/nagare/mcp`**
+The standalone Nagare also serves the same MCP over the network at **`/nagare/kanban/mcp`**
 (Streamable HTTP, answered in plain JSON; protocols `2025-06-18`, `2025-03-26` and
 `2024-11-05`), and is its own OAuth 2.1 authorization server, so a person adds the Nagare to
 Claude (Settings › Connectors › Add custom connector) or to Claude Code (`claude mcp add
---transport http nagare https://<host>/nagare/mcp`) by pasting the address and signing in.
+--transport http nagare https://<host>/nagare/kanban/mcp`) by pasting the address and signing in.
 Nothing is published to any directory of connectors (IA12).
 
 | Route | What |
 |---|---|
 | `POST /mcp` | One JSON-RPC message (or a batch). Without a valid token: `401` with `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource", scope="mcp"`. A notification answers `202`. `GET` and `DELETE` answer `405` (no stream, no session) |
-| `GET /.well-known/oauth-protected-resource` | RFC 9728: `resource` (the `/mcp` address), `authorization_servers` (the issuer, `https://<host>/nagare`) |
+| `GET /.well-known/oauth-protected-resource` | RFC 9728: `resource` (the `/mcp` address), `authorization_servers` (the issuer, `https://<host>/nagare/kanban`) |
 | `GET /.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` | RFC 8414 / OpenID discovery: the endpoints below, `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported: ["none"]` |
 | `POST /oauth/register` | RFC 7591 dynamic registration of a public client: `{client_name, redirect_uris (1–5, https or http on localhost)}` → `201 {client_id, ...}`. Clients nobody authorized are forgotten after 30 days; at most 500 |
 | `GET /oauth/authorize` | The Nagare's own page (pt or en by `Accept-Language`): what the application wants, its return address, e-mail and password, Allow or Cancel. `response_type=code`, PKCE `S256` required; a client or return address that does not match shows the error on the page and never redirects |
@@ -1192,14 +1192,14 @@ last_used_at}]}`; `PUT /mcp-remote {enabled}` switches it; `DELETE /mcp-remote/g
 revokes one access. Off or revoked, `/mcp` and the refresh stop at once; an access token
 already issued still reaches the REST API until its hour ends.
 
-**The edge.** Behind the gateway the Nagare lives under `/nagare`, so the issuer has a path;
+**The edge.** Behind the gateway the Nagare lives under `/nagare/kanban`, so the issuer has a path;
 clients find the metadata through the `resource_metadata` address and the OpenID path
-`/nagare/.well-known/openid-configuration`. The RFC 8414 root paths
-(`/.well-known/oauth-authorization-server/nagare`, `/.well-known/oauth-protected-resource/nagare/mcp`)
+`/nagare/kanban/.well-known/openid-configuration`. The RFC 8414 root paths
+(`/.well-known/oauth-authorization-server/nagare/kanban`, `/.well-known/oauth-protected-resource/nagare/kanban/mcp`)
 are served too, when the edge forwards them to the Nagare.
-An access proxy in front of the host (Cloudflare Access, an SSO gateway) must let `/nagare/mcp`,
-`/nagare/oauth/*` and `/nagare/.well-known/*` through: the assistant's servers cannot sign in to it, and the
-Nagare's own login protects these paths. Keep the edge from rewriting `Cache-Control` on `/nagare/oauth/token`
+An access proxy in front of the host (Cloudflare Access, an SSO gateway) must let `/nagare/kanban/mcp`,
+`/nagare/kanban/oauth/*` and `/nagare/kanban/.well-known/*` through: the assistant's servers cannot sign in to it, and the
+Nagare's own login protects these paths. Keep the edge from rewriting `Cache-Control` on `/nagare/kanban/oauth/token`
 (it answers `no-store`).
 
 ## 14. Integration with the Pampufa platform
@@ -1356,9 +1356,9 @@ its history and metrics stay. Each link and unlink is kept in `history`
 | `NAGARE_SAUDE_PREVISAO_INTERVALO` | `1800` | Seconds between the rounds of the projects' forecast health (§22, NGK-151) |
 | `NAGARE_SAUDE_PREVISAO_HORA` | `2` | Hour, in the product's time zone, from which each day's forecast health runs |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`), for `card_url` |
-| `NAGARE_URL_SENHAS` | empty | The suite's password vault (`/senhas/`): `passwords_url` in `GET /auth/me`, only for a local sign-in that manages users, while the vault is switched on |
-| `NAGARE_SUITE` | empty | The Nagare tools installed on the same origin (`ci=/ci/,decisions=/decisoes/`), listed by `GET /suite` |
-| `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for `card_url` |
+| `NAGARE_URL_SENHAS` | empty | The suite's password vault (`/nagare/vault/`): `passwords_url` in `GET /auth/me`, only for a local sign-in that manages users, while the vault is switched on |
+| `NAGARE_SUITE` | empty | The Nagare tools installed on the same origin (`ci=/nagare/ci/,decisions=/nagare/decisions/`), listed by `GET /suite` |
+| `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare/kanban` | The standalone Nagare, `/nagare/kanban` included, for `card_url` |
 
 `.env.example` has the development values.
 
@@ -1373,7 +1373,7 @@ Reports plan, 24/11/2026). **Standalone Nagare only** (decision R4): a Pampufa t
 answers `403 standalone_only`. Every route needs the `reports` flag (Business) and the
 `read_reports` capability (every role, R21); the portfolio also needs `reports_portfolio`
 (Enterprise). A local master with `X-Produto` reads that product's reports. The screen is
-`/nagare/reports` (`/nagare/reports/<template>`).
+`/nagare/kanban/reports` (`/nagare/kanban/reports/<template>`).
 
 | Method & path | Query | Answer |
 |---|---|---|
@@ -1463,8 +1463,8 @@ issuing or scheduling the free card list → `400 report_not_issuable`; scheduli
 Rules in `backend/app/reports/emitidos.py`, tables `report_issues` and `report_links`
 (`ng_0009`). Same router, same guards (standalone only, `reports` flag), plus two
 capabilities: `issue_reports` (issue; also registers forecasts, §15.2) and `share_reports`
-(client links), both for master and administrator (R21). Screens: `/nagare/reports/issued`
-and `/nagare/reports/issued/<id>`; the client page is `/nagare/r/<token>`.
+(client links), both for master and administrator (R21). Screens: `/nagare/kanban/reports/issued`
+and `/nagare/kanban/reports/issued/<id>`; the client page is `/nagare/kanban/r/<token>`.
 
 | Method & path | Body / query | Answer |
 |---|---|---|
@@ -1495,7 +1495,7 @@ Unknown token → `404 report_link_not_found`; revoked → `410 report_link_revo
 (in memory, per process; behind a proxy that hides the client, as the home staging on
 Docker Desktop, the limit is shared by everyone). Answers carry `X-Robots-Tag: noindex,
 nofollow`, `Cache-Control: no-store` and `Referrer-Policy: no-referrer`; so does the SPA
-page at `/nagare/r/<token>`.
+page at `/nagare/kanban/r/<token>`.
 
 Other errors: an issued report of another product or unknown → `404 report_issue_not_found`;
 a link of another issued report → `404 report_link_not_found`; `days` out of range →
@@ -1584,7 +1584,7 @@ products' boards never notify):
 | `project_forecast_red` | The project's forecast health turned red (§22, NGK-151) | The project's owner and the active masters and administrators. Once per entry into red |
 
 `title` and `body` are written in the recipient's language (their choice, else the local
-login's default); `link` is the card's page (`/card/<key>`, under `/nagare`), or the issued
+login's default); `link` is the card's page (`/card/<key>`, under `/nagare/kanban`), or the issued
 report (`/reports/issued/<id>`) for `report_scheduled`.
 
 ---
@@ -2366,7 +2366,7 @@ recompute each hash outside the Nagare. Print from the screen.
 **`GET /versao`** — at the service's root, not under `/api/v1`, and open like `/health`.
 It is the version contract common to every service of the Pampufa platform. The Pampufa's
 own status page reads it from each service's internal port (`:8770` here). Through the
-gateway it is `/nagare/versao`, and a direct call is not redirected to `/nagare`:
+gateway it is `/nagare/kanban/versao`, and a direct call is not redirected to `/nagare/kanban`:
 
 ```json
 {"servico": "nagare", "versao": "v2.0.0-rc.11", "commit": "4fcbb04…",
@@ -2735,7 +2735,7 @@ Tables `project_phases` and `project_phase_changes`, new columns on `projects`, 
 
 The Kanban owns the sign-in, so it tells every other Nagare which tools exist. All of them read the
 same list for the switcher in the top left corner. `NAGARE_SUITE` and `NAGARE_URL_SENHAS` say what is
-installed on this origin; an address is a path (`/ci/`) or `https://`, anything else is ignored.
+installed on this origin; an address is a path (`/nagare/ci/`) or `https://`, anything else is ignored.
 
 | Route | Who | What |
 |---|---|---|

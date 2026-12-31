@@ -25,7 +25,7 @@ API = "/api/v1"
 
 
 class _Cliente:
-    base_url = "https://sr03:8443/nagare"
+    base_url = "https://sr03:8443/nagare/kanban"
 
     def __init__(self, client, headers: dict[str, str]) -> None:
         self.client, self.headers = client, headers

@@ -13,11 +13,11 @@ improved. The reasoning is written down in **[docs/KANBAN.md](docs/KANBAN.md)**.
 
 It runs two ways from the same code:
 
-- **Standalone** ("Nagare sozinho"), under `/nagare` (<http://127.0.0.1:8770/nagare/>,
-  with English URL segments: `/nagare/sign-in`, `/nagare/board`, `/nagare/projects`,
-  `/nagare/metrics`, `/nagare/reports`, `/nagare/simulator`,
-  `/nagare/admin/users|roles|flags|plans`, and each card's own page at
-  `/nagare/card/<KEY>`), with its local login, a product picker (the local master can work
+- **Standalone** ("Nagare sozinho"), under `/nagare/kanban` (<http://127.0.0.1:8770/nagare/kanban/>,
+  with English URL segments: `/nagare/kanban/sign-in`, `/nagare/kanban/board`, `/nagare/kanban/projects`,
+  `/nagare/kanban/metrics`, `/nagare/kanban/reports`, `/nagare/kanban/simulator`,
+  `/nagare/kanban/admin/users|roles|flags|plans`, and each card's own page at
+  `/nagare/kanban/card/<KEY>`), with its local login, a product picker (the local master can work
   in every Pampufa product), the **Reports** area, its own notification bell, the
   simulator and the administration of users, flags and plans. The root and the old
   Portuguese paths (`/quadro/...`, `/cartao/...`) redirect.
@@ -53,11 +53,11 @@ npm --prefix web ci && npm --prefix web run build
 uv run python run.py
 ```
 
-Then open **<http://127.0.0.1:8770/nagare/>**.
+Then open **<http://127.0.0.1:8770/nagare/kanban/>**.
 
 The database is `NAGARE_DATABASE_URL`. In the Pampufa development setup it is the
 PostgreSQL of the platform's compose
-(`postgresql+asyncpg://nagare:nagare@127.0.0.1:5432/nagare` — use `127.0.0.1`, not
+(`postgresql+asyncpg://nagare:nagare@127.0.0.1:5432/nagare/kanban` — use `127.0.0.1`, not
 `localhost`, on Windows); without it, a SQLite file in `data/` keeps a cold clone runnable.
 The first run applies the Alembic migrations (`ng_0001`–`ng_0012`) and, in `dev` and
 `teste` (`NAGARE_AMBIENTE`), seeds a complete
@@ -80,7 +80,7 @@ uv run nagare demo                    # SQLite in data/demo.db, wired to the Pam
 
 `nagare demo` is what the platform's `demo-completo` starts: its own SQLite file, the
 Pampufa at `http://127.0.0.1:8030` with the demo service credential, and card links
-through the gateway (`http://127.0.0.1:8080/nagare`).
+through the gateway (`http://127.0.0.1:8080/nagare/kanban`).
 
 > [!WARNING]
 > **This ships configured as a demo, not as a deployment.** Every seeded account shares
@@ -143,8 +143,8 @@ wins over `.env`):
 | `NAGARE_DEVOPS_ESPERAS_INTERVALO` | `300` | Seconds between the rounds that turn waits past their limit into blockers (NGK-134) |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`): a product's card links to its Tarefas module |
 | `NAGARE_URL_SENHAS` | empty | The suite's password vault (`phkolbe/nagare-vault`): shows the Senhas link in the Admin |
-| `NAGARE_SUITE` | empty | The Nagare tools on the same origin, `ci=/ci/,decisions=/decisoes/`: they enter the corner switcher and Admin, Integrations |
-| `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare` | The standalone Nagare, `/nagare` included, for the other card links |
+| `NAGARE_SUITE` | empty | The Nagare tools on the same origin, `ci=/nagare/ci/,decisions=/nagare/decisions/`: they enter the corner switcher and Admin, Integrations |
+| `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare/kanban` | The standalone Nagare, `/nagare/kanban` included, for the other card links |
 | `NAGARE_AMBIENTE` | `dev` | `dev`, `teste` or anything else (homologation, production): outside `dev`/`teste` the development secret and the demo seed are refused |
 | `NAGARE_SEMENTE_DEMO` | on in `dev`/`teste` | Seed the demo workspace into an empty database |
 | `NAGARE_METRICS_TOKEN` | empty | Bearer token of the Prometheus `/metrics`; empty answers only the loopback |
@@ -180,11 +180,11 @@ Added since the v1 contract, mostly at the request of the products of the platfo
 
 | Feature | What ships |
 |---|---|
-| **Two modes, one build** | The standalone Nagare under `/nagare` (local HS256 login, English URL segments, product picker) and the Tarefas module of each Pampufa product (EdDSA token, `X-Produto`). Users, flags, plans, workspace, the simulator, Reports and the bell are standalone only (`403 standalone_only` to a Pampufa token). |
-| **Reports** (standalone) | `/nagare/reports`: fifteen templates — delivery review, project status, hours, product portfolio, risks and blockers, where the work waits, policy exceptions, forecast against actual and, wave 4 (NGK-122), late cards, the free card list (live only, with saved filters), demand and capacity, fixed dates, maturity over time (KMM), acceptance in homologation and people and focus (admins only) — each a week, a month or a free interval against the previous one, on screen and exported to `.xlsx` or `.csv`. Wave 2: issue a frozen copy (`/nagare/reports/issued`), share REP-02 and REP-03 with a client through a link that expires (7 days by default) and can be revoked (`/nagare/r/<token>`, no sign-in), and REP-09 forecast against actual, fed by the **Register forecast** button of the Monte Carlo panel. Flags `reports` (Business) and `reports_portfolio` (Enterprise), capabilities `read_reports`, `issue_reports` and `share_reports`. |
+| **Two modes, one build** | The standalone Nagare under `/nagare/kanban` (local HS256 login, English URL segments, product picker) and the Tarefas module of each Pampufa product (EdDSA token, `X-Produto`). Users, flags, plans, workspace, the simulator, Reports and the bell are standalone only (`403 standalone_only` to a Pampufa token). |
+| **Reports** (standalone) | `/nagare/kanban/reports`: fifteen templates — delivery review, project status, hours, product portfolio, risks and blockers, where the work waits, policy exceptions, forecast against actual and, wave 4 (NGK-122), late cards, the free card list (live only, with saved filters), demand and capacity, fixed dates, maturity over time (KMM), acceptance in homologation and people and focus (admins only) — each a week, a month or a free interval against the previous one, on screen and exported to `.xlsx` or `.csv`. Wave 2: issue a frozen copy (`/nagare/kanban/reports/issued`), share REP-02 and REP-03 with a client through a link that expires (7 days by default) and can be revoked (`/nagare/kanban/r/<token>`, no sign-in), and REP-09 forecast against actual, fed by the **Register forecast** button of the Monte Carlo panel. Flags `reports` (Business) and `reports_portfolio` (Enterprise), capabilities `read_reports`, `issue_reports` and `share_reports`. |
 | **Hours on cards** | Whoever moves cards logs their own hours on a card (`/cards/{id}/time`); the metrics read people, projects and clients in a period, and the integration hands the hours of linked projects to the SR GJ for billing. |
 | **Card types per product** | `/card-types`: each product keeps its own list of card types (SR Adv and SR GJ start with *prazo, petição, audiência, diligência, administrativo*); a card can be linked to an SR Adv case. |
-| **The card's own page** | Every card has a page by its key — `/nagare/card/<KEY>`, `/nagare/<produto>/card/<KEY>`, `/grupo-sr/<produto>/tarefas/cartao/<KEY>` — which is also the link the Pampufa receives. |
+| **The card's own page** | Every card has a page by its key — `/nagare/kanban/card/<KEY>`, `/nagare/kanban/<produto>/card/<KEY>`, `/grupo-sr/<produto>/tarefas/cartao/<KEY>` — which is also the link the Pampufa receives. |
 | **A board that keeps itself current** | The screens poll `GET /boards/{id}/version` (~10 s) and reload only when something changed. |
 | **Paginated lists** | Every list answers `{items, total, has_more}`; `limit`/`offset` are optional, and without a `limit` a list answers everything, as before, so no client breaks (NGK-124, [docs/API.md §1.4](docs/API.md#14-lists-and-pagination-ngk-124-30112026)). |
 | **Impact report** | `GET /impact-report`: the numbers of a case study for any boards and period — SLE met (from the commitment), customer and system lead time (p50, p85), where the work waits (mean days per column), throughput before and after a change date, WIP age and failure demand — only from deliveries with trustworthy dates (a commitment or delivery in a minute with 10 or more movements is a load and is left out, unless the dates were written by hand in round minutes or corrected through the real-dates route). No card or person named. On screen it is the report **REP-19** in Reports (NGK-206): pick the boards, the period (the last 90 days by default) and the change date, see what was left out and adjust the threshold under *Advanced*, print, export or issue it (never schedule it), and — with `impact_cases` on — turn it into a case draft. Flag `impact_report` (Business; part of the Reports add-on for the Team when add-ons exist); [docs/API.md §11.3](docs/API.md#113-the-impact-report-ngk-201-18122026-ec6-ec10-ec11) (NGK-201). |
@@ -240,7 +240,7 @@ Every route, payload and error code is in **[docs/API.md](docs/API.md)**.
 
 ```
 Browser  ──  React 18 + TypeScript (web/, built by Vite) · hand-written SVG charts
-   │            two modes: standalone (/nagare) · Pampufa Tarefas module (/grupo-sr/<produto>/tarefas)
+   │            two modes: standalone (/nagare/kanban) · Pampufa Tarefas module (/grupo-sr/<produto>/tarefas)
    │  same origin
    ▼
 uvicorn ── FastAPI app  (backend/app/main.py)
@@ -261,7 +261,7 @@ SQLAlchemy 2 async  ── PostgreSQL (asyncpg) · SQLite (aiosqlite) in tests/d
 Deliberate decisions:
 
 - **One origin.** `run.py` serves the API under `/api/v1` and the React build (`web/dist`)
-  under `/nagare` (where the API also answers at `/nagare/api/v1`; other screen paths
+  under `/nagare/kanban` (where the API also answers at `/nagare/kanban/api/v1`; other screen paths
   redirect there) and under `/grupo-sr/` for the platform, behind its gateway. CORS is
   only open to localhost development servers.
 - **SQLAlchemy models, a stable API.** `backend/app/models.py` is the schema of record,
@@ -285,14 +285,14 @@ Deliberate decisions:
   background loop with backoff.
 - **Routers import defensively.** A missing router logs a warning instead of preventing
   the app from booting.
-- **One React app, two modes.** Standalone at `/nagare` (local login at `/nagare/sign-in`,
+- **One React app, two modes.** Standalone at `/nagare/kanban` (local login at `/nagare/kanban/sign-in`,
   light/dark/system theme, its own shell with product picker, board search, shortcuts
-  and bell): board, card drawer and card page (`/nagare/card/<KEY>`), structure editor,
+  and bell): board, card drawer and card page (`/nagare/kanban/card/<KEY>`), structure editor,
   projects, metrics with the KMM, the Monte Carlo panel and the people panel, the
   **Reports**, the **simulator**, and the admin of users, roles, flags and plans
-  (`/nagare/admin/users|roles|flags|plans`). Inside the Pampufa, the Tarefas module of
+  (`/nagare/kanban/admin/users|roles|flags|plans`). Inside the Pampufa, the Tarefas module of
   each product (`/grupo-sr/<produto>/tarefas/...`) with the platform's shell, bell and
-  single sign-on from `@pampufa/ui`, talking to `/nagare/api/v1` with the Pampufa token
+  single sign-on from `@pampufa/ui`, talking to `/nagare/kanban/api/v1` with the Pampufa token
   and `X-Produto`: board, card drawer and card page (`.../tarefas/cartao/<KEY>`),
   structure editor, projects and the flow swap, metrics with the KMM, task rules and card
   types, and the PO's consolidated board. **The simulator, the Reports and the
@@ -447,10 +447,10 @@ Configuration, tool table and `.mcp.json`:
 [docs/API.md § Integrating with Nagare (MCP)](docs/API.md#13-integrating-with-nagare-mcp).
 
 **Remote MCP (NGK-188).** With the `mcp_server` flag and Admin › IA › **MCP remoto** switched
-on, the standalone Nagare serves the same tools at `https://<host>/nagare/mcp` with its own
+on, the standalone Nagare serves the same tools at `https://<host>/nagare/kanban/mcp` with its own
 OAuth login (dynamic registration, PKCE, the Nagare's sign-in and consent page): paste the
 address into Claude (Settings › Connectors › Add custom connector) or run
-`claude mcp add --transport http nagare https://<host>/nagare/mcp`, and sign in. Each tool runs
+`claude mcp add --transport http nagare https://<host>/nagare/kanban/mcp`, and sign in. Each tool runs
 with the role of whoever signed in; the administrator sees and revokes the accesses.
 [docs/API.md §13.1](docs/API.md#131-the-remote-mcp-with-an-oauth-login-ngk-188-18122026).
 

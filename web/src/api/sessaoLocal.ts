@@ -56,7 +56,7 @@ export function tokenVencido(token: string | null, agora: number = Date.now()): 
   return vencimento !== null && vencimento <= agora
 }
 
-/** A API no mesmo servidor do Nagare (`/api/v1`, ou `/nagare/api/v1` atras do gateway). */
+/** A API no mesmo servidor do Nagare (`/api/v1`, ou `/nagare/kanban/api/v1` atras do gateway). */
 export const API_LOCAL = `${BASE_SOZINHO}/api/v1`
 
 async function problemaDe(resposta: Response) {

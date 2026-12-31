@@ -2,11 +2,11 @@
  * A area de Reports do Nagare sozinho (onda 1, 24/11/2026; plano no cofre:
  * `produtos/nagare/planos/plano-area-de-reports.md`).
  *
- * - `/nagare/reports`: o catalogo dos relatorios que a pessoa pode abrir.
- * - `/nagare/reports/<modelo>?period=...`: o relatorio ao vivo, com o periodo e o escopo na URL
+ * - `/nagare/kanban/reports`: o catalogo dos relatorios que a pessoa pode abrir.
+ * - `/nagare/kanban/reports/<modelo>?period=...`: o relatorio ao vivo, com o periodo e o escopo na URL
  *   (o link pode ser copiado), imprimir e baixar a planilha (Excel ou CSV).
  * - Onda 2 (25/11/2026): o botao Emitir guarda o relatorio congelado e abre o emitido
- *   (`/nagare/reports/issued/<id>`, em `TelaEmitidos.tsx`); o catalogo mostra os ultimos.
+ *   (`/nagare/kanban/reports/issued/<id>`, em `TelaEmitidos.tsx`); o catalogo mostra os ultimos.
  *
  * - Onda 4 (NGK-122, 30/11/2026): a lista livre de cartoes (REP-07) tem filtros proprios, escolha
  *   de colunas e filtros salvos nas preferencias da pessoa, e nao e emitida nem agendada; o

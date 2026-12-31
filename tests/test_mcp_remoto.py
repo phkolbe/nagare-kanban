@@ -129,7 +129,7 @@ def test_off_by_default_and_the_discovery(client) -> None:
     assert recurso["authorization_servers"] == [settings.public_url]
     for caminho in (
         "/.well-known/oauth-authorization-server",
-        "/nagare/.well-known/openid-configuration",
+        "/nagare/kanban/.well-known/openid-configuration",
     ):
         servidor = client.get(caminho).json()
         assert servidor["issuer"] == settings.public_url

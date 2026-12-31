@@ -162,11 +162,11 @@ class Settings:
     audit_check_interval_s: int = field(
         default_factory=lambda: _env_int("NAGARE_AUDITORIA_CONFERENCIA_INTERVALO", 21600)
     )
-    #: Where the standalone Nagare's screens live, ``/nagare`` included (19/10/2026): the
+    #: Where the standalone Nagare's screens live, ``/nagare/kanban`` included (19/10/2026): the
     #: base of the card links outside the platform.
     public_url: str = field(
         default_factory=lambda: os.environ.get(
-            "NAGARE_URL_PUBLICA", "http://127.0.0.1:8770/nagare"
+            "NAGARE_URL_PUBLICA", "http://127.0.0.1:8770/nagare/kanban"
         ).rstrip("/")
     )
 
@@ -178,7 +178,7 @@ class Settings:
 
     #: The suite's password vault (NCI-113), linked from the Admin. Empty: no link.
     passwords_url: str = field(default_factory=lambda: os.environ.get("NAGARE_URL_SENHAS", ""))
-    #: The Nagare tools installed beside this one (NGK-251): ``ci=/ci/,decisions=/decisoes/``.
+    #: The Nagare tools installed beside this one (NGK-251): ``ci=/nagare/ci/,decisions=/nagare/decisions/``.
     suite: str = field(default_factory=lambda: os.environ.get("NAGARE_SUITE", ""))
 
     @property

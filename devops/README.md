@@ -40,7 +40,7 @@ python devops/nagare.py --help
 
 | Variável | Para quê |
 |---|---|
-| `NAGARE_URL` | Base da API com o prefixo, ex.: `https://sr03:8443/nagare/api/v1` |
+| `NAGARE_URL` | Base da API com o prefixo, ex.: `https://sr03:8443/nagare/kanban/api/v1` |
 | `NAGARE_TOKEN` | Token da integração (`ngi_…`), mostrado uma vez na criação. Guarde no gerenciador de senhas, nunca no repositório |
 | `NAGARE_SOURCE` | O `source` dos eventos (padrão `nagare-cli/<dono/repositório>`) |
 | `NAGARE_CA_BUNDLE` | PEM da autoridade de um certificado próprio (ou `--insecure`, que não confere) |
@@ -170,5 +170,5 @@ integrações (escopos `events:write` e `readiness:read`).
    Os cartões citados nos commits desde o último deploy em `hml` ganham o selo do
    ambiente e seguem a regra de deploy (por padrão, vão para Na homologação).
 
-`NAGARE_URL=https://sr03:8443/nagare/api/v1` e o `NAGARE_TOKEN` da integração ficam no
+`NAGARE_URL=https://sr03:8443/nagare/kanban/api/v1` e o `NAGARE_TOKEN` da integração ficam no
 ambiente da sessão; o token vem do gerenciador de senhas.

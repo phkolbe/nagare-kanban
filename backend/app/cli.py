@@ -59,7 +59,7 @@ def _demo() -> None:
     settings.database_url = f"sqlite+aiosqlite:///{(BASE_DIR / 'data' / 'demo.db').as_posix()}"
     settings.pampufa_url = DEMO_PAMPUFA_URL
     settings.pampufa_client_secret = DEMO_SEGREDO
-    settings.public_url = "http://127.0.0.1:8080/nagare"
+    settings.public_url = "http://127.0.0.1:8080/nagare/kanban"
     settings.ensure_dirs()
     _migrar()
     _servir(reload=False)

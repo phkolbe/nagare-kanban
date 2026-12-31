@@ -791,7 +791,7 @@ _PR_STATUS = {
             "key": "NGK-7",
             "found": True,
             "title": "Tela de login",
-            "url": "https://nagare/card/NGK-7",
+            "url": "https://nagare/kanban/card/NGK-7",
             "column": "Em construção",
             "service_class": "standard",
             "age_days": 5.2,
@@ -841,7 +841,7 @@ def test_pr_status_comenta_uma_vez_e_depois_atualiza(capsys, no_github, repo) ->
     assert len(no_github.comentarios) == 1
     corpo = no_github.comentarios[0]["body"]
     assert corpo.startswith(cli.PR_MARKER)
-    assert "[NGK-7](https://nagare/card/NGK-7)" in corpo
+    assert "[NGK-7](https://nagare/kanban/card/NGK-7)" in corpo
     assert "74% de 7 d (atenção)" in corpo
     assert "Padrão" in corpo and "5,2 d" in corpo
     assert "bloqueado: Pipeline ci@main vermelho (automático)" in corpo

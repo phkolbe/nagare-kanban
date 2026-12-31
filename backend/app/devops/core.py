@@ -116,7 +116,7 @@ def integration_out(row: dict[str, Any], events_total: int = 0) -> dict[str, Any
         "scopes": list(row.get("scopes") or []),
         "env_map": dict(row.get("env_map") or {}),
         "token_prefix": row["token_prefix"],
-        "hook_url": f"/nagare/api/v1/hooks/{row['id']}/{row['source']}",
+        "hook_url": f"/nagare/kanban/api/v1/hooks/{row['id']}/{row['source']}",
         "is_active": bool(row.get("is_active")),
         "created_at": row["created_at"],
         "last_event_at": row.get("last_event_at"),

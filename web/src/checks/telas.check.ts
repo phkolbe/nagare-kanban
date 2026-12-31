@@ -830,13 +830,13 @@ confere('403 sem traducao', chaveDoErro('algo_novo', 403), 'erro.forbidden')
 confere('codigo desconhecido usa a mensagem do servidor', chaveDoErro('algo_novo', 409), null)
 
 // ----------------------------------------------------------------- N3: dois modos
-confere('modo pelo caminho', [modoDoCaminho('/grupo-sr/sr-adv/tarefas'), modoDoCaminho('/quadro/1'), modoDoCaminho('/nagare/metricas')], [
+confere('modo pelo caminho', [modoDoCaminho('/grupo-sr/sr-adv/tarefas'), modoDoCaminho('/quadro/1'), modoDoCaminho('/nagare/kanban/metricas')], [
   'plataforma',
   'sozinho',
   'sozinho',
 ])
 confere('chave de exemplo pela sigla do produto (SR GJ 4.6)', ['sr-gj', 'sr-adv', 'batoom', 'nagare'].map(exemploDeChave), ['SRGJ', 'SRADV', 'BATOOM', 'PROJ'])
-confere('base do Nagare sozinho', [baseDoSozinho('/nagare/quadro'), baseDoSozinho('/quadro'), baseDoSozinho('/nagarex')], ['/nagare', '', ''])
+confere('base do Nagare sozinho', [baseDoSozinho('/nagare/kanban/quadro'), baseDoSozinho('/quadro'), baseDoSozinho('/nagarex'), baseDoSozinho('/nagare/board')], ['/nagare/kanban', '', '', '/nagare'])
 confere('rotas nos dois modos', [montarRota('plataforma', 'sr-adv', 'quadro/1'), montarRota('sozinho', 'nagare', 'quadro/1'), montarRota('sozinho', 'nagare', ''), montarRota('sozinho', 'nagare', 'admin/usuarios'), montarRota('sozinho', 'nagare', 'metricas/q1')], [
   '/sr-adv/tarefas/quadro/1',
   '/board/1',
@@ -1219,9 +1219,9 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     '/reports/issued/abc',
   ])
   confere(
-    'endereco do link de cliente, com e sem a base /nagare',
-    [enderecoDoLink('https://sr03:8443', '/nagare', 'a-b_c'), enderecoDoLink('http://localhost:8770/', '', 'x y')],
-    ['https://sr03:8443/nagare/r/a-b_c', 'http://localhost:8770/r/x%20y'],
+    'endereco do link de cliente, com e sem a base /nagare/kanban',
+    [enderecoDoLink('https://sr03:8443', '/nagare/kanban', 'a-b_c'), enderecoDoLink('http://localhost:8770/', '', 'x y')],
+    ['https://sr03:8443/nagare/kanban/r/a-b_c', 'http://localhost:8770/r/x%20y'],
   )
   confere(
     'o que dizer ao cliente quando o link nao abre',
@@ -1496,8 +1496,8 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
   confere('mapa ida e volta', lerMapaDeAmbientes(textoDoMapa({ homologacao: 'hml', production: 'prod' })).mapa, { homologacao: 'hml', production: 'prod' })
   confere(
     'URL do hook com o servidor',
-    [urlDoHook('/nagare/api/v1/hooks/i1/github', 'https://nagare.exemplo/'), urlDoHook('https://outro/x', 'https://nagare.exemplo')],
-    ['https://nagare.exemplo/nagare/api/v1/hooks/i1/github', 'https://outro/x'],
+    [urlDoHook('/nagare/kanban/api/v1/hooks/i1/github', 'https://nagare.exemplo/'), urlDoHook('https://outro/x', 'https://nagare.exemplo')],
+    ['https://nagare.exemplo/nagare/kanban/api/v1/hooks/i1/github', 'https://outro/x'],
   )
   const ambientes: Ambiente[] = [
     { id: 'a', key: 'dev', name: 'Dev', position: 0, is_production: false, url: null },
@@ -2551,8 +2551,8 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     [{}, {}, fora, fora, fora],
   )
   const links = (texto: string) => partesComLinks(texto).flatMap((p) => p.url ?? [])
-  confere('comentario: os enderecos viram link, sem a pontuacao', links(`Decidido.\n${casa}/decisoes/D-12\nVer [o PR](https://github.com/a/b/pull/4), e (https://x.test/a_(b)).`), [
-    `${casa}/decisoes/D-12`,
+  confere('comentario: os enderecos viram link, sem a pontuacao', links(`Decidido.\n${casa}/nagare/decisions/D-12\nVer [o PR](https://github.com/a/b/pull/4), e (https://x.test/a_(b)).`), [
+    `${casa}/nagare/decisions/D-12`,
     'https://github.com/a/b/pull/4',
     'https://x.test/a_(b)',
   ])

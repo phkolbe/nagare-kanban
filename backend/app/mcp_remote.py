@@ -1,6 +1,6 @@
 """The remote MCP with an OAuth login (NGK-188, 18/12/2026; decisoes-nagare §25, IA12 and IA16).
 
-The standalone Nagare serves its MCP over the network at ``/nagare/mcp`` (MCP "Streamable
+The standalone Nagare serves its MCP over the network at ``/nagare/kanban/mcp`` (MCP "Streamable
 HTTP", answered in plain JSON) and is its own authorization server, so a person adds the
 Nagare to Claude (or any MCP client) by pasting one address and signing in:
 
@@ -87,7 +87,7 @@ router = APIRouter(include_in_schema=False)
 
 
 def base_url() -> str:
-    """The standalone Nagare's public address, ``/nagare`` included (the OAuth issuer)."""
+    """The standalone Nagare's public address, ``/nagare/kanban`` included (the OAuth issuer)."""
     return settings.public_url
 
 
@@ -168,15 +168,15 @@ def _server_metadata() -> dict[str, Any]:
 
 @router.get("/.well-known/oauth-protected-resource")
 @router.get("/.well-known/oauth-protected-resource/mcp")
-@router.get("/.well-known/oauth-protected-resource/nagare/mcp")
+@router.get("/.well-known/oauth-protected-resource/nagare/kanban/mcp")
 async def protected_resource() -> JSONResponse:
     return JSONResponse(_resource_metadata())
 
 
 @router.get("/.well-known/oauth-authorization-server")
-@router.get("/.well-known/oauth-authorization-server/nagare")
+@router.get("/.well-known/oauth-authorization-server/nagare/kanban")
 @router.get("/.well-known/openid-configuration")
-@router.get("/.well-known/openid-configuration/nagare")
+@router.get("/.well-known/openid-configuration/nagare/kanban")
 async def authorization_server() -> JSONResponse:
     return JSONResponse(_server_metadata())
 

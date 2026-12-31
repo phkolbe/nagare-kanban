@@ -894,14 +894,18 @@ def test_platform_cards_open_in_the_tarefas_module(monkeypatch) -> None:
 
     card = {"id": "c1", "key": "SRADV-101", "board_id": "b1", "product_id": PRODUCT}
     monkeypatch.setattr(settings, "screens_url", "http://gw/grupo-sr")
-    monkeypatch.setattr(settings, "public_url", "http://gw/nagare")
+    monkeypatch.setattr(settings, "public_url", "http://gw/nagare/kanban")
     # 24/11/2026: the card's own page, by its key.
     assert card_url(card) == "http://gw/grupo-sr/sr-adv/tarefas/cartao/SRADV-101"
     standalone = {**card, "key": "PPLAT-404", "product_id": "nagare"}
-    assert card_url(standalone) == "http://gw/nagare/card/PPLAT-404"
+    assert card_url(standalone) == "http://gw/nagare/kanban/card/PPLAT-404"
     monkeypatch.setattr(settings, "screens_url", "")
-    assert card_url(card) == "http://gw/nagare/sr-adv/card/SRADV-101", "the product goes along"
-    assert card_url({**card, "key": None}) == "http://gw/nagare/sr-adv/card/c1", "id as fallback"
+    assert card_url(card) == "http://gw/nagare/kanban/sr-adv/card/SRADV-101", (
+        "the product goes along"
+    )
+    assert card_url({**card, "key": None}) == "http://gw/nagare/kanban/sr-adv/card/c1", (
+        "id as fallback"
+    )
 
 
 def test_the_tarefas_screens_are_served_under_the_platform_path(

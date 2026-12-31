@@ -267,10 +267,10 @@ def test_the_public_page_limits_requests_per_ip(client) -> None:
 
 
 def test_the_client_page_is_not_indexed(client) -> None:
-    page = client.get("/nagare/r/some-token")
+    page = client.get("/nagare/kanban/r/some-token")
     assert page.status_code == 200
     assert page.headers["x-robots-tag"].startswith("noindex")
-    assert "x-robots-tag" not in client.get("/nagare/board").headers
+    assert "x-robots-tag" not in client.get("/nagare/kanban/board").headers
 
 
 # ---------------------------------------------------------------------------

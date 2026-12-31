@@ -436,24 +436,24 @@ def test_metrics_forecast_answers_both_questions_without_saving_a_run(
 
 
 def test_the_standalone_screens_live_under_nagare(client) -> None:
-    """19/10/2026: :8770/nagare/... serves the screens and the API; the root and the old
-    Portuguese links redirect; behind the gateway (already at /nagare) nothing changes."""
+    """19/10/2026: :8770/nagare/kanban/... serves the screens and the API; the root and the old
+    Portuguese links redirect; behind the gateway (already at /nagare/kanban) nothing changes."""
     root = client.get("/", follow_redirects=False)
-    assert root.status_code == 308 and root.headers["location"] == "/nagare/"
+    assert root.status_code == 308 and root.headers["location"] == "/nagare/kanban/"
     old = client.get("/quadro/b1?cartao=c1", follow_redirects=False)
     assert old.status_code == 308
-    assert old.headers["location"] == "/nagare/board/b1?cartao=c1"
+    assert old.headers["location"] == "/nagare/kanban/board/b1?cartao=c1"
     admin = client.get("/admin/usuarios", follow_redirects=False)
-    assert admin.headers["location"] == "/nagare/admin/users"
-    screen = client.get("/nagare/board/b1", follow_redirects=False)
+    assert admin.headers["location"] == "/nagare/kanban/admin/users"
+    screen = client.get("/nagare/kanban/board/b1", follow_redirects=False)
     assert screen.status_code == 200
     # 24/11/2026: the card's own page, alone or with the Pampufa product in front.
-    for page in ("/nagare/card/PPLAT-404", "/nagare/sr-adv/card/SRADV-101"):
+    for page in ("/nagare/kanban/card/PPLAT-404", "/nagare/kanban/sr-adv/card/SRADV-101"):
         assert client.get(page, follow_redirects=False).status_code == 200, page
     old_card = client.get("/cartao/PPLAT-404", follow_redirects=False)
-    assert old_card.headers["location"] == "/nagare/card/PPLAT-404"
-    api = client.get("/nagare/api/v1/auth/me", follow_redirects=False)
-    assert api.status_code == 401, "the API answers under /nagare too"
+    assert old_card.headers["location"] == "/nagare/kanban/card/PPLAT-404"
+    api = client.get("/nagare/kanban/api/v1/auth/me", follow_redirects=False)
+    assert api.status_code == 401, "the API answers under /nagare/kanban too"
     proxied = client.get(
         "/board/b1", headers={"X-Forwarded-For": "10.0.0.1"}, follow_redirects=False
     )

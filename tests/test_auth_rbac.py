@@ -442,9 +442,9 @@ def test_me_reports_the_capability_matrix_for_every_role(client, auth, role: str
 
 def test_the_password_vault_is_offered_only_to_who_may_use_it(client, auth, monkeypatch) -> None:
     """NCI-113: the link shows in the Admin of an environment that has the vault."""
-    monkeypatch.setattr(settings, "passwords_url", "/senhas/")
+    monkeypatch.setattr(settings, "passwords_url", "/nagare/vault/")
     offered = {r: client.get(f"{API}/auth/me", headers=auth(r)).json() for r in ROLES}
-    assert {r for r, body in offered.items() if body["passwords_url"] == "/senhas/"} == {
+    assert {r for r, body in offered.items() if body["passwords_url"] == "/nagare/vault/"} == {
         "master",
         "administrator",
     }

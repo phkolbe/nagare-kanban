@@ -23,7 +23,7 @@ API = "/api/v1"
 class _Cliente:
     """O ``NagareClient`` do MCP sobre o ``TestClient``."""
 
-    base_url = "https://sr03:8443/nagare"
+    base_url = "https://sr03:8443/nagare/kanban"
 
     def __init__(self, client, headers: dict[str, str]) -> None:
         self.client, self.headers = client, headers
@@ -76,7 +76,7 @@ def test_ler_e_emitir_pelo_mcp(cliente, board) -> None:
     emitido = mcp.tool_issue_report(
         cliente, {"template": "delivery_review", "board_id": board["id"]}
     )
-    assert emitido["link"] == f"https://sr03:8443/nagare/reports/issued/{emitido['id']}"
+    assert emitido["link"] == f"https://sr03:8443/nagare/kanban/reports/issued/{emitido['id']}"
     lista = mcp.tool_list_issued_reports(cliente, {"template": "delivery_review"})["issued"]
     assert emitido["id"] in [i["id"] for i in lista]
     congelado = mcp.tool_get_issued_report(cliente, {"issue_id": emitido["id"]})

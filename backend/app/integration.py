@@ -85,9 +85,9 @@ def card_url(card: dict[str, Any]) -> str:
 
     * a platform product's card opens in its Tarefas module (N2):
       ``.../grupo-sr/sr-adv/tarefas/cartao/SRADV-101``;
-    * otherwise in the standalone Nagare (N3; ``NAGARE_URL_PUBLICA`` ends in ``/nagare``):
-      ``.../nagare/card/PPLAT-404``, with the product in the path when it is one of the
-      Pampufa's (``.../nagare/sr-adv/card/SRADV-101``).
+    * otherwise in the standalone Nagare (N3; ``NAGARE_URL_PUBLICA`` ends in ``/nagare/kanban``):
+      ``.../nagare/kanban/card/PPLAT-404``, with the product in the path when it is one of the
+      Pampufa's (``.../nagare/kanban/sr-adv/card/SRADV-101``).
 
     The key is born with the card and never changes; the API takes it wherever it takes
     the id. Links sent before (``.../board/<id>?cartao=<id>``) keep opening the drawer.

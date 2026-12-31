@@ -42,7 +42,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     guardarToken(null)
     queryClient.clear()
     try {
-      // O caminho para o roteador, sem a base `/nagare` (ele a poe de volta).
+      // O caminho para o roteador, sem a base `/nagare/kanban` (ele a poe de volta).
       const caminho = window.location.pathname.slice(BASE_SOZINHO.length) || '/'
       const aqui = `${caminho}${window.location.search}`
       if (!caminho.endsWith('/sign-in')) window.sessionStorage.setItem(CHAVE_VOLTA, aqui)
