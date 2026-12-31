@@ -1,0 +1,115 @@
+# Como o Nagare CI testa este projeto em casa. Formato: docs/formato.md, em phkolbe/nagare-ci.
+# O GitHub usa a sua própria receita, .github/workflows/ci.yml: mudou lá, muda aqui também.
+# Fica de fora daqui, e só o GitHub confere: a montagem da imagem nagare-devops. O teste isolado de casa não tem Docker.
+projeto: Nagare Kanban
+trabalhos:
+  backend:
+    nome: Backend (ruff e pytest, SQLite e Postgres)
+    lugar: python 3.13
+    limite: 30
+    variaveis:
+      PGPASSWORD: postgres
+    servicos:
+      postgres:
+        imagem: postgres:16-alpine
+        variaveis:
+          POSTGRES_PASSWORD: postgres
+        pronto: pg_isready -U postgres
+    passos:
+      - preparar:
+          nome: Leitura do pampufa-sdk e do kawa
+          variaveis:
+            TOKEN:
+              senha: PAMPUFA_SDK_TOKEN
+          comando: |
+            SDK="https://x-access-token:${TOKEN}@github.com/phkolbe/pampufa-sdk"
+            git config --global --add url."$SDK".insteadOf "https://github.com/phkolbe/pampufa-sdk"
+            git config --global --add url."$SDK".insteadOf "ssh://git@github.com/phkolbe/pampufa-sdk"
+            git config --global --add url."$SDK".insteadOf "git@github.com:phkolbe/pampufa-sdk"
+            KAWA="https://x-access-token:${TOKEN}@github.com/phkolbe/kawa"
+            git config --global --add url."$KAWA".insteadOf "https://github.com/phkolbe/kawa"
+      - preparar:
+          nome: Usuário sem superusuário e banco de teste
+          comando: |
+            psql -h 127.0.0.1 -U postgres -c "CREATE ROLE nagare LOGIN PASSWORD 'nagare' NOSUPERUSER NOCREATEROLE NOCREATEDB"
+            psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE nagare_teste OWNER nagare"
+      - baixar: uv sync --all-extras --locked
+      - conferir: uv run ruff check
+      - conferir: uv run ruff format --check
+      - testar:
+          nome: pytest (SQLite)
+          comando: uv run pytest -q -rs
+      - testar:
+          nome: pytest (PostgreSQL)
+          variaveis:
+            TEST_DATABASE_URL: postgresql+asyncpg://nagare:nagare@127.0.0.1:5432/nagare_teste
+          comando: uv run pytest -q -rs
+  devops:
+    nome: DevOps (ação, relay e CLI no Python 3.10)
+    lugar: python 3.10, node 22
+    limite: 30
+    historia: true
+    passos:
+      - testar:
+          nome: Ação em ensaio (deploy com cartão)
+          variaveis:
+            NAGARE_COMMAND: deploy
+            NAGARE_ENV: hml
+            NAGARE_VERSION: ci
+            NAGARE_CARDS: NGK-141
+            NAGARE_DRY_RUN: 'true'
+          comando: |
+            export GITHUB_OUTPUT="$(mktemp)"
+            python devops/nagare_ci.py
+            grep -qx 'exit-code=0' "$GITHUB_OUTPUT"
+      - testar:
+          nome: Ação com o Nagare fora (vira aviso, a etapa não falha)
+          variaveis:
+            NAGARE_COMMAND: pipeline
+            NAGARE_PIPELINE: ci
+            NAGARE_STATUS: started
+            NAGARE_URL: https://127.0.0.1:9/api/v1
+            NAGARE_TOKEN: ngi_teste
+            NAGARE_ARGS: --timeout 3
+          comando: |
+            export GITHUB_OUTPUT="$(mktemp)"
+            python devops/nagare_ci.py
+            grep -qx 'exit-code=2' "$GITHUB_OUTPUT"
+      - testar:
+          nome: Testes das ações, do relay e da CLI no Python 3.10
+          comando: |
+            python -m pip install -q pytest pyyaml
+            python -m pytest -q -p no:cacheprovider --noconftest -c /dev/null --rootdir . \
+              tests/test_devops_acoes.py tests/test_devops_relay.py tests/test_devops_cli.py
+      - conferir:
+          nome: Relay confere a configuração
+          variaveis:
+            NAGARE_URL: https://nagare.example.com/api/v1
+            NAGARE_TOKEN: ngi_teste
+            RELAY_LISTEN: 127.0.0.1:8787
+          comando: python devops/relay/nagare_relay.py check
+      - conferir:
+          nome: Tarefa do Azure (sintaxe)
+          comando: node --check devops/azure/task/index.js
+  web:
+    nome: Telas React (tipos, verificações e build)
+    lugar: node 22
+    limite: 30
+    pasta: web
+    passos:
+      - preparar:
+          nome: Leitura do pampufa-sdk e do kawa
+          variaveis:
+            TOKEN:
+              senha: PAMPUFA_SDK_TOKEN
+          comando: |
+            SDK="https://x-access-token:${TOKEN}@github.com/phkolbe/pampufa-sdk"
+            git config --global --add url."$SDK".insteadOf "https://github.com/phkolbe/pampufa-sdk"
+            git config --global --add url."$SDK".insteadOf "ssh://git@github.com/phkolbe/pampufa-sdk"
+            git config --global --add url."$SDK".insteadOf "git@github.com:phkolbe/pampufa-sdk"
+            KAWA="https://x-access-token:${TOKEN}@github.com/phkolbe/kawa"
+            git config --global --add url."$KAWA".insteadOf "https://github.com/phkolbe/kawa"
+      - baixar: npm ci
+      - conferir: npm run typecheck
+      - conferir: npm run check
+      - montar: npm run build
