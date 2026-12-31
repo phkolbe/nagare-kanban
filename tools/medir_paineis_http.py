@@ -9,7 +9,7 @@ Uso (homologação de casa, conta de teste por padrão, como o ``nagare-sync``):
 
     python -I -X utf8 tools/medir_paineis_http.py --quadro <id> [--quadro <id>] [--repeticoes 5]
 
-Ambiente: ``NAGARE_API`` (padrão ``https://sr03:8443/nagare/api/v1``), ``NAGARE_EMAIL`` e
+Ambiente: ``NAGARE_API`` (padrão ``https://sr03:8443/nagare/kanban/api/v1``), ``NAGARE_EMAIL`` e
 ``NAGARE_PASSWORD`` (padrão: a conta de teste ``nagare.master`` da homologação de casa).
 """
 
@@ -25,7 +25,7 @@ import urllib.parse
 from http.client import HTTPSConnection
 from typing import Any
 
-API = os.environ.get("NAGARE_API", "https://sr03:8443/nagare/api/v1")
+API = os.environ.get("NAGARE_API", "https://sr03:8443/nagare/kanban/api/v1")
 #: certificado da autoridade local da homologação de casa
 CTX = ssl._create_unverified_context()
 

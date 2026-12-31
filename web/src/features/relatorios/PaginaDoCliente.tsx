@@ -1,6 +1,6 @@
 /**
  * A página do cliente de um relatório emitido (Reports, onda 2, 25/11/2026; decisões R5, R18, R19):
- * `/nagare/r/<token>`, sem menu e sem login.
+ * `/nagare/kanban/r/<token>`, sem menu e sem login.
  *
  * Mostra só o emitido do link (o Documento congelado), na língua em que foi emitido, com a faixa
  * "Emitido em … por …" e o aviso de validade. Sem links para os cartões (o cliente não entra no

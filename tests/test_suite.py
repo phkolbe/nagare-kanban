@@ -7,13 +7,13 @@ from backend.app import suite
 from backend.app.config import settings
 
 API = "/api/v1"
-EVERYTHING = "ci=/ci/, decisions=/decisoes/"
+EVERYTHING = "ci=/nagare/ci/, decisions=/nagare/decisions/"
 
 
 @pytest.fixture
 def here(monkeypatch):
     monkeypatch.setattr(settings, "suite", EVERYTHING)
-    monkeypatch.setattr(settings, "passwords_url", "/senhas/")
+    monkeypatch.setattr(settings, "passwords_url", "/nagare/vault/")
 
 
 @pytest.fixture
@@ -47,9 +47,9 @@ def state(client, headers) -> dict[str, tuple[bool, bool]]:
 
 
 def test_alone_the_kanban_offers_only_itself(client, auth, monkeypatch) -> None:
-    monkeypatch.setattr(settings, "public_url", "https://sr03:8443/nagare")
+    monkeypatch.setattr(settings, "public_url", "https://sr03:8443/nagare/kanban")
     body = client.get(f"{API}/suite", headers=auth("master")).json()
-    kanban = {"id": "kanban", "name": "Kanban", "url": "/nagare/"}
+    kanban = {"id": "kanban", "name": "Kanban", "url": "/nagare/kanban/"}
     assert body == {"items": [{**kanban, "mark": "/grupo-sr/_nagare/marca.svg"}]}
     assert set(state(client, auth("master")).values()) == {(False, False)}
 

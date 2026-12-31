@@ -9,7 +9,7 @@ runners do GitHub já têm). Composite, sem imagem e sem dependências.
 1. No Nagare, em Administração › DevOps, crie uma integração `cli` (escopos `events:write`
    e `readiness:read`). O token `ngi_…` aparece uma vez.
 2. No repositório, guarde o token no secret `NAGARE_TOKEN` e a base da API na variável
-   `NAGARE_URL` (ex.: `https://nagare.acme.com/nagare/api/v1`).
+   `NAGARE_URL` (ex.: `https://nagare.acme.com/nagare/kanban/api/v1`).
 
 ## Uso
 

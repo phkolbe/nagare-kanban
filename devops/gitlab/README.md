@@ -9,7 +9,7 @@ componente só põe as entradas em `NAGARE_*`; a imagem chama a CLI.
 1. No Nagare, em Administração › DevOps, crie uma integração `cli` (escopos `events:write`
    e `readiness:read`). O token `ngi_…` aparece uma vez.
 2. No projeto, em Settings › CI/CD › Variables: `NAGARE_URL` (a base da API, ex.:
-   `https://nagare.acme.com/nagare/api/v1`) e `NAGARE_TOKEN` (**mascarada** e, se der,
+   `https://nagare.acme.com/nagare/kanban/api/v1`) e `NAGARE_TOKEN` (**mascarada** e, se der,
    protegida).
 
 ## Como incluir

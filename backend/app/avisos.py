@@ -28,7 +28,7 @@ sino existe; os quadros dos produtos da Pampufa (modulo Tarefas) nao geram aviso
     atrasado, nao ha aviso. O link e a pagina do projeto.
 
 O titulo e o texto saem na lingua de quem recebe (a escolhida, senao o padrao do login local).
-O link e a pagina do cartao no Nagare sozinho (``/card/<chave>``, sob ``/nagare``).
+O link e a pagina do cartao no Nagare sozinho (``/card/<chave>``, sob ``/nagare/kanban``).
 
 Limpeza dos lidos (NGK-130, R44 e R45 do Paulo, 30/11/2026), para todos os tipos de aviso: o
 lido ha mais de ``NAGARE_AVISOS_LIDOS_DIAS`` dias (30) e apagado por :func:`purge_read`, num

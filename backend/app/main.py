@@ -280,7 +280,7 @@ def create_app(
     )
 
     app.add_middleware(observability.RequestMetrics)
-    # Outermost: the standalone screens live under /nagare (decision of 19/10/2026).
+    # Outermost: the standalone screens live under /nagare/kanban (decision of 19/10/2026).
     app.add_middleware(StandalonePrefix)
     install_error_handlers(app)
 
@@ -361,7 +361,7 @@ def create_app(
             raise ApiError("not_found", f"No API route for {request.method} /{full_path}.", 404)
         response = _index_response()
         if full_path.startswith(CLIENT_PAGE):
-            # The client page of an issued report (/nagare/r/<token>, Reports wave 2): the
+            # The client page of an issued report (/nagare/kanban/r/<token>, Reports wave 2): the
             # token is in the address, so it is never indexed, cached or sent as a referrer.
             response.headers.update(CLIENT_PAGE_HEADERS)
         return response
@@ -372,7 +372,8 @@ def create_app(
 _SCREEN_ROUTE = re.compile(r"^[a-z0-9-]+/tarefas(/.*)?$")
 
 #: Where the standalone Nagare lives, directly on :8770 and behind the gateway (19/10/2026).
-STANDALONE_PREFIX = "/nagare"
+#: Every tool of the suite is at ``/nagare/<tool>`` (NGK-252, 31/12/2026).
+STANDALONE_PREFIX = "/nagare/kanban"
 #: The client page of an issued report, under the standalone prefix (25/11/2026).
 CLIENT_PAGE = "r/"
 CLIENT_PAGE_HEADERS = {
@@ -404,26 +405,26 @@ _OLD_NAMES = {
     "usuarios": "users",
     "papeis": "roles",
     "planos": "plans",
-    # The card's own page (24/11/2026): /cartao/PPLAT-404 is /nagare/card/PPLAT-404.
+    # The card's own page (24/11/2026): /cartao/PPLAT-404 is /nagare/kanban/card/PPLAT-404.
     "cartao": "card",
 }
 
 
 def standalone_location(path: str) -> str:
-    """``/quadro/1`` -> ``/nagare/board/1``; ``/`` -> ``/nagare/``."""
+    """``/quadro/1`` -> ``/nagare/kanban/board/1``; ``/`` -> ``/nagare/kanban/``."""
     parts = [_OLD_NAMES.get(part, part) for part in path.split("/")]
     return STANDALONE_PREFIX + ("/".join(parts) if path != "/" else "/")
 
 
 class StandalonePrefix:
-    """The standalone Nagare under ``/nagare`` (decision of 19/10/2026).
+    """The standalone Nagare under ``/nagare/kanban`` (decision of 19/10/2026).
 
-    * ``/nagare/...`` (straight to :8770) is served as if the prefix were not there: the
-      screens, the API at ``/nagare/api/v1`` and the build all work;
+    * ``/nagare/kanban/...`` (straight to :8770) is served as if the prefix were not there: the
+      screens, the API at ``/nagare/kanban/api/v1`` and the build all work;
     * a screen asked for without the prefix and not through a proxy (``:8770/``, an old
-      ``:8770/quadro/1`` link) is redirected to ``/nagare/...``, with the English name;
+      ``:8770/quadro/1`` link) is redirected to ``/nagare/kanban/...``, with the English name;
     * behind the gateway (``X-Forwarded-For``) nothing changes: Caddy already publishes the
-      Nagare at ``/nagare/`` and strips the prefix before forwarding.
+      Nagare at ``/nagare/kanban/`` and strips the prefix before forwarding.
     """
 
     def __init__(self, app: Any) -> None:
@@ -441,7 +442,9 @@ class StandalonePrefix:
                 and not any(name == b"x-forwarded-for" for name, _ in scope.get("headers", []))
             ):
                 query = scope.get("query_string", b"").decode("latin-1")
-                location = standalone_location(path) + (f"?{query}" if query else "")
+                location = standalone_location(path.removeprefix("/nagare") or "/") + (
+                    f"?{query}" if query else ""
+                )
                 await send(
                     {
                         "type": "http.response.start",

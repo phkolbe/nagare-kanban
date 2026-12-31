@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // Telas do modulo Tarefas em /grupo-sr/_nagare/ (o Nagare as serve; o gateway roteia, NG7).
-// Em `npm run dev`, a API (/nagare/api/v1) e a autenticacao (/api) vao para o gateway (:8080).
+// Em `npm run dev`, a API (/nagare/kanban/api/v1) e a autenticacao (/api) vao para o gateway (:8080).
 const GATEWAY = 'http://127.0.0.1:8080'
 
 /** Telemetria do navegador do @pampufa/ui (Grafana Faro e OpenTelemetry): so a montagem da Pampufa usa. */

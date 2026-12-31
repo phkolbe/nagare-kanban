@@ -130,7 +130,7 @@ No arquivo, o token de cada ferramenta pode vir de outra variável (`"token_env"
 ```bash
 docker run -d --name nagare-relay --restart unless-stopped --user 10001 \
   -p 8787:8787 -v nagare-relay:/data \
-  -e NAGARE_URL=https://nagare.acme.com/nagare/api/v1 \
+  -e NAGARE_URL=https://nagare.acme.com/nagare/kanban/api/v1 \
   -e NAGARE_TOKEN -e RELAY_INBOUND_TOKEN -e GITHUB_TOKEN \
   -e RELAY_GITHUB_REPOS=acme/loja,acme/api \
   ghcr.io/phkolbe/nagare-devops:0.2.1 relay run

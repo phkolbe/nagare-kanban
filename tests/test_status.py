@@ -81,7 +81,7 @@ def test_versao_needs_no_sign_in_and_is_served_under_the_standalone_prefix(
     # the Pampufa calls :8770/versao straight (no proxy): it is not a screen, no redirect
     direct = client.get("/versao", follow_redirects=False)
     assert direct.status_code == 200
-    prefixed = client.get("/nagare/versao", follow_redirects=False)
+    prefixed = client.get("/nagare/kanban/versao", follow_redirects=False)
     assert prefixed.status_code == 200
     assert prefixed.json()["servico"] == "nagare"
 

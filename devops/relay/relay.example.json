@@ -1,6 +1,6 @@
 {
   "nagare": {
-    "url": "https://nagare.example.com/nagare/api/v1",
+    "url": "https://nagare.example.com/nagare/kanban/api/v1",
     "ca_bundle": null,
     "timeout": 30
   },

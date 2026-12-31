@@ -2,8 +2,8 @@
  * Os dois modos das telas do Nagare (decisao de 17/10/2026, N3):
  *
  * - `plataforma`: dentro da Pampufa, em `/grupo-sr/<produto>/tarefas/...`, com o Shell, o login
- *   unico e o token do `@pampufa/ui`; a API atras do gateway em `/nagare/api/v1`.
- * - `sozinho`: o Nagare fora da plataforma (`:8770/` ou `/nagare/` no gateway), com shell e
+ *   unico e o token do `@pampufa/ui`; a API atras do gateway em `/nagare/kanban/api/v1`.
+ * - `sozinho`: o Nagare fora da plataforma (`:8770/` ou `/nagare/kanban/` no gateway), com shell e
  *   login locais, produto `nagare` e a API no mesmo servidor (`/api/v1`).
  *
  * As telas nao sabem em que modo estao: pedem o produto e os caminhos a este contexto.
@@ -30,9 +30,12 @@ export function modoDoCaminho(caminho: string): Modo {
   return caminho === '/grupo-sr' || caminho.startsWith('/grupo-sr/') ? 'plataforma' : 'sozinho'
 }
 
-/** Fora da plataforma o Nagare abre em `/nagare/` (direto em `:8770` ou atras do gateway). */
+/**
+ * Fora da plataforma o Nagare abre em `/nagare/kanban/` (direto em `:8770` ou atras do gateway). Em `/nagare/`, o
+ * endereco de antes, so onde a borda ainda o atende (NGK-252).
+ */
 export function baseDoSozinho(caminho: string): string {
-  return caminho === '/nagare' || caminho.startsWith('/nagare/') ? '/nagare' : ''
+  return ['/nagare/kanban', '/nagare'].find((base) => caminho === base || caminho.startsWith(`${base}/`)) ?? ''
 }
 
 export const MODO: Modo = typeof window === 'undefined' ? 'sozinho' : modoDoCaminho(window.location.pathname)
@@ -51,7 +54,7 @@ export interface ContextoNagare {
 
 /**
  * No Nagare sozinho as funcionalidades tem nome em ingles na URL (decisao de 19/10/2026):
- * `/nagare/board`, `/nagare/projects`, `/nagare/metrics`, `/nagare/simulator`, `/nagare/admin/users`.
+ * `/nagare/kanban/board`, `/nagare/kanban/projects`, `/nagare/kanban/metrics`, `/nagare/kanban/simulator`, `/nagare/kanban/admin/users`.
  * As telas continuam pedindo os caminhos de sempre (`quadro/123`); na plataforma nada muda.
  */
 export const SEGMENTOS_SOZINHO: Record<string, string> = {
@@ -99,7 +102,7 @@ export function montarRota(modo: Modo, produto: string, caminho: string): string
 
 /**
  * O endereco proprio do cartao, pela chave (decisao de 24/11/2026; a chave e unica no produto):
- * - Nagare sozinho: `/card/PPLAT-404` (sob `/nagare`);
+ * - Nagare sozinho: `/card/PPLAT-404` (sob `/nagare/kanban`);
  * - produto da Pampufa aberto pelo Nagare sozinho: `/sr-adv/card/SRADV-101` (o produto vai junto,
  *   para o link abrir no produto certo mesmo com outro escolhido no seletor);
  * - dentro da Pampufa: `/sr-adv/tarefas/cartao/SRADV-101` (sob `/grupo-sr`).

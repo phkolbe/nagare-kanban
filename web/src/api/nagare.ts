@@ -1,7 +1,7 @@
 /**
  * Cliente da API do Nagare, nos dois modos (ver `app/contexto.tsx`).
  *
- * - Na plataforma (NG1): a API fica atras do gateway em `/nagare/api/v1`, com o MESMO token da
+ * - Na plataforma (NG1): a API fica atras do gateway em `/nagare/kanban/api/v1`, com o MESMO token da
  *   Pampufa (login unico, NG5) e o produto em `X-Produto`. Token, renovacao e problem+json vem
  *   do `@pampufa/ui` (o Nagare responde `codigo` e `title`).
  * - Sozinho: a API no proprio servidor, com o token do login local (`sessaoLocal.ts`).
@@ -13,7 +13,7 @@ import { MODO } from '../app/contexto'
 import { requisitarLocal } from './sessaoLocal'
 
 /** Onde o gateway publica a API do Nagare (prefixo retirado, ver `infra/Caddyfile`). */
-export const API_NAGARE = '/nagare/api/v1'
+export const API_NAGARE = '/nagare/kanban/api/v1'
 
 export function nagare<T>(produto: string, caminho: string, opcoes: Opcoes = {}): Promise<T> {
   const comProduto = { ...opcoes, cabecalhos: { 'X-Produto': produto, ...opcoes.cabecalhos } }

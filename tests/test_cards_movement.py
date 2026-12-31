@@ -131,7 +131,7 @@ def test_card_creation_writes_a_movement_with_null_from_column(
 
 
 def test_the_card_page_opens_by_key_inside_its_product_only(client, master, flow_board) -> None:
-    """24/11/2026: the card's own page (/nagare/card/PPLAT-404) asks the API by key."""
+    """24/11/2026: the card's own page (/nagare/kanban/card/PPLAT-404) asks the API by key."""
     card = make_card(client, master, flow_board["id"], col_id(flow_board, "Backlog"))
     by_key = client.get(f"{API}/cards/{card['key']}", headers=master)
     assert by_key.status_code == 200, by_key.text

@@ -6,7 +6,7 @@ Um arquivo só, com a biblioteca padrão do Python 3.10+: copie para o runner e 
 ``python nagare.py …``. Os eventos são CloudEvents 1.0 com tipo e corpo CDEvents.
 
 Ambiente
-    ``NAGARE_URL``        base da API, com o prefixo (ex.: ``https://sr03:8443/nagare/api/v1``)
+    ``NAGARE_URL``        base da API, com o prefixo (ex.: ``https://sr03:8443/nagare/kanban/api/v1``)
     ``NAGARE_TOKEN``      token da integração (``ngi_…``)
     ``NAGARE_SOURCE``     o ``source`` dos eventos (padrão ``nagare-cli/<repositório>``)
     ``NAGARE_CA_BUNDLE``  arquivo PEM da autoridade do certificado próprio (ou ``--insecure``)

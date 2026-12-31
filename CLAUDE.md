@@ -1,6 +1,6 @@
 # CLAUDE.md — Nagare Kanban
 
-O Nagare Kanban, sozinho (`/nagare`) e dentro da plataforma Pampufa. Documentação no cofre Obsidian
+O Nagare Kanban, sozinho (`/nagare/kanban`) e dentro da plataforma Pampufa. Documentação no cofre Obsidian
 `C:\MyWorkspace\obsidian\grupo-sr\produtos\nagare\`.
 
 ## Arquitetura no cofre, em ArchZumen

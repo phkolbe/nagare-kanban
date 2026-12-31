@@ -81,7 +81,7 @@ export function corpoDaEmissao(modelo: string, p: Parametros): Record<string, st
   return corpo
 }
 
-/** O endereço que vai para o cliente: `https://servidor/nagare/r/<token>`. */
+/** O endereço que vai para o cliente: `https://servidor/nagare/kanban/r/<token>`. */
 export function enderecoDoLink(origem: string, base: string, token: string): string {
   return `${origem.replace(/\/+$/, '')}${base}/r/${encodeURIComponent(token)}`
 }

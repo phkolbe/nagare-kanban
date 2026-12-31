@@ -1,7 +1,7 @@
 /**
  * Agendamentos dos relatórios (NGK-121, onda 3, 29/11/2026; plano no cofre, §4.3 e §9):
  *
- * - `/nagare/reports/schedules`: as agendas da pessoa (master e administradores veem todas),
+ * - `/nagare/kanban/reports/schedules`: as agendas da pessoa (master e administradores veem todas),
  *   com a próxima e a última vez, o último emitido e o erro, se houve; pausar, retomar e excluir.
  * - `JanelaDeAgendar`: o botão Agendar do relatório abre esta janela com o escopo aberto
  *   (quadro, projeto ou projetos) e pede a frequência, o dia e a hora.

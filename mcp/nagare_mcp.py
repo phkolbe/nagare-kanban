@@ -24,7 +24,7 @@ JSON-RPC 2.0 over newline-delimited stdio, protocol versions ``2025-06-18``,
 ``2025-03-26`` and ``2024-11-05`` (the one the client asks for).
 
 Since NGK-188 (18/12/2026) the standalone Nagare also serves this same server over the
-network at ``/nagare/mcp``, with its own OAuth login (``backend/app/mcp_remote.py``): the
+network at ``/nagare/kanban/mcp``, with its own OAuth login (``backend/app/mcp_remote.py``): the
 ``MCPServer`` below runs inside the app, and its REST calls come back in-process.
 
 -------------------------------------------------------------------------------
@@ -981,10 +981,8 @@ def tool_issue_report(client: NagareClient, args: dict[str, Any]) -> dict[str, A
     issued = client.post("/reports/issued", body)
     out = _pick(issued, "id", "code", "title", "subtitle", "issued_at", "shareable")
     out["period"] = (issued.get("period") or {}).get("label")
-    # The screens live under /nagare (NAGARE_URL is https://host/nagare on the home staging).
-    screens = (
-        client.base_url if client.base_url.endswith("/nagare") else f"{client.base_url}/nagare"
-    )
+    # The screens live under /nagare/kanban, with or without it in NAGARE_URL.
+    screens = f"{client.base_url.removesuffix('/nagare/kanban')}/nagare/kanban"
     out["link"] = f"{screens}/reports/issued/{issued.get('id')}"
     return out
 
