@@ -24,6 +24,7 @@ import {
   FONTES_INTEGRACAO,
   FORMATOS_ASSINATURA,
   GATILHOS_DE_REGRA,
+  TIPOS_DE_FABRICA,
   TIPOS_PUBLICADOS,
   type Ambiente,
   type Assinatura,
@@ -1121,7 +1122,7 @@ function Assinaturas() {
                     <div className="mono mini ng-hook">{a.url}</div>
                   </td>
                   <td>{t(`devops.formato.${a.format}` as Chave)}</td>
-                  <td className="mini">{a.event_types.length === TIPOS_PUBLICADOS.length ? t('devops.todos_os_tipos') : a.event_types.map((x) => x.replace('dev.nagare.', '')).join(', ')}</td>
+                  <td className="mini">{TIPOS_DE_FABRICA.every((x) => a.event_types.includes(x)) ? t('devops.todos_os_tipos') : a.event_types.map((x) => x.replace('dev.nagare.', '')).join(', ')}</td>
                   <td className="mini">
                     {a.last_delivery_at ? t('devops.ultima_entrega', { quando: dataHora(a.last_delivery_at) }) : t('devops.nenhuma_entrega')}
                     {a.pending > 0 && <div>{t('devops.pendentes', { n: a.pending })}</div>}
@@ -1207,7 +1208,7 @@ function FormAssinatura({ assinatura, fechar, criada }: { assinatura: Assinatura
   const [nome, setNome] = useState(assinatura?.name ?? '')
   const [url, setUrl] = useState(assinatura?.url ?? '')
   const [formato, setFormato] = useState<FormatoAssinatura>(assinatura?.format ?? 'cloudevents')
-  const [tipos, setTipos] = useState<string[]>(assinatura?.event_types ?? [...TIPOS_PUBLICADOS])
+  const [tipos, setTipos] = useState<string[]>(assinatura?.event_types ?? [...TIPOS_DE_FABRICA])
   const [quadro, setQuadro] = useState(assinatura?.filters.board_id ?? '')
   const [projeto, setProjeto] = useState(assinatura?.filters.project_id ?? '')
   const [classe, setClasse] = useState<ClasseServico | ''>(assinatura?.filters.service_class ?? '')

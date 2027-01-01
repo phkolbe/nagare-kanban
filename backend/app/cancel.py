@@ -26,6 +26,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .db import advisory_lock, new_id, parse_iso, utcnow
+from .devops import outbound
 from .errors import BadRequest, Conflict
 from .models import (
     PRODUCT_STANDALONE,
@@ -211,6 +212,7 @@ async def cancel_card(
         new_value=note,
         at=now,
     )
+    await outbound.card_updated(s, row["id"], at=now)
     actor = await s.get(User, actor_id) if actor_id else None
     await close_card(
         s,

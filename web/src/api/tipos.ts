@@ -959,11 +959,15 @@ export const TIPOS_PUBLICADOS = [
   'dev.nagare.card.reworked',
   'dev.nagare.card.accepted',
   'dev.nagare.card.delivered',
+  // NCI-115: mudou a classe, o custo do atraso, o prazo ou quem espera pelo cartao
+  'dev.nagare.card.updated',
   'dev.nagare.wip.exceeded',
   'dev.nagare.sle.breached',
   // F5 DevOps (NGK-137, DVO-19): a piora do fluxo, um aviso por episodio
   'dev.nagare.flow.degraded',
 ] as const
+/** Os que a assinatura nova ja traz marcados: a mudanca do cartao e frequente demais para um canal de conversa. */
+export const TIPOS_DE_FABRICA = TIPOS_PUBLICADOS.filter((x) => x !== 'dev.nagare.card.updated')
 
 export interface Assinatura {
   id: string

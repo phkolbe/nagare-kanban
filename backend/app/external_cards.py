@@ -30,6 +30,7 @@ from . import on_hold
 from .card_types import PROVIDENCIA_TYPES, default_type
 from .cases import CASE_FIELDS, case_values
 from .db import advisory_lock, new_id, utcnow
+from .devops import outbound
 from .errors import BadRequest, Conflict, NotFound
 from .integration import (
     SOURCE as PAMPUFA_SOURCE,
@@ -285,6 +286,8 @@ async def _update_fields(
         )
     if values:
         await s.execute(update(Card).where(Card.id == card["id"]).values(**values))
+    if outbound.TOLD_FIELDS & values.keys():
+        await outbound.card_updated(s, card["id"], at=now)
     return changed
 
 
@@ -294,6 +297,7 @@ async def _set_archived(
     if bool(card.get("archived")) == archived:
         return False
     await s.execute(update(Card).where(Card.id == card["id"]).values(archived=archived))
+    await outbound.card_updated(s, card["id"])
     _event(
         s,
         card,
