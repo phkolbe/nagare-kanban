@@ -16,6 +16,12 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.39] — 2027-01-01
+
+- **A fila do CI sabe o que pesa em cada cartão** (NCI-115): quando mudam a classe de serviço, o custo do atraso, o prazo ou
+  quem depende do cartão, o Kanban avisa quem assina `dev.nagare.card.updated`. Os avisos do cartão também levam esses dados e
+  o limite da coluna. Os canais que já recebem todos os avisos não recebem este: ele só vai para quem o pede.
+
 ## [2.0.0-rc.38] — 2027-01-01
 
 - **O login leva à página da suíte** (NGK-254), onde ela existe: o que espera você, a estrada das entregas, o score e o

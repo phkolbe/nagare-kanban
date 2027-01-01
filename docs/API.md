@@ -1733,7 +1733,7 @@ column when none was chosen. The Nagare only answers; the pipeline decides.
 created_at, last_delivery_at, last_error, pending}`.
 
 Events the Nagare publishes: `dev.nagare.card.committed`, `.moved`, `.blocked`,
-`.unblocked`, `.reworked`, `.accepted`, `.delivered`, `dev.nagare.wip.exceeded`,
+`.unblocked`, `.reworked`, `.accepted`, `.delivered`, `.updated`, `dev.nagare.wip.exceeded`,
 `dev.nagare.sle.breached` and, from the F5, `dev.nagare.flow.degraded` (§17.19) — each written to the outbox in the same transaction as the
 change, a structured CloudEvent whose `data` has `card` (with `url`), `from`, `to`,
 `actor` and a human `summary`. CloudEvents deliveries carry `X-Nagare-Event`,
@@ -1742,6 +1742,13 @@ change, a structured CloudEvent whose `data` has `card` (with `url`), `from`, `t
 (every `NAGARE_WEBHOOK_INTERVALO` seconds, with or without the Pampufa) posts them,
 retrying with backoff (at most one hour); an event nobody accepted for three days is
 dropped and `last_error` says why.
+
+`dev.nagare.card.updated` (NCI-115) says that the title, class of service, size, due date, cost of
+delay, archived state or the number of cards waiting for the card changed without a move; `data` has
+`card` and `column`. It goes only to subscriptions that name it: an empty `event_types` does not
+include it. The `card` of every event also carries `size`, `due_date`, `committed_at`, `archived`,
+`cod_value`, `cod_urgency`, `cod_weekly`, `waiting` (open dependencies on it) and `board.sle_days`;
+`from`, `to` and `column` carry `wip_max`.
 
 **The Pampufa bridge** is the product's `pampufa` subscription (`system: true`, read only):
 created by `ng_0013` for every linked product and on first need; its body, credential and

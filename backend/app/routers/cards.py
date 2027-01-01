@@ -1632,6 +1632,8 @@ async def update_card(
     if values.get("archived") is True:
         # Archiving a providência card discards the providência (decision of 16/10/2026).
         await close_card(s, row, delivered=False)
+    if outbound.TOLD_FIELDS & values.keys():
+        await outbound.card_updated(s, row["id"], user, now)
     await s.commit()
 
     data = card_payload(await fetch_card(s, row["id"]), board=board)
@@ -1670,6 +1672,7 @@ async def delete_card(
         new_value="true",
     )
     await close_card(s, row, delivered=False)
+    await outbound.card_updated(s, row["id"], user)
     await s.commit()
     return {"ok": True, "id": row["id"], "message": f"{row['key']} archived."}
 

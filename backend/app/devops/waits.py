@@ -355,6 +355,15 @@ async def resolve_dependency(
         await _close_wait(s, wait, at, event_id)
     await s.flush()
     await promote(s, card_ids={dependency.card_id})
+    await tell_target(s, dependency, at)
+
+
+async def tell_target(s: AsyncSession, dependency: CardDependency, at: str) -> None:
+    """One more, or one less, waits for the card ``dependency`` points at."""
+    from . import outbound
+
+    if dependency.target_card_id:
+        await outbound.card_updated(s, dependency.target_card_id, at=at)
 
 
 async def open_dependency_wait(s: AsyncSession, dependency: CardDependency) -> None:

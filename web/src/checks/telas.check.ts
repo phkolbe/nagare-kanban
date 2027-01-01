@@ -248,7 +248,7 @@ import {
   MOTIVOS_SEM_CARTAO,
   tomDoSla,
 } from '../features/devops/demanda'
-import { SEVERIDADES, TIPOS_PUBLICADOS, type RegraDeSeveridade, type Severidade } from '../api/tipos'
+import { SEVERIDADES, TIPOS_DE_FABRICA, TIPOS_PUBLICADOS, type RegraDeSeveridade, type Severidade } from '../api/tipos'
 
 let falhas = 0
 let total = 0
@@ -2041,6 +2041,7 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     ],
   )
   confere('o evento da piora do fluxo nas assinaturas', (TIPOS_PUBLICADOS as readonly string[]).includes('dev.nagare.flow.degraded'), true)
+  confere('a mudança do cartão existe, mas não vem marcada', [TIPOS_PUBLICADOS, TIPOS_DE_FABRICA].map((l) => (l as readonly string[]).includes('dev.nagare.card.updated')), [true, false])
 
   // MT7: a piora do fluxo nos alertas do topo, um alerta so com as series que pioraram
   const alertaXmr = (series: AlertaXmr['series'], rule: AlertaXmr['rule']): AlertaXmr => ({

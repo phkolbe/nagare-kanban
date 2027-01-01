@@ -679,6 +679,67 @@ def test_filtro_de_quadro_e_de_tipo(client, master, quadro, db: Database) -> Non
     client.delete(f"{API}/subscriptions/{criada['id']}", headers=master)
 
 
+def test_mudanca_do_cartao_so_vai_para_quem_pede(client, master, quadro, db: Database) -> None:
+    """NCI-115: classe, custo do atraso, prazo e quem espera, sem o cartao sair do lugar."""
+
+    def assina(nome: str, **extra: Any) -> str:
+        corpo = {"name": nome, "url": "http://receptor.teste/c", **extra}
+        corpo["filters"] = {"board_id": quadro["id"]}
+        return client.post(f"{API}/subscriptions", json=corpo, headers=master).json()[
+            "subscription"
+        ]["id"]
+
+    def chegaram(sub: str) -> list[dict[str, Any]]:
+        linhas = db.q(
+            "SELECT payload FROM webhook_outbox WHERE subscription_id = ? ORDER BY created_at, id",
+            sub,
+        )
+        corpos = [x["payload"] for x in linhas]
+        return [json.loads(c) if isinstance(c, str) else c for c in corpos]
+
+    tudo = assina("tudo")
+    pede = assina("pede", event_types=["dev.nagare.card.updated", "dev.nagare.card.moved"])
+    card = novo(client, master, quadro, "In Progress")
+    [movido] = chegaram(pede)
+    assert movido["data"]["card"]["committed_at"] and "wip_max" in movido["data"]["to"]
+    assert movido["data"]["card"]["board"]["sle_days"] == quadro["sle_days"]
+
+    def muda(**campos: Any) -> dict[str, Any]:
+        antes = len(chegaram(pede))
+        resposta = client.patch(f"{API}/cards/{card['id']}", json=campos, headers=master)
+        assert resposta.status_code == 200, resposta.text
+        depois = chegaram(pede)
+        assert len(depois) == antes + 1, campos
+        return depois[-1]["data"]
+
+    dados = muda(service_class="expedite", cod_value="high", cod_urgency="now")
+    assert dados["card"]["service_class"] == "expedite" and dados["card"]["cod_value"] == "high"
+    assert dados["column"]["name"] == "In Progress" and dados["card"]["waiting"] == 0
+    assert muda(due_date="2027-03-01")["card"]["due_date"] == "2027-03-01"
+
+    antes = len(chegaram(pede))
+    client.patch(f"{API}/cards/{card['id']}", json={"requester": "Ana"}, headers=master)
+    assert len(chegaram(pede)) == antes
+
+    outro = novo(client, master, quadro)
+    dep = client.post(
+        f"{API}/cards/{outro['id']}/dependencies",
+        json={"kind": "card", "card_key": card["key"]},
+        headers=master,
+    ).json()
+    assert chegaram(pede)[-1]["data"]["card"]["waiting"] == 1
+    client.post(f"{API}/dependencies/{dep['id']}/resolve", headers=master)
+    assert chegaram(pede)[-1]["data"]["card"]["waiting"] == 0
+
+    assert client.delete(f"{API}/cards/{outro['id']}", headers=master).status_code == 200
+    ultimo = chegaram(pede)[-1]
+    assert ultimo["subject"] == outro["key"] and ultimo["data"]["card"]["archived"] is True
+    # Quem recebe todos os avisos nao passa a receber este.
+    assert "dev.nagare.card.updated" not in {e["type"] for e in chegaram(tudo)}
+    for sub in (tudo, pede):
+        client.delete(f"{API}/subscriptions/{sub}", headers=master)
+
+
 # ---------------------------------------------------------------------------
 # retention
 # ---------------------------------------------------------------------------

@@ -2017,6 +2017,7 @@ PT: dict[str, str] = {
     "{key} went back to {column} (rework)": "{key} voltou para {column} (devolução)",
     "{key} was accepted": "{key} foi aceito",
     "{key} was delivered": "{key} foi entregue",
+    "{key} changed": "{key} mudou",
     "WIP limit exceeded when {key} moved to {column}": (
         "WIP estourado quando {key} foi para {column}"
     ),

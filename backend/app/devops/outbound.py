@@ -21,14 +21,23 @@ from datetime import timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import delete, null, select, update
+from sqlalchemy import delete, func, null, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .. import heartbeat
 from ..db import iso, new_id, parse_iso, utcnow
 from ..deps import is_flag_effective
 from ..integration import card_url
-from ..models import DevopsEvent, OutboundSubscription, WebhookOutbox
+from ..models import (
+    Board,
+    BoardColumn,
+    Card,
+    CardDependency,
+    DevopsEvent,
+    OutboundSubscription,
+    WebhookOutbox,
+    as_dict,
+)
 from ..tenancy import current_product, set_current_product
 from ..texts import _
 
@@ -37,6 +46,7 @@ __all__ = [
     "card_blocked",
     "card_moved",
     "card_unblocked",
+    "card_updated",
     "deliver_outbound",
     "emit",
     "outbound_loop",
@@ -57,10 +67,28 @@ NAGARE_TYPES = (
     "dev.nagare.card.reworked",
     "dev.nagare.card.accepted",
     "dev.nagare.card.delivered",
+    # NCI-115: the class, the cost of delay, the due date or who waits for the card changed
+    "dev.nagare.card.updated",
     "dev.nagare.wip.exceeded",
     "dev.nagare.sle.breached",
     # NGK-137 (DVO-19): the flow got worse (a process behaviour chart signal)
     "dev.nagare.flow.degraded",
+)
+#: Too frequent for a chat channel: only a subscription that names the type gets it, never
+#: one that hears everything.
+ASKED_ONLY = frozenset({"dev.nagare.card.updated"})
+#: The card fields that make a ``dev.nagare.card.updated``.
+TOLD_FIELDS = frozenset(
+    {
+        "title",
+        "service_class",
+        "due_date",
+        "size",
+        "cod_value",
+        "cod_urgency",
+        "cod_weekly",
+        "archived",
+    }
 )
 PING = "dev.nagare.ping"
 FLAG = "devops_outbound"
@@ -89,7 +117,7 @@ async def _flag_on(s: AsyncSession, product_id: str) -> bool:
 
 def _wants(sub: OutboundSubscription, type_: str, scope: dict[str, Any]) -> bool:
     types = [str(t) for t in (sub.event_types or [])]
-    if types and type_ not in types:
+    if type_ not in types and (types or type_ in ASKED_ONLY):
         return False
     for key in ("board_id", "project_id", "service_class"):
         wanted = (sub.filters or {}).get(key)
@@ -160,7 +188,15 @@ async def emit(
     return len(wanted)
 
 
-def _card_data(card: dict[str, Any], board: dict[str, Any]) -> dict[str, Any]:
+async def _card_data(
+    s: AsyncSession, card: dict[str, Any], board: dict[str, Any]
+) -> dict[str, Any]:
+    """The card as the events show it, with what a queue elsewhere needs to rank it."""
+    waiting = await s.scalar(
+        select(func.count())
+        .select_from(CardDependency)
+        .where(CardDependency.target_card_id == card["id"], CardDependency.state == "open")
+    )
     return {
         "id": card["id"],
         "key": card["key"],
@@ -168,7 +204,20 @@ def _card_data(card: dict[str, Any], board: dict[str, Any]) -> dict[str, Any]:
         "service_class": card.get("service_class"),
         "project_id": card.get("project_id"),
         "url": card_url(card),
-        "board": {"id": board["id"], "name": board.get("name")},
+        "board": {
+            "id": board["id"],
+            "name": board.get("name"),
+            "sle_days": board.get("sle_days"),
+        },
+        "size": card.get("size"),
+        "due_date": card.get("due_date"),
+        "committed_at": card.get("committed_at"),
+        "archived": bool(card.get("archived")),
+        "cod_value": card.get("cod_value"),
+        "cod_urgency": card.get("cod_urgency"),
+        "cod_weekly": card.get("cod_weekly"),
+        #: how many cards wait for this one
+        "waiting": waiting or 0,
     }
 
 
@@ -189,7 +238,41 @@ def _actor(user: dict[str, Any] | None) -> dict[str, Any] | None:
 def _col(column: dict[str, Any] | None) -> dict[str, Any] | None:
     if not column:
         return None
-    return {"id": column["id"], "name": column.get("name"), "type": column.get("type")}
+    return {
+        "id": column["id"],
+        "name": column.get("name"),
+        "type": column.get("type"),
+        "wip_max": column.get("wip_max"),
+    }
+
+
+async def card_updated(
+    s: AsyncSession, card_id: str, actor: dict[str, Any] | None = None, at: str | None = None
+) -> None:
+    """Something a queue elsewhere ranks by changed, and the card did not move (NCI-115).
+
+    Reads the card as the caller's transaction left it. A delivered card says nothing.
+    """
+    await s.flush()
+    card = as_dict(await s.get(Card, card_id, populate_existing=True))
+    if card is None or card["delivered_at"]:
+        return
+    board = as_dict(await s.get(Board, card["board_id"])) or {}
+    column = as_dict(await s.get(BoardColumn, card["column_id"]))
+    await emit(
+        s,
+        product_id=card["product_id"],
+        type_="dev.nagare.card.updated",
+        subject=card["key"],
+        data={
+            "card": await _card_data(s, card, board),
+            "column": _col(column),
+            "actor": _actor(actor),
+            "summary": _("{key} changed", key=card["key"]),
+        },
+        scope=_scope(card),
+        at=at,
+    )
 
 
 async def card_moved(
@@ -211,8 +294,10 @@ async def card_moved(
     product_id = card.get("product_id") or board.get("product_id")
     if not product_id:
         return
+    if committed:
+        card = {**card, "committed_at": card.get("committed_at") or at}
     base = {
-        "card": _card_data(card, board),
+        "card": await _card_data(s, card, board),
         "from": _col(origin),
         "to": _col(target),
         "actor": _actor(actor),
@@ -271,7 +356,7 @@ async def card_blocked(
         type_="dev.nagare.card.blocked",
         subject=card["key"],
         data={
-            "card": _card_data(card, board),
+            "card": await _card_data(s, card, board),
             "actor": _actor(actor),
             "reason": reason,
             "summary": _("{key} is blocked: {reason}", key=card["key"], reason=reason or "-"),
@@ -292,7 +377,7 @@ async def card_unblocked(
         type_="dev.nagare.card.unblocked",
         subject=card["key"],
         data={
-            "card": _card_data(card, board),
+            "card": await _card_data(s, card, board),
             "actor": _actor(actor),
             "summary": _("{key} is no longer blocked", key=card["key"]),
         },
@@ -309,7 +394,7 @@ async def sle_breached(
         type_="dev.nagare.sle.breached",
         subject=card["key"],
         data={
-            "card": _card_data(card, board),
+            "card": await _card_data(s, card, board),
             "sle_days": days,
             "summary": _("{key} passed the board's SLE ({days} days)", key=card["key"], days=days),
         },

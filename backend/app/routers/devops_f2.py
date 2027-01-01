@@ -488,6 +488,7 @@ async def create_dependency(
             row.resolved_at = row.created_at
     if row.state == "open":
         await waits.open_dependency_wait(s, row)
+        await waits.tell_target(s, row, row.created_at)
     await s.commit()
     return await dependency_out(s, row)
 
