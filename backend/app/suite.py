@@ -41,6 +41,7 @@ _ADMIN = frozenset({"master", "administrator"})
 TOOLS: dict[str, Tool] = {
     "ci": Tool("CI", _ADMIN, integration="Nagare CI"),
     "decisions": Tool("Decisions"),
+    "release": Tool("Release"),
     "passwords": Tool("Senhas", _ADMIN),
 }
 

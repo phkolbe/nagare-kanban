@@ -16,6 +16,11 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.40] — 2027-01-01
+
+- **O Release entra na suíte** (NREL-103): a vez de publicar aparece na troca de ferramenta do canto superior esquerdo e em
+  Admin, Integrações, para todo mundo que entra com o login do Nagare.
+
 ## [2.0.0-rc.39] — 2027-01-01
 
 - **A fila do CI sabe o que pesa em cada cartão** (NCI-115): quando mudam a classe de serviço, o custo do atraso, o prazo ou

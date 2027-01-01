@@ -7,7 +7,7 @@ from backend.app import suite
 from backend.app.config import settings
 
 API = "/api/v1"
-EVERYTHING = "ci=/nagare/ci/, decisions=/nagare/decisions/"
+EVERYTHING = "ci=/nagare/ci/, decisions=/nagare/decisions/, release=/nagare/release/"
 
 
 @pytest.fixture
@@ -56,9 +56,9 @@ def test_alone_the_kanban_offers_only_itself(client, auth, monkeypatch) -> None:
 
 def test_each_role_sees_what_it_can_open(client, auth, here, ci_linked) -> None:
     for role in ("master", "administrator"):
-        assert offered(client, auth(role)) == ["kanban", "ci", "decisions", "passwords"]
+        assert offered(client, auth(role)) == ["kanban", "ci", "decisions", "release", "passwords"]
     for role in ("editor", "viewer", "simulator"):
-        assert offered(client, auth(role)) == ["kanban", "decisions"]
+        assert offered(client, auth(role)) == ["kanban", "decisions", "release"]
 
 
 def test_the_page_of_the_suite_comes_first_and_has_no_switch(
@@ -100,13 +100,13 @@ def test_switching_a_tool_off_takes_it_from_everybody(client, auth, here) -> Non
     assert off.status_code == 200, off.text
     client.put(f"{url}/decisions", json={"enabled": False}, headers=master)
     try:
-        assert offered(client, master) == offered(client, auth("editor")) == ["kanban"]
+        assert offered(client, master) == offered(client, auth("editor")) == ["kanban", "release"]
         assert client.get(f"{API}/auth/me", headers=master).json()["passwords_url"] is None
         assert state(client, master)["passwords"] == (True, False)
     finally:
         for tool in ("passwords", "decisions"):
             client.put(f"{url}/{tool}", json={"enabled": True}, headers=master)
-    assert offered(client, master) == ["kanban", "decisions", "passwords"]
+    assert offered(client, master) == ["kanban", "decisions", "release", "passwords"]
 
 
 def test_only_administrators_see_and_change_the_switches(client, auth, here) -> None:
@@ -119,7 +119,7 @@ def test_only_administrators_see_and_change_the_switches(client, auth, here) -> 
 
 
 def test_what_is_not_installed_cannot_be_switched(client, auth) -> None:
-    for tool in ("passwords", "release"):
+    for tool in ("passwords", "release", "git"):
         url = f"{API}/suite/integrations/{tool}"
         assert client.put(url, json={"enabled": True}, headers=auth("master")).status_code == 404
 
