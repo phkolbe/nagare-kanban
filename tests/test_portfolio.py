@@ -779,6 +779,44 @@ def test_a_fila_junta_colunas_marcadas_e_bloqueados_do_mais_antigo(
     assert resto == {bloqueado["key"]}
 
 
+def test_a_fila_diz_o_que_pesa_em_cada_cartao(
+    client, auth, master, db, ligado, quadro, projetos
+) -> None:
+    """NDEC-102: o custo do atraso, quem depende do cartao e de quem ele e."""
+    foi(marcar(client, master, quadro, "Review"))
+    espera = cartao(client, master, quadro, projetos(), "Review")
+    vazio = cartao(client, master, quadro, None, "Review")
+    depende = cartao(client, master, quadro, None, "In Progress")
+    entregue = cartao(client, master, quadro, None, "In Progress")
+    eu = foi(client.get(f"{API}/auth/me", headers=master))
+    url = f"{API}/cards/{espera['id']}"
+    custo = {"cod_value": "high", "cod_urgency": "now", "assignee_id": eu["id"]}
+    foi(client.patch(url, json=custo, headers=master))
+    produto = db.q("SELECT product_id FROM cards WHERE id = ?", espera["id"])[0]["product_id"]
+    for card, estado in ((depende, "open"), (entregue, "resolved"), (depende, "open")):
+        db.ex(
+            "INSERT INTO card_dependencies (id, product_id, card_id, kind, target_card_id, label,"
+            " state, created_at) VALUES (?, ?, ?, 'card', ?, 'x', ?, '2026-12-01T00:00:00Z')",
+            uuid.uuid4().hex,
+            produto,
+            card["id"],
+            espera["id"],
+            estado,
+        )
+    itens = {i["key"]: i for i in fila(client, auth("viewer"))}
+    i = itens[espera["key"]]
+    assert (i["cod_value"], i["cod_urgency"], i["cod_weekly"]) == ("high", "now", None)
+    assert (i["assignee_id"], i["column_kind"]) == (eu["id"], coluna_de(client, master, espera))
+    assert [d["key"] for d in i["dependents"]] == [depende["key"]]
+    i = itens[vazio["key"]]
+    assert (i["cod_value"], i["assignee_id"], i["dependents"]) == (None, None, [])
+    db.ex("DELETE FROM card_dependencies WHERE target_card_id = ?", espera["id"])
+
+
+def coluna_de(client, headers, card) -> str:
+    return foi(client.get(f"{API}/cards/{card['id']}", headers=headers))["column_kind"]
+
+
 def test_copiar_o_quadro_leva_a_marca(client, master, db, ligado, quadro) -> None:
     foi(marcar(client, master, quadro, "Review"))
     corpo = {"name": f"Copia {uuid.uuid4().hex[:6]}", "kind": "operational"}

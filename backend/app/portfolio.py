@@ -44,6 +44,7 @@ from .models import (
     Board,
     BoardColumn,
     Card,
+    CardDependency,
     CardMovement,
     FeatureFlag,
     ProductSettings,
@@ -959,6 +960,32 @@ async def save_phases(s: AsyncSession, wanted: Sequence[Row]) -> None:
 # ---------------------------------------------------------------------------
 
 
+async def _dependents(s: AsyncSession, card_ids: Sequence[str]) -> dict[str, list[Row]]:
+    """The open cards that depend on each of ``card_ids``, oldest dependency first."""
+    out: dict[str, list[Row]] = {}
+    for start in range(0, len(card_ids), 500):
+        found = await s.execute(
+            select(
+                CardDependency.target_card_id, Card.id, Card.key, Card.title, Card.envelope_state
+            )
+            .join(Card, Card.id == CardDependency.card_id)
+            .where(
+                CardDependency.target_card_id.in_(card_ids[start : start + 500]),
+                CardDependency.state == "open",
+                Card.archived.is_(False),
+                Card.delivered_at.is_(None),
+            )
+            .order_by(CardDependency.created_at, CardDependency.id)
+        )
+        for target, card_id, key, title, envelope in found:
+            held = out.setdefault(target, [])
+            if all(one["card_id"] != card_id for one in held):
+                held.append(
+                    {"card_id": card_id, "key": key, "title": title, "envelope_state": envelope}
+                )
+    return out
+
+
 async def waiting(
     s: AsyncSession, *, project_id: str | None = None, board_id: str | None = None
 ) -> list[Row]:
@@ -967,6 +994,8 @@ async def waiting(
 
     The wait counts from entering the column or from the block, whichever started first when
     both hold. Cards of a project on hold are in the list, marked.
+    Each one says what a queue elsewhere ranks by (NDEC-102): its cost of delay, as the card
+    has it, and the open cards that depend on it.
     """
     entered = (
         select(CardMovement.card_id, func.max(CardMovement.moved_at).label("at"))
@@ -988,7 +1017,11 @@ async def waiting(
             Board.name.label("board_name"),
             Card.column_id,
             BoardColumn.name.label("column_name"),
+            BoardColumn.kind.label("column_kind"),
             BoardColumn.waits_for_person,
+            Card.cod_value,
+            Card.cod_urgency,
+            Card.cod_weekly,
             Card.is_blocked,
             Card.created_at,
             Card.project_id,
@@ -996,6 +1029,7 @@ async def waiting(
             Project.name.label("project_name"),
             Project.color.label("project_color"),
             Project.status.label("project_status"),
+            Card.assignee_id,
             User.name.label("assignee_name"),
             entered.c.at.label("entered_at"),
         )
@@ -1029,6 +1063,7 @@ async def waiting(
         )
         for item in found:
             blocks[item.card_id] = {"at": item.started_at, "reason": item.reason}
+    dependents = await _dependents(s, [row["id"] for row in rows])
 
     out = []
     for row in rows:
@@ -1056,16 +1091,22 @@ async def waiting(
                 "envelope_state": row["envelope_state"],
                 "service_class": row["service_class"],
                 "due_date": row["due_date"],
+                "assignee_id": row["assignee_id"],
                 "assignee_name": row["assignee_name"],
                 "board_id": row["board_id"],
                 "board_name": row["board_name"],
                 "column_id": row["column_id"],
                 "column_name": row["column_name"],
+                "column_kind": row["column_kind"],
                 "project": project,
                 "waiting_since": min(starts),
                 "in_waiting_column": bool(row["waits_for_person"]),
                 "is_blocked": bool(row["is_blocked"]),
                 "blocked_reason": block.get("reason"),
+                "cod_value": row["cod_value"],
+                "cod_urgency": row["cod_urgency"],
+                "cod_weekly": row["cod_weekly"],
+                "dependents": dependents.get(row["id"], []),
             }
         )
     out.sort(key=lambda item: (item["waiting_since"], item["key"], item["card_id"]))
