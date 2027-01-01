@@ -75,7 +75,7 @@ export function CantoDaSuite({ nomeEspaco }: { nomeEspaco: string }) {
             ) : (
               <a key={f.id} role="menuitemradio" aria-checked="false" href={destino(f)}>
                 <Marca de={f} tamanho={28} />
-                <span>{f.id === 'passwords' ? t('admin.senhas') : f.name}</span>
+                <span>{f.id === 'passwords' ? t('admin.senhas') : f.id === 'home' ? t('suite.inicio') : f.name}</span>
               </a>
             ),
           )}

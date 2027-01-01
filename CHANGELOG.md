@@ -16,6 +16,12 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.38] — 2027-01-01
+
+- **O login leva à página da suíte** (NGK-254), onde ela existe: o que espera você, a estrada das entregas, o score e o
+  status. Ela também abre o canto superior esquerdo de todas as ferramentas, em Início.
+- **Link de cartão aberto sem login volta ao cartão** (NGK-254), e não ao quadro.
+
 ## [2.0.0-rc.37] — 2026-12-31
 
 - **Um endereço só para a suíte** (NGK-252): `/nagare/<ferramenta>/`. O Kanban passa para `/nagare/kanban/`, com a API em

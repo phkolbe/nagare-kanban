@@ -22,6 +22,8 @@ from .config import settings
 from .models import PRODUCT_STANDALONE, Integration, ProductSettings
 
 KANBAN = "kanban"
+#: The suite's own page (NGK-254). It is the front door, not an integration: nothing to switch.
+HOME = "home"
 
 
 @dataclass(frozen=True)
@@ -43,8 +45,8 @@ TOOLS: dict[str, Tool] = {
 }
 
 
-def installed() -> dict[str, str]:
-    """``{tool: address}`` of this environment, in the order of :data:`TOOLS`.
+def _addresses() -> dict[str, str]:
+    """What the operator wrote, by tool.
 
     An address is a path of this same origin (the sign-in is shared there) or an ``https`` one;
     anything else is ignored, for it ends up in a link.
@@ -55,7 +57,13 @@ def installed() -> dict[str, str]:
         found[key] = url
     if settings.passwords_url:
         found.setdefault("passwords", settings.passwords_url)
-    return {key: found[key] for key in TOOLS if _is_address(found.get(key, ""))}
+    return {key: url for key, url in found.items() if _is_address(url)}
+
+
+def installed() -> dict[str, str]:
+    """``{tool: address}`` of this environment, in the order of :data:`TOOLS`."""
+    here = _addresses()
+    return {key: here[key] for key in TOOLS if key in here}
 
 
 def _is_address(url: str) -> bool:
@@ -89,8 +97,8 @@ def _entry(key: str, name: str, url: str) -> dict[str, Any]:
 
 
 async def tools_for(s: AsyncSession, user: dict[str, Any]) -> list[dict[str, Any]]:
-    """What the switcher offers this person; the Kanban first. The Pampufa's sign-in is not
-    accepted by the other tools, so it only gets the Kanban."""
+    """What the switcher offers this person: the suite's page, the Kanban and then the others.
+    The Pampufa's sign-in is not accepted by any of them, so it only gets the Kanban."""
     kanban = {
         **_entry(KANBAN, "Kanban", f"{urlsplit(settings.public_url).path.rstrip('/')}/"),
         "mark": "/grupo-sr/_nagare/marca.svg",
@@ -98,7 +106,9 @@ async def tools_for(s: AsyncSession, user: dict[str, Any]) -> list[dict[str, Any
     if str(user.get("via") or "local") != "local":
         return [kanban]
     on, role = await switched_on(s), str(user["role"])
+    home = _addresses().get(HOME)
     return [
+        *([_entry(HOME, "Início", home)] if home else []),
         kanban,
         *(
             _entry(key, TOOLS[key].name, url)

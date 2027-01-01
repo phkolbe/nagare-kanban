@@ -54,7 +54,7 @@ import { tokenVencido, vencimentoDoToken } from '../api/sessaoLocal'
 import { ErroApi } from '@pampufa/ui'
 import { ehFalhaDeRede, JANELA_DA_RECARGA_MS, lerMarca, passoDaFalha, textoDaMarca } from '../sozinho/conexao'
 import { temaEfetivo } from '../sozinho/tema'
-import { alvoDoLink, destino, partesComLinks } from '../sozinho/suite'
+import { alvoDoLink, destino, partesComLinks, vaiAoInicio } from '../sozinho/suite'
 import { nomeDosDados } from '../sozinho/SeletorDeDados'
 import { NAGARES } from '../features/admin/AdminIntegracoes'
 import { enderecoDoSino, proximaPaginaDoSino, relatoriosNaoLidos } from '../sozinho/Sino'
@@ -2543,6 +2543,7 @@ confere('segundos em passos de 5', [segundosDesde(0, 3_999), segundosDesde(0, 5_
     ],
     ['/ci/', '/ci/#/t/1-34', '/ci/', '/ci/', '/ci/', 'https://d.example/'],
   )
+  confere('entrada: a pagina da suite, a nao ser que se va a um lugar certo (NGK-254)', [null, '', '/', '/board', '/board/1', '/card/NGK-1'].map(vaiAoInicio), [true, true, true, true, false, false])
   const casa = 'https://sr03:8443'
   const fora = { target: '_blank', rel: 'noreferrer' }
   confere(

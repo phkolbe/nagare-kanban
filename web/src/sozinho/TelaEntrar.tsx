@@ -1,7 +1,7 @@
 /** Entrada do Nagare fora da plataforma (login local), como a tela antiga. */
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ErroApi } from '@pampufa/ui'
 
 import { servidorResponde } from '../api/sessaoLocal'
@@ -10,6 +10,7 @@ import type { Idioma } from '../api/tipos'
 import { traducao } from '../i18n/texto'
 import { apagarMarca, marcaGuardada, passoDaFalha, recarregarComMarca, type MotivoDaRecarga } from './conexao'
 import { CHAVE_VOLTA, useSessao } from './sessao'
+import { vaiAoInicio } from './suite'
 
 export const CHAVE_IDIOMA = 'nagare.idioma'
 
@@ -36,6 +37,7 @@ type Conexao = 'testando' | 'voltou' | 'falhou' | null
 export function TelaEntrar() {
   const { entrar } = useSessao()
   const navegar = useNavigate()
+  const [ia] = useState((useLocation().state as { de?: string } | null)?.de ?? null)
   const { t } = traducao(idiomaGuardado())
   // A pagina acabou de se recarregar sozinha por uma falha no login? O e-mail volta; a senha, nao.
   const [recarga] = useState(() => {
@@ -64,17 +66,22 @@ export function TelaEntrar() {
     setEnviando(true)
     setErro(null)
     setConexao(null)
+    // Para onde a pessoa ia: a tela em que a sessao venceu, ou o link que ela abriu sem estar logada.
+    let volta = ia
     try {
-      await entrar(email.trim(), senha)
+      volta = window.sessionStorage.getItem(CHAVE_VOLTA) ?? ia
+    } catch {
+      /* sem armazenamento */
+    }
+    try {
+      await entrar(email.trim(), senha, vaiAoInicio(volta))
       apagarMarca()
-      let volta = '/board'
       try {
-        volta = window.sessionStorage.getItem(CHAVE_VOLTA) ?? volta
         window.sessionStorage.removeItem(CHAVE_VOLTA)
       } catch {
         /* sem armazenamento */
       }
-      navegar(volta.startsWith('/') && !volta.startsWith('//') ? volta : '/board', { replace: true })
+      navegar(volta?.startsWith('/') && !volta.startsWith('//') ? volta : '/board', { replace: true })
     } catch (e) {
       const passo = passoDaFalha(e, marcaGuardada())
       // Primeira falha sem resposta do servidor: recarrega uma vez, sozinha (fica "enviando").

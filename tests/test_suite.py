@@ -61,6 +61,24 @@ def test_each_role_sees_what_it_can_open(client, auth, here, ci_linked) -> None:
         assert offered(client, auth(role)) == ["kanban", "decisions"]
 
 
+def test_the_page_of_the_suite_comes_first_and_has_no_switch(
+    client, auth, here, monkeypatch
+) -> None:
+    monkeypatch.setattr(settings, "suite", f"{EVERYTHING},home=/nagare/")
+    for role in ("master", "viewer"):
+        assert offered(client, auth(role))[:2] == ["home", "kanban"]
+    first = client.get(f"{API}/suite", headers=auth("viewer")).json()["items"][0]
+    assert first == {
+        "id": "home",
+        "name": "Início",
+        "url": "/nagare/",
+        "mark": "/nagare/marca.svg",
+    }
+    assert "home" not in state(client, auth("master"))
+    url = f"{API}/suite/integrations/home"
+    assert client.put(url, json={"enabled": False}, headers=auth("master")).status_code == 404
+
+
 def test_the_ci_is_on_only_while_it_is_linked(client, auth, here, ci_linked) -> None:
     master = auth("master")
     assert state(client, master)["ci"] == (True, True)
