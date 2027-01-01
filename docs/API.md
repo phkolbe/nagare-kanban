@@ -1357,7 +1357,7 @@ its history and metrics stay. Each link and unlink is kept in `history`
 | `NAGARE_SAUDE_PREVISAO_HORA` | `2` | Hour, in the product's time zone, from which each day's forecast health runs |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`), for `card_url` |
 | `NAGARE_URL_SENHAS` | empty | The suite's password vault (`/nagare/vault/`): `passwords_url` in `GET /auth/me`, only for a local sign-in that manages users, while the vault is switched on |
-| `NAGARE_SUITE` | empty | The Nagare tools installed on the same origin (`ci=/nagare/ci/,decisions=/nagare/decisions/`), listed by `GET /suite` |
+| `NAGARE_SUITE` | empty | The Nagare tools installed on the same origin (`ci=/nagare/ci/,decisions=/nagare/decisions/,home=/nagare/`), listed by `GET /suite` |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare/kanban` | The standalone Nagare, `/nagare/kanban` included, for `card_url` |
 
 `.env.example` has the development values.
@@ -2739,7 +2739,7 @@ installed on this origin; an address is a path (`/nagare/ci/`) or `https://`, an
 
 | Route | Who | What |
 |---|---|---|
-| `GET /suite` | any signed-in user | `{items: [{id, name, url, mark}]}`: the Kanban first, then the tools installed, switched on and open to the caller. `mark` is the tool's own `marca.svg` |
+| `GET /suite` | any signed-in user | `{items: [{id, name, url, mark}]}`: the suite's page (`home`) where there is one, the Kanban, then the tools installed, switched on and open to the caller. `mark` is the tool's own `marca.svg` |
 | `GET /suite/integrations` | master, administrator | Every other tool, with `installed`, `enabled` and `linked` |
 | `PUT /suite/integrations/{id}` | master, administrator | `{enabled}`. 404 `not_found` when it is not installed; 409 `switched_in_the_tool` for the CI |
 
@@ -2749,6 +2749,8 @@ installed on this origin; an address is a path (`/nagare/ci/`) or `https://`, an
   CI's own API creates or removes it (`POST`/`DELETE <ci>/api/v1/integracoes/kanban`), which is what
   Admin, Integrations calls. The others are on until someone switches them off
   (`product_settings.suite_off`).
+- **The page of the suite** (`home`, NGK-254) is the front door: no switch, out of `/suite/integrations`.
+  After the sign-in the Kanban's screen goes to it, unless the person was heading to a given address.
 - **Coming back:** every tool keeps, in the tab's `sessionStorage`, the page the person left
   (`nagare.suite.onde`, `{id: path}`); the switcher uses it when it starts with that tool's address.
 

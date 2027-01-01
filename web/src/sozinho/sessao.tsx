@@ -12,6 +12,7 @@ import { BASE_SOZINHO } from '../app/contexto'
 import { guardarToken, quandoPerderSessaoLocal, requisitarLocal, tokenLocal, tokenVencido, vencimentoDoToken } from '../api/sessaoLocal'
 import type { Eu } from '../api/tipos'
 import { apagarMarca, marcaGuardada, passoDaFalha, recarregarComMarca } from './conexao'
+import { paginaDaSuite } from './suite'
 
 /** `sem_conexao`: ha token, mas o `/auth/me` nao chegou ao servidor nem depois da recarga (NGK-131). */
 type Estado =
@@ -22,7 +23,8 @@ type Estado =
 
 interface ContextoSessao {
   estado: Estado
-  entrar: (email: string, senha: string) => Promise<void>
+  /** Com `inicio`, a pagina da suite abre no lugar do quadro, onde ela existe. */
+  entrar: (email: string, senha: string, inicio?: boolean) => Promise<void>
   sair: () => void
 }
 
@@ -93,19 +95,32 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     }
   }, [autenticado, anonimo])
 
-  const entrar = useCallback(async (email: string, senha: string) => {
+  const entrar = useCallback(async (email: string, senha: string, inicio = false) => {
     const resposta = await requisitarLocal<{ access_token: string }>('/auth/login', {
       metodo: 'POST',
       corpo: { email, password: senha },
     })
     guardarToken(resposta.access_token)
     const eu = await requisitarLocal<Eu>('/auth/me')
+    const pagina = inicio && eu.via === 'local' ? await paginaDaSuite() : null
+    if (pagina) {
+      apagarMarca()
+      window.location.assign(pagina)
+      // A pagina esta saindo: o quadro so aparece se a outra nao abrir.
+      await new Promise((segue) => window.setTimeout(segue, 8000))
+    }
     setEstado({ situacao: 'autenticado', eu })
   }, [])
 
   const sair = useCallback(() => {
     guardarToken(null)
     queryClient.clear()
+    try {
+      // Quem entrar depois comeca do inicio, e nao na tela de quem saiu.
+      window.sessionStorage.setItem(CHAVE_VOLTA, '/')
+    } catch {
+      /* sem armazenamento */
+    }
     setEstado({ situacao: 'anonimo' })
   }, [queryClient])
 

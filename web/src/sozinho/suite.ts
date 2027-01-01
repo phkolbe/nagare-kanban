@@ -49,6 +49,21 @@ export function destino(ferramenta: Pick<Ferramenta, 'id' | 'url'>, onde: Record
   return ferramenta.url.startsWith('/') && typeof la === 'string' && la.startsWith(ferramenta.url) ? la : ferramenta.url
 }
 
+/** Depois do login, a pagina da suite (NGK-254), a nao ser que a pessoa estivesse indo a um lugar certo. */
+export const vaiAoInicio = (volta: string | null): boolean => !volta || volta === '/' || volta === '/board'
+
+/** O endereco da pagina da suite, se ela existe aqui. Sem resposta logo, a entrada segue para o quadro. */
+export async function paginaDaSuite(): Promise<string | null> {
+  try {
+    const demora = new Promise<never>((_, falha) => window.setTimeout(() => falha(new Error('demora')), 3000))
+    const { items } = await Promise.race([nagare<{ items: Ferramenta[] }>(PRODUTO_SOZINHO, '/suite'), demora])
+    const url = items.find((f) => f.id === 'home')?.url ?? ''
+    return url.startsWith('/') && !url.startsWith('//') ? url : null
+  } catch {
+    return null
+  }
+}
+
 /** Ao sair da pagina, por qualquer caminho, guarda a tela do Kanban para a volta. */
 export function useLembrarDaqui() {
   useEffect(() => {

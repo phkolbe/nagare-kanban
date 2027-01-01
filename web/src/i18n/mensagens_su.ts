@@ -5,6 +5,7 @@
 
 export const ptSu = {
   'suite.trocar': 'Ir para outra ferramenta',
+  'suite.inicio': 'Início',
   'suite.trocar_rotulo': 'Nagare {nome}: ir para outra ferramenta',
   'dados.rotulo': 'Dados:',
   'dados.trocar': 'De quem são os dados',
@@ -76,6 +77,7 @@ export const ptSu = {
 
 export const enSu: Record<keyof typeof ptSu, string> = {
   'suite.trocar': 'Go to another tool',
+  'suite.inicio': 'Home',
   'suite.trocar_rotulo': 'Nagare {nome}: go to another tool',
   'dados.rotulo': 'Data:',
   'dados.trocar': 'Whose data',

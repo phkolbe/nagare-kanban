@@ -86,7 +86,7 @@ function Rotas() {
     return (
       <Routes>
         <Route path="/sign-in" element={<TelaEntrar />} />
-        <Route path="*" element={<Navigate to="/sign-in" replace state={{ de: local.pathname }} />} />
+        <Route path="*" element={<Navigate to="/sign-in" replace state={{ de: local.pathname + local.search }} />} />
       </Routes>
     )
   }
