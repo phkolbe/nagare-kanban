@@ -143,7 +143,7 @@ wins over `.env`):
 | `NAGARE_DEVOPS_ESPERAS_INTERVALO` | `300` | Seconds between the rounds that turn waits past their limit into blockers (NGK-134) |
 | `NAGARE_URL_TELAS` | empty | The platform's screens (`.../grupo-sr`): a product's card links to its Tarefas module |
 | `NAGARE_URL_SENHAS` | empty | The suite's password vault (`phkolbe/nagare-vault`): shows the Senhas link in the Admin |
-| `NAGARE_SUITE` | empty | The Nagare tools on the same origin, `ci=/nagare/ci/,decisions=/nagare/decisions/,home=/nagare/`: they enter the corner switcher and Admin, Integrations; `home` is the suite's page, where the sign-in lands |
+| `NAGARE_SUITE` | empty | The Nagare tools on the same origin, `ci=/nagare/ci/,decisions=/nagare/decisions/,release=/nagare/release/,home=/nagare/`: they enter the corner switcher and Admin, Integrations; `home` is the suite's page, where the sign-in lands |
 | `NAGARE_URL_PUBLICA` | `http://127.0.0.1:8770/nagare/kanban` | The standalone Nagare, `/nagare/kanban` included, for the other card links |
 | `NAGARE_AMBIENTE` | `dev` | `dev`, `teste` or anything else (homologation, production): outside `dev`/`teste` the development secret and the demo seed are refused |
 | `NAGARE_SEMENTE_DEMO` | on in `dev`/`teste` | Seed the demo workspace into an empty database |

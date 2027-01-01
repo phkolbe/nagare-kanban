@@ -178,7 +178,7 @@ function Detalhe({ id, x }: { id: Id; x?: Integrada }) {
       {troca('recebe', id === 'ci' ? 'resultado' : undefined)}
       {x && (
         <>
-          {id !== 'ci' && <p className="mini">{t('integ.quem_abre', { quem: t(id === 'decisions' ? 'integ.todos' : 'integ.admins') })}</p>}
+          {id !== 'ci' && <p className="mini">{t('integ.quem_abre', { quem: t(['decisions', 'release'].includes(id) ? 'integ.todos' : 'integ.admins') })}</p>}
           {id === 'ci' && ci.data?.ligada && (
             <p className="mini">{t('integ.ci.conta', { quem: ci.data.quem ?? '', n: ci.data.cartoes ?? 0 })}</p>
           )}
