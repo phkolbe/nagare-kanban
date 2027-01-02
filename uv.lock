@@ -895,7 +895,7 @@ wheels = [
 
 [[package]]
 name = "nagare-kanban"
-version = "2.0.0rc40"
+version = "2.0.0rc41"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
