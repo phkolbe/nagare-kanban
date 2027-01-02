@@ -2728,7 +2728,10 @@ the future and not after the current phase.
 
 **What waits for a person** is every open card in a marked column plus every blocked one, on the
 operational boards, oldest first. `waiting_since` is when the card entered the column or was blocked,
-whichever came first. Cards of a project on hold stay in the list, with `project.on_hold: true`. Only
+whichever came first. Cards of a project on hold stay in the list, with `project.on_hold: true`. Each
+card also carries what a queue elsewhere ranks by: `assignee_id`, `column_kind`, the cost of delay as
+the card has it (`cod_value`, `cod_urgency`, `cod_weekly`, null when nobody filled it) and
+`dependents`, the open cards that depend on it (`card_id`, `key`, `title`, `envelope_state`). Only
 the columns between the envelope and the delivery can be marked (`column_cannot_wait`).
 
 Tables `project_phases` and `project_phase_changes`, new columns on `projects`, `board_columns` and

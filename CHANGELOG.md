@@ -16,6 +16,11 @@ Como manter:
 
 ## [Não publicado]
 
+## [2.0.0-rc.41] — 2027-01-01
+
+- **A lista do que espera uma pessoa diz o que pesa em cada cartão** (NDEC-102): o custo do atraso, os cartões que dependem
+  dele e quem é o responsável. É o que o Decisions usa para pôr a fila em ordem.
+
 ## [2.0.0-rc.40] — 2027-01-01
 
 - **O Release entra na suíte** (NREL-103): a vez de publicar aparece na troca de ferramenta do canto superior esquerdo e em

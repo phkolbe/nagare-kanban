@@ -93,15 +93,22 @@ export interface CartaoNaFila {
   key: string
   title: string
   envelope_state: string | null
+  assignee_id: string | null
   assignee_name: string | null
   board_id: string
   board_name: string
   column_name: string
+  column_kind: string
   project: { id: string; key: string; name: string; color: string | null; on_hold: boolean } | null
   waiting_since: string
   in_waiting_column: boolean
   is_blocked: boolean
   blocked_reason: string | null
+  cod_value: string | null
+  cod_urgency: string | null
+  cod_weekly: number | null
+  /** Os cartões abertos que dependem deste. */
+  dependents: { card_id: string; key: string; title: string; envelope_state: string | null }[]
 }
 
 /** O portfolio esta ligado para esta pessoa, neste produto? Sem a flag na resposta, nao. */
