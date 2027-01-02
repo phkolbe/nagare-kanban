@@ -498,6 +498,6 @@ tool deliberately refuses to support — is in **[docs/KANBAN.md](docs/KANBAN.md
   rules, metric formulas, simulator, seed and structure invariants still hold; each
   says at the top what changed since.
 - **Obsidian vault** — the integration decisions
-  (`grupo-sr/plataforma/decisoes/integracao-nagare.md`), the product vision
-  (`grupo-sr/produtos/nagare/visao/nagare.md`) and the build history
+  (`grupo-sr/plataforma/decisoes/integracao-nagare.md`), the product's entry note
+  (`grupo-sr/produtos/nagare/00-inicio-nagare.md`) and the build history
   (`grupo-sr/andamento.md`).

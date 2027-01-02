@@ -1,6 +1,6 @@
 /**
  * A area de Reports do Nagare sozinho (onda 1, 24/11/2026; plano no cofre:
- * `produtos/nagare/planos/plano-area-de-reports.md`).
+ * `produtos/nagare/produto/plano-area-de-reports.md`).
  *
  * - `/nagare/kanban/reports`: o catalogo dos relatorios que a pessoa pode abrir.
  * - `/nagare/kanban/reports/<modelo>?period=...`: o relatorio ao vivo, com o periodo e o escopo na URL
